@@ -10,6 +10,7 @@ const TESTS := [
 	"test_dice", "test_points_cost_dc", "test_word_burn", "test_status_reactions",
 	"test_surface_reactions", "test_push", "test_props", "test_schema", "test_offline",
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
+	"test_soak",
 ]
 
 
@@ -426,3 +427,108 @@ func test_prompt() -> bool:
 	ok(s.contains("lightning") and not s.contains("{SCHOOLS}"), "списки подставлены в промпт")
 	ok(not SpellSchema.response_schema().is_empty(), "схема собрана")
 	return true
+
+
+# ---------------------------------------------------------------- стресс-тест
+
+## Сотни случайных ходов: случайные эффекты со случайными числами и целями, случайный кубик.
+## После каждого шага проверяются инварианты доски. Ловит то, что не придумать руками.
+func test_soak() -> bool:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	var rooms := ["sandbox", "rehearsal"]
+	var turns_total := 0
+	var violations := 0
+	for game in 80:
+		var enc := make(Content.room(rooms[game % rooms.size()]))
+		enc.board.rng.seed = game
+		for turn in 40:
+			if enc.result != "":
+				break
+			var raw := _random_intent(rng, enc.board)
+			var intent := SpellSchema.validate(raw, enc.board)
+			if intent.get("understood", false):
+				var card := enc.prepare(intent)
+				enc.cast(intent, card, rng.randi_range(1, 20))
+				violations += _check_invariants(enc, "игра %d, ход %d, после заклинания" % [game, turn])
+			enc.enemy_phase()
+			violations += _check_invariants(enc, "игра %d, ход %d, после врагов" % [game, turn])
+			enc.next_turn()
+			violations += _check_invariants(enc, "игра %d, ход %d, новый ход" % [game, turn])
+			turns_total += 1
+			if violations > 5:
+				break
+	ok(violations == 0, "инварианты держатся на %d случайных ходах" % turns_total)
+	ok(turns_total > 300, "стресс-тест прошёл достаточно ходов (%d)" % turns_total)
+	return true
+
+
+func _random_intent(rng: RandomNumberGenerator, b: BoardState) -> Dictionary:
+	var ids: Array = b.entities.keys()
+	var effects: Array = []
+	for i in rng.randi_range(1, 4):
+		var target: String
+		match rng.randi_range(0, 3):
+			0:
+				target = "self"
+			1:
+				target = RulesUtil.cell_to_str(Vector2i(rng.randi_range(0, 6), rng.randi_range(0, 4)))
+			_:
+				target = str(ids[rng.randi() % ids.size()])
+		effects.append({
+			"type": Balance.EFFECT_TYPES[rng.randi() % Balance.EFFECT_TYPES.size()],
+			"target": target,
+			"power": rng.randi_range(-2, 9),
+			"radius": rng.randi_range(0, 3),
+			"turns": rng.randi_range(0, 8),
+			"distance": rng.randi_range(0, 5),
+			"status": Balance.STATUSES[rng.randi() % Balance.STATUSES.size()],
+			"surface": Balance.SURFACES[rng.randi() % Balance.SURFACES.size()],
+			"school": Balance.SCHOOLS[rng.randi() % Balance.SCHOOLS.size()],
+			"cell": RulesUtil.cell_to_str(Vector2i(rng.randi_range(0, 6), rng.randi_range(0, 4))),
+		})
+	return {
+		"understood": true, "title": "Шум", "school": Balance.SCHOOLS[rng.randi() % Balance.SCHOOLS.size()],
+		"keywords": ["слово%d" % rng.randi_range(0, 6)], "creativity": rng.randi_range(0, 3),
+		"effects": effects, "fumble": [effects[0]],
+	}
+
+
+## Возвращает число нарушений и печатает первые.
+func _check_invariants(enc: Encounter, where: String) -> int:
+	var b := enc.board
+	var bad: Array = []
+	if b.mana < 0 or b.mana > b.max_mana:
+		bad.append("мана %d вне 0..%d" % [b.mana, b.max_mana])
+	var occupied := {}
+	for e in b.entities.values():
+		if e.hp > e.max_hp:
+			bad.append("%s: здоровье %d больше максимума %d" % [e.id, e.hp, e.max_hp])
+		if e.hp < 0:
+			bad.append("%s: здоровье %d меньше нуля" % [e.id, e.hp])
+		if e.ward < 0:
+			bad.append("%s: щит %d" % [e.id, e.ward])
+		if not e.is_active():
+			continue
+		if e.is_creature() and e.hp <= 0:
+			bad.append("%s жив при здоровье %d" % [e.id, e.hp])
+		if not b.inside(e.cell):
+			bad.append("%s вне доски: %s" % [e.id, str(e.cell)])
+		if e.blocks:
+			if occupied.has(e.cell):
+				bad.append("%s и %s в одной клетке %s" % [e.id, occupied[e.cell], RulesUtil.cell_to_str(e.cell)])
+			occupied[e.cell] = e.id
+		for s in e.statuses.keys():
+			if not Balance.STATUSES.has(s) or int(e.statuses[s]) <= 0:
+				bad.append("%s: статус %s = %s" % [e.id, s, str(e.statuses[s])])
+	for c in b.surfaces.keys():
+		if not b.inside(c) or not Balance.SURFACES.has(str(b.surfaces[c]["type"])) or int(b.surfaces[c]["turns"]) <= 0:
+			bad.append("поверхность %s: %s" % [str(c), str(b.surfaces[c])])
+	var pl_dead := not b.player().is_active()
+	if pl_dead and enc.result != "lose":
+		bad.append("ученик мёртв, а исход «%s»" % enc.result)
+	if not pl_dead and b.hostile_count() == 0 and enc.result != "win":
+		bad.append("врагов нет, а исход «%s»" % enc.result)
+	for x in bad.slice(0, 3):
+		printerr("  нарушение (%s): %s" % [where, x])
+	return bad.size()
