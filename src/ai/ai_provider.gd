@@ -1,0 +1,70 @@
+class_name AiProvider
+extends RefCounted
+## Общая часть облачных провайдеров: POST JSON с жёстким сроком.
+## Ответ: {"ok": bool, "text": String, "error": String, "code": int, "blocked": bool}
+
+
+func request_spell(_owner: Node, _system: String, _user: String, _schema: Dictionary) -> Dictionary:
+	return {"ok": false, "error": "не реализовано"}
+
+
+func display_name() -> String:
+	return "?"
+
+
+## Ждёт первого из двух: ответа сервера или истечения срока.
+class Waiter:
+	extends RefCounted
+	signal finished(res: Array)
+	var done := false
+
+	func finish(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+		if done:
+			return
+		done = true
+		finished.emit([result, code, headers, body])
+
+
+## JSON без сообщений об ошибке в консоль: пустой или битый текст → null.
+static func parse_json(text: String) -> Variant:
+	var j := JSON.new()
+	if text.strip_edges() == "" or j.parse(text) != OK:
+		return null
+	return j.data
+
+
+## Каждый запрос — свой HTTPRequest. По сроку запрос бросается, а не отменяется:
+## cancel_request() ждёт сетевой поток и может подвесить игру на десятки секунд.
+static func post_json(owner: Node, url: String, headers: PackedStringArray, body: Dictionary, timeout: float) -> Dictionary:
+	var http := HTTPRequest.new()
+	http.use_threads = true
+	# Встроенный тайм-аут выключен: по нему Godot зовёт cancel_request(), а тот ждёт
+	# зависший сетевой поток и останавливает игру. Срок держит Waiter ниже.
+	http.timeout = 0.0
+	owner.add_child(http)
+	var h := headers.duplicate()
+	h.append("Content-Type: application/json")
+	var t0 := Time.get_ticks_msec()
+	var err := http.request(url, h, HTTPClient.METHOD_POST, JSON.stringify(body))
+	var t_req := Time.get_ticks_msec() - t0
+	if t_req > 500:
+		push_warning("HTTPRequest.request() блокировал главный поток %d мс" % t_req)
+	if err != OK:
+		http.queue_free()
+		return {"ok": false, "code": 0, "error": "запрос не ушёл (%s)" % error_string(err), "body": ""}
+	var w := Waiter.new()
+	http.request_completed.connect(w.finish)
+	http.request_completed.connect(func(_a, _b, _c, _d): http.queue_free(), CONNECT_ONE_SHOT)
+	owner.get_tree().create_timer(timeout).timeout.connect(
+		func(): w.finish(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), PackedByteArray()))
+	var res: Array = await w.finished
+	var total := Time.get_ticks_msec() - t0
+	if total > int(timeout * 1000.0) + 1000:
+		push_warning("Запрос занял %d мс при сроке %d мс (главный поток стоял)" % [total, int(timeout * 1000.0)])
+	var result: int = res[0]
+	var code: int = res[1]
+	var text := (res[3] as PackedByteArray).get_string_from_utf8()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		var why := "тайм-аут" if result == HTTPRequest.RESULT_TIMEOUT else "сеть недоступна (%d)" % result
+		return {"ok": false, "code": 0, "error": why, "body": text}
+	return {"ok": code >= 200 and code < 300, "code": code, "error": "" if code < 300 else "HTTP %d" % code, "body": text}

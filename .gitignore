@@ -1,0 +1,16 @@
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+
+# Ключ API — никогда в git
+config/ai_secret.cfg
+
+# Сборки (билд выкладывается в Releases или отдельной папкой по правилам джема)
+build/
+
+# Мусор
+*.tmp
+*.log
+Thumbs.db
+.DS_Store

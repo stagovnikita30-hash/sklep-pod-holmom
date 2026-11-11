@@ -1,0 +1,100 @@
+class_name ProviderGemini
+extends AiProvider
+## Уровень A: Gemini API, generateContent со структурированным ответом по JSON-схеме.
+## Если сервер отклоняет формат (HTTP 400), клиент упрощает запрос:
+## 0 — схема + настройки мышления, 1 — только схема, 2 — только JSON-режим.
+
+var api_key := ""
+var endpoint := "https://generativelanguage.googleapis.com/v1beta"
+var models: Array = []
+var thinking_level := "minimal"
+var temperature := 0.9
+var timeout := 8.0
+var _format_level := {}  # модель -> уровень упрощения
+var last_model := ""
+
+
+func display_name() -> String:
+	return last_model
+
+
+func request_spell(owner: Node, system: String, user: String, schema: Dictionary) -> Dictionary:
+	if api_key == "":
+		return {"ok": false, "error": "нет ключа"}
+	var last_error := "нет моделей"
+	for m in models:
+		var model := str(m)
+		while true:
+			var level := int(_format_level.get(model, 0))
+			var r: Dictionary = await AiProvider.post_json(owner, "%s/models/%s:generateContent" % [endpoint, model],
+				PackedStringArray(["x-goog-api-key: " + api_key]), _body(system, user, schema, level), timeout)
+			if r["ok"]:
+				last_model = model
+				return _extract(r["body"])
+			last_error = "%s: %s %s" % [model, r["error"], _api_message(r.get("body", ""))]
+			var code := int(r.get("code", 0))
+			if code == 400 and level < 2 and not _is_key_error(r.get("body", "")):
+				_format_level[model] = level + 1
+				continue
+			if code == 0:
+				# тайм-аут или нет сети — следующий уровень, а не следующая модель
+				return {"ok": false, "error": last_error}
+			if code == 400 or code == 401 or code == 403:
+				return {"ok": false, "error": last_error}
+			break  # 404 модели нет, 429 квота, 5xx — пробуем следующую модель
+	return {"ok": false, "error": last_error}
+
+
+func _body(system: String, user: String, schema: Dictionary, level: int) -> Dictionary:
+	var gen := {"temperature": temperature, "maxOutputTokens": 1200, "responseMimeType": "application/json"}
+	if level <= 1:
+		gen["responseSchema"] = schema
+	if level == 0 and thinking_level != "":
+		gen["thinkingConfig"] = {"thinkingLevel": thinking_level}
+	var safety: Array = []
+	for cat in ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"]:
+		var th := "BLOCK_ONLY_HIGH" if cat == "HARM_CATEGORY_DANGEROUS_CONTENT" else "BLOCK_MEDIUM_AND_ABOVE"
+		safety.append({"category": cat, "threshold": th})
+	return {
+		"systemInstruction": {"parts": [{"text": system}]},
+		"contents": [{"role": "user", "parts": [{"text": user}]}],
+		"generationConfig": gen,
+		"safetySettings": safety,
+	}
+
+
+## Текст ответа без «мыслей». Блокировка фильтром — отказ в мире игры.
+func _extract(body: String) -> Dictionary:
+	var data = AiProvider.parse_json(body)
+	if typeof(data) != TYPE_DICTIONARY:
+		return {"ok": false, "error": "битый ответ"}
+	var pf = data.get("promptFeedback", {})
+	if typeof(pf) == TYPE_DICTIONARY and pf.has("blockReason"):
+		return {"ok": true, "blocked": true, "text": ""}
+	var cands = data.get("candidates", [])
+	if typeof(cands) != TYPE_ARRAY or cands.is_empty():
+		return {"ok": false, "error": "пустой ответ"}
+	var cand: Dictionary = cands[0]
+	if str(cand.get("finishReason", "")) in ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII"]:
+		return {"ok": true, "blocked": true, "text": ""}
+	var text := ""
+	var content = cand.get("content", {})
+	if typeof(content) == TYPE_DICTIONARY:
+		for p in content.get("parts", []):
+			if typeof(p) == TYPE_DICTIONARY and not RulesUtil.to_bool(p.get("thought", false), false):
+				text += str(p.get("text", ""))
+	if text == "":
+		return {"ok": false, "error": "пустой текст"}
+	return {"ok": true, "text": text}
+
+
+static func _api_message(body) -> String:
+	var data = AiProvider.parse_json(str(body))
+	if typeof(data) == TYPE_DICTIONARY and typeof(data.get("error")) == TYPE_DICTIONARY:
+		return RulesUtil.clip(str(data["error"].get("message", "")), 160)
+	return ""
+
+
+static func _is_key_error(body) -> bool:
+	var s := str(body)
+	return s.contains("API_KEY_INVALID") or s.contains("API key not valid")

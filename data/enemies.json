@@ -1,0 +1,51 @@
+{
+  "_comment": "Новый враг — одна запись. behavior: melee или ranged. weak/resist — стихии. roots — корни слов для офлайн-разбора. art — PNG стэнди (необязательно).",
+  "goblin": {
+    "name": "Гоблин",
+    "hp": 6,
+    "damage": 2,
+    "behavior": "melee",
+    "speed": 2,
+    "range": 1,
+    "weak": ["fire"],
+    "resist": [],
+    "tags": ["трусливый", "мелкий", "жадный"],
+    "coward": true,
+    "heavy": false,
+    "roots": ["гоблин", "гобл", "goblin", "мелк", "зелен"],
+    "color": "#6aa84f",
+    "art": "res://art/standees/goblin.png"
+  },
+  "ogre": {
+    "name": "Огр",
+    "hp": 14,
+    "damage": 3,
+    "behavior": "melee",
+    "speed": 1,
+    "range": 1,
+    "weak": ["frost", "mind"],
+    "resist": ["force"],
+    "tags": ["тяжёлый", "глупый", "медленный"],
+    "coward": false,
+    "heavy": true,
+    "roots": ["огр", "ogre", "великан", "громил", "здоровяк", "толст"],
+    "color": "#a0785a",
+    "art": "res://art/standees/ogre.png"
+  },
+  "skeleton_archer": {
+    "name": "Скелет-лучник",
+    "hp": 5,
+    "damage": 2,
+    "behavior": "ranged",
+    "speed": 1,
+    "range": 4,
+    "weak": ["light", "force"],
+    "resist": ["shadow", "mind", "frost"],
+    "tags": ["нежить", "хрупкий", "без глаз — видит магией"],
+    "coward": false,
+    "heavy": false,
+    "roots": ["скелет", "лучник", "кост", "skeleton", "archer", "мертвец"],
+    "color": "#dcd6c8",
+    "art": "res://art/standees/skeleton_archer.png"
+  }
+}

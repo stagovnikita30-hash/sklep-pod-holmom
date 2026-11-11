@@ -1,0 +1,67 @@
+{
+  "_comment": "Новый предмет — одна запись. actions.use.effects бьют по клетке предмета. on_hit — стихии, от удара которых предмет срабатывает сам. hanging — висит над клеткой и её не занимает.",
+  "oil_barrel": {
+    "name": "Бочка масла",
+    "hp": 3,
+    "blocks": true,
+    "hanging": false,
+    "on_hit": ["fire", "force", "earth", "lightning"],
+    "roots": ["бочк", "бочон", "бочонок", "barrel", "масл"],
+    "color": "#7a4a22",
+    "actions": {
+      "use": {
+        "text": "Бочка лопается, масло растекается по полу",
+        "hint": "разбить — масло на клетке и вокруг (радиус 1)",
+        "effects": [{"type": "surface", "surface": "oil", "radius": 1, "turns": 4}]
+      }
+    }
+  },
+  "chandelier": {
+    "name": "Люстра",
+    "hp": 1,
+    "blocks": false,
+    "hanging": true,
+    "on_hit": [],
+    "roots": ["люстр", "chandelier", "светильн", "потолок", "цеп"],
+    "color": "#c9a64a",
+    "actions": {
+      "use": {
+        "text": "Цепь лопается — люстра обрушивается вниз",
+        "hint": "уронить — 4 урона силой по клетке под ней",
+        "effects": [{"type": "damage", "school": "force", "power": 4, "radius": 0}]
+      }
+    }
+  },
+  "font": {
+    "name": "Купель",
+    "hp": 5,
+    "blocks": true,
+    "hanging": false,
+    "on_hit": ["force", "earth"],
+    "roots": ["купел", "чаш", "font", "фонтан", "колод"],
+    "color": "#5b7f9a",
+    "actions": {
+      "use": {
+        "text": "Купель опрокидывается, вода заливает пол",
+        "hint": "опрокинуть — вода на клетке и вокруг (радиус 1)",
+        "effects": [{"type": "surface", "surface": "water", "radius": 1, "turns": 4}]
+      }
+    }
+  },
+  "bookshelf": {
+    "name": "Книжный шкаф",
+    "hp": 6,
+    "blocks": true,
+    "hanging": false,
+    "on_hit": ["force"],
+    "roots": ["шкаф", "полк", "книг", "bookshelf", "стеллаж"],
+    "color": "#5a3a24",
+    "actions": {
+      "use": {
+        "text": "Шкаф с грохотом валится, книги летят во все стороны",
+        "hint": "повалить — 3 урона силой по клетке и соседним",
+        "effects": [{"type": "damage", "school": "force", "power": 3, "radius": 1}]
+      }
+    }
+  }
+}

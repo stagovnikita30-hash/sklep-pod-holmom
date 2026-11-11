@@ -1,0 +1,57 @@
+extends Node
+## Звуковой менеджер: ищет файл по имени события в audio/sfx и audio/music.
+## Нет файла — игра просто молчит. Пример: Audio.play("dice_roll"), Audio.music("battle").
+
+const SFX_DIR := "res://audio/sfx/"
+const MUSIC_DIR := "res://audio/music/"
+const EXTS := ["ogg", "wav", "mp3"]
+const POOL := 8
+
+var _players: Array = []
+var _music: AudioStreamPlayer
+var _cache := {}
+var _next := 0
+
+
+func _ready() -> void:
+	for i in POOL:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_players.append(p)
+	_music = AudioStreamPlayer.new()
+	_music.volume_db = -8.0
+	add_child(_music)
+
+
+func _find(dir: String, name: String) -> AudioStream:
+	var key := dir + name
+	if _cache.has(key):
+		return _cache[key]
+	var s: AudioStream = null
+	for ext in EXTS:
+		var p := "%s%s.%s" % [dir, name, ext]
+		if ResourceLoader.exists(p):
+			s = load(p)
+			break
+	_cache[key] = s
+	return s
+
+
+func play(event: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	var s := _find(SFX_DIR, event)
+	if s == null:
+		return
+	var p: AudioStreamPlayer = _players[_next]
+	_next = (_next + 1) % POOL
+	p.stream = s
+	p.volume_db = volume_db
+	p.pitch_scale = pitch
+	p.play()
+
+
+func music(name: String) -> void:
+	var s := _find(MUSIC_DIR, name)
+	if s == null or _music.stream == s:
+		return
+	_music.stream = s
+	_music.play()

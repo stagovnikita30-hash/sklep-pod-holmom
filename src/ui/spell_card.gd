@@ -1,0 +1,132 @@
+class_name SpellCard
+extends PanelContainer
+## Карточка заклинания на время броска: название, стихия, цена, сложность, выдумка, эффекты.
+
+var _title: Label
+var _school: RichTextLabel
+var _numbers: RichTextLabel
+var _breakdown: RichTextLabel
+var _effects: RichTextLabel
+var _outcome: RichTextLabel
+
+
+func _ready() -> void:
+	custom_minimum_size = Vector2(436, 0)
+	var st := UiKit.panel_style(Color(0.12, 0.09, 0.06, 0.96), UiKit.ACCENT, 8)
+	st.content_margin_left = 22
+	st.content_margin_right = 22
+	add_theme_stylebox_override("panel", st)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	add_child(v)
+	_title = UiKit.label("", 30, UiKit.ACCENT)
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_title)
+	_school = UiKit.rich(20)
+	_school.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_school)
+	v.add_child(HSeparator.new())
+	_numbers = UiKit.rich(21)
+	v.add_child(_numbers)
+	_breakdown = UiKit.rich(17)
+	v.add_child(_breakdown)
+	_effects = UiKit.rich(19)
+	v.add_child(_effects)
+	_outcome = UiKit.rich(25)
+	_outcome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_outcome)
+	visible = false
+
+
+func show_card(card: Dictionary, board: BoardState) -> void:
+	_title.text = str(card.get("title", ""))
+	var school := str(card.get("school", "force"))
+	var stars := ""
+	var cr := int(card.get("creativity", 0))
+	for i in 3:
+		stars += "✦" if i < cr else "✧"
+	_school.text = "%s   выдумка %s" % [UiKit.colored("стихия: " + Balance.school_name(school), Balance.SCHOOL_COLORS.get(school, "#ffffff")), UiKit.colored(stars, "#ffd27a")]
+	var cost := int(card["cost"])
+	var cost_txt := "Цена: [b]%d[/b] маны" % cost
+	if cost > board.mana:
+		cost_txt += UiKit.colored("  (кровью: %d)" % (cost - board.mana), "#ff6060")
+	var need := int(card["dc"]) - Balance.ROLL_BONUS
+	_numbers.text = "%s     Сложность: [b]%d[/b]  [color=#bbb](нужно d20 ≥ %d)[/color]" % [cost_txt, int(card["dc"]), clampi(need, 2, 20)]
+	var parts := PackedStringArray(["очки эффектов %d" % int(card["points"])])
+	if int(card["burn_penalty"]) > 0:
+		parts.append(UiKit.colored("тлеющие +%d (%s)" % [int(card["burn_penalty"]), ", ".join(PackedStringArray(card.get("burning_words", [])))], "#ff6a5a"))
+	if int(card["status_penalty"]) > 0:
+		parts.append("статусы +%d" % int(card["status_penalty"]))
+	var crd := int(Balance.CREATIVITY_DC[cr])
+	if crd > 0:
+		parts.append(UiKit.colored("выдумка −%d" % crd, "#ffd27a"))
+	if card.get("fresh", false):
+		parts.append(UiKit.colored("свежее слово −1", "#9be59b"))
+	if card.get("advantage", false):
+		parts.append(UiKit.colored("преимущество: два кубика", "#ffd27a"))
+	_breakdown.text = "[color=#a99]" + " · ".join(parts) + "[/color]"
+	var lines := PackedStringArray()
+	for e in card.get("effects", []):
+		lines.append("• " + describe_effect(e, board))
+	_effects.text = "\n".join(lines)
+	_outcome.text = ""
+	visible = true
+	modulate.a = 0.0
+	scale = Vector2(0.9, 0.9)
+	pivot_offset = size / 2.0
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(self, "modulate:a", 1.0, 0.18)
+	tw.tween_property(self, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Audio.play("card")
+
+
+func show_outcome(outcome: String, natural: int, dc: int) -> void:
+	var col: String = Balance.OUTCOME_COLORS.get(outcome, "#ffffff")
+	_outcome.text = UiKit.colored("%s  [font_size=20](%d + %d против %d)[/font_size]" % [Balance.OUTCOME_NAMES.get(outcome, outcome), natural, Balance.ROLL_BONUS, dc], col)
+
+
+func hide_card() -> void:
+	var tw := create_tween()
+	tw.tween_property(self, "modulate:a", 0.0, 0.25)
+	await tw.finished
+	visible = false
+
+
+static func target_name(target: String, board: BoardState) -> String:
+	var e := board.get_entity(target)
+	if e != null:
+		return "себя" if e.kind == "player" else e.name
+	return "клетку " + target
+
+
+static func describe_effect(e: Dictionary, board: BoardState) -> String:
+	var t := str(e.get("type", ""))
+	var who := target_name(str(e.get("target", "")), board)
+	var r := int(e.get("radius", 0))
+	var area := " и вокруг (радиус %d)" % r if r > 0 else ""
+	match t:
+		"damage":
+			var s := str(e.get("school", "force"))
+			return "%s %d → %s%s" % [UiKit.colored("урон: " + Balance.school_name(s), Balance.SCHOOL_COLORS.get(s, "#fff")), int(e.get("power", 1)), who, area]
+		"status":
+			return "статус «%s» на %d х. → %s%s" % [Balance.status_name(str(e.get("status", ""))), int(e.get("turns", 1)), who, area]
+		"push":
+			return "толчок на %d кл. → %s" % [int(e.get("distance", 1)), who]
+		"surface":
+			var su := str(e.get("surface", ""))
+			return "%s на %d х. → %s%s" % [UiKit.colored(Balance.surface_name(su), Balance.SURFACE_COLORS.get(su, "#fff")), int(e.get("turns", 3)), who, area]
+		"heal":
+			return UiKit.colored("лечение %d" % int(e.get("power", 1)), "#7be07b") + " → " + who
+		"ward":
+			return UiKit.colored("щит %d" % (2 * int(e.get("power", 1))), "#8fb8ff") + " → " + who
+		"teleport":
+			return "перенос → %s на %s" % [who, str(e.get("cell", "?"))]
+		"use":
+			var p := board.get_entity(str(e.get("target", "")))
+			var hint := ""
+			if p != null:
+				hint = str(Dictionary(p.actions.get("use", {})).get("hint", ""))
+			return "предмет: %s%s" % [who, (" — " + hint) if hint != "" else ""]
+	return t

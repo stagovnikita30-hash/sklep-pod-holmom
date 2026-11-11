@@ -1,0 +1,161 @@
+class_name SpellResolver
+extends RefCounted
+## Цена и сложность заклинания, бросок, исполнение. Числа считает только движок.
+
+
+## Очки одного эффекта (таблица «Эффекты и их очки» из ТЗ).
+static func effect_points(eff: Dictionary, player_id: String = BoardState.PLAYER_ID) -> int:
+	var radius := int(eff.get("radius", 0))
+	match str(eff.get("type", "")):
+		"damage":
+			return int(eff.get("power", 1)) + 2 * radius
+		"status":
+			var sev := int(Balance.STATUS_SEVERITY.get(str(eff.get("status", "")), 1))
+			return sev + int(eff.get("turns", 1)) - 1 + 2 * radius
+		"push":
+			return int(eff.get("distance", 1))
+		"surface":
+			var extra := maxi(0, int(eff.get("turns", Balance.SURFACE_BASE_TURNS)) - Balance.SURFACE_BASE_TURNS)
+			return 1 + 2 * radius + extra / 2
+		"heal":
+			return int(eff.get("power", 1))
+		"ward":
+			return int(eff.get("power", 1))
+		"teleport":
+			return 2 if str(eff.get("target", "")) == player_id else 3
+		"use":
+			return 1
+	return 0
+
+
+static func points(effects: Array, player_id: String = BoardState.PLAYER_ID) -> int:
+	var p := 0
+	for e in effects:
+		p += effect_points(e, player_id)
+	return p
+
+
+static func cost_for(p: int) -> int:
+	return clampi(ceili(p * Balance.COST_MULT), Balance.COST_MIN, Balance.COST_MAX)
+
+
+static func status_penalty(board: BoardState) -> int:
+	var pl := board.player()
+	var p := 0
+	if pl != null:
+		for s in pl.status_list():
+			p += int(Balance.PLAYER_STATUS_DC.get(s, 0))
+	return mini(p, Balance.PLAYER_STATUS_DC_MAX)
+
+
+## Карточка заклинания: цена, сложность и всё, из чего они сложились.
+static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Dictionary:
+	var effects: Array = intent.get("effects", [])
+	var keywords: Array = intent.get("keywords", [])
+	var p := points(effects, board.player_id)
+	var creativity := clampi(int(intent.get("creativity", 0)), 0, 3)
+	var burn_pen := burn.penalty(keywords)
+	var fresh := burn.has_fresh(keywords)
+	var st_pen := status_penalty(board)
+	var dc := Balance.DC_BASE + p + burn_pen + st_pen - int(Balance.CREATIVITY_DC[creativity]) - (Balance.FRESH_BONUS if fresh else 0)
+	dc = clampi(dc, Balance.DC_MIN, Balance.DC_MAX)
+	return {
+		"title": intent.get("title", ""),
+		"school": intent.get("school", "force"),
+		"points": p,
+		"cost": cost_for(p),
+		"dc": dc,
+		"creativity": creativity,
+		"advantage": creativity >= Balance.CREATIVITY_ADVANTAGE,
+		"burn_penalty": burn_pen,
+		"burning_words": burn.burning_in(keywords),
+		"fresh": fresh,
+		"status_penalty": st_pen,
+		"effects": effects,
+		"keywords": keywords,
+	}
+
+
+## Бросок и исполнение. forced_roll > 0 подменяет кубик (тесты).
+static func execute(board: BoardState, intent: Dictionary, card: Dictionary, burn: WordBurn, forced_roll: int = 0) -> Dictionary:
+	var roll := Dice.roll(board.rng, bool(card.get("advantage", false)), forced_roll)
+	var natural := int(roll["natural"])
+	var dc := int(card["dc"])
+	var outcome := Dice.outcome(natural, dc)
+	var ev: Array = []
+	ev.append({"type": "roll", "rolls": roll["rolls"], "natural": natural, "total": natural + Balance.ROLL_BONUS, "dc": dc, "outcome": outcome, "advantage": roll["advantage"]})
+
+	var cost := int(card["cost"])
+	if outcome == "fail":
+		cost = ceili(cost / 2.0)
+	pay(board, cost, ev)
+
+	var school := str(card.get("school", "force"))
+	var ctx := {"caster": board.player_id, "mult": 1.0, "extra_turns": 0, "school": school}
+	match outcome:
+		"crit":
+			ctx["mult"] = Balance.CRIT_MULT
+			ctx["extra_turns"] = Balance.CRIT_EXTRA_TURNS
+			_apply_all(board, card.get("effects", []), ctx, ev)
+			var refund := mini(Balance.CRIT_MANA_REFUND, board.max_mana - board.mana)
+			if refund > 0:
+				board.mana += refund
+				ev.append({"type": "mana", "amount": refund, "mana": board.mana, "reason": "crit"})
+		"success":
+			_apply_all(board, card.get("effects", []), ctx, ev)
+		"fumble":
+			_apply_all(board, fumble_effects(board, intent), ctx, ev)
+
+	burn.commit(intent.get("keywords", []))
+	var narration: Dictionary = intent.get("narration", {})
+	return {"roll": roll, "outcome": outcome, "events": ev, "narration": str(narration.get(outcome, ""))}
+
+
+static func _apply_all(board: BoardState, effects: Array, ctx: Dictionary, ev: Array) -> void:
+	for eff in effects:
+		if not board.player().is_active():
+			return
+		ev.append_array(Effects.apply(board, eff, ctx))
+
+
+## Дикая магия: эффекты бьют по ученику, урон по себе не больше FUMBLE_SELF_DAMAGE_MAX.
+static func fumble_effects(board: BoardState, intent: Dictionary) -> Array:
+	var list: Array = intent.get("fumble", [])
+	if list.is_empty():
+		var power := 1
+		for e in intent.get("effects", []):
+			power = maxi(power, int(e.get("power", 1)))
+		list = [{"type": "damage", "target": board.player_id, "power": mini(power, Balance.FUMBLE_SELF_DAMAGE_MAX), "radius": 0, "school": intent.get("school", "force")}]
+	var out: Array = []
+	for raw in list:
+		var e: Dictionary = Dictionary(raw).duplicate()
+		var t := str(e.get("type", ""))
+		# Дикая магия только вредит: лечение и щит наизнанку не превращаются в пользу.
+		if t in ["push", "use", "heal", "ward"]:
+			continue
+		if t == "surface":
+			e["target"] = RulesUtil.cell_to_str(board.player().cell)
+		else:
+			e["target"] = board.player_id
+		e["radius"] = 0
+		if t == "damage":
+			e["power"] = mini(int(e.get("power", 1)), Balance.FUMBLE_SELF_DAMAGE_MAX)
+		out.append(e)
+	return out
+
+
+## Оплата маной; нехватка оплачивается здоровьем 1 к 1.
+static func pay(board: BoardState, cost: int, ev: Array) -> void:
+	if cost <= 0:
+		return
+	var from_mana := mini(cost, board.mana)
+	var from_hp := cost - from_mana
+	board.mana -= from_mana
+	var pl := board.player()
+	if from_hp > 0:
+		pl.hp -= from_hp
+	ev.append({"type": "pay", "mana": from_mana, "hp": from_hp, "mana_left": board.mana, "hp_left": pl.hp})
+	if pl.hp <= 0:
+		pl.hp = 0
+		pl.alive = false
+		ev.append({"type": "death", "target": pl.id})
