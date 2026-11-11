@@ -12,6 +12,8 @@ var temperature := 0.9
 var timeout := 8.0
 var _format_level := {}  # модель -> уровень упрощения
 var last_model := ""
+## Токены последнего ответа: вход / выход / «мысли» (для замеров скорости).
+var last_usage := {}
 
 
 func display_name() -> String:
@@ -68,6 +70,9 @@ func _extract(body: String) -> Dictionary:
 	var data = AiProvider.parse_json(body)
 	if typeof(data) != TYPE_DICTIONARY:
 		return {"ok": false, "error": "битый ответ"}
+	var um = data.get("usageMetadata", {})
+	if typeof(um) == TYPE_DICTIONARY:
+		last_usage = {"in": int(um.get("promptTokenCount", 0)), "out": int(um.get("candidatesTokenCount", 0)), "think": int(um.get("thoughtsTokenCount", 0))}
 	var pf = data.get("promptFeedback", {})
 	if typeof(pf) == TYPE_DICTIONARY and pf.has("blockReason"):
 		return {"ok": true, "blocked": true, "text": ""}

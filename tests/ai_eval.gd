@@ -68,7 +68,8 @@ func _ready() -> void:
 		var err := str(res.get("error", ""))
 		rows.append("| %d | %s | %s %d мс%s | %s | %s |" % [i + 1, _cell(spell), res["source"], int(res["ms"]),
 			(" ⚠ " + _cell(RulesUtil.clip(err, 80))) if err != "" else "", nums, what])
-		print("%2d. [%s %4d мс] %s → %s" % [i + 1, res["source"], int(res["ms"]), spell, _plain(what).substr(0, 140)])
+		var u: Dictionary = AiService._gemini.last_usage
+		print("%2d. [%s %4d мс | вход %d, выход %d, мысли %d] %s → %s" % [i + 1, res["source"], int(res["ms"]), int(u.get("in", 0)), int(u.get("out", 0)), int(u.get("think", 0)), spell, _plain(what).substr(0, 100)])
 		if not force_offline and i < spells.size() - 1 and res["source"] == "cloud":
 			await get_tree().create_timer(delay).timeout
 	times.sort()
