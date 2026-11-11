@@ -5,6 +5,7 @@
 | Материал | Автор / источник | Лицензия | Где используется |
 |---|---|---|---|
 | Godot Engine 4.7.2 | Godot Engine contributors, godotengine.org | MIT | движок |
+| `art/standees/_test_apprentice.png` | нарисована кодом команды (`tools/standee_gen --test-figure`) | своя | репетиционный враг «Культист» |
 
 ## ИИ-сервисы внутри игры
 

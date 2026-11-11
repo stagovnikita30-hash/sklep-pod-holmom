@@ -19,6 +19,12 @@
 | `data/rooms/sandbox.json` | тестовая комната-песочница (в финальную игру не идёт) | 2026-11-11 | вручную |
 | `data/enemies.json`, `data/props.json` | 3 тестовых врага и 4 предмета для проверки механик | 2026-11-11 | вручную |
 | `data/lexicon.json`, `data/narration.json`, `data/prompts/*` | словарь корней, шаблоны рассказа, системный промпт | 2026-11-11 | Claude Code |
+| `tests/ai_eval.*`, `tests/ai_spells.txt` | прогон 50 пробных заклинаний через ИИ (этап M1) | 2026-11-12 | Claude Code |
+| `tools/standee_gen.*` | конвейер стэнди: картинка Gemini → вырезка фона → PNG | 2026-11-12 | Claude Code |
+| `tools/screenshots.*` | повторяемые скриншоты для описания | 2026-11-12 | Claude Code |
+| `data/rooms/rehearsal.json`, враг `cultist` | репетиция M3: комната только из данных (в забег не идёт) | 2026-11-12 | вручную |
+| `art/standees/_test_apprentice.png` | пробная фигурка, нарисованная кодом (проверка конвейера) | 2026-11-12 | Godot, Claude Code |
+| `docs/submission/*` | шаблоны пакета сдачи (без содержания) | 2026-11-12 | Claude Code |
 
 ## Создано на джеме (заполняется 3–5 декабря 2026)
 

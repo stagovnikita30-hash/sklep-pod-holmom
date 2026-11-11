@@ -20,6 +20,13 @@ Godot 4.7.2, GDScript. Игра для Dungeon GameJam SU 2026 (сдача 5 д�
 - Godot лежит в `C:\GD\_godot\` (консольная версия `Godot_v4.7.2-stable_win64_console.exe`).
 - Новые правила — сразу тест в `tests/test_runner.gd` и строка в `TESTS`.
 
+## Проверка без рук
+
+- Скриншот хода: `Godot..._console.exe --path . -- --offline --roll=17 "--spell=..." --shot=C:/path.png --shot-at=3`.
+- Серия кадров: `tools\screenshots.bat`. FPS: `-- --fps`. Комната: `-- --room=rehearsal`.
+- Собранный .exe на этом ПК блокирует Smart App Control — проверять через `--main-pack build\Slovoplet_Team.exe`.
+- HTTP: встроенный тайм-аут HTTPRequest не использовать (cancel_request() вешает главный поток); срок держит `AiProvider.Waiter`.
+
 ## Подводные камни GDScript 4
 
 - `var x := dict.get(...)` — ошибка вывода типа из Variant; писать `var x: String = ...` или `str(...)`.

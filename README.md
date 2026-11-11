@@ -45,6 +45,10 @@
   единственный `.tscn` — пустой корень, поэтому всё правится как текст.
 - Проверка перед коммитом: `tools\check.bat` — импорт проекта и тесты правил без окна.
 - Сборка: `tools\build.bat` — один `.exe` в `build\` (нужны шаблоны экспорта Godot 4.7.2).
+- Статус этапов до джема: [docs/MILESTONES.md](docs/MILESTONES.md). Шаблоны сдачи: [docs/submission](docs/submission/README.md).
+- Скриншоты: `tools\screenshots.bat` (сцены в `tools/screenshots.txt`, кадры в `build\screenshots\`).
+- Стэнди: `tools/standee_gen.tscn -- --id=<враг>` (Gemini или `--from=картинка.png`, фон вырезается сам).
+- Служебные параметры игры после `--`: `--room=<id>`, `--offline`, `--roll=N`, `--spell="..."`, `--shot=путь.png`, `--fps`.
 - Проверка ИИ (этап M1): `tests/ai_eval.tscn` прогоняет 50 заклинаний из `tests/ai_spells.txt`
   через настоящую цепочку и пишет отчёт в `build/ai_eval.md`:
   `Godot_v4.7.2-stable_win64_console.exe --headless --path . res://tests/ai_eval.tscn`
