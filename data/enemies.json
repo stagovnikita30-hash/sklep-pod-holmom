@@ -14,7 +14,8 @@
     "heavy": false,
     "roots": ["гоблин", "гобл", "goblin", "мелк", "зелен"],
     "color": "#6aa84f",
-    "art": "res://art/standees/goblin.png"
+    "art": "res://art/standees/goblin.png",
+    "art_prompt": "a scrawny greedy goblin with big ears, patched leather vest, clutching a rusty dagger and a small coin pouch, nervous grin"
   },
   "ogre": {
     "name": "Огр",
@@ -30,7 +31,8 @@
     "heavy": true,
     "roots": ["огр", "ogre", "великан", "громил", "здоровяк", "толст"],
     "color": "#a0785a",
-    "art": "res://art/standees/ogre.png"
+    "art": "res://art/standees/ogre.png",
+    "art_prompt": "a huge dim-witted ogre with a wooden club, round belly, tiny hat, slow and clumsy"
   },
   "skeleton_archer": {
     "name": "Скелет-лучник",
@@ -46,6 +48,24 @@
     "heavy": false,
     "roots": ["скелет", "лучник", "кост", "skeleton", "archer", "мертвец"],
     "color": "#dcd6c8",
-    "art": "res://art/standees/skeleton_archer.png"
+    "art": "res://art/standees/skeleton_archer.png",
+    "art_prompt": "a skeleton archer with a cracked bow, empty eye sockets glowing faint blue, tattered hood"
+  },
+  "cultist": {
+    "name": "Культист",
+    "hp": 7,
+    "damage": 2,
+    "behavior": "ranged",
+    "speed": 1,
+    "range": 3,
+    "weak": ["fire", "light"],
+    "resist": ["mind", "shadow"],
+    "tags": ["фанатик", "читает чужие заклинания", "боится огня"],
+    "coward": true,
+    "heavy": false,
+    "roots": ["культист", "сектант", "жрец", "фанатик", "cultist", "балахон"],
+    "color": "#6b3a8a",
+    "art": "res://art/standees/_test_apprentice.png",
+    "art_prompt": "a hooded cultist in a purple robe holding a staff with a small flame, fanatical eyes"
   }
 }

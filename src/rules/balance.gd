@@ -54,6 +54,8 @@ const WET_LIGHTNING_BONUS := 2
 const SHATTER_BONUS := 3
 const OIL_FIRE_BONUS := 2
 const SURFACE_STATUS_TURNS := 2
+## Шанс промаха стрелка по цели, стоящей в тумане.
+const FOG_MISS_CHANCE := 0.5
 
 ## Статусы ученика не лишают его хода, а усложняют плетение.
 const PLAYER_STATUS_DC := {

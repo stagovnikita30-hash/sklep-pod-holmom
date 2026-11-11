@@ -345,6 +345,17 @@ func test_enemy_ai() -> bool:
 	EnemyAI.take_turn(enc4.board, enc4.board.get_entity("goblin_2"))
 	ok(enc4.board.get_entity("goblin_1").hp < 6, "очарованный бьёт своих")
 	ok(EnemyAI.intent(enc4.board, enc4.board.get_entity("goblin_1")).has("text"), "намерение есть")
+	# туман прячет ученика: сам не слепнет, лучник промахивается примерно в половине случаев
+	var hits := 0
+	for i in 40:
+		var enc5 := make({"player": "C1", "enemies": [{"def": "skeleton_archer", "cell": "G1"}], "surfaces": [{"type": "fog", "cell": "C1"}]})
+		enc5.board.rng.seed = i
+		Effects.enter_cell(enc5.board, enc5.board.player(), [])
+		ok(not enc5.board.player().has_status("blinded"), "туман не слепит ученика")
+		EnemyAI.take_turn(enc5.board, enc5.board.get_entity("skeleton_archer_1"))
+		if enc5.board.player().hp < Balance.PLAYER_HP:
+			hits += 1
+	ok(hits > 5 and hits < 35, "стрелок по цели в тумане часто промахивается (попаданий %d из 40)" % hits)
 	return true
 
 

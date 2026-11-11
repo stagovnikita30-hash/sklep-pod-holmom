@@ -92,25 +92,39 @@ func _add_surface(c: Vector2i, type: String) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = Color(col.darkened(0.25), 0.5)
-	mat.roughness = 0.15 if type in ["water", "ice", "oil"] else 0.8
+	if type == "oil":
+		mat.albedo_color = Color(0.32, 0.24, 0.08, 0.82)
+		mat.metallic = 0.6
+	mat.roughness = 0.08 if type in ["water", "ice", "oil"] else 0.8
 	mat.metallic_specular = 0.9
 	if type in ["fire", "ice", "water"]:
 		mat.emission_enabled = true
 		mat.emission = col
 		mat.emission_energy_multiplier = 2.2 if type == "fire" else 0.12
 	if type == "fog":
-		var box := BoxMesh.new()
-		box.size = Vector3(TILE * 0.98, 0.5, TILE * 0.98)
-		node.mesh = box
-		mat.albedo_color = Color(col, 0.32)
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		node.position = cell_pos(c) + Vector3(0, 0.25, 0)
+		# три мягких клуба с радиальным градиентом, лежащих слоями
+		node.position = cell_pos(c)
+		for i in 3:
+			var puff := MeshInstance3D.new()
+			var pm := PlaneMesh.new()
+			pm.size = Vector2(TILE * 1.25, TILE * 1.25)
+			puff.mesh = pm
+			var fmat := StandardMaterial3D.new()
+			fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			fmat.albedo_texture = _puff_texture()
+			fmat.albedo_color = Color(0.8, 0.85, 0.92, 0.38 - i * 0.09)
+			puff.material_override = fmat
+			puff.position = Vector3(randf_range(-0.12, 0.12), 0.08 + i * 0.12, randf_range(-0.12, 0.12))
+			puff.rotation.y = randf() * TAU
+			node.add_child(puff)
 	else:
 		var plane := PlaneMesh.new()
 		plane.size = Vector2(TILE * 0.9, TILE * 0.9)
 		node.mesh = plane
 		node.position = cell_pos(c) + Vector3(0, 0.006, 0)
-	node.material_override = mat
+	if type != "fog":
+		node.material_override = mat
 	node.set_meta("type", type)
 	node.scale = Vector3(0.2, 1, 0.2)
 	add_child(node)
@@ -118,10 +132,31 @@ func _add_surface(c: Vector2i, type: String) -> void:
 	_surface_nodes[c] = node
 
 
+var _puff: GradientTexture2D
+
+
+func _puff_texture() -> GradientTexture2D:
+	if _puff == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 0.9))
+		g.set_color(1, Color(1, 1, 1, 0.0))
+		_puff = GradientTexture2D.new()
+		_puff.gradient = g
+		_puff.fill = GradientTexture2D.FILL_RADIAL
+		_puff.fill_from = Vector2(0.5, 0.5)
+		_puff.fill_to = Vector2(1.0, 0.5)
+		_puff.width = 128
+		_puff.height = 128
+	return _puff
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	for c in _surface_nodes.keys():
 		var n: MeshInstance3D = _surface_nodes[c]
-		if n.get_meta("type") == "fire":
+		if n.get_meta("type") == "fog":
+			for i in n.get_child_count():
+				(n.get_child(i) as Node3D).rotation.y += delta * (0.15 + i * 0.07)
+		elif n.get_meta("type") == "fire":
 			var m: StandardMaterial3D = n.material_override
 			m.emission_energy_multiplier = 1.8 + 0.8 * sin(_time * 9.0 + c.x * 1.7 + c.y * 2.3)

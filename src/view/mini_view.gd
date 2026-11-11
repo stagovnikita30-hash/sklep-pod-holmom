@@ -108,7 +108,7 @@ func _build_standee(e: EntityState, col: Color) -> void:
 	var tex: Texture2D = load(e.art)
 	var spr := Sprite3D.new()
 	spr.texture = tex
-	var height := 1.3 if e.def_id == "ogre" else 1.0
+	var height := 1.6 if e.def_id == "ogre" else 1.25
 	spr.pixel_size = height / float(maxi(1, tex.get_height()))
 	spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	spr.double_sided = true

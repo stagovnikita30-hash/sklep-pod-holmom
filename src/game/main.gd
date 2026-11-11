@@ -14,6 +14,9 @@ func _ready() -> void:
 		push_error(e)
 	if not Content.room_order.is_empty():
 		room_id = str(Content.room_order[0])
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--room="):
+			room_id = a.trim_prefix("--room=")
 	table = TableView.new()
 	add_child(table)
 	hud = Hud.new()

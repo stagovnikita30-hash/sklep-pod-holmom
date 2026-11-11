@@ -302,6 +302,9 @@ static func enter_cell(board: BoardState, e: EntityState, ev: Array) -> void:
 	if not e.is_active() or not e.is_creature():
 		return
 	var s := board.surface_at(e.cell)
+	# Туман прячет ученика, а не слепит его: стрелки по нему промахиваются (EnemyAI._shoot).
+	if s == "fog" and e.kind == "player":
+		return
 	if s != "" and Balance.SURFACE_STATUS.has(s):
 		var turns := 1 if s == "ice" or s == "fog" else Balance.SURFACE_STATUS_TURNS
 		add_status(board, e, Balance.SURFACE_STATUS[s], turns, ev)

@@ -99,6 +99,9 @@ static func _melee(board: BoardState, e: EntityState, target: EntityState, ev: A
 
 static func _shoot(board: BoardState, e: EntityState, target: EntityState, ev: Array) -> void:
 	ev.append({"type": "shoot", "source": e.id, "target": target.id})
+	if board.surface_at(target.cell) == "fog" and board.rng.randf() < Balance.FOG_MISS_CHANCE:
+		ev.append({"type": "miss", "source": e.id, "target": target.id})
+		return
 	Effects.deal_damage(board, target, e.damage, "physical", ev)
 
 
