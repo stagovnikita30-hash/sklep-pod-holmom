@@ -399,7 +399,7 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 		"death":
 			return "[color=#ff5050]%s повержен[/color]" % n.call(ev["target"])
 		"remove":
-			return ""
+			return "[color=#888]%s убран со стола[/color]" % n.call(ev["target"])
 		"heal":
 			return "%s: [color=#7be07b]+%d здоровья[/color]" % [n.call(ev["target"]), int(ev["amount"])]
 		"ward":
@@ -407,9 +407,9 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 		"status_add":
 			return "%s: %s (%d)" % [n.call(ev["target"]), Balance.status_name(str(ev["status"])), int(ev["turns"])]
 		"status_remove":
-			if str(ev.get("reason", "")) == "expired":
-				return "[color=#888]%s: %s прошло[/color]" % [n.call(ev["target"]), Balance.status_name(str(ev["status"]))]
-			return ""
+			var why: String = {"expired": "прошло", "freeze": "замёрз", "shatter": "лёд раскололся", "ignite": "вспыхнуло",
+				"thaw": "оттаял", "doused": "потушен", "steam": "высох паром", "wake": "проснулся"}.get(str(ev.get("reason", "")), "снято")
+			return "[color=#888]%s: %s — %s[/color]" % [n.call(ev["target"]), Balance.status_name(str(ev["status"])), why]
 		"move":
 			var path: Array = ev.get("path", [])
 			if path.is_empty():
@@ -419,7 +419,7 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 		"surface_add":
 			return "[color=%s]%s: %s[/color]" % [Balance.SURFACE_COLORS.get(str(ev["surface"]), "#fff"), RulesUtil.cell_to_str(ev["cell"]), Balance.surface_name(str(ev["surface"]))]
 		"surface_remove":
-			return ""
+			return "[color=#888]%s: %s исчез[/color]" % [RulesUtil.cell_to_str(ev["cell"]), Balance.surface_name(str(ev["surface"]))]
 		"reaction":
 			return "[color=#ffd27a]✦ %s[/color]" % UiKit.esc(str(ev["text"]))
 		"prop_use":

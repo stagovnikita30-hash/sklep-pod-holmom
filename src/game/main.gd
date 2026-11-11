@@ -42,6 +42,8 @@ func _dev_script() -> void:
 			shot_at = a.trim_prefix("--shot-at=").to_float()
 		elif a == "--restart":
 			restart = true
+		elif a == "--fps":
+			_fps_log()
 	if spells.is_empty() and shot == "":
 		return
 	await get_tree().create_timer(1.5).timeout
@@ -67,6 +69,19 @@ func _dev_script() -> void:
 		img.save_png(shot)
 		print("shot: ", shot)
 	get_tree().quit()
+
+
+## Каждую секунду пишет FPS; в конце — минимум и среднее (приёмка M2: 60 кадров в 1080p).
+func _fps_log() -> void:
+	var samples: Array = []
+	await get_tree().create_timer(2.0).timeout
+	while true:
+		await get_tree().create_timer(1.0).timeout
+		samples.append(Engine.get_frames_per_second())
+		var sum := 0.0
+		for v in samples:
+			sum += v
+		print("fps %d  (мин %d, сред %.1f, окно %s)" % [int(samples[-1]), int(samples.min()), sum / samples.size(), str(get_viewport().get_visible_rect().size)])
 
 
 func start_room() -> void:

@@ -420,7 +420,20 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 					dir = Vector3(1, 0, 0)
 				Audio.play("flee")
 				await m.run_off(dir.normalized())
-		"pay", "mana", "roll":
+		"pay":
+			var pm: MiniView = minis.get(board.player_id)
+			if pm != null:
+				var t := "−%d маны" % int(ev.get("mana", 0))
+				if int(ev.get("hp", 0)) > 0:
+					t += "  −%d кровью" % int(ev["hp"])
+				float_text(pm.position + Vector3(0, pm.top + 0.3, 0), t, Color(0.55, 0.7, 1.0))
+				await _wait(0.2)
+		"mana":
+			var pm2: MiniView = minis.get(board.player_id)
+			if pm2 != null:
+				float_text(pm2.position + Vector3(0, pm2.top + 0.3, 0), "+%d маны" % int(ev.get("amount", 0)), Color(0.55, 0.7, 1.0))
+				await _wait(0.2)
+		"roll":
 			pass
 
 
