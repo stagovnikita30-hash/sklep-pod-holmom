@@ -9,6 +9,8 @@ var _server := ProviderOpenAI.new()
 var _fail_streak := 0
 var _cloud_off_until := 0
 var busy := false
+## Только офлайн-словарь (служебный запуск, презентация без сети).
+var force_offline := false
 var last_source := "offline"
 var last_error := ""
 
@@ -53,7 +55,7 @@ func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
 	var detail := "офлайн-словарь"
 	last_error = ""
 
-	if Config.cloud_enabled() and Time.get_ticks_msec() >= _cloud_off_until:
+	if not force_offline and Config.cloud_enabled() and Time.get_ticks_msec() >= _cloud_off_until:
 		var r: Dictionary = await _gemini.request_spell(self, system, user, schema)
 		intent = _to_intent(r, board)
 		if not intent.is_empty():
@@ -67,7 +69,7 @@ func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
 				_cloud_off_until = Time.get_ticks_msec() + int(float(Config.value("fallback", "cooldown_sec", 60.0)) * 1000.0)
 				_fail_streak = 0
 
-	if intent.is_empty() and Config.server_enabled():
+	if intent.is_empty() and not force_offline and Config.server_enabled():
 		var r2: Dictionary = await _server.request_spell(self, system, user, schema)
 		intent = _to_intent(r2, board)
 		if not intent.is_empty():

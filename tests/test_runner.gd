@@ -285,6 +285,7 @@ func test_offline() -> bool:
 	ok(v["narration"]["success"] != "", "есть рассказ")
 	v = SpellSchema.validate(OfflineInterpreter.interpret("Урони люстру на огра!", b, pack), b)
 	ok(v["understood"] and _has_effect(v, "use", "chandelier_1"), "люстра")
+	ok(not _has_type(v, "damage"), "«урони» — не «урон»: лишнего удара нет")
 	v = SpellSchema.validate(OfflineInterpreter.interpret("вылечи меня", b, pack), b)
 	ok(_has_effect(v, "heal", "player"), "лечение себя")
 	v = SpellSchema.validate(OfflineInterpreter.interpret("заморозь лужу под огром", b, pack), b)

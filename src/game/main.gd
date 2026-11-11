@@ -7,6 +7,8 @@ var hud: Hud
 var enc := Encounter.new()
 var room_id := "sandbox"
 var busy := false
+## Служебно: подменённый бросок d20 (0 — честный кубик). Для скриншотов и видео.
+var forced_roll := 0
 
 
 func _ready() -> void:
@@ -17,6 +19,10 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--room="):
 			room_id = a.trim_prefix("--room=")
+		elif a == "--offline":
+			AiService.force_offline = true
+		elif a.begins_with("--roll="):
+			forced_roll = clampi(a.trim_prefix("--roll=").to_int(), 0, 20)
 	table = TableView.new()
 	add_child(table)
 	hud = Hud.new()
@@ -47,6 +53,10 @@ func _dev_script() -> void:
 			restart = true
 		elif a == "--fps":
 			_fps_log()
+		elif a.begins_with("--shots="):
+			await _shots(a.trim_prefix("--shots="))
+			get_tree().quit()
+			return
 	if spells.is_empty() and shot == "":
 		return
 	await get_tree().create_timer(1.5).timeout
@@ -72,6 +82,60 @@ func _dev_script() -> void:
 		img.save_png(shot)
 		print("shot: ", shot)
 	get_tree().quit()
+
+
+## Серия скриншотов из файла сцен (tools/screenshots.txt). Строка:
+##   имя | когда | комната бросок | заклинание; заклинание
+## «когда»: число — секунд после начала последнего заклинания; «end+N» — через N секунд после конца хода.
+func _shots(path: String) -> void:
+	var out_dir := "res://build/screenshots/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
+	for raw in Content.read_text(path).split("
+"):
+		var line := raw.strip_edges()
+		if line == "" or line.begins_with("#"):
+			continue
+		var parts := line.split("|")
+		if parts.size() < 2:
+			continue
+		var name := parts[0].strip_edges()
+		var when := parts[1].strip_edges()
+		var room := "sandbox"
+		forced_roll = 0
+		if parts.size() > 2:
+			for opt in parts[2].strip_edges().split(" ", false):
+				if opt.begins_with("room="):
+					room = opt.trim_prefix("room=")
+				elif opt.begins_with("roll="):
+					forced_roll = clampi(opt.trim_prefix("roll=").to_int(), 0, 20)
+		var spells: Array = []
+		if parts.size() > 3:
+			for sp in parts[3].split(";", false):
+				if sp.strip_edges() != "":
+					spells.append(sp.strip_edges())
+		room_id = room
+		start_room()
+		await get_tree().create_timer(1.5).timeout
+		for i in spells.size():
+			while busy:
+				await get_tree().process_frame
+			if enc.result != "":
+				break
+			hud.input.text = spells[i]
+			hud._on_text_changed(spells[i])
+			_on_cast(spells[i])
+			await get_tree().process_frame
+		if when.begins_with("end+"):
+			while busy:
+				await get_tree().process_frame
+			await get_tree().create_timer(when.trim_prefix("end+").to_float()).timeout
+		else:
+			await get_tree().create_timer(when.to_float()).timeout
+		var file := out_dir + name + ".png"
+		get_viewport().get_texture().get_image().save_png(file)
+		print("кадр: ", ProjectSettings.globalize_path(file))
+		while busy:
+			await get_tree().process_frame
 
 
 ## Каждую секунду пишет FPS; в конце — минимум и среднее (приёмка M2: 60 кадров в 1080p).
@@ -142,7 +206,7 @@ func _on_cast(text: String) -> void:
 	await get_tree().create_timer(1.2).timeout
 
 	# Слово не воробей: после броска отменить нельзя.
-	var result := enc.cast(intent, card)
+	var result := enc.cast(intent, card, forced_roll)
 	var events: Array = result["events"]
 	var roll_ev: Dictionary = events[0]
 	var outcome := str(result["outcome"])

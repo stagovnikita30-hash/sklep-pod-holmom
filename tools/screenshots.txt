@@ -1,0 +1,9 @@
+# Сцены для скриншотов (tools\screenshots.bat). Кадры — в build\screenshots\.
+# имя | когда | комната и бросок | заклинания через ;
+# когда: число — секунд после начала последнего заклинания; end+N — через N секунд после конца хода.
+01_table      | 1     | room=sandbox |
+02_card       | 2.6   | room=sandbox roll=17 | урони люстру на огра
+03_reactions  | end+1 | room=sandbox roll=15 | подожги бочку; молния в лужу под гоблином
+04_standee    | 1     | room=rehearsal |
+05_fog        | end+1 | room=rehearsal roll=14 | туман вокруг меня; огненный шар в культиста
+06_wild_magic | 3.6   | room=sandbox roll=1 | огненный шар в огра
