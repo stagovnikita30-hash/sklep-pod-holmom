@@ -1,25 +1,36 @@
 {
   "name": "За ширмой",
+  "width": 11,
+  "height": 8,
+  "theme": {
+    "ambient": "#241038",
+    "ambient_energy": 0.16,
+    "fog_color": "#6a4a9a",
+    "fog_density": 0.02,
+    "candles": 0.32,
+    "bg": "#000000",
+    "exposure": 1.0
+  },
   "intro": "За ширмой нет чудовища. Там парит маска наставника — Эхо: он попросил Слушающего, чтобы его всегда слушали, и тот исполнил буквально. Теперь он и есть голос Мастера. «Ты хорошо говорил, ученик. Скажи то, чего я ещё не слышал».",
   "outro": "",
   "music": "battle",
-  "player": "B4",
+  "player": "B5",
   "enemies": [
     {
       "def": "echo",
-      "cell": "H4",
+      "cell": "J5",
       "hp": 16,
       "damage": 2
     },
     {
       "def": "ink_blot",
-      "cell": "F2",
+      "cell": "G2",
       "hp": 2,
       "damage": 1
     },
     {
       "def": "ink_blot",
-      "cell": "F6",
+      "cell": "G7",
       "hp": 2,
       "damage": 1
     }
@@ -27,21 +38,21 @@
   "props": [
     {
       "def": "chandelier",
-      "cell": "G4"
+      "cell": "I5"
     },
     {
       "def": "font",
-      "cell": "C2"
+      "cell": "D2"
     },
     {
       "def": "brazier",
-      "cell": "D6"
+      "cell": "E7"
     }
   ],
   "surfaces": [
     {
       "type": "fog",
-      "cell": "D4",
+      "cell": "E5",
       "turns": 5
     }
   ],

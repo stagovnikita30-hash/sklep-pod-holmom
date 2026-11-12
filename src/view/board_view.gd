@@ -13,6 +13,14 @@ var _time := 0.0
 var _hover: MeshInstance3D
 
 
+## Пересобрать поле под другой размер комнаты.
+func rebuild(board: BoardState) -> void:
+	for c in get_children():
+		c.queue_free()
+	_surface_nodes.clear()
+	build(board)
+
+
 func build(board: BoardState) -> void:
 	w = board.width
 	h = board.height

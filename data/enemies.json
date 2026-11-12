@@ -28,7 +28,24 @@
     "color": "#6aa84f",
     "art": "res://art/standees/goblin.png",
     "art_prompt": "a scrawny greedy goblin with big ears, patched leather vest, clutching a rusty dagger and a small coin pouch, nervous grin",
-    "model": "goblin"
+    "model": "goblin",
+    "lines": {
+      "death": [
+        "Ай! Мои золотые!",
+        "Ты победил, но монетка моя!",
+        "Я ещё вернусь! Наверное."
+      ],
+      "hurt": [
+        "Больно же!",
+        "Ай-ай-ай!"
+      ],
+      "taunt": [
+        "Моё! Всё моё!"
+      ]
+    },
+    "voice": {
+      "pitch": 1.35
+    }
   },
   "ogre": {
     "name": "Огр",
@@ -62,7 +79,24 @@
     "color": "#a0785a",
     "art": "res://art/standees/ogre.png",
     "art_prompt": "a huge dim-witted ogre with a wooden club, round belly, tiny hat, slow and clumsy",
-    "model": "ogre"
+    "model": "ogre",
+    "lines": {
+      "death": [
+        "Огр устал…",
+        "А-а! Дубинка не помогла!",
+        "Ты меня победил, малявка."
+      ],
+      "hurt": [
+        "Гр-р, больно!",
+        "Ай, мой живот!"
+      ],
+      "taunt": [
+        "Огр хочет кушать."
+      ]
+    },
+    "voice": {
+      "pitch": 0.72
+    }
   },
   "skeleton_archer": {
     "name": "Скелет-лучник",
@@ -98,7 +132,21 @@
     "color": "#dcd6c8",
     "art": "res://art/standees/skeleton_archer.png",
     "art_prompt": "a skeleton archer with a cracked bow, empty eye sockets glowing faint blue, tattered hood",
-    "model": "skeleton"
+    "model": "skeleton",
+    "lines": {
+      "death": [
+        "Рассыпаюсь… опять.",
+        "Кости мои, кости!",
+        "Передай, что я бы попал."
+      ],
+      "hurt": [
+        "Щёлк!",
+        "Это был мой любимый позвонок."
+      ]
+    },
+    "voice": {
+      "pitch": 0.9
+    }
   },
   "cultist": {
     "name": "Культист",
@@ -133,7 +181,21 @@
     "color": "#6b3a8a",
     "art": "res://art/standees/_test_apprentice.png",
     "art_prompt": "a hooded cultist in a purple robe holding a staff with a small flame, fanatical eyes",
-    "model": "cultist"
+    "model": "cultist",
+    "lines": {
+      "death": [
+        "Великий Слушающий, услышь!",
+        "Культ отомстит!",
+        "Мой балахон…"
+      ],
+      "hurt": [
+        "Огонь! Я боюсь огня!",
+        "Ай, святотатство!"
+      ]
+    },
+    "voice": {
+      "pitch": 0.95
+    }
   },
   "ink_blot": {
     "name": "Чернильная клякса",
@@ -174,6 +236,19 @@
       "radius": 0,
       "turns": 4,
       "text": "Клякса растекается чернильной лужей"
+    },
+    "lines": {
+      "death": [
+        "Бульк.",
+        "Чернила кончились.",
+        "Пятно в моей жизни…"
+      ],
+      "hurt": [
+        "Бульк!"
+      ]
+    },
+    "voice": {
+      "pitch": 1.5
     }
   },
   "echo": {
@@ -217,6 +292,256 @@
       "mask"
     ],
     "color": "#1c1a2e",
-    "model": "echo"
+    "model": "echo",
+    "lines": {
+      "death": [
+        "Ты сказал то, чего я не слышал.",
+        "Теперь я могу замолчать.",
+        "Спасибо, ученик."
+      ],
+      "hurt": [
+        "Ты повторяешься…",
+        "Эхо… эхо… эхо…"
+      ]
+    },
+    "voice": {
+      "pitch": 0.78
+    }
+  },
+  "gnome": {
+    "name": "Гном-бородач",
+    "hp": 4,
+    "damage": 1,
+    "behavior": "melee",
+    "speed": 2,
+    "range": 1,
+    "weak": [
+      "wind"
+    ],
+    "resist": [],
+    "tags": [
+      "бородатый",
+      "ходит толпой",
+      "мечтает построить великана"
+    ],
+    "coward": false,
+    "heavy": false,
+    "roots": [
+      "гном",
+      "бородач",
+      "карлик",
+      "gnome"
+    ],
+    "color": "#c0392b",
+    "model": "gnome",
+    "lines": {
+      "death": [
+        "Борода моя!",
+        "Мы не построили великана!",
+        "Ой-ой-ой, всё!"
+      ],
+      "hurt": [
+        "Ай, борода!",
+        "Не дёргай бороду!"
+      ],
+      "taunt": [
+        "Мы построим великана!"
+      ]
+    },
+    "voice": {
+      "pitch": 1.5
+    }
+  },
+  "bull": {
+    "name": "Бык-мужик",
+    "hp": 12,
+    "damage": 3,
+    "behavior": "melee",
+    "speed": 2,
+    "range": 1,
+    "weak": [
+      "mind",
+      "frost"
+    ],
+    "resist": [
+      "force"
+    ],
+    "tags": [
+      "тяжёлый",
+      "шумный",
+      "рогатый"
+    ],
+    "coward": false,
+    "heavy": true,
+    "roots": [
+      "бык",
+      "быч",
+      "минотавр",
+      "мужик",
+      "рогат"
+    ],
+    "color": "#9a4a3a",
+    "model": "ogre",
+    "lines": {
+      "death": [
+        "Му-у-ужик… побеждён!",
+        "Ты сильный, как трактор!"
+      ],
+      "hurt": [
+        "Мууу!",
+        "Рога мои!"
+      ],
+      "taunt": [
+        "Бык идёт!"
+      ]
+    },
+    "voice": {
+      "pitch": 0.8
+    }
+  },
+  "lava_slug": {
+    "name": "Лавовый слизень",
+    "hp": 8,
+    "damage": 2,
+    "behavior": "melee",
+    "speed": 1,
+    "range": 1,
+    "weak": [
+      "frost",
+      "water"
+    ],
+    "resist": [
+      "fire"
+    ],
+    "immune": [
+      "burning"
+    ],
+    "tags": [
+      "горячий",
+      "после гибели оставляет лаву"
+    ],
+    "coward": false,
+    "heavy": false,
+    "roots": [
+      "слизен",
+      "лавов",
+      "магмов",
+      "slug"
+    ],
+    "color": "#e8541a",
+    "model": "blot",
+    "on_death": {
+      "type": "surface",
+      "surface": "lava",
+      "radius": 0,
+      "turns": 4,
+      "text": "Слизень растекается лавой"
+    },
+    "lines": {
+      "death": [
+        "Пшшш…",
+        "Остываю…"
+      ],
+      "hurt": [
+        "Пш-ш!"
+      ]
+    },
+    "voice": {
+      "pitch": 0.9
+    }
+  },
+  "mushroom": {
+    "name": "Грибной шаман",
+    "hp": 6,
+    "damage": 1,
+    "behavior": "ranged",
+    "speed": 1,
+    "range": 3,
+    "weak": [
+      "fire"
+    ],
+    "resist": [
+      "nature"
+    ],
+    "tags": [
+      "пускает споры",
+      "после гибели ядовитое облако"
+    ],
+    "coward": false,
+    "heavy": false,
+    "roots": [
+      "гриб",
+      "шаман",
+      "мухомор",
+      "спор"
+    ],
+    "color": "#7a9a3a",
+    "model": "cultist",
+    "on_death": {
+      "type": "surface",
+      "surface": "poison",
+      "radius": 1,
+      "turns": 3,
+      "text": "Шаман лопается облаком ядовитых спор"
+    },
+    "lines": {
+      "death": [
+        "Споры… разлетятся…",
+        "Я был съедобный!"
+      ],
+      "hurt": [
+        "Не топчи грибницу!"
+      ]
+    },
+    "voice": {
+      "pitch": 1.1
+    }
+  },
+  "dark_knight": {
+    "name": "Тёмный рыцарь",
+    "hp": 14,
+    "damage": 3,
+    "behavior": "melee",
+    "speed": 1,
+    "range": 1,
+    "weak": [
+      "light",
+      "lightning"
+    ],
+    "resist": [
+      "shadow",
+      "frost"
+    ],
+    "tags": [
+      "тяжёлый",
+      "бесшумный",
+      "латы"
+    ],
+    "coward": false,
+    "heavy": true,
+    "roots": [
+      "рыцар",
+      "латник",
+      "тёмн",
+      "темн",
+      "knight"
+    ],
+    "color": "#3a3a52",
+    "model": "knight",
+    "lines": {
+      "death": [
+        "Честь дороже жизни…",
+        "Тьма примет меня."
+      ],
+      "hurt": [
+        "Лат не пробить!"
+      ],
+      "taunt": [
+        "На колени."
+      ]
+    },
+    "voice": {
+      "pitch": 0.7
+    }
   }
 }

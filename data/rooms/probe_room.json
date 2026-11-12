@@ -1,5 +1,7 @@
 {
   "_comment": "Служебная комната для tests/probe.gd: не входит в забег.",
+  "width": 9,
+  "height": 7,
   "name": "Пробная",
   "player": "B4",
   "enemies": [

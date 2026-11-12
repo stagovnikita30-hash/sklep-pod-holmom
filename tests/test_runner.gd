@@ -43,7 +43,12 @@ func eq(a, b, msg: String) -> void:
 
 func make(room: Dictionary) -> Encounter:
 	var e := Encounter.new()
-	e.setup(room, Content.enemies, Content.props, 42, {}, Content.summons)
+	var r := room.duplicate()
+	if not r.has("width"):
+		r["width"] = 9
+	if not r.has("height"):
+		r["height"] = 7
+	e.setup(r, Content.enemies, Content.props, 42, {}, Content.summons)
 	return e
 
 

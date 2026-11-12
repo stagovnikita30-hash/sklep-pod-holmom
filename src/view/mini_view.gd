@@ -18,6 +18,7 @@ const MODELS := {
 	"golem": {"h": 1.25, "bulk": 1.9, "skin": "#8c8c96", "cloth": "#767680", "trim": "#6fcf5a", "head": "golem", "weapon": "none", "tint": "skin"},
 	"knight": {"h": 1.05, "bulk": 1.3, "skin": "#c9d3ee", "cloth": "#8ea0cf", "trim": "#e8d28a", "head": "knight", "weapon": "sword", "tint": "cloth"},
 	"imp": {"h": 0.6, "bulk": 0.8, "float": true, "skin": "#d8503a", "cloth": "#8a2d22", "head": "imp", "weapon": "none", "tint": "skin"},
+	"gnome": {"h": 0.58, "bulk": 1.0, "skin": "#e8b89a", "cloth": "#3a5fb0", "trim": "#d9b45a", "head": "wizard", "weapon": "dagger", "tint": "cloth"},
 	"beast": {"special": "beast"},
 	"wisp": {"special": "wisp"},
 	"cloud": {"special": "cloud"},

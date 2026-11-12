@@ -1,24 +1,28 @@
 {
   "name": "Затопленный архив",
+  "width": 11,
+  "height": 8,
+  "theme": {
+    "ambient": "#3a4a6a",
+    "ambient_energy": 0.4,
+    "fog_color": "#8aa0c0",
+    "fog_density": 0.016,
+    "candles": 0.85,
+    "bg": "#02040a"
+  },
   "intro": "Архив затопило по щиколотку. Чернила сползли со страниц и научились ходить; между стеллажами скелеты-переписчики целятся в тебя из луков. Мастер шепчет: «Вода, знаешь ли, проводит не только слухи».",
   "outro": "Тихо. На дне купели блестит перстень наставника. На нём выцарапано: «Я хотел, чтобы меня всегда слушали». Дальше — ритуальный зал.",
-  "player": "B4",
+  "player": "B5",
   "enemies": [
     {
       "def": "skeleton_archer",
-      "cell": "H2",
+      "cell": "J2",
       "hp": 3,
       "damage": 1
     },
     {
       "def": "skeleton_archer",
-      "cell": "H6",
-      "hp": 3,
-      "damage": 1
-    },
-    {
-      "def": "ink_blot",
-      "cell": "E4",
+      "cell": "J7",
       "hp": 3,
       "damage": 1
     },
@@ -27,27 +31,25 @@
       "cell": "F5",
       "hp": 3,
       "damage": 1
+    },
+    {
+      "def": "ink_blot",
+      "cell": "G6",
+      "hp": 3,
+      "damage": 1
     }
   ],
   "props": [
     {
       "def": "bookshelf",
-      "cell": "G2"
+      "cell": "I2"
     },
     {
       "def": "font",
-      "cell": "C6"
+      "cell": "D7"
     }
   ],
   "surfaces": [
-    {
-      "type": "water",
-      "cell": "D4"
-    },
-    {
-      "type": "water",
-      "cell": "E4"
-    },
     {
       "type": "water",
       "cell": "E5"
@@ -58,11 +60,19 @@
     },
     {
       "type": "water",
-      "cell": "F4"
+      "cell": "F6"
+    },
+    {
+      "type": "water",
+      "cell": "G6"
     },
     {
       "type": "water",
       "cell": "G5"
+    },
+    {
+      "type": "water",
+      "cell": "I6"
     }
   ],
   "hints": [

@@ -13,6 +13,9 @@ var _candles: Array = []  # [OmniLight3D, base_energy, phase]
 var _eyes: Array = []
 var _time := 0.0
 var _float_root := Node3D.new()
+var _env: Environment
+var _candle_k := 1.0
+var _candle_k_target := 1.0
 var _blood_root := Node3D.new()
 var _blood_items: Array = []
 var _blood_tex: GradientTexture2D
@@ -35,6 +38,38 @@ func build(board: BoardState) -> void:
 	add_child(_float_root)
 	add_child(_blood_root)
 	rebuild_minis(board)
+
+
+## Новая комната: поле нужного размера, фишки, камера и освещение под тему комнаты.
+func set_board(board: BoardState, theme: Dictionary = {}) -> void:
+	if board_view == null:
+		build(board)
+	else:
+		if board_view.w != board.width or board_view.h != board.height:
+			board_view.rebuild(board)
+		rebuild_minis(board)
+	frame_camera(board.width, board.height)
+	apply_theme(theme)
+
+
+## Камера отъезжает, если поле больше обычного.
+func frame_camera(w: int, h: int) -> void:
+	var s := maxf(1.0, maxf((w * BoardView.TILE + 0.5) / 8.24, (h * BoardView.TILE + 0.5) / 6.52))
+	camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(35.6) / 2.0) * s))
+
+
+## Тема комнаты: цвет и густота воздуха, свет, яркость свечей. Чем глубже, тем темнее.
+func apply_theme(t: Dictionary) -> void:
+	if _env == null:
+		return
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(_env, "ambient_light_color", Color(str(t.get("ambient", "#735c4d"))), 0.9)
+	tw.tween_property(_env, "ambient_light_energy", float(t.get("ambient_energy", 0.35)), 0.9)
+	tw.tween_property(_env, "volumetric_fog_albedo", Color(str(t.get("fog_color", "#e6bf99"))), 0.9)
+	tw.tween_property(_env, "volumetric_fog_density", float(t.get("fog_density", 0.012)), 0.9)
+	tw.tween_property(_env, "background_color", Color(str(t.get("bg", "#060508"))), 0.9)
+	tw.tween_property(_env, "tonemap_exposure", float(t.get("exposure", 1.1)), 0.9)
+	_candle_k_target = float(t.get("candles", 1.0))
 
 
 func rebuild_minis(board: BoardState) -> void:
@@ -79,6 +114,7 @@ func pos(c: Vector2i) -> Vector3:
 func _environment() -> void:
 	var we := WorldEnvironment.new()
 	var env := Environment.new()
+	_env = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.025, 0.02, 0.03)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -358,11 +394,12 @@ func _master_screen() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_candle_k = lerpf(_candle_k, _candle_k_target, minf(1.0, delta * 2.0))
 	for c in _candles:
 		var l: OmniLight3D = c[0]
 		var ph: float = c[2]
 		var f := 0.82 + 0.1 * sin(_time * 7.3 + ph) + 0.08 * sin(_time * 17.1 + ph * 2.0)
-		l.light_energy = float(c[1]) * f
+		l.light_energy = float(c[1]) * f * _candle_k
 		(c[3] as Node3D).scale = Vector3(1, 0.85 + 0.25 * f, 1)
 	# Мастер моргает раз в несколько секунд
 	var blink := fmod(_time, 5.3) < 0.12

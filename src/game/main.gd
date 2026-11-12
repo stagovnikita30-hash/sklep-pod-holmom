@@ -107,10 +107,7 @@ func _setup_encounter(carry: Dictionary) -> void:
 		push_error("Комната не найдена: " + room_id)
 	enc = Encounter.new()
 	enc.setup(room, Content.enemies, Content.props, -1, carry, Content.summons)
-	if table.board_view == null:
-		table.build(enc.board)
-	else:
-		table.rebuild_minis(enc.board)
+	table.set_board(enc.board, room.get("theme", {}))
 	table.dice_view.idle()
 
 

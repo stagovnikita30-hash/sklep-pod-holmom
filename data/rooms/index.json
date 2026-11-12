@@ -1,10 +1,15 @@
 {
-  "_comment": "order — комнаты забега по порядку. sandbox — песочница из меню. rehearsal — пробная комната, в забег не входит.",
+  "_comment": "order — комнаты забега по порядку, от светлых к тёмным. sandbox — песочница из меню. rehearsal — пробная комната, в забег не входит.",
   "order": [
     "r1_gate",
     "r2_pantry",
     "r3_archive",
+    "r_mines",
+    "r_library",
     "r4_ritual",
+    "r_fungal",
+    "r_forge",
+    "r_crypt",
     "r5_listener"
   ],
   "sandbox": "sandbox"

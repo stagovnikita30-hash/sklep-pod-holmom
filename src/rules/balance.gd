@@ -4,8 +4,8 @@ extends RefCounted
 ## Правила, ИИ и интерфейс берут отсюда стихии, статусы, поверхности и типы эффектов.
 
 # --- Поле и ученик ---
-const BOARD_W := 9
-const BOARD_H := 7
+const BOARD_W := 11
+const BOARD_H := 8
 const PLAYER_HP := 20
 const PLAYER_MANA := 10
 const MANA_REGEN := 3

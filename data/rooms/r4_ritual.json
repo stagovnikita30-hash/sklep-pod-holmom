@@ -1,24 +1,34 @@
 {
   "name": "Ритуальный зал",
+  "width": 11,
+  "height": 8,
+  "theme": {
+    "ambient": "#5a2a3a",
+    "ambient_energy": 0.3,
+    "fog_color": "#b06070",
+    "fog_density": 0.016,
+    "candles": 0.8,
+    "exposure": 1.05
+  },
   "intro": "Свечи кругом, пол в масляных знаках. Двое культистов читают по слогам чужие заклинания, а их огр-привратник охраняет круг. «Они пытались говорить с ним без договора, — замечает Мастер. — Вышло громко».",
   "outro": "Круг погас. За ним — тяжёлая ширма, точь-в-точь как та, из-за которой с тобой говорят всю дорогу. Из-за неё смотрят два знакомых глаза.",
-  "player": "B4",
+  "player": "B5",
   "enemies": [
     {
       "def": "ogre",
-      "cell": "F4",
+      "cell": "G5",
       "hp": 10,
       "damage": 2
     },
     {
       "def": "cultist",
-      "cell": "H2",
+      "cell": "J2",
       "hp": 4,
       "damage": 1
     },
     {
       "def": "cultist",
-      "cell": "H6",
+      "cell": "J7",
       "hp": 4,
       "damage": 1
     }
@@ -26,29 +36,29 @@
   "props": [
     {
       "def": "chandelier",
-      "cell": "F4"
+      "cell": "G5"
     },
     {
       "def": "brazier",
-      "cell": "D6"
+      "cell": "E7"
     },
     {
       "def": "bookshelf",
-      "cell": "H4"
+      "cell": "J5"
     }
   ],
   "surfaces": [
     {
       "type": "oil",
-      "cell": "E3"
+      "cell": "F3"
     },
     {
       "type": "oil",
-      "cell": "E4"
+      "cell": "F5"
     },
     {
       "type": "oil",
-      "cell": "E5"
+      "cell": "F6"
     }
   ],
   "hints": [
