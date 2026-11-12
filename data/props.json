@@ -5,14 +5,32 @@
     "hp": 3,
     "blocks": true,
     "hanging": false,
-    "on_hit": ["fire", "force", "earth", "lightning"],
-    "roots": ["бочк", "бочон", "бочонок", "barrel", "масл"],
+    "on_hit": [
+      "fire",
+      "force",
+      "earth",
+      "lightning"
+    ],
+    "roots": [
+      "бочк",
+      "бочон",
+      "бочонок",
+      "barrel",
+      "масл"
+    ],
     "color": "#7a4a22",
     "actions": {
       "use": {
         "text": "Бочка лопается, масло растекается по полу",
         "hint": "разбить — масло на клетке и вокруг (радиус 1)",
-        "effects": [{"type": "surface", "surface": "oil", "radius": 1, "turns": 4}]
+        "effects": [
+          {
+            "type": "surface",
+            "surface": "oil",
+            "radius": 1,
+            "turns": 4
+          }
+        ]
       }
     }
   },
@@ -22,13 +40,26 @@
     "blocks": false,
     "hanging": true,
     "on_hit": [],
-    "roots": ["люстр", "chandelier", "светильн", "потолок", "цеп"],
+    "roots": [
+      "люстр",
+      "chandelier",
+      "светильн",
+      "потолок",
+      "цеп"
+    ],
     "color": "#c9a64a",
     "actions": {
       "use": {
         "text": "Цепь лопается — люстра обрушивается вниз",
         "hint": "уронить — 4 урона силой по клетке под ней",
-        "effects": [{"type": "damage", "school": "force", "power": 4, "radius": 0}]
+        "effects": [
+          {
+            "type": "damage",
+            "school": "force",
+            "power": 4,
+            "radius": 0
+          }
+        ]
       }
     }
   },
@@ -37,14 +68,30 @@
     "hp": 5,
     "blocks": true,
     "hanging": false,
-    "on_hit": ["force", "earth"],
-    "roots": ["купел", "чаш", "font", "фонтан", "колод"],
+    "on_hit": [
+      "force",
+      "earth"
+    ],
+    "roots": [
+      "купел",
+      "чаш",
+      "font",
+      "фонтан",
+      "колод"
+    ],
     "color": "#5b7f9a",
     "actions": {
       "use": {
         "text": "Купель опрокидывается, вода заливает пол",
         "hint": "опрокинуть — вода на клетке и вокруг (радиус 1)",
-        "effects": [{"type": "surface", "surface": "water", "radius": 1, "turns": 4}]
+        "effects": [
+          {
+            "type": "surface",
+            "surface": "water",
+            "radius": 1,
+            "turns": 4
+          }
+        ]
       }
     }
   },
@@ -53,14 +100,62 @@
     "hp": 6,
     "blocks": true,
     "hanging": false,
-    "on_hit": ["force"],
-    "roots": ["шкаф", "полк", "книг", "bookshelf", "стеллаж"],
+    "on_hit": [
+      "force"
+    ],
+    "roots": [
+      "шкаф",
+      "полк",
+      "книг",
+      "bookshelf",
+      "стеллаж"
+    ],
     "color": "#5a3a24",
     "actions": {
       "use": {
         "text": "Шкаф с грохотом валится, книги летят во все стороны",
         "hint": "повалить — 3 урона силой по клетке и соседним",
-        "effects": [{"type": "damage", "school": "force", "power": 3, "radius": 1}]
+        "effects": [
+          {
+            "type": "damage",
+            "school": "force",
+            "power": 3,
+            "radius": 1
+          }
+        ]
+      }
+    }
+  },
+  "brazier": {
+    "name": "Жаровня",
+    "hp": 3,
+    "blocks": true,
+    "hanging": false,
+    "on_hit": [
+      "force",
+      "wind",
+      "earth"
+    ],
+    "roots": [
+      "жаровн",
+      "угл",
+      "угли",
+      "очаг",
+      "brazier"
+    ],
+    "color": "#3a3a40",
+    "actions": {
+      "use": {
+        "text": "Жаровня опрокидывается, угли разлетаются по полу",
+        "hint": "опрокинуть — огонь на клетке и вокруг (радиус 1)",
+        "effects": [
+          {
+            "type": "surface",
+            "surface": "fire",
+            "radius": 1,
+            "turns": 2
+          }
+        ]
       }
     }
   }

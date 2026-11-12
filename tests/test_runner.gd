@@ -10,7 +10,7 @@ const TESTS := [
 	"test_dice", "test_points_cost_dc", "test_word_burn", "test_status_reactions",
 	"test_surface_reactions", "test_push", "test_props", "test_schema", "test_offline",
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
-	"test_soak",
+	"test_soak", "test_traits",
 ]
 
 
@@ -199,10 +199,10 @@ func test_surface_reactions() -> bool:
 
 
 func test_push() -> bool:
-	var enc := _duel("goblin", "F3")
+	var enc := _duel("goblin", "H3")
 	var g := enc.board.get_entity("goblin_1")
 	Effects.apply(enc.board, {"type": "push", "target": "goblin_1", "distance": 3}, {"caster": "player", "mult": 1.0})
-	eq(g.cell, Vector2i(6, 2), "отброшен к стене")
+	eq(g.cell, Vector2i(8, 2), "отброшен к стене")
 	eq(g.hp, 6 - 4, "2 урона за каждую непройденную клетку")
 	enc = _duel("ogre", "C3")
 	var o := enc.board.get_entity("ogre_1")
@@ -333,7 +333,7 @@ func test_enemy_ai() -> bool:
 	var ev := EnemyAI.take_turn(b, g)
 	eq(ev.filter(func(x): return x["type"] == "skip").size(), 1, "оглушённый пропускает ход")
 	ok(not g.has_status("stunned"), "оглушение спало")
-	var enc2 := _duel("goblin", "G3")
+	var enc2 := _duel("goblin", "I3")
 	var g2 := enc2.board.get_entity("goblin_1")
 	g2.statuses["feared"] = 2
 	EnemyAI.take_turn(enc2.board, g2)
@@ -532,3 +532,39 @@ func _check_invariants(enc: Encounter, where: String) -> int:
 	for x in bad.slice(0, 3):
 		printerr("  нарушение (%s): %s" % [where, x])
 	return bad.size()
+
+
+# ---------------------------------------------------------------- иммунитеты, посмертные эффекты, босс
+
+func test_traits() -> bool:
+	var defs := {
+		"blot": {"name": "Клякса", "hp": 2, "damage": 1, "on_death": {"type": "surface", "surface": "oil", "radius": 0, "turns": 4}},
+		"eater": {"name": "Эхо", "hp": 20, "damage": 1, "immune": ["asleep"], "traits": ["word_eater"]},
+	}
+	var enc := Encounter.new()
+	enc.setup({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "blot", "cell": "C4"}, {"def": "eater", "cell": "I7", "hp": 12}]}, defs, {}, 3)
+	var b := enc.board
+	eq(b.width, 9, "ширина доски из комнаты")
+	eq(b.get_entity("eater_1").max_hp, 12, "здоровье врага правится в комнате")
+	var ev: Array = []
+	Effects.add_status(b, b.get_entity("eater_1"), "asleep", 2, ev)
+	ok(not b.get_entity("eater_1").has_status("asleep"), "иммунитет к статусу")
+	eq(ev[0]["type"], "immune", "событие иммунитета")
+	Effects.deal_damage(b, b.get_entity("blot_1"), 5, "force", ev)
+	eq(b.surface_at(Vector2i(2, 3)), "oil", "клякса после гибели растекается маслом")
+	# пожиратель слов лечится от тлеющего слова
+	b.get_entity("eater_1").hp = 6
+	var intent := {"keywords": ["огонь"], "creativity": 0, "school": "fire",
+		"effects": [{"type": "damage", "target": "eater_1", "power": 1, "radius": 0, "school": "fire"}]}
+	enc.cast(intent, enc.prepare(intent), 2)
+	eq(b.get_entity("eater_1").hp, 6, "провал и свежее слово: без лечения")
+	enc.cast(intent, enc.prepare(intent), 2)
+	eq(b.get_entity("eater_1").hp, 6 + Balance.WORD_EATER_HEAL, "повтор тлеющего слова лечит пожирателя")
+	# перенос здоровья и слов между комнатами
+	var burn := WordBurn.new()
+	burn.commit(["лёд"])
+	var enc2 := Encounter.new()
+	enc2.setup({"player": "A4", "enemies": [{"def": "blot", "cell": "C4"}]}, defs, {}, 1, {"hp": 7, "burn": burn})
+	eq(enc2.board.player().hp, 7, "здоровье переносится в следующую комнату")
+	ok(enc2.burn.is_burning("лёд"), "тлеющие слова переносятся")
+	return true

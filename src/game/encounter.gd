@@ -10,10 +10,13 @@ var result := ""  # "" / win / lose
 
 
 ## room: data/rooms/*.json; enemy_defs и prop_defs: data/enemies.json и data/props.json.
-func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary, rng_seed: int = -1) -> void:
+## carry: {"hp": здоровье из прошлой комнаты, "burn": WordBurn забега} — оба необязательны.
+func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary, rng_seed: int = -1, carry: Dictionary = {}) -> void:
 	room = room_data
 	board = BoardState.new()
-	burn = WordBurn.new()
+	board.width = clampi(RulesUtil.to_int(room_data.get("width", Balance.BOARD_W), Balance.BOARD_W), 3, RulesUtil.COLS.length())
+	board.height = clampi(RulesUtil.to_int(room_data.get("height", Balance.BOARD_H), Balance.BOARD_H), 3, 9)
+	burn = carry.get("burn", WordBurn.new())
 	result = ""
 	if rng_seed >= 0:
 		board.rng.seed = rng_seed
@@ -28,6 +31,9 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	pl.hp = pl.max_hp
 	pl.cell = _cell(room_data.get("player", "A3"), Vector2i(0, 2))
 	pl.color = "#5b7cfa"
+	pl.model = "wizard"
+	if carry.has("hp"):
+		pl.hp = clampi(int(carry["hp"]), 1, pl.max_hp)
 	board.add_entity(pl)
 	board.max_mana = RulesUtil.to_int(room_data.get("player_mana", Balance.PLAYER_MANA), Balance.PLAYER_MANA)
 	board.mana = board.max_mana
@@ -54,7 +60,20 @@ func _spawn(item: Dictionary, defs: Dictionary, kind: String, counters: Dictiona
 		return
 	counters[def_id] = int(counters.get(def_id, 0)) + 1
 	var id := str(item.get("id", "%s_%d" % [def_id, counters[def_id]]))
-	board.add_entity(EntityState.from_def(id, def_id, defs[def_id], kind, c))
+	var e := EntityState.from_def(id, def_id, defs[def_id], kind, c)
+	# правка чисел под комнату: {"def": "goblin", "cell": "F4", "hp": 4, "damage": 1}
+	if item.has("hp"):
+		e.max_hp = RulesUtil.to_int(item["hp"], e.max_hp)
+		e.hp = e.max_hp
+	if item.has("damage"):
+		e.damage = RulesUtil.to_int(item["damage"], e.damage)
+	if item.has("speed"):
+		e.speed = RulesUtil.to_int(item["speed"], e.speed)
+	if item.has("range"):
+		e.attack_range = RulesUtil.to_int(item["range"], e.attack_range)
+	if item.has("name"):
+		e.name = str(item["name"])
+	board.add_entity(e)
 
 
 func _cell(v, d: Vector2i) -> Vector2i:
@@ -69,7 +88,17 @@ func prepare(intent: Dictionary) -> Dictionary:
 
 ## Шаг 4: бросок, оплата, эффекты; затем статусы ученика тикают.
 func cast(intent: Dictionary, card: Dictionary, forced_roll: int = 0) -> Dictionary:
+	var eaten: Array = card.get("burning_words", [])
 	var res := SpellResolver.execute(board, intent, card, burn, forced_roll)
+	# Пожиратель слов кормится повторами: каждое тлеющее слово лечит его.
+	if not eaten.is_empty():
+		for e in board.active_enemies():
+			if e.traits.has("word_eater"):
+				res["events"].append({"type": "reaction", "text": "%s пожирает тлеющее слово" % e.name, "cell": e.cell})
+				var amount := mini(Balance.WORD_EATER_HEAL * eaten.size(), e.max_hp - e.hp)
+				if amount > 0:
+					e.hp += amount
+					res["events"].append({"type": "heal", "target": e.id, "amount": amount, "hp": e.hp})
 	var pl := board.player()
 	if pl.is_active():
 		res["events"].append_array(Effects.end_of_turn(board, pl))

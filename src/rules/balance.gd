@@ -4,11 +4,15 @@ extends RefCounted
 ## Правила, ИИ и интерфейс берут отсюда стихии, статусы, поверхности и типы эффектов.
 
 # --- Поле и ученик ---
-const BOARD_W := 7
-const BOARD_H := 5
+const BOARD_W := 9
+const BOARD_H := 7
 const PLAYER_HP := 20
 const PLAYER_MANA := 10
 const MANA_REGEN := 3
+## Лечение между комнатами забега.
+const ROOM_HEAL := 8
+## Сколько здоровья «пожиратель слов» получает за каждое тлеющее слово в заклинании.
+const WORD_EATER_HEAL := 2
 
 # --- Бросок, цена, сложность ---
 const ROLL_BONUS := 2

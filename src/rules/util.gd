@@ -2,7 +2,7 @@ class_name RulesUtil
 extends RefCounted
 ## Мелкие помощники правил: клетки, расстояния, слова.
 
-const COLS := "ABCDEFG"
+const COLS := "ABCDEFGHI"
 const INVALID := Vector2i(-1, -1)
 
 ## Русские окончания для грубого выделения основы слова (длинные раньше коротких).
@@ -23,7 +23,7 @@ static func cell_to_str(c: Vector2i) -> String:
 ## «C3», «c3», «С3» (кириллица) → Vector2i(2, 2). Неверная строка → INVALID.
 static func str_to_cell(s: String) -> Vector2i:
 	var t := s.strip_edges().to_upper()
-	t = t.replace("А", "A").replace("В", "B").replace("С", "C").replace("Е", "E").replace("Д", "D").replace("Ф", "F").replace("Г", "G")
+	t = t.replace("А", "A").replace("В", "B").replace("С", "C").replace("Е", "E").replace("Д", "D").replace("Ф", "F").replace("Г", "G").replace("Н", "H")
 	if t.length() < 2 or t.length() > 3:
 		return INVALID
 	var col := COLS.find(t[0])

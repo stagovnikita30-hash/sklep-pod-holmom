@@ -44,7 +44,8 @@ static func _statuses(e: EntityState) -> String:
 ## Описание доски для ИИ: id, клетки, здоровье, статусы, слабости, предметы, поверхности.
 static func board_description(board: BoardState, burn: WordBurn) -> String:
 	var lines := PackedStringArray()
-	lines.append("Доска %d×%d: столбцы A–G слева направо, строки 1–5 сверху вниз (1 — дальний край у ширмы Мастера)." % [board.width, board.height])
+	lines.append("Доска %d×%d: столбцы A–%s слева направо, строки 1–%d сверху вниз (1 — дальний край у ширмы Мастера)." % [
+		board.width, board.height, RulesUtil.COLS[board.width - 1], board.height])
 	var pl := board.player()
 	lines.append("Ученик (id: self): клетка %s, здоровье %d/%d, щит %d, мана %d/%d, статусы: %s." % [
 		RulesUtil.cell_to_str(pl.cell), pl.hp, pl.max_hp, pl.ward, board.mana, board.max_mana, _statuses(pl)])
@@ -54,6 +55,10 @@ static func board_description(board: BoardState, burn: WordBurn) -> String:
 			e.id, e.name, RulesUtil.cell_to_str(e.cell), e.hp, e.max_hp, _statuses(e),
 			_list_names(e.weak, Balance.SCHOOL_NAMES), _list_names(e.resist, Balance.SCHOOL_NAMES),
 			", ".join(PackedStringArray(e.tags)) if not e.tags.is_empty() else "—"])
+		if not e.immune.is_empty():
+			lines.append("  на %s не действуют статусы: %s." % [e.id, _list_names(e.immune, Balance.STATUS_NAMES)])
+		if e.traits.has("word_eater"):
+			lines.append("  %s пожирает тлеющие слова: повтор тлеющего слова лечит его." % e.id)
 	var props := board.active_props()
 	if not props.is_empty():
 		lines.append("Предметы:")

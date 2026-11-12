@@ -1,189 +1,214 @@
 extends Node
-## Цикл хода: ввод → ИИ (одним запросом) → карточка → бросок d20 → эффекты → ход врагов.
+## Игра целиком: меню → забег из комнат → финал. Цикл хода:
+## ввод → ИИ (одним запросом) → карточка → бросок d20 → эффекты → ход врагов.
 ## Связывает слои: правила считают, ИИ толкует, сцена и интерфейс только показывают.
+
+enum State { MENU, PLAY, PAUSED, BETWEEN, ENDING }
 
 var table: TableView
 var hud: Hud
+var screens: Screens
 var enc := Encounter.new()
 var room_id := "sandbox"
 var busy := false
+var state := State.MENU
 ## Служебно: подменённый бросок d20 (0 — честный кубик). Для скриншотов и видео.
 var forced_roll := 0
+
+# --- забег
+var in_run := false
+var run_index := 0
+var run_hp := Balance.PLAYER_HP
+var run_burn := WordBurn.new()
+var _burn_at_room_start := WordBurn.new()
+var stats := {}
+var _hover := RulesUtil.INVALID
+var _dev := false
 
 
 func _ready() -> void:
 	for e in Content.errors:
 		push_error(e)
-	if not Content.room_order.is_empty():
-		room_id = str(Content.room_order[0])
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--room="):
 			room_id = a.trim_prefix("--room=")
+			_dev = true
 		elif a == "--offline":
 			AiService.force_offline = true
 		elif a.begins_with("--roll="):
 			forced_roll = clampi(a.trim_prefix("--roll=").to_int(), 0, 20)
+		elif a.begins_with("--spell=") or a.begins_with("--shot") or a == "--fps" or a == "--run":
+			_dev = true
 	table = TableView.new()
 	add_child(table)
 	hud = Hud.new()
 	add_child(hud)
+	var layer := CanvasLayer.new()
+	layer.layer = 2
+	add_child(layer)
+	screens = Screens.new()
+	layer.add_child(screens)
+	# окно настроек ИИ живёт поверх всего: его открывают и из меню, и из игры
+	hud.root.remove_child(hud.settings)
+	layer.add_child(hud.settings)
 	hud.cast_requested.connect(_on_cast)
+	screens.action.connect(_on_screen_action)
 	table.event_shown.connect(func(ev: Dictionary): hud.add_log(Hud.event_text(ev, enc.board)))
-	start_room()
-	Audio.music("calm")
-	_dev_script()
-
-
-## Служебный запуск для проверки и скриншотов:
-## godot --path . -- --spell="поджечь гоблина" --spell="урони люстру" --shot=C:/tmp/s.png --shot-at=6
-## Заклинания плетутся по очереди, скриншот снимается через shot-at секунд после последнего хода, затем выход.
-func _dev_script() -> void:
-	var spells: Array = []
-	var shot := ""
-	var shot_at := 1.0
-	var restart := false
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--spell="):
-			spells.append(a.trim_prefix("--spell="))
-		elif a.begins_with("--shot="):
-			shot = a.trim_prefix("--shot=")
-		elif a.begins_with("--shot-at="):
-			shot_at = a.trim_prefix("--shot-at=").to_float()
-		elif a == "--restart":
-			restart = true
-		elif a == "--fps":
-			_fps_log()
-		elif a.begins_with("--shots="):
-			await _shots(a.trim_prefix("--shots="))
-			get_tree().quit()
-			return
-	if spells.is_empty() and shot == "":
-		return
-	await get_tree().create_timer(1.5).timeout
-	for s in spells:
-		while busy:
-			await get_tree().process_frame
-		if enc.result != "":
-			break
-		hud.input.text = s
-		hud._on_text_changed(s)
-		_on_cast(s)
-		await get_tree().process_frame
-		if spells.size() > 1 or shot == "":
-			while busy:
-				await get_tree().process_frame
-	if restart:
-		while busy:
-			await get_tree().process_frame
-		start_room()
-	await get_tree().create_timer(shot_at).timeout
-	if shot != "":
-		var img := get_viewport().get_texture().get_image()
-		img.save_png(shot)
-		print("shot: ", shot)
-	get_tree().quit()
-
-
-## Серия скриншотов из файла сцен (tools/screenshots.txt). Строка:
-##   имя | когда | комната бросок | заклинание; заклинание
-## «когда»: число — секунд после начала последнего заклинания; «end+N» — через N секунд после конца хода.
-func _shots(path: String) -> void:
-	var out_dir := "res://build/screenshots/"
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
-	for raw in Content.read_text(path).split("
-"):
-		var line := raw.strip_edges()
-		if line == "" or line.begins_with("#"):
-			continue
-		var parts := line.split("|")
-		if parts.size() < 2:
-			continue
-		var name := parts[0].strip_edges()
-		var when := parts[1].strip_edges()
-		var room := "sandbox"
-		forced_roll = 0
-		if parts.size() > 2:
-			for opt in parts[2].strip_edges().split(" ", false):
-				if opt.begins_with("room="):
-					room = opt.trim_prefix("room=")
-				elif opt.begins_with("roll="):
-					forced_roll = clampi(opt.trim_prefix("roll=").to_int(), 0, 20)
-		var spells: Array = []
-		if parts.size() > 3:
-			for sp in parts[3].split(";", false):
-				if sp.strip_edges() != "":
-					spells.append(sp.strip_edges())
-		room_id = room
-		start_room()
-		await get_tree().create_timer(1.5).timeout
-		for i in spells.size():
-			while busy:
-				await get_tree().process_frame
-			if enc.result != "":
-				break
-			hud.input.text = spells[i]
-			hud._on_text_changed(spells[i])
-			_on_cast(spells[i])
-			await get_tree().process_frame
-		if when.begins_with("end+"):
-			while busy:
-				await get_tree().process_frame
-			await get_tree().create_timer(when.trim_prefix("end+").to_float()).timeout
+	_reset_stats()
+	if _dev:
+		if OS.get_cmdline_user_args().has("--run"):
+			_start_run()
 		else:
-			await get_tree().create_timer(when.to_float()).timeout
-		var file := out_dir + name + ".png"
-		get_viewport().get_texture().get_image().save_png(file)
-		print("кадр: ", ProjectSettings.globalize_path(file))
-		while busy:
-			await get_tree().process_frame
+			_play_room(room_id)
+		_dev_script()
+	else:
+		_show_menu()
 
 
-## Каждую секунду пишет FPS; в конце — минимум и среднее (приёмка M2: 60 кадров в 1080p).
-func _fps_log() -> void:
-	var samples: Array = []
-	await get_tree().create_timer(2.0).timeout
-	while true:
-		await get_tree().create_timer(1.0).timeout
-		samples.append(Engine.get_frames_per_second())
-		var sum := 0.0
-		for v in samples:
-			sum += v
-		print("fps %d  (мин %d, сред %.1f, окно %s)" % [int(samples[-1]), int(samples.min()), sum / samples.size(), str(get_viewport().get_visible_rect().size)])
+# ---------------------------------------------------------------- меню и забег
+
+func _show_menu() -> void:
+	state = State.MENU
+	in_run = false
+	busy = false
+	# стол с первой комнатой — живой фон меню
+	var order := Content.room_order
+	room_id = str(order[0]) if not order.is_empty() else Content.sandbox_room
+	_setup_encounter({})
+	hud.set_game_visible(false)
+	hud.hide_tip()
+	table.clear_intents()
+	screens.show_menu()
+	Audio.music("calm")
 
 
-func start_room() -> void:
+func _reset_stats() -> void:
+	stats = {"spells": [], "turns": 0, "crit": 0, "fumble": 0, "fail": 0, "refused": 0, "retries": 0, "schools": {}, "words": {}}
+
+
+func _start_run() -> void:
+	in_run = true
+	run_index = 0
+	run_hp = Balance.PLAYER_HP
+	run_burn = WordBurn.new()
+	_reset_stats()
+	_play_room(str(Content.room_order[0]))
+
+
+func _play_room(id: String) -> void:
+	room_id = id
+	_burn_at_room_start = run_burn.duplicate_state()
+	start_room()
+
+
+func _setup_encounter(carry: Dictionary) -> void:
 	var room := Content.room(room_id)
 	if room.is_empty():
 		push_error("Комната не найдена: " + room_id)
 	enc = Encounter.new()
-	enc.setup(room, Content.enemies, Content.props)
+	enc.setup(room, Content.enemies, Content.props, -1, carry)
 	if table.board_view == null:
 		table.build(enc.board)
 	else:
 		table.rebuild_minis(enc.board)
 	table.dice_view.idle()
+
+
+## Начать (или переиграть) текущую комнату.
+func start_room() -> void:
+	screens.hide_all()
+	state = State.PLAY
+	var carry := {}
+	if in_run:
+		carry = {"hp": run_hp, "burn": run_burn}
+	_setup_encounter(carry)
+	var room := enc.room
+	hud.set_game_visible(true)
 	hud.set_burn_ref(enc.burn)
 	hud.hide_end()
+	hud.card.visible = false
 	hud.log_text.clear()
-	hud.add_log("[color=#ffd27a]— %s —[/color]" % UiKit.esc(str(room.get("name", room_id))))
+	var title := str(room.get("name", room_id))
+	if in_run:
+		hud.set_room_title("Комната %d из %d — %s" % [run_index + 1, Content.room_order.size(), title])
+	else:
+		hud.set_room_title(title)
+	hud.add_log("[color=#ffd27a]— %s —[/color]" % UiKit.esc(title))
 	hud.master_say(str(room.get("intro", "Мастер расставляет фишки.")))
+	hud.set_hints(room.get("hints", []))
 	hud.set_ai_idle()
+	_update_guide()
 	_refresh()
+	Audio.music(str(room.get("music", "calm")))
 	busy = false
 	hud.set_input_enabled(true)
+
+
+func _update_guide() -> void:
+	var g: Array = enc.room.get("guide", [])
+	var i := enc.board.turn - 1
+	hud.set_guide(str(g[i]) if i < g.size() else "")
 
 
 func _refresh() -> void:
 	hud.update_player(enc.board)
 	hud.update_burn(enc.burn)
 	table.show_intents(enc.intents())
+	table.face_all(enc.board)
 
+
+func _on_screen_action(id: String) -> void:
+	match id:
+		"start_run":
+			_start_run()
+		"sandbox":
+			in_run = false
+			_play_room(Content.sandbox_room)
+		"settings":
+			hud.settings.open_panel()
+		"quit":
+			get_tree().quit()
+		"menu":
+			_show_menu()
+		"resume":
+			screens.hide_all()
+			state = State.PLAY
+			if not busy:
+				hud.set_input_enabled(true)
+		"retry":
+			_retry()
+		"next_room":
+			_next_room()
+
+
+func _retry() -> void:
+	stats["retries"] = int(stats["retries"]) + 1
+	if in_run:
+		# Мастер жалеет ученика: после поражения здоровья не меньше 14
+		run_hp = maxi(run_hp, 14)
+		run_burn = _burn_at_room_start.duplicate_state()
+	start_room()
+
+
+func _next_room() -> void:
+	if not in_run:
+		start_room()
+		return
+	run_index += 1
+	if run_index >= Content.room_order.size():
+		_show_menu()
+		return
+	_play_room(str(Content.room_order[run_index]))
+
+
+# ---------------------------------------------------------------- ход
 
 func _on_cast(text: String) -> void:
-	if busy or enc.result != "":
+	if busy or enc.result != "" or state != State.PLAY:
 		return
 	busy = true
 	hud.set_input_enabled(false)
+	hud.hide_tip()
 	hud.add_log("[color=#d8ccb4]» %s[/color]" % UiKit.esc(text))
 	table.master_glow(true)
 	hud.start_weaving()
@@ -195,8 +220,10 @@ func _on_cast(text: String) -> void:
 	if not intent.get("understood", false):
 		hud.master_say(str(intent.get("refusal", SpellSchema.DEFAULT_REFUSAL)))
 		Audio.play("refusal")
+		stats["refused"] = int(stats["refused"]) + 1
 		busy = false
-		hud.set_input_enabled(true)
+		if state == State.PLAY:
+			hud.set_input_enabled(true)
 		return
 
 	hud.input.text = ""
@@ -210,21 +237,22 @@ func _on_cast(text: String) -> void:
 	var events: Array = result["events"]
 	var roll_ev: Dictionary = events[0]
 	var outcome := str(result["outcome"])
+	_count(text, intent, outcome)
 	await table.dice_view.roll(roll_ev["rolls"], int(roll_ev["natural"]), outcome)
 	hud.card.show_outcome(outcome, int(roll_ev["natural"]), int(roll_ev["dc"]))
 	hud.add_log(Hud.event_text(roll_ev, enc.board))
-	await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(0.45).timeout
 
-	if outcome == "crit" or outcome == "success" or outcome == "fumble":
+	table.clear_intents()
+	hud.master_say(_narration(result, intent, outcome), _reaction_line(intent, outcome))
+	if outcome != "fail":
 		var effects: Array = card.get("effects", [])
 		var at := enc.board.player().cell
 		if outcome != "fumble" and not effects.is_empty():
 			var c := enc.board.target_cell(str(effects[0].get("target", "")))
 			if enc.board.inside(c):
 				at = c
-		table.spell_flash(table.pos(at), str(card.get("school", "force")))
-	table.clear_intents()
-	hud.master_say(_narration(result, intent, outcome), _reaction_line(intent, outcome))
+		await table.cast_fx(enc.board.player_id, table.pos(at), str(card.get("school", "force")))
 	await table.play_events(events.slice(1), enc.board)
 	hud.card.hide_card()
 	_refresh()
@@ -240,9 +268,22 @@ func _on_cast(text: String) -> void:
 	_refresh()
 	if await _check_end():
 		return
+	stats["turns"] = int(stats["turns"]) + 1
 	hud.add_log("[color=#777]— ход %d —[/color]" % enc.board.turn)
+	_update_guide()
 	busy = false
-	hud.set_input_enabled(true)
+	if state == State.PLAY:
+		hud.set_input_enabled(true)
+
+
+func _count(text: String, intent: Dictionary, outcome: String) -> void:
+	(stats["spells"] as Array).append({"text": text, "title": str(intent.get("title", "")), "outcome": outcome, "school": str(intent.get("school", ""))})
+	if stats.has(outcome):
+		stats[outcome] = int(stats[outcome]) + 1
+	var school := str(intent.get("school", "force"))
+	stats["schools"][school] = int(stats["schools"].get(school, 0)) + 1
+	for k in intent.get("keywords", []):
+		stats["words"][str(k)] = true
 
 
 func _narration(result: Dictionary, intent: Dictionary, outcome: String) -> String:
@@ -269,14 +310,123 @@ func _check_end() -> bool:
 	if enc.result == "":
 		return false
 	var win := enc.result == "win"
-	var lines: Array = Content.narration.get("room_win" if win else "room_lose", [])
-	var t := str(RulesUtil.pick(lines, str(enc.board.turn)))
-	hud.master_say(t)
+	hud.set_guide("")
+	hud.set_hints([])
 	Audio.play("win" if win else "lose")
 	await get_tree().create_timer(0.9).timeout
-	hud.show_end(win, t)
 	busy = false
+	state = State.BETWEEN
+	if not win:
+		var lines: Array = Content.narration.get("room_lose", ["Ученик пал."])
+		var t := str(RulesUtil.pick(lines, str(enc.board.turn)))
+		hud.master_say(t)
+		screens.show_lose(UiKit.esc(t) + "\n\n[color=#a99]Мастер расставит фишки заново. Попробуй другие слова: окружение и слабости врагов сильнее лобовой атаки.[/color]")
+		return true
+	if not in_run:
+		screens.show_interlude("Комната пройдена", UiKit.esc(str(RulesUtil.pick(Content.narration.get("room_win", ["Победа."]), str(enc.board.turn)))), "Ещё раз")
+		return true
+	var pl := enc.board.player()
+	if run_index + 1 >= Content.room_order.size():
+		_show_ending()
+		return true
+	var healed := mini(Balance.ROOM_HEAL, pl.max_hp - pl.hp)
+	run_hp = pl.hp + healed
+	var outro := str(enc.room.get("outro", ""))
+	hud.master_say(outro)
+	var next_name := str(Content.room(str(Content.room_order[run_index + 1])).get("name", ""))
+	screens.show_interlude("Комната пройдена",
+		"%s\n\n[color=#7be07b]Передышка: +%d здоровья (теперь %d из %d).[/color]  [color=#a99]Тлеющие слова остаются с тобой.[/color]\n[color=#ffd27a]Дальше: %s[/color]" % [
+			UiKit.esc(outro), healed, run_hp, pl.max_hp, UiKit.esc(next_name)])
 	return true
+
+
+# ---------------------------------------------------------------- финал
+
+func _show_ending() -> void:
+	state = State.ENDING
+	hud.set_game_visible(false)
+	var story := "\n".join(PackedStringArray(Content.narration.get("ending", ["Конец."])))
+	var fb := _offline_epilogue()
+	screens.show_ending("Договор исполнен", "%s\n\n[color=#a99][i]Мастер дописывает хронику твоего забега…[/i][/color]" % UiKit.esc(story))
+	var ep: Dictionary = await AiService.epilogue(_run_summary(), fb)
+	if state != State.ENDING:
+		return
+	var by := "хронику написал ИИ-Мастер" if ep["source"] == "cloud" else "хроника из архива (без сети)"
+	screens.set_body("%s\n\n[font_size=34][color=#ffb85a]«%s»[/color][/font_size]\n%s\n\n[color=#888]%s · заклинаний: %d · разных слов: %d · критов: %d · дикой магии: %d[/color]" % [
+		UiKit.esc(story), UiKit.esc(str(ep["title"])), UiKit.esc(str(ep["text"])), by,
+		(stats["spells"] as Array).size(), (stats["words"] as Dictionary).size(), int(stats["crit"]), int(stats["fumble"])])
+
+
+func _top_school() -> String:
+	var best := "force"
+	var n := -1
+	for s in stats["schools"].keys():
+		if int(stats["schools"][s]) > n:
+			n = int(stats["schools"][s])
+			best = s
+	return best
+
+
+func _offline_epilogue() -> Dictionary:
+	var school := _top_school()
+	var title := str(Content.narration.get("player_titles", {}).get(school, "Словоплёт"))
+	var tpl := str(RulesUtil.pick(Content.narration.get("epilogue", ["{title}."]), title))
+	return {"title": title, "text": tpl.replace("{title}", title).replace("{spells}", str((stats["spells"] as Array).size())) \
+		.replace("{crit}", str(stats["crit"])).replace("{fumble}", str(stats["fumble"])) \
+		.replace("{words}", str((stats["words"] as Dictionary).size())).replace("{school}", Balance.school_name(school))}
+
+
+## Сводка забега для ИИ: что и как колдовал ученик.
+func _run_summary() -> String:
+	var lines := PackedStringArray()
+	lines.append("Заклинаний: %d, критических успехов: %d, дикой магии: %d, провалов: %d, поражений: %d." % [
+		(stats["spells"] as Array).size(), int(stats["crit"]), int(stats["fumble"]), int(stats["fail"]), int(stats["retries"])])
+	lines.append("Любимая стихия: %s." % Balance.school_name(_top_school()))
+	lines.append("Заклинания (слова ученика → название → исход):")
+	var spells: Array = stats["spells"]
+	for i in range(maxi(0, spells.size() - 14), spells.size()):
+		var s: Dictionary = spells[i]
+		lines.append("- «%s» → %s → %s" % [RulesUtil.clip(str(s["text"]), 60), s["title"], Balance.OUTCOME_NAMES.get(s["outcome"], s["outcome"])])
+	return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- мышь и клавиши
+
+func _process(_delta: float) -> void:
+	if state != State.PLAY or screens.is_open() or hud.settings.visible:
+		if _hover != RulesUtil.INVALID:
+			_hover = RulesUtil.INVALID
+			table.board_view.set_hover(_hover)
+			hud.hide_tip()
+		return
+	var mouse := get_viewport().get_mouse_position()
+	var cell := RulesUtil.INVALID
+	if get_viewport().gui_get_hovered_control() == null:
+		cell = table.mouse_cell(mouse)
+	_hover = cell
+	table.board_view.set_hover(cell)
+	if cell == RulesUtil.INVALID:
+		hud.hide_tip()
+		return
+	var parts := PackedStringArray()
+	for e in enc.board.entities_at(cell):
+		var it := ""
+		if e.kind == "enemy":
+			it = str(EnemyAI.intent(enc.board, e).get("text", ""))
+		parts.append(Hud.entity_tip(e, it))
+	var s := enc.board.surface_at(cell)
+	if s != "":
+		parts.append(Hud.surface_tip(s, int(enc.board.surfaces[cell]["turns"])))
+	var head := "[color=#888]клетка %s[/color]" % RulesUtil.cell_to_str(cell)
+	hud.show_tip(head + (("\n" + "\n\n".join(parts)) if parts.size() > 0 else ""), mouse)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		if state == State.PLAY and not screens.is_open() and _hover != RulesUtil.INVALID:
+			hud.insert_cell(RulesUtil.cell_to_str(_hover))
+			Audio.play("ui_click", -10.0)
 
 
 func _input(event: InputEvent) -> void:
@@ -290,6 +440,11 @@ func _input(event: InputEvent) -> void:
 			else:
 				hud.settings.open_panel()
 			get_viewport().set_input_as_handled()
+		KEY_F2:
+			if state == State.PLAY and not screens.is_open():
+				_pause(false)
+				screens.show_howto("game")
+			get_viewport().set_input_as_handled()
 		KEY_F11:
 			var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -297,8 +452,159 @@ func _input(event: InputEvent) -> void:
 		KEY_ESCAPE:
 			if hud.settings.visible:
 				hud.settings.close_panel()
-				get_viewport().set_input_as_handled()
+			elif screens.is_open():
+				screens.back()
+			elif state == State.PLAY:
+				_pause(true)
+			get_viewport().set_input_as_handled()
 		KEY_R:
-			if enc.result != "" and not busy and not hud.settings.visible:
-				start_room()
+			if screens.current == "lose":
+				_retry()
 				get_viewport().set_input_as_handled()
+
+
+func _pause(show_menu: bool) -> void:
+	state = State.PAUSED
+	hud.set_input_enabled(false)
+	hud.hide_tip()
+	if show_menu:
+		screens.show_pause()
+
+
+# ---------------------------------------------------------------- служебный запуск
+
+## Служебный запуск для проверки и скриншотов:
+## godot --path . -- --offline --roll=17 --spell="поджечь гоблина" --shot=C:/tmp/s.png --shot-at=6
+## Заклинания плетутся по очереди, скриншот снимается через shot-at секунд после последнего, затем выход.
+## Ещё: --room=<id>, --run (забег без меню), --fps, --restart, --shots=<файл сцен>.
+func _dev_script() -> void:
+	var spells: Array = []
+	var shot := ""
+	var shot_at := 1.0
+	var restart := false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--spell="):
+			spells.append(a.trim_prefix("--spell="))
+		elif a.begins_with("--shot="):
+			shot = a.trim_prefix("--shot=")
+		elif a.begins_with("--shot-at="):
+			shot_at = a.trim_prefix("--shot-at=").to_float()
+		elif a == "--restart":
+			restart = true
+		elif a == "--fps":
+			_fps_log()
+		elif a.begins_with("--shots="):
+			await _shots(a.trim_prefix("--shots="))
+			get_tree().quit()
+			return
+	if spells.is_empty() and shot == "":
+		return
+	await get_tree().create_timer(1.5).timeout
+	for s in spells:
+		while busy:
+			await get_tree().process_frame
+		if screens.current == "interlude" and in_run:
+			_next_room()
+			await get_tree().create_timer(1.0).timeout
+		if enc.result != "" or state != State.PLAY:
+			break
+		hud.input.text = s
+		hud._on_text_changed(s)
+		_on_cast(s)
+		await get_tree().process_frame
+		if spells.size() > 1 or shot == "":
+			while busy:
+				await get_tree().process_frame
+	if restart:
+		while busy:
+			await get_tree().process_frame
+		start_room()
+	await get_tree().create_timer(shot_at).timeout
+	if shot != "":
+		get_viewport().get_texture().get_image().save_png(shot)
+		print("shot: ", shot)
+	get_tree().quit()
+
+
+## Серия скриншотов из файла сцен (tools/screenshots.txt). Строка:
+##   имя | когда | комната бросок | заклинание; заклинание
+## «когда»: число — секунд после начала последнего заклинания; «end+N» — через N секунд после конца хода.
+## Комната может быть экраном: room=@menu, @howto, @codex, @pause, @ending.
+func _shots(path: String) -> void:
+	var out_dir := "res://build/screenshots/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
+	for raw in Content.read_text(path).split("\n"):
+		var line := raw.strip_edges()
+		if line == "" or line.begins_with("#"):
+			continue
+		var parts := line.split("|")
+		if parts.size() < 2:
+			continue
+		var shot_name := parts[0].strip_edges()
+		var when := parts[1].strip_edges()
+		var room := Content.sandbox_room
+		forced_roll = 0
+		if parts.size() > 2:
+			for opt in parts[2].strip_edges().split(" ", false):
+				if opt.begins_with("room="):
+					room = opt.trim_prefix("room=")
+				elif opt.begins_with("roll="):
+					forced_roll = clampi(opt.trim_prefix("roll=").to_int(), 0, 20)
+		var spells: Array = []
+		if parts.size() > 3:
+			for sp in parts[3].split(";", false):
+				if sp.strip_edges() != "":
+					spells.append(sp.strip_edges())
+		if room.begins_with("@"):
+			match room:
+				"@menu":
+					_show_menu()
+				"@howto":
+					_show_menu()
+					screens.show_howto("menu")
+				"@codex":
+					_show_menu()
+					screens.show_codex("menu")
+				"@pause":
+					in_run = false
+					_play_room(Content.sandbox_room)
+					_pause(true)
+				"@ending":
+					_show_ending()
+		else:
+			in_run = false
+			_play_room(room)
+		await get_tree().create_timer(1.5).timeout
+		for i in spells.size():
+			while busy:
+				await get_tree().process_frame
+			if enc.result != "" or state != State.PLAY:
+				break
+			hud.input.text = spells[i]
+			hud._on_text_changed(spells[i])
+			_on_cast(spells[i])
+			await get_tree().process_frame
+		if when.begins_with("end+"):
+			while busy:
+				await get_tree().process_frame
+			await get_tree().create_timer(when.trim_prefix("end+").to_float()).timeout
+		else:
+			await get_tree().create_timer(when.to_float()).timeout
+		var file := out_dir + shot_name + ".png"
+		get_viewport().get_texture().get_image().save_png(file)
+		print("кадр: ", ProjectSettings.globalize_path(file))
+		while busy:
+			await get_tree().process_frame
+
+
+## Каждую секунду пишет FPS; в конце — минимум и среднее (приёмка M2: 60 кадров в 1080p).
+func _fps_log() -> void:
+	var samples: Array = []
+	await get_tree().create_timer(2.0).timeout
+	while true:
+		await get_tree().create_timer(1.0).timeout
+		samples.append(Engine.get_frames_per_second())
+		var sum := 0.0
+		for v in samples:
+			sum += v
+		print("fps %d  (мин %d, сред %.1f, окно %s)" % [int(samples[-1]), int(samples.min()), sum / samples.size(), str(get_viewport().get_visible_rect().size)])

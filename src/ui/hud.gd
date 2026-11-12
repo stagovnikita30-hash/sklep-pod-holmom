@@ -26,6 +26,11 @@ var end_overlay: Control
 var end_title: Label
 var end_text: Label
 var hint: Label
+var room_label: Label
+var chips: HFlowContainer
+var guide: Label
+var tip: PanelContainer
+var tip_text: RichTextLabel
 var _weaving := false
 var _master_tw: Tween
 
@@ -101,12 +106,12 @@ func _build_log_panel() -> void:
 	ai_label = UiKit.rich(18)
 	ai_label.anchor_left = 1
 	ai_label.anchor_right = 1
-	ai_label.offset_left = -460
-	ai_label.offset_right = -24
+	ai_label.offset_left = -560
+	ai_label.offset_right = -20
 	ai_label.offset_top = 22
 	ai_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(ai_label)
-	var p := _anchored_panel(1, 0, 1, 0, [-460, 62, -24, 470])
+	var p := _anchored_panel(1, 0, 1, 0, [-404, 62, -20, 440])
 	var v := VBoxContainer.new()
 	p.add_child(v)
 	v.add_child(UiKit.label("Журнал", 22, UiKit.ACCENT))
@@ -127,7 +132,7 @@ func _build_bottom() -> void:
 	box.anchor_bottom = 1
 	box.offset_left = -520
 	box.offset_right = 520
-	box.offset_top = -300
+	box.offset_top = -340
 	box.offset_bottom = -18
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	box.alignment = BoxContainer.ALIGNMENT_END
@@ -140,16 +145,29 @@ func _build_bottom() -> void:
 	var mv := VBoxContainer.new()
 	mp.add_child(mv)
 	mv.add_child(UiKit.label("Мастер", 18, UiKit.DIM))
-	master_text = UiKit.rich(23)
-	master_text.custom_minimum_size = Vector2(0, 84)
+	master_text = UiKit.rich(22)
+	master_text.custom_minimum_size = Vector2(0, 62)
 	mv.add_child(master_text)
 	echo = UiKit.rich(24)
-	echo.custom_minimum_size = Vector2(0, 34)
+	echo.custom_minimum_size = Vector2(0, 0)
+	echo.visible = false
 	echo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(echo)
+	guide = UiKit.label("", 19, Color(1.0, 0.84, 0.5))
+	guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	guide.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	guide.add_theme_constant_override("outline_size", 6)
+	guide.visible = false
+	box.add_child(guide)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	box.add_child(row)
+	chips = HFlowContainer.new()
+	chips.alignment = FlowContainer.ALIGNMENT_CENTER
+	chips.add_theme_constant_override("h_separation", 8)
+	chips.add_theme_constant_override("v_separation", 6)
+	box.add_child(chips)
 	input = LineEdit.new()
 	input.placeholder_text = "Сплети заклинание своими словами: «заморозь лужу под огром»…"
 	input.custom_minimum_size = Vector2(0, 56)
@@ -165,18 +183,26 @@ func _build_bottom() -> void:
 	cast_btn.add_theme_font_size_override("font_size", 24)
 	cast_btn.pressed.connect(func(): _on_submit(input.text))
 	row.add_child(cast_btn)
-	hint = UiKit.label("Enter — сплести · клетки A1–G5 · F1 — настройки ИИ · F11 — полный экран", 16, UiKit.DIM)
+	hint = UiKit.label("Enter — сплести · щелчок по клетке вставит её имя · F2 — как играть · Esc — пауза", 16, UiKit.DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(hint)
 
 
 func _build_overlays() -> void:
+	room_label = UiKit.label("", 26, UiKit.ACCENT)
+	room_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	room_label.offset_top = 64
+	room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	room_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	room_label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	room_label.add_theme_constant_override("outline_size", 8)
+	root.add_child(room_label)
 	card = SpellCard.new()
 	card.anchor_left = 1
 	card.anchor_right = 1
-	card.offset_left = -460
-	card.offset_right = -24
-	card.offset_top = 490
+	card.offset_left = -404
+	card.offset_right = -20
+	card.offset_top = 456
 	root.add_child(card)
 
 	weave = UiKit.label("", 46, UiKit.ACCENT)
@@ -221,6 +247,19 @@ func _build_overlays() -> void:
 	settings.offset_bottom = 300
 	root.add_child(settings)
 	settings.closed.connect(func(): input.grab_focus())
+
+	tip = PanelContainer.new()
+	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ts := UiKit.panel_style(Color(0.05, 0.04, 0.035, 0.96), UiKit.EDGE, 6)
+	ts.content_margin_top = 8
+	ts.content_margin_bottom = 8
+	tip.add_theme_stylebox_override("panel", ts)
+	tip_text = UiKit.rich(18)
+	tip_text.custom_minimum_size = Vector2(330, 0)
+	tip_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tip.add_child(tip_text)
+	tip.visible = false
+	root.add_child(tip)
 
 
 # ---------------------------------------------------------------- обновление
@@ -274,6 +313,136 @@ func master_say(text: String, speaker_line: String = "") -> void:
 		_master_tw.kill()
 	_master_tw = create_tween()
 	_master_tw.tween_property(master_text, "visible_ratio", 1.0, clampf(t.length() * 0.018, 0.4, 2.5))
+
+
+const SURFACE_HINTS := {
+	"fire": "поджигает всех, кто стоит здесь; гаснет от воды",
+	"water": "стоящие здесь мокнут: молния бьёт всех в луже, холод замораживает",
+	"ice": "замедляет; тает от огня",
+	"oil": "стоящие здесь в масле: огонь подожжёт всё пятно",
+	"fog": "прячет ученика от стрелков; ветер разгоняет",
+}
+
+
+func set_game_visible(on: bool) -> void:
+	root.visible = on
+
+
+func set_room_title(text: String) -> void:
+	room_label.text = text
+
+
+## Совет Мастера над строкой ввода (обучение). Пустая строка — скрыть.
+func set_guide(text: String) -> void:
+	guide.text = ("Совет Мастера: " + text) if text != "" else ""
+	guide.visible = text != ""
+
+
+## Примеры заклинаний под строкой ввода: щелчок вставляет текст, его можно править.
+func set_hints(list: Array) -> void:
+	for c in chips.get_children():
+		c.queue_free()
+	for h in list:
+		var b := Button.new()
+		b.text = str(h)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 17)
+		var st := UiKit.panel_style(Color(0.16, 0.11, 0.07, 0.9), Color(UiKit.EDGE, 0.6), 12)
+		st.content_margin_top = 4
+		st.content_margin_bottom = 4
+		st.content_margin_left = 12
+		st.content_margin_right = 12
+		st.shadow_size = 0
+		b.add_theme_stylebox_override("normal", st)
+		var text := str(h)
+		b.pressed.connect(func():
+			if input.editable:
+				input.text = text
+				input.caret_column = text.length()
+				_on_text_changed(text)
+				input.grab_focus())
+		chips.add_child(b)
+
+
+## Вставить имя клетки в заклинание (щелчок по полю).
+func insert_cell(cell_name: String) -> void:
+	if not input.editable:
+		return
+	var t := input.text
+	var pos := input.caret_column
+	var before := t.substr(0, pos)
+	var add := ("" if before == "" or before.ends_with(" ") else " ") + cell_name + " "
+	input.text = before + add + t.substr(pos)
+	input.caret_column = pos + add.length()
+	_on_text_changed(input.text)
+	input.grab_focus()
+
+
+func show_tip(bb: String, at: Vector2) -> void:
+	tip_text.text = bb
+	tip.visible = true
+	tip.reset_size()
+	var view := root.get_viewport_rect().size
+	var p := at + Vector2(22, 18)
+	p.x = minf(p.x, view.x - tip.size.x - 8)
+	p.y = minf(p.y, view.y - tip.size.y - 8)
+	tip.position = p
+
+
+func hide_tip() -> void:
+	tip.visible = false
+
+
+static func _names(arr: Array, names: Dictionary) -> String:
+	var out := PackedStringArray()
+	for a in arr:
+		out.append(str(names.get(a, a)))
+	return ", ".join(out)
+
+
+## Подсказка о фишке под курсором.
+static func entity_tip(e: EntityState, intent: String) -> String:
+	var lines := PackedStringArray()
+	if e.kind == "prop":
+		lines.append("[b][color=#e0b070]%s[/color][/b]" % UiKit.esc(e.name))
+		var act: Dictionary = e.actions.get("use", {})
+		if act.has("hint"):
+			lines.append(UiKit.esc(str(act["hint"])))
+		if not e.on_hit.is_empty():
+			lines.append("[color=#a99]срабатывает и от удара: %s[/color]" % _names(e.on_hit, Balance.SCHOOL_NAMES))
+		if e.hanging:
+			lines.append("[color=#a99]висит над клеткой и не мешает пройти[/color]")
+		return "\n".join(lines)
+	var head := "[b][color=#ffb85a]%s[/color][/b]   ♥ %d / %d" % [UiKit.esc(e.name), e.hp, e.max_hp]
+	if e.ward > 0:
+		head += "   [color=#8fb8ff]щит %d[/color]" % e.ward
+	lines.append(head)
+	if e.kind == "enemy":
+		var how := ("стрелок, дальность %d" % e.attack_range) if e.behavior == "ranged" else "ближний бой"
+		lines.append("[color=#d8ccb4]удар %d · %s · шагов за ход: %d[/color]" % [e.damage, how, e.speed])
+		if not e.weak.is_empty():
+			lines.append("[color=#7be07b]слабости: %s[/color]" % _names(e.weak, Balance.SCHOOL_NAMES))
+		if not e.resist.is_empty():
+			lines.append("[color=#ff8a7a]устойчив: %s[/color]" % _names(e.resist, Balance.SCHOOL_NAMES))
+		if not e.immune.is_empty():
+			lines.append("[color=#bbbbbb]не действует: %s[/color]" % _names(e.immune, Balance.STATUS_NAMES))
+		if e.traits.has("word_eater"):
+			lines.append("[color=#ff7050]пожирает тлеющие слова: повтор слова его лечит[/color]")
+		if not e.tags.is_empty():
+			lines.append("[color=#a99]%s[/color]" % UiKit.esc(", ".join(PackedStringArray(e.tags))))
+		if intent != "":
+			lines.append("[color=#ffa04d]в свой ход: %s[/color]" % UiKit.esc(intent.to_lower()))
+	var st := PackedStringArray()
+	for s in e.status_list():
+		st.append("%s (%d)" % [Balance.status_name(s), int(e.statuses[s])])
+	if st.size() > 0:
+		lines.append("[color=#9cc8ff]%s[/color]" % ", ".join(st))
+	return "\n".join(lines)
+
+
+static func surface_tip(type: String, turns: int) -> String:
+	return "[color=%s][b]%s[/b][/color]  [color=#888]ещё %d х.[/color]\n[color=#d8ccb4]%s[/color]" % [
+		Balance.SURFACE_COLORS.get(type, "#ffffff") if type != "oil" else "#c9a05a", Balance.surface_name(type).capitalize(), turns, SURFACE_HINTS.get(type, "")]
 
 
 func add_log(bb: String) -> void:
@@ -334,6 +503,7 @@ func _on_submit(text: String) -> void:
 func _on_text_changed(text: String) -> void:
 	Audio.play("ui_quill", -12.0, randf_range(0.9, 1.15))
 	echo.text = echo_bbcode(text, _burn_ref)
+	echo.visible = text.strip_edges() != ""
 
 
 var _burn_ref: WordBurn = null
@@ -428,6 +598,8 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 			return "%s бьёт %s" % [n.call(ev["source"]), n.call(ev["target"])]
 		"shoot":
 			return "%s стреляет в %s" % [n.call(ev["source"]), n.call(ev["target"])]
+		"immune":
+			return "[color=#bbb]%s: «%s» не действует[/color]" % [n.call(ev["target"]), Balance.status_name(str(ev.get("status", "")))]
 		"miss":
 			return "[color=#aaa]%s промахивается[/color]" % n.call(ev["source"])
 		"skip":

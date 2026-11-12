@@ -47,7 +47,7 @@ func cloud_state() -> String:
 func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
 	busy = true
 	var t0 := Time.get_ticks_msec()
-	var system := SpellPrompt.system_prompt(Content.prompt("system"), Content.prompt("world"))
+	var system := SpellPrompt.system_prompt(Content.prompt("system"), Content.prompt("world") + "\n" + Content.secret_lore())
 	var user := SpellPrompt.user_message(Content.prompt("scene"), SpellPrompt.board_description(board, burn), spell)
 	var schema := SpellSchema.response_schema()
 	var intent := {}
@@ -100,6 +100,20 @@ func _to_intent(r: Dictionary, board: BoardState) -> Dictionary:
 		return SpellSchema.validate({"understood": false, "refusal": str(RulesUtil.pick(refusals, str(Time.get_ticks_msec())))}, board)
 	var raw = JsonExtract.parse(str(r.get("text", "")))
 	return SpellSchema.validate(raw, board)
+
+
+## Хроника забега от Мастера в финале: {"title", "text", "source"}. Один запрос; без сети — шаблон.
+func epilogue(summary: String, fallback: Dictionary) -> Dictionary:
+	if not force_offline and Config.cloud_enabled():
+		var schema := {"type": "OBJECT", "properties": {"title": {"type": "STRING"}, "text": {"type": "STRING"}}, "required": ["title", "text"]}
+		var system := Content.prompt("epilogue") + "\n" + Content.secret_lore()
+		var r: Dictionary = await _gemini.request_spell(self, system, "СВОДКА ЗАБЕГА:\n" + summary, schema)
+		if r.get("ok", false) and not r.get("blocked", false):
+			var d = JsonExtract.parse(str(r.get("text", "")))
+			if typeof(d) == TYPE_DICTIONARY and str(d.get("text", "")).strip_edges() != "":
+				source_changed.emit("cloud", _gemini.display_name(), 0)
+				return {"title": RulesUtil.clip(str(d.get("title", fallback.get("title", ""))), 60), "text": RulesUtil.clip(str(d["text"]), 700), "source": "cloud"}
+	return {"title": str(fallback.get("title", "")), "text": str(fallback.get("text", "")), "source": "offline"}
 
 
 ## Проверка связи из окна F1: маленький запрос к облаку и к серверу.

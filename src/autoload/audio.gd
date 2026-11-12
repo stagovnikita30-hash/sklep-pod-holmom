@@ -19,7 +19,7 @@ func _ready() -> void:
 		add_child(p)
 		_players.append(p)
 	_music = AudioStreamPlayer.new()
-	_music.volume_db = -8.0
+	_music.volume_db = -13.0
 	add_child(_music)
 
 
@@ -53,5 +53,10 @@ func music(name: String) -> void:
 	var s := _find(MUSIC_DIR, name)
 	if s == null or _music.stream == s:
 		return
+	var wav := s as AudioStreamWAV
+	if wav != null:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = int(wav.get_length() * wav.mix_rate)
 	_music.stream = s
 	_music.play()

@@ -1,4 +1,11 @@
 {
-  "_comment": "Порядок комнат забега. sandbox — тестовая комната для проверки механик, в финальную игру не идёт.",
-  "order": ["sandbox"]
+  "_comment": "order — комнаты забега по порядку. sandbox — песочница из меню. rehearsal — пробная комната, в забег не входит.",
+  "order": [
+    "r1_gate",
+    "r2_pantry",
+    "r3_archive",
+    "r4_ritual",
+    "r5_listener"
+  ],
+  "sandbox": "sandbox"
 }

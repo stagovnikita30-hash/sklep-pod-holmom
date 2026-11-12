@@ -11,7 +11,7 @@ var _outcome: RichTextLabel
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(436, 0)
+	custom_minimum_size = Vector2(380, 0)
 	var st := UiKit.panel_style(Color(0.12, 0.09, 0.06, 0.96), UiKit.ACCENT, 8)
 	st.content_margin_left = 22
 	st.content_margin_right = 22

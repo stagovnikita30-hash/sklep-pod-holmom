@@ -1,9 +1,14 @@
 # Сцены для скриншотов (tools\screenshots.bat). Кадры — в build\screenshots\.
 # имя | когда | комната и бросок | заклинания через ;
 # когда: число — секунд после начала последнего заклинания; end+N — через N секунд после конца хода.
-01_table      | 1     | room=sandbox |
-02_card       | 2.6   | room=sandbox roll=17 | урони люстру на огра
-03_reactions  | end+1 | room=sandbox roll=15 | подожги бочку; молния в лужу под гоблином
-04_standee    | 1     | room=rehearsal |
-05_fog        | end+1 | room=rehearsal roll=14 | туман вокруг меня; огненный шар в культиста
-06_wild_magic | 3.6   | room=sandbox roll=1 | огненный шар в огра
+# комната может быть экраном: room=@menu, @howto, @codex, @pause, @ending
+01_menu       | 1     | room=@menu |
+02_howto      | 1     | room=@howto |
+03_tutorial   | 1     | room=r1_gate |
+04_card       | 2.6   | room=r1_gate roll=17 | урони люстру на гоблина
+05_reactions  | end+1 | room=r2_pantry roll=15 | подожги бочку; опрокинь жаровню
+06_archive    | end+1 | room=r3_archive roll=16 | молния в лужу
+07_ritual     | 1     | room=r4_ritual |
+08_boss       | 4.2   | room=r5_listener roll=18 | луч света в Эхо
+09_wild_magic | 4.4   | room=r2_pantry roll=1 | огненный шар в гоблина
+10_codex      | 1     | room=@codex |

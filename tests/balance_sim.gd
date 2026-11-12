@@ -1,0 +1,106 @@
+extends Node
+## Проверка баланса: бот проходит забег много раз и печатает долю побед по комнатам.
+## Запуск: Godot..._console.exe --headless --path . res://tests/balance_sim.tscn -- [--games=300] [--skill=plain|smart]
+## plain — новичок: бьёт ближайшего врага уроном 3, лечится при низком здоровье, слова не повторяет.
+## smart — пользуется слабостями, предметами над врагами и иногда контролем.
+
+var games := 300
+var skill := "plain"
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--games="):
+			games = a.trim_prefix("--games=").to_int()
+		elif a.begins_with("--skill="):
+			skill = a.trim_prefix("--skill=")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 12345
+	var order: Array = Content.room_order
+	var reached := []
+	var won := []
+	var hp_left := []
+	var turns := []
+	for i in order.size():
+		reached.append(0)
+		won.append(0)
+		hp_left.append(0)
+		turns.append(0)
+	var full_runs := 0
+	for g in games:
+		var hp := Balance.PLAYER_HP
+		var burn := WordBurn.new()
+		var word := 0
+		var alive := true
+		for i in order.size():
+			reached[i] += 1
+			var enc := Encounter.new()
+			enc.setup(Content.room(str(order[i])), Content.enemies, Content.props, rng.randi(), {"hp": hp, "burn": burn})
+			var t := 0
+			while enc.result == "" and t < 60:
+				t += 1
+				word += 1
+				var intent := _choose(enc, word, rng)
+				enc.cast(intent, enc.prepare(intent))
+				enc.enemy_phase()
+				enc.next_turn()
+			if enc.result != "win":
+				alive = false
+				break
+			won[i] += 1
+			turns[i] += t
+			hp_left[i] += enc.board.player().hp
+			hp = mini(enc.board.player().max_hp, enc.board.player().hp + Balance.ROOM_HEAL)
+		if alive:
+			full_runs += 1
+	print("Бот «%s», забегов: %d" % [skill, games])
+	for i in order.size():
+		var r: int = maxi(1, reached[i])
+		var w: int = maxi(1, won[i])
+		print("  %-14s дошёл %4d · прошёл %5.1f%% · ходов %4.1f · здоровья осталось %4.1f" % [
+			str(order[i]), reached[i], 100.0 * won[i] / r, float(turns[i]) / w, float(hp_left[i]) / w])
+	print("Весь забег без поражений: %.1f%%" % (100.0 * full_runs / games))
+	get_tree().quit()
+
+
+func _choose(enc: Encounter, word: int, rng: RandomNumberGenerator) -> Dictionary:
+	var b := enc.board
+	var pl := b.player()
+	var kw := [_word(word)]
+	if pl.hp <= 7 and b.mana >= 3:
+		return {"keywords": kw, "creativity": 0, "school": "light", "effects": [{"type": "heal", "target": b.player_id, "power": 3}]}
+	var target := b.nearest_enemy_to(pl.cell)
+	if target == null:
+		return {"keywords": kw, "creativity": 0, "school": "force", "effects": [{"type": "ward", "target": b.player_id, "power": 1}]}
+	var school := "force"
+	var creativity := 0
+	if skill == "smart":
+		# предмет над врагом или рядом с ним
+		for p in b.active_props():
+			if not p.actions.has("use"):
+				continue
+			for e in b.active_enemies():
+				if RulesUtil.dist(p.cell, e.cell) <= (0 if p.hanging else 1) and RulesUtil.dist(p.cell, pl.cell) > 1:
+					return {"keywords": kw, "creativity": 2, "school": "force", "effects": [{"type": "use", "target": p.id}]}
+		if not target.weak.is_empty():
+			school = str(target.weak[0])
+		creativity = 1
+		# иногда контроль по опасному врагу
+		if target.damage >= 3 and not target.is_controlled() and not target.immune.has("stunned") and rng.randf() < 0.35:
+			return {"keywords": kw, "creativity": 1, "school": "mind", "effects": [{"type": "status", "target": target.id, "status": "stunned", "turns": 1, "radius": 0}]}
+	else:
+		school = Balance.SCHOOLS[word % Balance.SCHOOLS.size()]
+	var power := 3 if b.mana >= 3 else 2
+	return {"keywords": kw, "creativity": creativity, "school": school,
+		"effects": [{"type": "damage", "target": target.id, "power": power, "radius": 0, "school": school}]}
+
+
+## Уникальное «слово» для каждого хода: три слога, чтобы основы не совпадали и слова не тлели.
+static func _word(i: int) -> String:
+	var c := "бвгджзклмнпрстфхцчшщ"
+	var v := "аоуиэ"
+	var out := ""
+	for k in 3:
+		out += c[i % c.length()] + v[(i / c.length()) % v.length()]
+		i = i / 7 + 3 * k + 1
+	return out + "кс"

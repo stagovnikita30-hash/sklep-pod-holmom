@@ -8,6 +8,7 @@ var lexicon := {}
 var narration := {}
 var secret_words := {}
 var room_order: Array = []
+var sandbox_room := "sandbox"
 var _prompts := {}
 var errors: Array = []
 
@@ -23,7 +24,10 @@ func reload() -> void:
 	lexicon = load_json("res://data/lexicon.json")
 	narration = load_json("res://data/narration.json")
 	secret_words = load_json("res://data/secret_words.json")
-	room_order = Array(load_json("res://data/rooms/index.json").get("order", []))
+	var index := load_json("res://data/rooms/index.json")
+	room_order = Array(index.get("order", []))
+	sandbox_room = str(index.get("sandbox", "sandbox"))
+	_apply_secret_words()
 	_prompts.clear()
 	for e in errors:
 		push_error(e)
@@ -72,3 +76,42 @@ static func read_text(path: String) -> String:
 	if f == null:
 		return ""
 	return f.get_as_text()
+
+
+## Заполненные секретные слова джема (data/secret_words.json).
+func secret_list() -> Array:
+	var out: Array = []
+	for w in secret_words.get("words", []):
+		if typeof(w) == TYPE_DICTIONARY and str(w.get("word", "")).strip_edges() != "":
+			out.append(w)
+	return out
+
+
+## Строки лора про секретные слова — дописываются в память Мастера, и он упоминает слова в рассказах.
+func secret_lore() -> String:
+	var lines := PackedStringArray()
+	for w in secret_list():
+		var lore := str(w.get("lore", "")).strip_edges()
+		lines.append("В этом мире есть «%s»%s Упоминай это слово в рассказах, когда уместно." % [
+			str(w["word"]).strip_edges(), (": " + lore) if lore != "" else "."])
+	return "\n".join(lines)
+
+
+## Секретное слово может стать фишкой: врагу или предмету даётся новое имя, а офлайн-разбор учится его понимать.
+func _apply_secret_words() -> void:
+	for w in secret_list():
+		var word := str(w["word"]).strip_edges()
+		var new_name := str(w.get("name", "")).strip_edges()
+		for pair in [["enemy", enemies], ["prop", props]]:
+			var id := str(w.get(pair[0], "")).strip_edges()
+			var defs: Dictionary = pair[1]
+			if id == "" or not defs.has(id):
+				continue
+			if new_name != "":
+				defs[id]["name"] = new_name
+			var roots: Array = defs[id].get("roots", [])
+			for t in RulesUtil.tokenize(word + " " + new_name):
+				var root: String = t.substr(0, maxi(3, t.length() - 2))
+				if not roots.has(root):
+					roots.append(root)
+			defs[id]["roots"] = roots

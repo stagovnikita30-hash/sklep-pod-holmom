@@ -166,6 +166,17 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 		e.hp = 0
 		e.alive = false
 		ev.append({"type": "death", "target": e.id})
+		_on_death(board, e, ev)
+
+
+## Посмертный эффект существа на его клетке (например, клякса растекается маслом).
+static func _on_death(board: BoardState, e: EntityState, ev: Array) -> void:
+	if e.on_death.is_empty():
+		return
+	var eff: Dictionary = e.on_death.duplicate()
+	eff["target"] = RulesUtil.cell_to_str(e.cell)
+	ev.append({"type": "reaction", "text": str(eff.get("text", e.name + " оставляет след")), "cell": e.cell})
+	ev.append_array(apply(board, eff, {"caster": e.id, "mult": 1.0, "extra_turns": 0, "school": str(eff.get("school", "force"))}))
 
 
 ## Удар по предмету: если стихия подходит — предмет срабатывает и ломается.
@@ -201,6 +212,9 @@ static func trigger_prop(board: BoardState, prop: EntityState, ev: Array) -> voi
 
 static func add_status(board: BoardState, e: EntityState, status: String, turns: int, ev: Array) -> void:
 	if not e.is_active() or not e.is_creature() or turns <= 0:
+		return
+	if e.immune.has(status):
+		ev.append({"type": "immune", "target": e.id, "status": status})
 		return
 	if status == "burning" and e.has_status("wet"):
 		remove_status(e, "wet", "steam", ev)

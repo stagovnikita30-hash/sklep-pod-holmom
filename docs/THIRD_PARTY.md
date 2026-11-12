@@ -5,6 +5,9 @@
 | Материал | Автор / источник | Лицензия | Где используется |
 |---|---|---|---|
 | Godot Engine 4.7.2 | Godot Engine contributors, godotengine.org | MIT | движок |
+| Шрифт Alegreya (`art/fonts/main.ttf`) | The Alegreya Project Authors, github.com/huertatipografica/Alegreya, взят из github.com/google/fonts | SIL Open Font License 1.1 (`art/fonts/OFL.txt`) | весь текст игры |
+| Звуки и музыка (`audio/`) | синтезированы кодом команды (`tools/gen_audio.py`), сторонних записей нет | своя | вся игра |
+| Объёмные фигурки и предметы | собраны кодом команды из примитивов (`src/view/mini_view.gd`), сторонних моделей нет | своя | вся игра |
 | `art/standees/_test_apprentice.png` | нарисована кодом команды (`tools/standee_gen --test-figure`) | своя | репетиционный враг «Культист» |
 
 ## ИИ-сервисы внутри игры

@@ -26,7 +26,7 @@ func build(board: BoardState) -> void:
 	add_child(board_view)
 	board_view.build(board)
 	dice_view = DiceView.new()
-	dice_view.position = Vector3(-5.0, 0, 1.9)
+	dice_view.position = Vector3(-5.35, 0, 2.2)
 	add_child(dice_view)
 	add_child(_float_root)
 	rebuild_minis(board)
@@ -43,6 +43,25 @@ func rebuild_minis(board: BoardState) -> void:
 		m.position = board_view.cell_pos(e.cell)
 		minis[e.id] = m
 	sync(board)
+	face_all(board, true)
+
+
+## Враги смотрят на ученика, ученик — на ближайшего врага.
+func face_all(board: BoardState, instant: bool = false) -> void:
+	var pl := board.player()
+	if pl == null:
+		return
+	for id in minis.keys():
+		var e := board.get_entity(id)
+		var m: MiniView = minis[id]
+		if e == null or not e.is_active():
+			continue
+		if e.kind == "enemy":
+			m.face(board_view.cell_pos(pl.cell), instant)
+		elif e.kind == "player":
+			var near := board.nearest_enemy_to(pl.cell)
+			if near != null:
+				m.face(board_view.cell_pos(near.cell), instant)
 
 
 func pos(c: Vector2i) -> Vector3:
@@ -74,17 +93,17 @@ func _environment() -> void:
 
 func _camera() -> void:
 	camera = Camera3D.new()
-	camera.fov = 36.0
-	camera.position = Vector3(0, 11.2, 9.6)
+	camera.fov = 35.6
+	camera.position = Vector3(0, 10.9, 11.3)
 	add_child(camera)
-	camera.look_at(Vector3(0, 0, 1.25), Vector3.UP)
+	camera.look_at(Vector3(0, 0, 1.2), Vector3.UP)
 	var attr := CameraAttributesPractical.new()
 	# эффект миниатюры: резкость только на поле, ближний и дальний края размыты
 	attr.dof_blur_far_enabled = true
-	attr.dof_blur_far_distance = 16.5
+	attr.dof_blur_far_distance = 19.0
 	attr.dof_blur_far_transition = 4.0
 	attr.dof_blur_near_enabled = true
-	attr.dof_blur_near_distance = 11.5
+	attr.dof_blur_near_distance = 11.6
 	attr.dof_blur_near_transition = 2.5
 	attr.dof_blur_amount = 0.09
 	camera.attributes = attr
@@ -108,7 +127,7 @@ func _lights() -> void:
 	key.position = Vector3(0.5, 8.0, 1.5)
 	add_child(key)
 	key.look_at(Vector3(0, 0, 0), Vector3.FORWARD)
-	for p in [Vector3(-5.4, 0, -2.9), Vector3(5.6, 0, -2.6), Vector3(-5.8, 0, 2.7), Vector3(6.4, 0, -0.4)]:
+	for p in [Vector3(-5.6, 0, -3.3), Vector3(5.7, 0, -3.1), Vector3(-6.1, 0, 3.2), Vector3(6.5, 0, -0.4)]:
 		_candle(p)
 
 
@@ -156,7 +175,7 @@ func _candle(p: Vector3) -> void:
 func _table() -> void:
 	var t := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(17, 0.4, 11)
+	bm.size = Vector3(19, 0.4, 12.5)
 	t.mesh = bm
 	var mat := StandardMaterial3D.new()
 	var noise := FastNoiseLite.new()
@@ -237,7 +256,7 @@ func _master_screen() -> void:
 		trim.material_override = gold
 		trim.position = Vector3(0, 1.0, 0)
 		panel.add_child(trim)
-		panel.position = Vector3(i * 2.6, 0, -4.15 + absi(i) * 0.45)
+		panel.position = Vector3(i * 2.6, 0, -4.75 + absi(i) * 0.45)
 		panel.rotation.y = -i * 0.35
 		add_child(panel)
 	var eye_mat := StandardMaterial3D.new()
@@ -253,14 +272,14 @@ func _master_screen() -> void:
 		em.height = 0.12
 		eye.mesh = em
 		eye.material_override = eye_mat
-		eye.position = Vector3(x, 1.22, -4.45)
+		eye.position = Vector3(x, 1.22, -5.05)
 		add_child(eye)
 		_eyes.append(eye)
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.85, 0.4)
 	glow.light_energy = 0.6
 	glow.omni_range = 2.5
-	glow.position = Vector3(0, 1.3, -4.2)
+	glow.position = Vector3(0, 1.3, -4.8)
 	add_child(glow)
 
 
@@ -337,8 +356,10 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				var e := board.get_entity(m.entity_id)
 				if e != null and m.kind != "prop":
 					m.hp_label.text = "%s  ♥%d" % [e.name, int(ev.get("hp", e.hp))]
-				Audio.play("hit_" + school)
-				Audio.play("hit", -4.0)
+				Audio.play("hit", -3.0)
+				burst(m.position + Vector3(0, m.top * 0.6, 0), col.lerp(Color(1, 0.35, 0.3), 0.4), 12)
+				if m.kind == "player":
+					shake(0.1)
 				await m.shake()
 		"death", "remove":
 			if m != null:
@@ -379,7 +400,7 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 						Audio.play("teleport")
 						await m.blink_to(pts[pts.size() - 1])
 					_:
-						await m.hop_path(pts)
+						await m.walk_path(pts)
 		"surface_add", "surface_remove":
 			board_view.sync(board)
 			if ev["type"] == "surface_add":
@@ -393,7 +414,7 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 		"prop_use":
 			if m != null:
 				float_text(m.position + Vector3(0, m.top, 0), str(ev.get("text", "")), Color(1, 0.8, 0.5), 1.6)
-				Audio.play("prop_" + str(board.get_entity(m.entity_id).def_id))
+				Audio.play("prop")
 				await m.shake()
 		"attack":
 			var src: MiniView = minis.get(str(ev.get("source", "")))
@@ -404,7 +425,12 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 			var src2: MiniView = minis.get(str(ev.get("source", "")))
 			if src2 != null and m != null:
 				Audio.play("shoot")
+				await src2.aim(m.position)
 				await _projectile(src2.position + Vector3(0, 0.7, 0), m.position + Vector3(0, 0.6, 0))
+		"immune":
+			if m != null:
+				float_text(m.position + Vector3(0, m.top, 0), "не действует: " + Balance.status_name(str(ev.get("status", ""))), Color(0.8, 0.8, 0.8))
+				await _wait(0.3)
 		"miss":
 			if m != null:
 				float_text(m.position + Vector3(0, m.top, 0), "мимо", Color(0.8, 0.8, 0.8))
@@ -479,17 +505,109 @@ func _projectile(from: Vector3, to: Vector3) -> void:
 	p.queue_free()
 
 
-## Вспышка стихии над целью заклинания игрока (перед эффектами).
-func spell_flash(at: Vector3, school: String) -> void:
+## Заклинание в сцене: фигурка плетёт, сгусток стихии летит к цели, вспышка и искры.
+func cast_fx(caster_id: String, at: Vector3, school: String) -> void:
 	var col := Color(Balance.SCHOOL_COLORS.get(school, "#ffffff"))
+	var caster: MiniView = minis.get(caster_id)
+	var from := at + Vector3(0, 2.2, 0)
+	if caster != null and caster.visible:
+		caster.cast(at)
+		from = caster.position + Vector3(0, caster.top * 0.9, 0)
+		await _wait(0.24)
+	Audio.play("magic_" + school)
+	var target := at + Vector3(0, 0.45, 0)
+	if from.distance_to(target) > 0.6:
+		var orb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.11
+		sm.height = 0.22
+		orb.mesh = sm
+		var om := StandardMaterial3D.new()
+		om.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		om.albedo_color = col
+		om.emission_enabled = true
+		om.emission = col
+		om.emission_energy_multiplier = 5.0
+		orb.material_override = om
+		var ol := OmniLight3D.new()
+		ol.light_color = col
+		ol.light_energy = 2.5
+		ol.omni_range = 2.5
+		orb.add_child(ol)
+		orb.position = from
+		add_child(orb)
+		var dur := clampf(from.distance_to(target) / 14.0, 0.16, 0.4)
+		var tw := create_tween()
+		tw.tween_property(orb, "position", target, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		await tw.finished
+		orb.queue_free()
+	burst(target, col, 30)
+	shake(0.07)
 	var light := OmniLight3D.new()
 	light.light_color = col
 	light.light_energy = 6.0
 	light.omni_range = 3.5
 	light.position = at + Vector3(0, 1.0, 0)
 	add_child(light)
-	Audio.play("magic_" + school)
+	var fade := create_tween()
+	fade.tween_property(light, "light_energy", 0.0, 0.6)
+	fade.tween_callback(light.queue_free)
+
+
+## Разлёт искр цвета стихии.
+func burst(at: Vector3, col: Color, amount: int = 24) -> void:
+	var bp := CPUParticles3D.new()
+	bp.one_shot = true
+	bp.amount = amount
+	bp.lifetime = 0.7
+	bp.explosiveness = 1.0
+	bp.direction = Vector3.UP
+	bp.spread = 180.0
+	bp.gravity = Vector3(0, -4.0, 0)
+	bp.initial_velocity_min = 1.2
+	bp.initial_velocity_max = 3.2
+	bp.scale_amount_min = 0.4
+	bp.scale_amount_max = 1.0
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 1))
+	curve.add_point(Vector2(1, 0))
+	bp.scale_amount_curve = curve
+	var sm := SphereMesh.new()
+	sm.radius = 0.05
+	sm.height = 0.1
+	sm.radial_segments = 8
+	sm.rings = 4
+	var mm := StandardMaterial3D.new()
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.albedo_color = col
+	mm.emission_enabled = true
+	mm.emission = col
+	mm.emission_energy_multiplier = 4.0
+	sm.material = mm
+	bp.mesh = sm
+	bp.position = at
+	add_child(bp)
+	bp.emitting = true
+	get_tree().create_timer(1.2).timeout.connect(bp.queue_free)
+
+
+## Тряска камеры.
+func shake(strength: float = 0.08) -> void:
 	var tw := create_tween()
-	tw.tween_property(light, "light_energy", 0.0, 0.6)
-	await tw.finished
-	light.queue_free()
+	for i in 5:
+		tw.tween_property(camera, "h_offset", randf_range(-strength, strength), 0.03)
+		tw.parallel().tween_property(camera, "v_offset", randf_range(-strength, strength), 0.03)
+	tw.tween_property(camera, "h_offset", 0.0, 0.05)
+	tw.parallel().tween_property(camera, "v_offset", 0.0, 0.05)
+
+
+## Точка стола под курсором мыши (плоскость верхней грани поля) или null.
+func mouse_cell(mouse: Vector2) -> Vector2i:
+	var from := camera.project_ray_origin(mouse)
+	var dir := camera.project_ray_normal(mouse)
+	if absf(dir.y) < 0.001:
+		return RulesUtil.INVALID
+	var t := (BoardView.TILE_H + 0.04 - from.y) / dir.y
+	if t <= 0.0:
+		return RulesUtil.INVALID
+	return board_view.cell_at(board_view.to_local(from + dir * t))

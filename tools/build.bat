@@ -9,6 +9,8 @@ set "GODOT=%GODOT_BIN%"
 if "%GODOT%"=="" set "GODOT=%~dp0..\..\_godot\Godot_v4.7.2-stable_win64_console.exe"
 pushd "%~dp0.."
 if not exist build mkdir build
+if not exist build\.gdignore type nul > build\.gdignore
+if not exist build mkdir build
 "%GODOT%" --headless --path . --import
 "%GODOT%" --headless --path . --export-release "Windows Desktop" "build/Slovoplet_%TEAM%.exe"
 if errorlevel 1 (

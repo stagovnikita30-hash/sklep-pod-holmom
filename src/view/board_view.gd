@@ -1,15 +1,16 @@
 class_name BoardView
 extends Node3D
-## Поле 7×5 из каменных тайлов, подписи клеток и светящиеся поверхности.
+## Поле из каменных тайлов (по умолчанию 9×7), подписи клеток, подсветка клетки под курсором и поверхности.
 
-const TILE := 1.0
+const TILE := 0.86
 const TILE_H := 0.12
-const COLS := "ABCDEFG"
+const COLS := RulesUtil.COLS
 
 var w := Balance.BOARD_W
 var h := Balance.BOARD_H
 var _surface_nodes := {}  # Vector2i -> Node3D
 var _time := 0.0
+var _hover: MeshInstance3D
 
 
 func build(board: BoardState) -> void:
@@ -31,16 +32,45 @@ func build(board: BoardState) -> void:
 			var m := BoxMesh.new()
 			m.size = Vector3(TILE * 0.94, TILE_H, TILE * 0.94)
 			tile.mesh = m
-			var g := rng.randf_range(0.26, 0.36)
+			var g := rng.randf_range(0.27, 0.34) + (0.035 if (x + y) % 2 == 0 else -0.02)
 			tile.material_override = _mat(Color(g, g * 0.97, g * 0.9), 0.85)
 			tile.position = Vector3(cx(x), TILE_H / 2.0 + 0.04, cz(y))
 			tile.rotation.y = rng.randf_range(-0.02, 0.02)
 			add_child(tile)
 	for x in w:
-		_label(COLS[x], Vector3(cx(x), 0.02, cz(h - 1) + 0.85))
+		_label(COLS[x], Vector3(cx(x), 0.02, cz(h - 1) + TILE * 0.5 + 0.36))
 	for y in h:
-		_label(str(y + 1), Vector3(cx(0) - 0.85, 0.02, cz(y)))
+		_label(str(y + 1), Vector3(cx(0) - TILE * 0.5 - 0.36, 0.02, cz(y)))
+	# подсветка клетки под курсором
+	_hover = MeshInstance3D.new()
+	var hp := PlaneMesh.new()
+	hp.size = Vector2(TILE * 0.94, TILE * 0.94)
+	_hover.mesh = hp
+	var hm := StandardMaterial3D.new()
+	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hm.albedo_color = Color(1.0, 0.85, 0.45, 0.22)
+	_hover.material_override = hm
+	_hover.visible = false
+	add_child(_hover)
 	sync(board)
+
+
+## Клетка под точкой стола (в координатах поля) или RulesUtil.INVALID.
+func cell_at(local: Vector3) -> Vector2i:
+	var x := floori(local.x / TILE + w / 2.0)
+	var y := floori(local.z / TILE + h / 2.0)
+	if x < 0 or y < 0 or x >= w or y >= h:
+		return RulesUtil.INVALID
+	return Vector2i(x, y)
+
+
+func set_hover(c: Vector2i) -> void:
+	if c == RulesUtil.INVALID:
+		_hover.visible = false
+		return
+	_hover.visible = true
+	_hover.position = cell_pos(c) + Vector3(0, 0.012, 0)
 
 
 func _mat(c: Color, rough: float) -> StandardMaterial3D:
@@ -53,7 +83,7 @@ func _mat(c: Color, rough: float) -> StandardMaterial3D:
 func _label(text: String, pos: Vector3) -> void:
 	var l := Label3D.new()
 	l.text = text
-	l.font_size = 72
+	l.font_size = 64
 	l.pixel_size = 0.004
 	l.modulate = Color(0.93, 0.85, 0.66, 0.85)
 	l.outline_size = 0
@@ -126,10 +156,46 @@ func _add_surface(c: Vector2i, type: String) -> void:
 	if type != "fog":
 		node.material_override = mat
 	node.set_meta("type", type)
+	if type == "fire":
+		node.add_child(_flames())
 	node.scale = Vector3(0.2, 1, 0.2)
 	add_child(node)
 	create_tween().tween_property(node, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_surface_nodes[c] = node
+
+
+## Язычки пламени над горящей клеткой.
+func _flames() -> CPUParticles3D:
+	var fp := CPUParticles3D.new()
+	fp.amount = 14
+	fp.lifetime = 0.7
+	fp.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fp.emission_box_extents = Vector3(TILE * 0.36, 0.02, TILE * 0.36)
+	fp.direction = Vector3.UP
+	fp.spread = 12.0
+	fp.gravity = Vector3(0, 1.2, 0)
+	fp.initial_velocity_min = 0.25
+	fp.initial_velocity_max = 0.6
+	fp.scale_amount_min = 0.5
+	fp.scale_amount_max = 1.1
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 1))
+	curve.add_point(Vector2(1, 0))
+	fp.scale_amount_curve = curve
+	var sm := SphereMesh.new()
+	sm.radius = 0.07
+	sm.height = 0.2
+	sm.radial_segments = 8
+	sm.rings = 4
+	var mm := StandardMaterial3D.new()
+	mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mm.albedo_color = Color(1.0, 0.62, 0.2)
+	mm.emission_enabled = true
+	mm.emission = Color(1.0, 0.5, 0.12)
+	mm.emission_energy_multiplier = 3.0
+	sm.material = mm
+	fp.mesh = sm
+	return fp
 
 
 var _puff: GradientTexture2D

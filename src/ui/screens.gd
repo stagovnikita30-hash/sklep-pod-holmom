@@ -1,0 +1,239 @@
+class_name Screens
+extends Control
+## Экраны поверх игры: главное меню, «Как играть», «Кодекс слов», пауза, переход между комнатами,
+## поражение и финал. Один общий лист: заголовок, текст, кнопки.
+
+signal action(id: String)
+
+var current := ""
+var _dim: ColorRect
+var _logo: Label
+var _tagline: Label
+var _panel: PanelContainer
+var _title: Label
+var _body: RichTextLabel
+var _scroll: ScrollContainer
+var _buttons: BoxContainer
+var _footer: Label
+var _back := ""  # куда вернуться из «Как играть» и «Кодекса»
+
+
+func _ready() -> void:
+	theme = UiKit.make_theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim = ColorRect.new()
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.color = Color(0, 0, 0, 0.6)
+	add_child(_dim)
+
+	_logo = UiKit.label("СЛОВОПЛЁТ", 132, Color(1.0, 0.8, 0.42))
+	_logo.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_logo.offset_top = 90
+	_logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_logo.add_theme_color_override("font_outline_color", Color(0.15, 0.06, 0.02))
+	_logo.add_theme_constant_override("outline_size", 16)
+	_logo.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	_logo.add_theme_constant_override("shadow_offset_y", 6)
+	add_child(_logo)
+	_tagline = UiKit.label("Заклинание пишешь ты. Толкует ИИ-Мастер. Решает d20.", 30, UiKit.INK)
+	_tagline.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_tagline.offset_top = 262
+	_tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tagline.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_tagline.add_theme_constant_override("outline_size", 8)
+	add_child(_tagline)
+
+	_panel = PanelContainer.new()
+	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.08, 0.06, 0.05, 0.95), UiKit.ACCENT, 10))
+	add_child(_panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 14)
+	_panel.add_child(v)
+	_title = UiKit.label("", 46, UiKit.ACCENT)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_title)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(_scroll)
+	_body = UiKit.rich(24)
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scroll.add_child(_body)
+	_buttons = HBoxContainer.new()
+	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_buttons.add_theme_constant_override("separation", 14)
+	v.add_child(_buttons)
+
+	_footer = UiKit.label("Dungeon GameJam SU 2026 · тема «Магия ИИ в фэнтези мире»", 18, UiKit.DIM)
+	_footer.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_footer.offset_top = -44
+	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_footer)
+	hide_all()
+
+
+func hide_all() -> void:
+	current = ""
+	visible = false
+
+
+func is_open() -> bool:
+	return visible
+
+
+## Общий лист. buttons: [[текст, id], ...] — первая кнопка получает фокус (Enter).
+func _open(id: String, title: String, bb: String, buttons: Array, size_px: Vector2, dim: float = 0.62, vertical: bool = false) -> void:
+	current = id
+	visible = true
+	_dim.color = Color(0, 0, 0, dim)
+	_logo.visible = id == "menu"
+	_tagline.visible = id == "menu"
+	_footer.visible = id == "menu"
+	_title.text = title
+	_title.visible = title != ""
+	_body.text = bb
+	_scroll.visible = bb != ""
+	_scroll.scroll_vertical = 0
+	_panel.set_anchors_preset(Control.PRESET_CENTER)
+	var top := 110.0 if id == "menu" else 0.0
+	_panel.offset_left = -size_px.x / 2.0
+	_panel.offset_right = size_px.x / 2.0
+	_panel.offset_top = -size_px.y / 2.0 + top
+	_panel.offset_bottom = size_px.y / 2.0 + top
+	var parent := _buttons.get_parent()
+	var index := _buttons.get_index()
+	_buttons.queue_free()
+	_buttons = VBoxContainer.new() if vertical else HBoxContainer.new()
+	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_buttons.add_theme_constant_override("separation", 12)
+	parent.add_child(_buttons)
+	parent.move_child(_buttons, index)
+	var first: Button = null
+	for b in buttons:
+		var btn := Button.new()
+		btn.text = str(b[0])
+		btn.custom_minimum_size = Vector2(300 if vertical else 220, 54)
+		btn.add_theme_font_size_override("font_size", 26)
+		var aid := str(b[1])
+		btn.pressed.connect(func():
+			Audio.play("ui_click", -6.0)
+			_pressed(aid))
+		_buttons.add_child(btn)
+		if first == null:
+			first = btn
+	if first != null:
+		first.grab_focus.call_deferred()
+	modulate.a = 0.0
+	create_tween().tween_property(self, "modulate:a", 1.0, 0.2)
+
+
+func _pressed(id: String) -> void:
+	match id:
+		"howto":
+			show_howto(current)
+		"codex":
+			show_codex(current)
+		"back":
+			back()
+		_:
+			action.emit(id)
+
+
+## Esc на экране: назад или закрыть. Возвращает true, если экран обработал клавишу.
+func back() -> bool:
+	if current in ["howto", "codex"]:
+		match _back:
+			"menu":
+				show_menu()
+			"pause":
+				show_pause()
+			_:
+				hide_all()
+				action.emit("resume")
+		return true
+	if current == "pause":
+		action.emit("resume")
+		return true
+	return false
+
+
+func show_menu() -> void:
+	_open("menu", "", "", [
+		["Начать забег", "start_run"], ["Как играть", "howto"], ["Песочница Мастера", "sandbox"],
+		["Кодекс слов", "codex"], ["Настройки ИИ", "settings"], ["Выход", "quit"],
+	], Vector2(400, 470), 0.42, true)
+
+
+func show_pause() -> void:
+	_open("pause", "Пауза", "", [
+		["Продолжить", "resume"], ["Как играть", "howto"], ["Кодекс слов", "codex"],
+		["Настройки ИИ", "settings"], ["В главное меню", "menu"],
+	], Vector2(400, 470), 0.62, true)
+
+
+func show_howto(from: String) -> void:
+	if from != "howto" and from != "codex":
+		_back = from
+	_open("howto", "Как играть", HOWTO, [["Понятно", "back"]], Vector2(1180, 860))
+
+
+func show_codex(from: String) -> void:
+	if from != "howto" and from != "codex":
+		_back = from
+	_open("codex", "Кодекс слов", codex_text(), [["Назад", "back"]], Vector2(1100, 760))
+
+
+func show_interlude(title: String, bb: String, button: String = "Дальше") -> void:
+	_open("interlude", title, bb, [[button, "next_room"]], Vector2(980, 480))
+
+
+func show_lose(bb: String) -> void:
+	_open("lose", "Ученик пал", bb, [["Ещё раз (R)", "retry"], ["В главное меню", "menu"]], Vector2(900, 420))
+
+
+func show_ending(title: String, bb: String) -> void:
+	_open("ending", title, bb, [["В главное меню", "menu"]], Vector2(1100, 760), 0.72)
+
+
+func set_body(bb: String) -> void:
+	_body.text = bb
+
+
+const HOWTO := """[font_size=27][color=#ffb85a]1. Пиши заклинание своими словами[/color][/font_size]
+Кнопок «атака» и «лечение» нет. Напиши, что должно случиться, и нажми [b]Enter[/b]: [color=#ffd27a]«подожги гоблина»[/color], [color=#ffd27a]«урони люстру на огра»[/color], [color=#ffd27a]«туман вокруг меня»[/color]. Можно по-русски, по-казахски, по-английски. ИИ-Мастер — Слушающий — толкует слова [b]буквально[/b].
+
+[font_size=27][color=#ffb85a]2. Карточка и кубик[/color][/font_size]
+Мастер показывает карточку: [color=#8fb8ff]цена в мане[/color] и [b]сложность[/b]. Чем сильнее и шире заклинание, тем оно дороже и труднее. Затем бросок: [b]d20 + 2[/b] должно быть не меньше сложности. Выпало [color=#ffd84a]20[/color] — критический успех. Выпала [color=#ff5a5a]1[/color] — дикая магия: желание исполнится наизнанку и ударит по тебе. Не хватает маны — доплатишь здоровьем.
+
+[font_size=27][color=#ffb85a]3. Слова тлеют[/color][/font_size]
+Главное слово заклинания три хода [color=#ff7050]тлеет[/color]: повторишь — сложность вырастет на 2. Слово, которого ещё не было, наоборот, делает заклинание легче. А за [color=#ffd27a]выдумку ✦[/color] Мастер снижает сложность: побеждает словарный запас, а не одна удачная фраза.
+
+[font_size=27][color=#ffb85a]4. Мир реагирует[/color][/font_size]
+[color=#3f8cff]Вода[/color] проводит [color=#f4e04d]молнию[/color] — разряд бьёт всех в луже. [color=#b08850]Масло[/color] [color=#ff7a33]горит[/color] — пожар идёт по всему пятну. Мокрого [color=#8fd8ff]холод[/color] замораживает, а замороженного удар раскалывает. Толчок в стену ранит. Бочки, люстры, жаровни и шкафы можно ронять, опрокидывать и поджигать. В тумане стрелки по тебе мажут.
+
+[font_size=27][color=#ffb85a]5. Подсказки[/color][/font_size]
+Наведи курсор на фишку — увидишь здоровье, слабости и что она сделает в свой ход. Щёлкни по клетке — её имя (например, E4) попадёт в заклинание. Под строкой ввода лежат примеры: щёлкни — и правь по-своему.
+
+[color=#a99]Enter — сплести · F1 — настройки ИИ · F2 — эта страница · F11 — полный экран · Esc — пауза[/color]"""
+
+
+## Текст «Кодекса слов» из data/secret_words.json: где в игре встречается каждое секретное слово джема.
+static func codex_text() -> String:
+	var out := PackedStringArray()
+	out.append("[color=#a99]Секретные слова фестиваля и то, где они живут в игре: в правилах, на столе и в речи Мастера.[/color]\n")
+	var n := 0
+	for w in Content.secret_list():
+		n += 1
+		out.append("[font_size=32][color=#ffb85a]%d. %s[/color][/font_size]" % [n, UiKit.esc(str(w.get("word", "")))])
+		for pair in [["Механика", "mechanic"], ["На столе", "visual"], ["В мире", "lore"]]:
+			var t := str(w.get(pair[1], ""))
+			if t != "":
+				out.append("[color=#ffd27a]%s:[/color] %s" % [pair[0], UiKit.esc(t)])
+		var where: Array = w.get("where", [])
+		if not where.is_empty():
+			out.append("[color=#ffd27a]Где искать:[/color] %s" % UiKit.esc(", ".join(PackedStringArray(where))))
+		out.append("")
+	if n == 0:
+		out.append("[color=#d8ccb4]Страницы кодекса пока пусты: слова назовут на открытии фестиваля.\nКак только их впишут в data/secret_words.json, они появятся здесь, а Мастер начнёт упоминать их в рассказах.[/color]")
+	return "\n".join(out)

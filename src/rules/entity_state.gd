@@ -25,6 +25,14 @@ var hanging := false
 var actions := {}
 ## Предмет: стихии, удар которых запускает действие use (например, огонь по бочке).
 var on_hit: Array = []
+## Статусы, которые на существо не действуют.
+var immune: Array = []
+## Эффект, который срабатывает на клетке при гибели: {"type": "surface", "surface": "oil", ...}
+var on_death := {}
+## Особые свойства: "word_eater" — лечится от тлеющих слов в заклинании ученика.
+var traits: Array = []
+## Имя объёмной модели (src/view/mini_view.gd): goblin, ogre, skeleton, cultist, blot, echo, wizard.
+var model := ""
 var statuses := {}  # имя статуса -> оставшиеся ходы
 var alive := true
 var fled := false
@@ -62,13 +70,16 @@ func status_list() -> Array:
 func duplicate_state() -> EntityState:
 	var e := EntityState.new()
 	for p in ["id", "kind", "def_id", "name", "cell", "hp", "max_hp", "ward", "damage", "behavior", "speed",
-			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art"]:
+			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model"]:
 		e.set(p, get(p))
 	e.weak = weak.duplicate()
 	e.resist = resist.duplicate()
 	e.tags = tags.duplicate()
 	e.actions = actions.duplicate(true)
 	e.on_hit = on_hit.duplicate()
+	e.immune = immune.duplicate()
+	e.on_death = on_death.duplicate(true)
+	e.traits = traits.duplicate()
 	e.statuses = statuses.duplicate()
 	return e
 
@@ -98,6 +109,10 @@ static func from_def(new_id: String, def_id_: String, def: Dictionary, kind_: St
 	e.on_hit = Array(def.get("on_hit", [])).duplicate()
 	e.color = str(def.get("color", "#888888"))
 	e.art = str(def.get("art", ""))
+	e.model = str(def.get("model", ""))
+	e.immune = Array(def.get("immune", [])).duplicate()
+	e.on_death = Dictionary(def.get("on_death", {})).duplicate(true)
+	e.traits = Array(def.get("traits", [])).duplicate()
 	if e.hanging:
 		e.blocks = false
 	return e

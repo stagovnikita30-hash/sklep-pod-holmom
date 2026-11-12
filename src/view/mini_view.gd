@@ -1,7 +1,20 @@
 class_name MiniView
 extends Node3D
-## Фишка на столе: пешка из примитивов или картонный стэнди из PNG.
-## Анимации — подскок и наклон, будто фишку двигает рука.
+## Объёмная фигурка на столе. Собирается кодом из частей с суставами (таз, голова, руки, ноги)
+## и оживает процедурной анимацией: стойка, шаг, удар, плетение, отдача, гибель.
+## Модель выбирается полем "model" в data/enemies.json; цвет — полем "color".
+## Если модели нет, а есть PNG в поле "art" — ставится картонный стэнди.
+
+## Пресеты моделей. tint — какую часть красит поле "color" врага.
+const MODELS := {
+	"wizard": {"h": 0.98, "bulk": 1.0, "robe": true, "skin": "#e8c39e", "cloth": "#34479e", "trim": "#d9b45a", "head": "wizard", "weapon": "staff", "orb": "#9fd0ff"},
+	"goblin": {"h": 0.72, "bulk": 0.95, "skin": "#6aa84f", "cloth": "#6b4a2b", "head": "goblin", "weapon": "dagger", "tint": "skin"},
+	"ogre": {"h": 1.3, "bulk": 1.75, "skin": "#b98a62", "cloth": "#4d3b2a", "head": "ogre", "weapon": "club", "tint": "skin"},
+	"skeleton": {"h": 1.0, "bulk": 0.62, "skin": "#e6e0d0", "cloth": "#d8d2c2", "head": "skull", "weapon": "bow"},
+	"cultist": {"h": 1.0, "bulk": 1.0, "robe": true, "skin": "#120a16", "cloth": "#6b3a8a", "trim": "#c9a64a", "head": "hood", "weapon": "staff", "orb": "#ff8a3a", "tint": "cloth"},
+	"echo": {"h": 1.45, "bulk": 1.25, "robe": true, "float": true, "skin": "#f2ead8", "cloth": "#1c1a2e", "trim": "#d9b45a", "head": "mask", "weapon": "tome", "orb": "#ffd27a"},
+	"blot": {"blob": true, "h": 0.55, "skin": "#16162a", "tint": "skin"},
+}
 
 var entity_id := ""
 var kind := "enemy"
@@ -10,24 +23,52 @@ var hp_label: Label3D
 var status_label: Label3D
 var intent_label: Label3D
 var top := 1.1
-var body_scale := 1.0
+var unit := 1.0
+
+var _hips: Node3D
+var _head: Node3D
+var _arm_l: Node3D
+var _arm_r: Node3D
+var _leg_l: Node3D
+var _leg_r: Node3D
+var _robe: Node3D
+var _blob: Node3D
+var _orb_light: OmniLight3D
+var _hips_y := 0.0
+var _anim := "idle"
+var _t := 0.0
+var _phase := 0.0
+var _arms_busy := false
+var _lock_l := false
+var _lock_r := false
+var _floating := false
+var _rigged := false
+var _dead := false
+var _h := 1.0
 
 
 func setup(e: EntityState) -> void:
 	entity_id = e.id
 	kind = e.kind
+	unit = BoardView.TILE
+	_phase = randf() * TAU
 	add_child(body)
+	body.scale = Vector3.ONE * unit * 1.28
 	var col := Color(e.color)
 	if e.kind == "prop":
 		_build_prop(e, col)
+	elif MODELS.has(e.model):
+		_build_model(MODELS[e.model], col, e.kind)
+	elif e.art != "" and ResourceLoader.exists(e.art):
+		_build_standee(e, col)
 	else:
-		if e.art != "" and ResourceLoader.exists(e.art):
-			_build_standee(e, col)
-		else:
-			_build_pawn(e, col)
-	hp_label = _make_label(Vector3(0, top + 0.12, 0), 32, Color(1, 0.95, 0.85))
-	status_label = _make_label(Vector3(0, top - 0.08, 0), 22, Color(0.75, 0.9, 1.0))
-	intent_label = _make_label(Vector3(0, top + 0.36, 0), 30, Color(1.0, 0.62, 0.3))
+		_build_model(MODELS["goblin"], col, e.kind)
+	top *= unit * 1.28
+	hp_label = _make_label(Vector3(0, top + 0.1, 0), 30, Color(1, 0.95, 0.85))
+	status_label = _make_label(Vector3(0, top - 0.06, 0), 21, Color(0.75, 0.9, 1.0))
+	intent_label = _make_label(Vector3(0, top + 0.31, 0), 27, Color(1.0, 0.62, 0.3))
+	if e.kind == "player":
+		body.rotation.y = PI / 2.0
 	update_from(e)
 
 
@@ -37,7 +78,7 @@ func _make_label(pos: Vector3, size: int, col: Color) -> Label3D:
 	l.no_depth_test = true
 	l.render_priority = 5
 	l.font_size = size
-	l.pixel_size = 0.0047
+	l.pixel_size = 0.0045
 	l.outline_size = 12
 	l.outline_modulate = Color(0, 0, 0, 0.85)
 	l.modulate = col
@@ -46,69 +87,367 @@ func _make_label(pos: Vector3, size: int, col: Color) -> Label3D:
 	return l
 
 
-func _mat(c: Color, rough: float = 0.6) -> StandardMaterial3D:
+# ---------------------------------------------------------------- детали
+
+func _mat(c: Color, rough: float = 0.65, glow: float = 0.0, metal: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = rough
+	m.metallic = metal
+	if glow > 0.0:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = glow
 	return m
 
 
-func _mesh(mesh: Mesh, mat: Material, pos: Vector3, parent: Node3D = null) -> MeshInstance3D:
+func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO, scl: Vector3 = Vector3.ONE) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.position = pos
-	(parent if parent != null else body).add_child(mi)
+	mi.rotation = rot
+	mi.scale = scl
+	parent.add_child(mi)
 	return mi
 
 
-func _base(col: Color) -> void:
-	var base := CylinderMesh.new()
-	base.top_radius = 0.33
-	base.bottom_radius = 0.36
-	base.height = 0.07
-	_mesh(base, _mat(col.darkened(0.6), 0.4), Vector3(0, 0.035, 0))
+func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	parent.add_child(n)
+	return n
 
 
-func _build_pawn(e: EntityState, col: Color) -> void:
-	var s := 1.0
-	if e.def_id == "ogre":
-		s = 1.3
-	elif e.def_id == "goblin":
-		s = 0.8
-	body_scale = s
-	body.scale = Vector3.ONE * s
-	_base(col)
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.11
-	cone.bottom_radius = 0.27
-	cone.height = 0.6
-	_mesh(cone, _mat(col), Vector3(0, 0.37, 0))
-	var head := SphereMesh.new()
-	head.radius = 0.17
-	head.height = 0.34
-	_mesh(head, _mat(col.lightened(0.15)), Vector3(0, 0.78, 0))
-	if e.kind == "player":
-		var hat := CylinderMesh.new()
-		hat.top_radius = 0.0
-		hat.bottom_radius = 0.22
-		hat.height = 0.42
-		_mesh(hat, _mat(Color(0.2, 0.18, 0.45)), Vector3(0, 1.05, 0))
-		var brim := CylinderMesh.new()
-		brim.top_radius = 0.3
-		brim.bottom_radius = 0.3
-		brim.height = 0.03
-		_mesh(brim, _mat(Color(0.2, 0.18, 0.45)), Vector3(0, 0.86, 0))
-	top = 1.15 * s + (0.3 if e.kind == "player" else 0.0)
+static func _sphere(r: float) -> SphereMesh:
+	var m := SphereMesh.new()
+	m.radius = r
+	m.height = r * 2.0
+	m.radial_segments = 20
+	m.rings = 10
+	return m
+
+
+static func _capsule(r: float, h: float) -> CapsuleMesh:
+	var m := CapsuleMesh.new()
+	m.radius = r
+	m.height = maxf(h, r * 2.0)
+	m.radial_segments = 16
+	m.rings = 6
+	return m
+
+
+static func _cone(r_bottom: float, r_top: float, h: float) -> CylinderMesh:
+	var m := CylinderMesh.new()
+	m.bottom_radius = r_bottom
+	m.top_radius = r_top
+	m.height = h
+	m.radial_segments = 18
+	m.rings = 1
+	return m
+
+
+static func _box(x: float, y: float, z: float) -> BoxMesh:
+	var m := BoxMesh.new()
+	m.size = Vector3(x, y, z)
+	return m
+
+
+## Подставка миниатюры: тёмный диск с цветной кромкой (синяя у ученика, красная у врагов).
+func _base(k: String, r: float = 0.34) -> void:
+	_part(body, _cone(r, r * 0.94, 0.05), _mat(Color(0.07, 0.06, 0.06), 0.5), Vector3(0, 0.025, 0))
+	var rim := Color(0.3, 0.5, 1.0) if k == "player" else Color(0.75, 0.2, 0.15)
+	var ring := TorusMesh.new()
+	ring.inner_radius = r * 0.93
+	ring.outer_radius = r * 1.0
+	ring.rings = 24
+	ring.ring_segments = 6
+	_part(body, ring, _mat(rim, 0.4, 0.6), Vector3(0, 0.045, 0), Vector3.ZERO, Vector3(1, 0.5, 1))
+
+
+# ---------------------------------------------------------------- модели существ
+
+func _build_model(p: Dictionary, col: Color, k: String) -> void:
+	_h = float(p.get("h", 1.0))
+	var skin := Color(str(p.get("skin", "#cccccc")))
+	var cloth := Color(str(p.get("cloth", "#555555")))
+	if k != "player":
+		if str(p.get("tint", "")) == "skin":
+			skin = col
+		elif str(p.get("tint", "")) == "cloth":
+			cloth = col
+	if p.get("blob", false):
+		_build_blob(skin)
+		return
+	_build_humanoid(p, skin, cloth, k)
+
+
+func _build_blob(skin: Color) -> void:
+	_base("enemy", 0.3)
+	_blob = _pivot(body, Vector3(0, 0.05, 0))
+	var goo := _mat(skin, 0.08, 0.0, 0.35)
+	_part(_blob, _sphere(0.27), goo, Vector3(0, 0.19, 0), Vector3.ZERO, Vector3(1, 0.72, 1))
+	_part(_blob, _sphere(0.12), goo, Vector3(0.2, 0.07, 0.12), Vector3.ZERO, Vector3(1, 0.5, 1))
+	_part(_blob, _sphere(0.1), goo, Vector3(-0.22, 0.06, -0.05), Vector3.ZERO, Vector3(1, 0.5, 1))
+	_part(_blob, _sphere(0.08), goo, Vector3(-0.05, 0.05, 0.25), Vector3.ZERO, Vector3(1, 0.5, 1))
+	var eye := _mat(Color(0.95, 0.95, 1.0), 0.3, 1.6)
+	for sx in [-1.0, 1.0]:
+		_part(_blob, _sphere(0.045), eye, Vector3(sx * 0.1, 0.27, 0.2))
+		_part(_blob, _sphere(0.02), _mat(Color(0.02, 0.02, 0.05)), Vector3(sx * 0.1, 0.27, 0.243))
+	_rigged = true
+	top = 0.62
+
+
+func _build_humanoid(p: Dictionary, skin: Color, cloth: Color, k: String) -> void:
+	var h := _h
+	var bulk := float(p.get("bulk", 1.0))
+	var robe: bool = p.get("robe", false)
+	_floating = p.get("float", false)
+	var trim := Color(str(p.get("trim", "#2b2118")))
+	var head_kind := str(p.get("head", "goblin"))
+	var weapon := str(p.get("weapon", "none"))
+	var tr := 0.125 * bulk * h
+	var leg := h * (0.3 if head_kind in ["goblin", "ogre"] else 0.36)
+	var torso := h * 0.32
+	var head_r := h * (0.2 if head_kind == "goblin" else (0.17 if head_kind == "ogre" else 0.14))
+	var arm_len := h * 0.31
+	var ar := tr * 0.34
+	var cloth_m := _mat(cloth, 0.8)
+	var skin_m := _mat(skin, 0.6)
+	var dark_m := _mat(cloth.darkened(0.45), 0.85)
+	var lift := 0.05 + (0.16 * h if _floating else 0.0)
+
+	_base(k, clampf(tr * 2.6, 0.26, 0.42))
+	_hips_y = lift + leg
+	_hips = _pivot(body, Vector3(0, _hips_y, 0))
+
+	if robe:
+		_robe = _pivot(body, Vector3(0, lift, 0))
+		var skirt_h := leg + torso * 0.25
+		_part(_robe, _cone(tr * 2.1, tr * 1.0, skirt_h), cloth_m, Vector3(0, skirt_h / 2.0, 0))
+		_part(_robe, _cone(tr * 2.14, tr * 2.1, h * 0.035), _mat(trim, 0.45, 0.0, 0.5), Vector3(0, h * 0.02, 0))
+		if _floating:
+			# рваный подол: несколько клиньев, свисающих вниз
+			for i in 7:
+				var a := i * TAU / 7.0
+				_part(_robe, _cone(0.0, tr * 0.55, h * 0.16), cloth_m, Vector3(cos(a) * tr * 1.5, -h * 0.07, sin(a) * tr * 1.5))
+	else:
+		for side in [-1.0, 1.0]:
+			var lp := _pivot(body, Vector3(side * tr * 0.5, _hips_y, 0))
+			_part(lp, _capsule(tr * 0.4, leg), dark_m if head_kind != "skull" else skin_m, Vector3(0, -leg / 2.0, 0))
+			_part(lp, _box(tr * 0.85, h * 0.05, tr * 1.6), _mat(Color(0.16, 0.11, 0.08), 0.9), Vector3(0, -leg + h * 0.025, tr * 0.3))
+			if side < 0.0:
+				_leg_l = lp
+			else:
+				_leg_r = lp
+
+	# туловище
+	if head_kind == "skull":
+		_part(_hips, _capsule(tr * 0.35, torso), skin_m, Vector3(0, torso / 2.0, 0))
+		for i in 4:
+			_part(_hips, _box(tr * 2.1, h * 0.022, tr * 1.3), skin_m, Vector3(0, torso * (0.42 + i * 0.15), 0))
+		_part(_hips, _box(tr * 1.6, h * 0.05, tr * 1.1), skin_m, Vector3(0, h * 0.02, 0))
+	else:
+		_part(_hips, _capsule(tr, torso + tr), cloth_m, Vector3(0, torso / 2.0, 0))
+		_part(_hips, _cone(tr * 1.04, tr * 1.04, h * 0.04), _mat(trim, 0.45, 0.0, 0.4), Vector3(0, h * 0.02, 0))
+	if head_kind == "ogre":
+		_part(_hips, _sphere(tr * 1.12), skin_m, Vector3(0, torso * 0.3, tr * 0.3))
+	if head_kind == "mask":
+		for side in [-1.0, 1.0]:
+			_part(_hips, _sphere(tr * 0.7), _mat(trim, 0.35, 0.0, 0.7), Vector3(side * tr * 1.15, torso * 0.95, 0), Vector3.ZERO, Vector3(1.2, 0.7, 1.0))
+
+	# руки
+	var sleeve := cloth_m if (robe or head_kind == "ogre") else skin_m
+	if head_kind == "ogre":
+		sleeve = skin_m
+	for side in [-1.0, 1.0]:
+		var ap := _pivot(_hips, Vector3(side * (tr + ar * 0.7), torso * 0.9, 0))
+		ap.rotation.z = side * 0.13
+		_part(ap, _capsule(ar, arm_len), sleeve, Vector3(0, -arm_len / 2.0, 0))
+		var hand := _pivot(ap, Vector3(0, -arm_len, 0))
+		hand.name = "Hand"
+		_part(hand, _sphere(ar * 1.3), skin_m, Vector3.ZERO)
+		if side < 0.0:
+			_arm_l = ap
+		else:
+			_arm_r = ap
+
+	# голова
+	_head = _pivot(_hips, Vector3(0, torso + head_r * 0.82, 0))
+	match head_kind:
+		"wizard":
+			_head_wizard(head_r, skin_m, cloth, trim)
+		"goblin":
+			_head_goblin(head_r, skin_m, skin)
+		"ogre":
+			_head_ogre(head_r, skin_m, skin, cloth)
+		"skull":
+			_head_skull(head_r, skin_m)
+		"hood":
+			_head_hood(head_r, cloth_m, cloth, Color(str(p.get("orb", "#ff8a3a"))))
+		"mask":
+			_head_mask(head_r, cloth_m, skin, trim)
+	_weapon(weapon, h, Color(str(p.get("orb", "#ffffff"))), trim)
+
+	_rigged = true
+	var hat := head_r * (2.6 if head_kind == "wizard" else 1.0)
+	top = _hips_y + torso + head_r * 1.8 + hat * 0.6 + 0.05
+
+
+func _eyes(r: float, mat: Material, x: float, y: float, z: float, size: float) -> void:
+	for sx in [-1.0, 1.0]:
+		_part(_head, _sphere(r * size), mat, Vector3(sx * x * r, y * r, z * r))
+
+
+func _head_wizard(r: float, skin_m: Material, cloth: Color, trim: Color) -> void:
+	_part(_head, _sphere(r), skin_m, Vector3.ZERO)
+	_eyes(r, _mat(Color(0.08, 0.06, 0.05)), 0.36, 0.08, 0.9, 0.12)
+	_part(_head, _sphere(r * 0.14), skin_m, Vector3(0, -0.12 * r, 0.98 * r))
+	var hat_m := _mat(cloth.darkened(0.25), 0.85)
+	var hat := _pivot(_head, Vector3(0, r * 0.55, 0))
+	hat.rotation = Vector3(-0.22, 0, 0.08)
+	_part(hat, _cone(r * 1.7, r * 1.6, r * 0.12), hat_m, Vector3(0, 0, 0))
+	_part(hat, _cone(r * 1.0, r * 0.12, r * 2.1), hat_m, Vector3(0, r * 1.05, 0))
+	_part(hat, _cone(r * 1.03, r * 0.95, r * 0.22), _mat(trim, 0.4, 0.0, 0.5), Vector3(0, r * 0.14, 0))
+	_part(hat, _sphere(r * 0.2), _mat(trim, 0.3, 1.2), Vector3(0, r * 2.15, 0))
+	# шарф ученика
+	var scarf := TorusMesh.new()
+	scarf.inner_radius = r * 0.55
+	scarf.outer_radius = r * 0.95
+	scarf.rings = 16
+	scarf.ring_segments = 8
+	_part(_head, scarf, _mat(Color(0.7, 0.18, 0.15), 0.9), Vector3(0, -r * 0.85, 0), Vector3.ZERO, Vector3(1, 0.8, 1))
+
+
+func _head_goblin(r: float, skin_m: Material, skin: Color) -> void:
+	_part(_head, _sphere(r), skin_m, Vector3.ZERO, Vector3.ZERO, Vector3(1.08, 0.9, 1.0))
+	for sx in [-1.0, 1.0]:
+		_part(_head, _cone(r * 0.34, 0.0, r * 1.5), skin_m, Vector3(sx * r * 1.45, r * 0.3, -r * 0.1), Vector3(0.25, 0, -sx * 1.25))
+	_part(_head, _cone(r * 0.2, 0.0, r * 0.75), _mat(skin.darkened(0.15), 0.6), Vector3(0, -r * 0.05, r * 1.2), Vector3(PI / 2.0, 0, 0))
+	_eyes(r, _mat(Color(1.0, 0.85, 0.2), 0.3, 1.8), 0.4, 0.2, 0.84, 0.19)
+	_eyes(r, _mat(Color(0.05, 0.03, 0.02)), 0.4, 0.2, 0.99, 0.08)
+	_part(_head, _box(r * 0.75, r * 0.07, r * 0.1), _mat(Color(0.12, 0.05, 0.05)), Vector3(0, -r * 0.48, r * 0.83))
+	for sx in [-1.0, 1.0]:
+		_part(_head, _cone(r * 0.06, 0.0, r * 0.2), _mat(Color(0.95, 0.93, 0.85)), Vector3(sx * r * 0.22, -r * 0.4, r * 0.88))
+
+
+func _head_ogre(r: float, skin_m: Material, skin: Color, cloth: Color) -> void:
+	_part(_head, _sphere(r), skin_m, Vector3.ZERO)
+	_part(_head, _box(r * 1.45, r * 0.7, r * 1.3), _mat(skin.darkened(0.1), 0.65), Vector3(0, -r * 0.55, r * 0.18))
+	for sx in [-1.0, 1.0]:
+		_part(_head, _cone(r * 0.13, 0.0, r * 0.5), _mat(Color(0.95, 0.93, 0.85), 0.4), Vector3(sx * r * 0.45, -r * 0.18, r * 0.84))
+		_part(_head, _sphere(r * 0.3), skin_m, Vector3(sx * r * 1.0, r * 0.05, 0), Vector3.ZERO, Vector3(0.5, 1, 0.8))
+	_part(_head, _box(r * 1.3, r * 0.2, r * 0.35), _mat(skin.darkened(0.3), 0.7), Vector3(0, r * 0.4, r * 0.78))
+	_eyes(r, _mat(Color(0.05, 0.04, 0.03)), 0.36, 0.2, 0.9, 0.11)
+	_part(_head, _sphere(r * 0.22), _mat(skin.darkened(0.12), 0.6), Vector3(0, -r * 0.05, r * 0.98))
+	_part(_head, _cone(r * 0.42, r * 0.36, r * 0.4), _mat(cloth.lightened(0.1), 0.9), Vector3(r * 0.2, r * 1.05, 0), Vector3(0, 0, -0.2))
+
+
+func _head_skull(r: float, bone_m: Material) -> void:
+	_part(_head, _sphere(r), bone_m, Vector3.ZERO, Vector3.ZERO, Vector3(1, 1.05, 1.05))
+	_part(_head, _box(r * 1.0, r * 0.45, r * 0.85), bone_m, Vector3(0, -r * 0.85, r * 0.15))
+	_eyes(r, _mat(Color(0.02, 0.02, 0.03)), 0.38, 0.08, 0.74, 0.3)
+	_eyes(r, _mat(Color(0.4, 0.85, 1.0), 0.3, 3.0), 0.38, 0.08, 0.96, 0.1)
+	_part(_head, _cone(r * 0.12, 0.0, r * 0.25), _mat(Color(0.02, 0.02, 0.03)), Vector3(0, -r * 0.3, r * 0.95))
+	for i in 4:
+		_part(_head, _box(r * 0.04, r * 0.3, r * 0.04), _mat(Color(0.05, 0.05, 0.05)), Vector3((i - 1.5) * r * 0.2, -r * 0.78, r * 0.58))
+	# рваный капюшон
+	var hood := _mat(Color(0.2, 0.2, 0.27), 0.95)
+	_part(_head, _sphere(r * 1.12), hood, Vector3(0, r * 0.12, -r * 0.3), Vector3.ZERO, Vector3(1.05, 1.0, 0.9))
+
+
+func _head_hood(r: float, cloth_m: Material, cloth: Color, eye: Color) -> void:
+	_part(_head, _sphere(r * 1.18), cloth_m, Vector3.ZERO)
+	_part(_head, _cone(r * 0.75, 0.0, r * 1.2), cloth_m, Vector3(0, r * 0.75, -r * 0.65), Vector3(-0.9, 0, 0))
+	_part(_head, _sphere(r * 0.88), _mat(Color(0.03, 0.02, 0.04), 1.0), Vector3(0, -r * 0.05, r * 0.42))
+	_eyes(r, _mat(eye, 0.3, 4.0), 0.3, 0.02, 1.22, 0.11)
+	_part(_head, _cone(r * 1.25, r * 1.2, r * 0.1), _mat(cloth.darkened(0.3), 0.9), Vector3(0, -r * 0.9, 0))
+
+
+func _head_mask(r: float, cloth_m: Material, bone: Color, trim: Color) -> void:
+	_part(_head, _sphere(r * 1.2), cloth_m, Vector3.ZERO)
+	_part(_head, _sphere(r), _mat(bone, 0.35), Vector3(0, 0, r * 0.62), Vector3.ZERO, Vector3(0.82, 1.08, 0.42))
+	var gold := _mat(trim, 0.3, 3.0)
+	for sx in [-1.0, 1.0]:
+		_part(_head, _box(r * 0.3, r * 0.07, r * 0.06), gold, Vector3(sx * r * 0.3, r * 0.18, r * 1.02), Vector3(0, 0, -sx * 0.18))
+	_part(_head, _box(r * 0.05, r * 0.5, r * 0.05), _mat(Color(0.1, 0.08, 0.12)), Vector3(0, -r * 0.4, r * 1.0))
+	for i in 5:
+		var a := (i - 2) * 0.42
+		_part(_head, _cone(r * 0.1, 0.0, r * 0.75), _mat(trim, 0.3, 0.8, 0.8), Vector3(sin(a) * r * 1.05, r * 1.0 + cos(a) * r * 0.25, 0), Vector3(0, 0, -a))
+	var halo := TorusMesh.new()
+	halo.inner_radius = r * 1.75
+	halo.outer_radius = r * 1.9
+	halo.rings = 32
+	halo.ring_segments = 6
+	_part(_head, halo, _mat(trim, 0.3, 2.5), Vector3(0, r * 0.25, -r * 0.9), Vector3(PI / 2.0, 0, 0))
+
+
+func _hand(arm: Node3D) -> Node3D:
+	return arm.get_node("Hand") as Node3D
+
+
+func _weapon(kind_: String, h: float, orb: Color, trim: Color) -> void:
+	match kind_:
+		"dagger":
+			var hand := _hand(_arm_r)
+			_part(hand, _box(h * 0.035, h * 0.03, h * 0.3), _mat(Color(0.75, 0.76, 0.8), 0.25, 0.0, 0.9), Vector3(0, 0, h * 0.17))
+			_part(hand, _box(h * 0.12, h * 0.03, h * 0.03), _mat(Color(0.3, 0.2, 0.1)), Vector3(0, 0, h * 0.03))
+		"club":
+			var hand2 := _hand(_arm_r)
+			var club := _pivot(hand2, Vector3.ZERO)
+			club.rotation.x = 1.25
+			_part(club, _cone(h * 0.035, h * 0.095, h * 0.62), _mat(Color(0.36, 0.24, 0.13), 0.9), Vector3(0, h * 0.26, 0))
+			for i in 5:
+				var a := i * TAU / 5.0
+				_part(club, _cone(h * 0.02, 0.0, h * 0.07), _mat(Color(0.7, 0.7, 0.72), 0.3, 0.0, 0.8),
+					Vector3(cos(a) * h * 0.09, h * 0.48, sin(a) * h * 0.09), Vector3(sin(a) * 1.5, 0, -cos(a) * 1.5))
+		"staff":
+			_lock_r = true
+			_arm_r.rotation.x = -0.55
+			var hand3 := _hand(_arm_r)
+			var staff := _pivot(hand3, Vector3.ZERO)
+			staff.rotation.x = 0.55
+			_part(staff, _cone(h * 0.02, h * 0.024, h * 1.15), _mat(Color(0.33, 0.21, 0.11), 0.85), Vector3(0, h * 0.2, 0))
+			_part(staff, _cone(h * 0.05, h * 0.02, h * 0.07), _mat(trim, 0.35, 0.0, 0.7), Vector3(0, h * 0.78, 0))
+			_part(staff, _sphere(h * 0.075), _mat(orb, 0.2, 5.0), Vector3(0, h * 0.87, 0))
+			_orb_light = OmniLight3D.new()
+			_orb_light.light_color = orb
+			_orb_light.light_energy = 0.7
+			_orb_light.omni_range = 2.2
+			_orb_light.position = Vector3(0, h * 0.87, 0)
+			staff.add_child(_orb_light)
+		"bow":
+			_lock_l = true
+			_arm_l.rotation.x = -1.25
+			var hand4 := _hand(_arm_l)
+			var bow := _pivot(hand4, Vector3.ZERO)
+			bow.rotation.x = 1.25
+			var wood := _mat(Color(0.3, 0.2, 0.12), 0.8)
+			_part(bow, _cone(h * 0.014, h * 0.02, h * 0.32), wood, Vector3(0, h * 0.15, -h * 0.04), Vector3(-0.3, 0, 0))
+			_part(bow, _cone(h * 0.02, h * 0.014, h * 0.32), wood, Vector3(0, -h * 0.15, -h * 0.04), Vector3(0.3, 0, 0))
+			_part(bow, _cone(h * 0.004, h * 0.004, h * 0.6), _mat(Color(0.9, 0.9, 0.85)), Vector3(0, 0, -h * 0.09))
+			# колчан за спиной
+			_part(_hips, _cone(h * 0.045, h * 0.04, h * 0.3), _mat(Color(0.25, 0.15, 0.1)), Vector3(h * 0.06, h * 0.2, -h * 0.1), Vector3(0, 0, -0.35))
+		"tome":
+			var book := _pivot(_hips, Vector3(_h * 0.36, _h * 0.3, _h * 0.3))
+			book.rotation = Vector3(-0.5, -0.4, 0)
+			_part(book, _box(h * 0.16, h * 0.02, h * 0.22), _mat(Color(0.25, 0.08, 0.1), 0.7), Vector3(-h * 0.08, 0, 0), Vector3(0, 0, 0.25))
+			_part(book, _box(h * 0.16, h * 0.02, h * 0.22), _mat(Color(0.25, 0.08, 0.1), 0.7), Vector3(h * 0.08, 0, 0), Vector3(0, 0, -0.25))
+			_part(book, _box(h * 0.28, h * 0.012, h * 0.19), _mat(orb, 0.4, 2.2), Vector3(0, h * 0.02, 0))
+			_orb_light = OmniLight3D.new()
+			_orb_light.light_color = orb
+			_orb_light.light_energy = 0.8
+			_orb_light.omni_range = 2.4
+			book.add_child(_orb_light)
 
 
 ## Картонный стэнди: PNG с прозрачностью на подставке.
-func _build_standee(e: EntityState, col: Color) -> void:
-	_base(col)
+func _build_standee(e: EntityState, _col: Color) -> void:
+	_base(e.kind)
 	var tex: Texture2D = load(e.art)
 	var spr := Sprite3D.new()
 	spr.texture = tex
-	var height := 1.6 if e.def_id == "ogre" else 1.25
+	var height := 1.25
 	spr.pixel_size = height / float(maxi(1, tex.get_height()))
 	spr.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	spr.double_sided = true
@@ -118,47 +457,29 @@ func _build_standee(e: EntityState, col: Color) -> void:
 	top = height + 0.15
 
 
+# ---------------------------------------------------------------- предметы
+
 func _build_prop(e: EntityState, col: Color) -> void:
 	match e.def_id:
 		"oil_barrel":
-			var c := CylinderMesh.new()
-			c.top_radius = 0.27
-			c.bottom_radius = 0.27
-			c.height = 0.62
-			_mesh(c, _mat(col, 0.8), Vector3(0, 0.31, 0))
-			for y in [0.12, 0.5]:
-				var band := CylinderMesh.new()
-				band.top_radius = 0.285
-				band.bottom_radius = 0.285
-				band.height = 0.05
-				_mesh(band, _mat(Color(0.2, 0.2, 0.22), 0.3), Vector3(0, y, 0))
+			_part(body, _cone(0.25, 0.25, 0.6), _mat(col, 0.8), Vector3(0, 0.3, 0))
+			_part(body, _cone(0.275, 0.275, 0.3), _mat(col.lightened(0.06), 0.8), Vector3(0, 0.3, 0))
+			for y in [0.1, 0.5]:
+				_part(body, _cone(0.268, 0.268, 0.045), _mat(Color(0.2, 0.2, 0.22), 0.3, 0.0, 0.8), Vector3(0, y, 0))
+			_part(body, _cone(0.22, 0.22, 0.02), _mat(Color(0.12, 0.09, 0.03), 0.1, 0.0, 0.4), Vector3(0, 0.6, 0))
 			top = 0.85
 		"chandelier":
 			var ring := TorusMesh.new()
 			ring.inner_radius = 0.26
 			ring.outer_radius = 0.33
-			_mesh(ring, _mat(col, 0.3), Vector3(0, 1.85, 0))
-			var chain := CylinderMesh.new()
-			chain.top_radius = 0.015
-			chain.bottom_radius = 0.015
-			chain.height = 1.4
-			_mesh(chain, _mat(Color(0.3, 0.3, 0.3)), Vector3(0, 2.55, 0))
-			var flame_mat := _mat(Color(1, 0.7, 0.3))
-			flame_mat.emission_enabled = true
-			flame_mat.emission = Color(1, 0.6, 0.2)
-			flame_mat.emission_energy_multiplier = 4.0
+			_part(body, ring, _mat(col, 0.3, 0.0, 0.8), Vector3(0, 1.85, 0))
+			_part(body, _cone(0.015, 0.015, 1.6), _mat(Color(0.3, 0.3, 0.3)), Vector3(0, 2.65, 0))
+			var flame_mat := _mat(Color(1, 0.7, 0.3), 0.5, 4.0)
 			for i in 4:
 				var a := i * PI / 2.0
-				var candle := CylinderMesh.new()
-				candle.top_radius = 0.03
-				candle.bottom_radius = 0.03
-				candle.height = 0.14
 				var p := Vector3(cos(a) * 0.3, 1.94, sin(a) * 0.3)
-				_mesh(candle, _mat(Color(0.95, 0.92, 0.85)), p)
-				var fl := SphereMesh.new()
-				fl.radius = 0.03
-				fl.height = 0.07
-				_mesh(fl, flame_mat, p + Vector3(0, 0.1, 0))
+				_part(body, _cone(0.03, 0.03, 0.14), _mat(Color(0.95, 0.92, 0.85)), p)
+				_part(body, _sphere(0.035), flame_mat, p + Vector3(0, 0.1, 0), Vector3.ZERO, Vector3(1, 1.5, 1))
 			var light := OmniLight3D.new()
 			light.light_color = Color(1, 0.7, 0.4)
 			light.light_energy = 0.8
@@ -167,38 +488,50 @@ func _build_prop(e: EntityState, col: Color) -> void:
 			body.add_child(light)
 			top = 2.2
 		"font":
-			var bowl := CylinderMesh.new()
-			bowl.top_radius = 0.36
-			bowl.bottom_radius = 0.22
-			bowl.height = 0.5
-			_mesh(bowl, _mat(col, 0.7), Vector3(0, 0.25, 0))
-			var water := CylinderMesh.new()
-			water.top_radius = 0.32
-			water.bottom_radius = 0.32
-			water.height = 0.02
-			var wm := _mat(Color(0.2, 0.45, 0.9), 0.05)
-			wm.emission_enabled = true
-			wm.emission = Color(0.2, 0.45, 0.9)
-			wm.emission_energy_multiplier = 0.4
-			_mesh(water, wm, Vector3(0, 0.49, 0))
-			top = 0.8
-		"bookshelf":
-			var b := BoxMesh.new()
-			b.size = Vector3(0.8, 1.1, 0.32)
-			_mesh(b, _mat(col, 0.8), Vector3(0, 0.55, 0))
-			top = 1.3
-		_:
-			var box := BoxMesh.new()
-			box.size = Vector3(0.6, 0.6, 0.6)
-			_mesh(box, _mat(col), Vector3(0, 0.3, 0))
+			_part(body, _cone(0.2, 0.26, 0.14), _mat(col.darkened(0.2), 0.7), Vector3(0, 0.07, 0))
+			_part(body, _cone(0.1, 0.12, 0.26), _mat(col, 0.7), Vector3(0, 0.25, 0))
+			_part(body, _cone(0.36, 0.14, 0.2), _mat(col, 0.7), Vector3(0, 0.45, 0))
+			_part(body, _cone(0.32, 0.32, 0.02), _mat(Color(0.2, 0.45, 0.9), 0.05, 0.5), Vector3(0, 0.55, 0))
 			top = 0.85
+		"bookshelf":
+			_part(body, _box(0.8, 1.1, 0.3), _mat(col, 0.85), Vector3(0, 0.55, 0))
+			var book_cols := [Color(0.5, 0.12, 0.1), Color(0.14, 0.25, 0.42), Color(0.22, 0.36, 0.16), Color(0.55, 0.42, 0.15), Color(0.35, 0.16, 0.4)]
+			for row in 3:
+				_part(body, _box(0.72, 0.03, 0.31), _mat(col.darkened(0.3), 0.85), Vector3(0, 0.2 + row * 0.33, 0.01))
+				for i in 7:
+					var bh := 0.2 + fmod(i * 0.37 + row * 0.21, 0.08)
+					_part(body, _box(0.075, bh, 0.2), _mat(book_cols[(i + row * 2) % book_cols.size()], 0.8),
+						Vector3(-0.3 + i * 0.1, 0.22 + row * 0.33 + bh / 2.0, 0.07))
+			top = 1.3
+		"brazier":
+			for i in 3:
+				var a := i * TAU / 3.0
+				_part(body, _cone(0.018, 0.018, 0.5), _mat(Color(0.18, 0.17, 0.18), 0.4, 0.0, 0.8),
+					Vector3(cos(a) * 0.14, 0.24, sin(a) * 0.14), Vector3(sin(a) * 0.3, 0, -cos(a) * 0.3))
+			_part(body, _cone(0.14, 0.26, 0.16), _mat(col, 0.4, 0.0, 0.8), Vector3(0, 0.52, 0))
+			_part(body, _cone(0.22, 0.22, 0.03), _mat(Color(1.0, 0.35, 0.08), 0.6, 3.5), Vector3(0, 0.6, 0))
+			_part(body, _sphere(0.09), _mat(Color(1.0, 0.6, 0.15), 0.5, 5.0), Vector3(0, 0.7, 0), Vector3.ZERO, Vector3(1, 1.6, 1))
+			var bl := OmniLight3D.new()
+			bl.light_color = Color(1.0, 0.5, 0.2)
+			bl.light_energy = 1.2
+			bl.omni_range = 3.0
+			bl.position = Vector3(0, 0.8, 0)
+			body.add_child(bl)
+			_orb_light = bl
+			top = 1.0
+		_:
+			_part(body, _box(0.55, 0.5, 0.55), _mat(col, 0.85), Vector3(0, 0.25, 0))
+			_part(body, _box(0.6, 0.06, 0.6), _mat(col.darkened(0.3), 0.85), Vector3(0, 0.5, 0))
+			top = 0.8
 
+
+# ---------------------------------------------------------------- подписи
 
 func update_from(e: EntityState) -> void:
 	if e.kind == "prop":
 		hp_label.text = e.name
 		hp_label.modulate = Color(0.9, 0.82, 0.6)
-		hp_label.font_size = 26
+		hp_label.font_size = 23
 		status_label.text = ""
 		return
 	var t := "%s  ♥%d" % [e.name, e.hp]
@@ -215,65 +548,192 @@ func set_intent(text: String) -> void:
 	intent_label.text = text
 
 
-## Прыжок по клеткам пути.
-func hop_path(points: Array, dur: float = 0.22) -> void:
+# ---------------------------------------------------------------- анимация
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _orb_light != null:
+		_orb_light.light_energy = lerpf(_orb_light.light_energy, 0.8, delta * 3.0) + sin(_t * 9.0 + _phase) * 0.02
+	if not _rigged or _dead:
+		return
+	if _blob != null:
+		var k := 1.0 + sin(_t * (9.0 if _anim == "walk" else 2.6) + _phase) * (0.16 if _anim == "walk" else 0.05)
+		_blob.scale = Vector3(1.0 / sqrt(k), k, 1.0 / sqrt(k))
+		_blob.position.y = 0.05 + (absf(sin(_t * 9.0)) * 0.12 if _anim == "walk" else 0.0)
+		return
+	var bob := sin(_t * 2.2 + _phase)
+	if _anim == "walk":
+		var s := sin(_t * 13.0)
+		if _leg_l != null:
+			_leg_l.rotation.x = s * 0.75
+			_leg_r.rotation.x = -s * 0.75
+		if _robe != null:
+			_robe.rotation.x = 0.1
+			_robe.rotation.z = s * 0.06
+		if not _arms_busy:
+			if not _lock_l:
+				_arm_l.rotation.x = -s * 0.6
+			if not _lock_r:
+				_arm_r.rotation.x = s * 0.6
+		_hips.position.y = _hips_y + absf(cos(_t * 13.0)) * 0.035 * _h
+		_hips.rotation.x = 0.12
+		_head.rotation.y = 0.0
+	else:
+		if _leg_l != null:
+			_leg_l.rotation.x = lerpf(_leg_l.rotation.x, 0.0, delta * 12.0)
+			_leg_r.rotation.x = lerpf(_leg_r.rotation.x, 0.0, delta * 12.0)
+		if _robe != null:
+			_robe.rotation.x = lerpf(_robe.rotation.x, 0.0, delta * 8.0)
+			_robe.rotation.z = sin(_t * 1.3 + _phase) * 0.02
+		if not _arms_busy:
+			if not _lock_l:
+				_arm_l.rotation.x = lerpf(_arm_l.rotation.x, bob * 0.07, delta * 8.0)
+			if not _lock_r:
+				_arm_r.rotation.x = lerpf(_arm_r.rotation.x, -bob * 0.07, delta * 8.0)
+		var hover := sin(_t * 1.7 + _phase) * 0.06 * _h if _floating else 0.0
+		_hips.position.y = _hips_y + bob * 0.008 * _h + hover
+		if _robe != null and _floating:
+			_robe.position.y = 0.05 + 0.16 * _h + hover
+		_hips.rotation.x = lerpf(_hips.rotation.x, 0.0, delta * 8.0)
+		_head.rotation.y = sin(_t * 0.8 + _phase) * 0.22
+		_head.rotation.x = sin(_t * 1.1 + _phase) * 0.04
+
+
+## Повернуть фигурку лицом к точке на столе.
+func face(p: Vector3, instant: bool = false) -> void:
+	var d := p - position
+	d.y = 0.0
+	if d.length() < 0.05 or kind == "prop":
+		return
+	var yaw := atan2(d.x, d.z)
+	if instant:
+		body.rotation.y = yaw
+		return
+	var cur := body.rotation.y
+	create_tween().tween_property(body, "rotation:y", cur + wrapf(yaw - cur, -PI, PI), 0.14)
+
+
+## Пройти по точкам пути шагом.
+func walk_path(points: Array, speed: float = 2.4) -> void:
+	_anim = "walk"
 	for p in points:
+		face(p)
 		var tw := create_tween()
-		tw.tween_property(self, "position", p, dur).set_trans(Tween.TRANS_SINE)
-		var up := create_tween()
-		up.tween_property(body, "position:y", 0.35, dur * 0.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		up.tween_property(body, "position:y", 0.0, dur * 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-		var tilt := create_tween()
-		tilt.tween_property(body, "rotation:z", 0.18, dur * 0.5)
-		tilt.tween_property(body, "rotation:z", 0.0, dur * 0.5)
-		Audio.play("step", -6.0, randf_range(0.9, 1.1))
+		tw.tween_property(self, "position", p, maxf(0.14, position.distance_to(p) / speed))
+		Audio.play("step", -9.0, randf_range(0.85, 1.15))
 		await tw.finished
+	_anim = "idle"
 
 
-## Скольжение (толчок) без подскока.
-func slide_path(points: Array, dur: float = 0.12) -> void:
+## Скольжение от толчка: без шагов, с отдачей.
+func slide_path(points: Array, dur: float = 0.1) -> void:
+	_lean(-0.5, 0.08)
 	for p in points:
 		var tw := create_tween()
 		tw.tween_property(self, "position", p, dur).set_trans(Tween.TRANS_LINEAR)
 		await tw.finished
+	_lean(0.0, 0.2)
+
+
+func _lean(angle: float, dur: float) -> void:
+	var node: Node3D = _hips if _hips != null else body
+	create_tween().tween_property(node, "rotation:x", angle, dur)
 
 
 func blink_to(p: Vector3) -> void:
+	var s := body.scale
 	var tw := create_tween()
-	tw.tween_property(body, "scale", Vector3(0.01, 1.5, 0.01), 0.18)
+	tw.tween_property(body, "scale", Vector3(0.01, s.y * 1.6, 0.01), 0.18)
 	await tw.finished
 	position = p
 	var tw2 := create_tween()
-	tw2.tween_property(body, "scale", Vector3.ONE * body_scale, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw2.tween_property(body, "scale", s, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await tw2.finished
 
 
+## Удар: поворот к цели, замах рукой и выпад.
 func lunge(toward: Vector3) -> void:
+	face(toward)
 	var start := position
-	var dir := (toward - position)
+	var dir := toward - position
 	dir.y = 0
+	dir = dir.normalized()
+	if _arm_r != null and not _lock_r:
+		_arms_busy = true
+		var arm := create_tween()
+		arm.tween_property(_arm_r, "rotation:x", -2.7, 0.14).set_ease(Tween.EASE_OUT)
+		arm.tween_property(_arm_r, "rotation:x", -0.5, 0.09).set_ease(Tween.EASE_IN)
+		arm.tween_interval(0.12)
+		arm.tween_callback(func(): _arms_busy = false)
 	var tw := create_tween()
-	tw.tween_property(self, "position", start + dir.normalized() * 0.35, 0.1)
-	tw.tween_property(self, "position", start, 0.14)
+	tw.tween_interval(0.12)
+	tw.tween_property(self, "position", start + dir * 0.3 * unit, 0.09)
+	tw.tween_property(self, "position", start, 0.16)
 	await tw.finished
 
 
-func shake() -> void:
+## Выстрел или бросок заклинания: рука вперёд.
+func aim(toward: Vector3) -> void:
+	face(toward)
+	if _hips != null:
+		var tw := create_tween()
+		tw.tween_property(_hips, "rotation:x", -0.18, 0.12)
+		tw.tween_property(_hips, "rotation:x", 0.0, 0.2)
+	await get_tree().create_timer(0.16).timeout
+
+
+## Плетение заклинания: руки вверх, посох вспыхивает.
+func cast(toward: Vector3) -> void:
+	face(toward)
+	if _orb_light != null:
+		_orb_light.light_energy = 6.0
+	if _arm_l == null:
+		return
+	_arms_busy = true
 	var tw := create_tween()
-	for i in 3:
-		tw.tween_property(body, "rotation:z", 0.25, 0.04)
-		tw.tween_property(body, "rotation:z", -0.25, 0.04)
-	tw.tween_property(body, "rotation:z", 0.0, 0.04)
+	tw.set_parallel(true)
+	tw.tween_property(_arm_l, "rotation:x", -2.5, 0.2).set_ease(Tween.EASE_OUT)
+	if not _lock_r:
+		tw.tween_property(_arm_r, "rotation:x", -2.5, 0.2).set_ease(Tween.EASE_OUT)
+	else:
+		tw.tween_property(_arm_r, "rotation:x", -1.3, 0.2).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_interval(0.35)
+	tw.chain().tween_property(_arm_l, "rotation:x", 0.0, 0.25)
+	tw.parallel().tween_property(_arm_r, "rotation:x", -0.55 if _lock_r else 0.0, 0.25)
+	tw.chain().tween_callback(func(): _arms_busy = false)
+
+
+## Отдача от удара.
+func shake() -> void:
+	var s := body.scale
+	var tw := create_tween()
+	tw.tween_property(body, "scale", s * Vector3(1.18, 0.86, 1.18), 0.05)
+	tw.tween_property(body, "scale", s, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _hips != null:
+		var lean := create_tween()
+		lean.tween_property(_hips, "rotation:x", -0.45, 0.06)
+		lean.tween_property(_hips, "rotation:x", 0.0, 0.2)
+	else:
+		var rock := create_tween()
+		rock.tween_property(body, "rotation:z", 0.2, 0.05)
+		rock.tween_property(body, "rotation:z", -0.2, 0.08)
+		rock.tween_property(body, "rotation:z", 0.0, 0.08)
 	await tw.finished
 
 
 func die() -> void:
+	_dead = true
 	intent_label.text = ""
 	status_label.text = ""
 	hp_label.text = ""
 	var tw := create_tween()
-	tw.tween_property(body, "rotation:x", -PI / 2.0, 0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.25)
+	if _blob != null:
+		tw.tween_property(_blob, "scale", Vector3(1.7, 0.05, 1.7), 0.3)
+	elif kind == "prop":
+		tw.tween_property(body, "scale", body.scale * Vector3(1.2, 0.05, 1.2), 0.2)
+	else:
+		tw.tween_property(body, "rotation:x", -PI / 2.0, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.3)
 	tw.tween_property(self, "scale", Vector3(0.01, 0.01, 0.01), 0.25)
 	await tw.finished
 	visible = false
@@ -281,7 +741,7 @@ func die() -> void:
 
 func run_off(dir: Vector3) -> void:
 	intent_label.text = ""
-	await hop_path([position + dir * 1.2, position + dir * 2.6], 0.2)
+	await walk_path([position + dir * 1.2 * unit, position + dir * 2.6 * unit], 4.5)
 	var tw := create_tween()
 	tw.tween_property(self, "scale", Vector3(0.01, 0.01, 0.01), 0.2)
 	await tw.finished

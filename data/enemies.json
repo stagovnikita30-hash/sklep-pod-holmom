@@ -1,5 +1,5 @@
 {
-  "_comment": "Новый враг — одна запись. behavior: melee или ranged. weak/resist — стихии. roots — корни слов для офлайн-разбора. art — PNG стэнди (необязательно).",
+  "_comment": "Новый враг — одна запись. behavior: melee или ranged. weak/resist — стихии. roots — корни слов для офлайн-разбора. model — объёмная фигурка (goblin, ogre, skeleton, cultist, blot, echo), color её красит. immune — статусы, которые не действуют. on_death — эффект на клетке после гибели. traits: word_eater.",
   "goblin": {
     "name": "Гоблин",
     "hp": 6,
@@ -7,15 +7,28 @@
     "behavior": "melee",
     "speed": 2,
     "range": 1,
-    "weak": ["fire"],
+    "weak": [
+      "fire"
+    ],
     "resist": [],
-    "tags": ["трусливый", "мелкий", "жадный"],
+    "tags": [
+      "трусливый",
+      "мелкий",
+      "жадный"
+    ],
     "coward": true,
     "heavy": false,
-    "roots": ["гоблин", "гобл", "goblin", "мелк", "зелен"],
+    "roots": [
+      "гоблин",
+      "гобл",
+      "goblin",
+      "мелк",
+      "зелен"
+    ],
     "color": "#6aa84f",
     "art": "res://art/standees/goblin.png",
-    "art_prompt": "a scrawny greedy goblin with big ears, patched leather vest, clutching a rusty dagger and a small coin pouch, nervous grin"
+    "art_prompt": "a scrawny greedy goblin with big ears, patched leather vest, clutching a rusty dagger and a small coin pouch, nervous grin",
+    "model": "goblin"
   },
   "ogre": {
     "name": "Огр",
@@ -24,15 +37,32 @@
     "behavior": "melee",
     "speed": 1,
     "range": 1,
-    "weak": ["frost", "mind"],
-    "resist": ["force"],
-    "tags": ["тяжёлый", "глупый", "медленный"],
+    "weak": [
+      "frost",
+      "mind"
+    ],
+    "resist": [
+      "force"
+    ],
+    "tags": [
+      "тяжёлый",
+      "глупый",
+      "медленный"
+    ],
     "coward": false,
     "heavy": true,
-    "roots": ["огр", "ogre", "великан", "громил", "здоровяк", "толст"],
+    "roots": [
+      "огр",
+      "ogre",
+      "великан",
+      "громил",
+      "здоровяк",
+      "толст"
+    ],
     "color": "#a0785a",
     "art": "res://art/standees/ogre.png",
-    "art_prompt": "a huge dim-witted ogre with a wooden club, round belly, tiny hat, slow and clumsy"
+    "art_prompt": "a huge dim-witted ogre with a wooden club, round belly, tiny hat, slow and clumsy",
+    "model": "ogre"
   },
   "skeleton_archer": {
     "name": "Скелет-лучник",
@@ -41,15 +71,34 @@
     "behavior": "ranged",
     "speed": 1,
     "range": 4,
-    "weak": ["light", "force"],
-    "resist": ["shadow", "mind", "frost"],
-    "tags": ["нежить", "хрупкий", "без глаз — видит магией"],
+    "weak": [
+      "light",
+      "force"
+    ],
+    "resist": [
+      "shadow",
+      "mind",
+      "frost"
+    ],
+    "tags": [
+      "нежить",
+      "хрупкий",
+      "без глаз — видит магией"
+    ],
     "coward": false,
     "heavy": false,
-    "roots": ["скелет", "лучник", "кост", "skeleton", "archer", "мертвец"],
+    "roots": [
+      "скелет",
+      "лучник",
+      "кост",
+      "skeleton",
+      "archer",
+      "мертвец"
+    ],
     "color": "#dcd6c8",
     "art": "res://art/standees/skeleton_archer.png",
-    "art_prompt": "a skeleton archer with a cracked bow, empty eye sockets glowing faint blue, tattered hood"
+    "art_prompt": "a skeleton archer with a cracked bow, empty eye sockets glowing faint blue, tattered hood",
+    "model": "skeleton"
   },
   "cultist": {
     "name": "Культист",
@@ -58,14 +107,116 @@
     "behavior": "ranged",
     "speed": 1,
     "range": 3,
-    "weak": ["fire", "light"],
-    "resist": ["mind", "shadow"],
-    "tags": ["фанатик", "читает чужие заклинания", "боится огня"],
+    "weak": [
+      "fire",
+      "light"
+    ],
+    "resist": [
+      "mind",
+      "shadow"
+    ],
+    "tags": [
+      "фанатик",
+      "читает чужие заклинания",
+      "боится огня"
+    ],
     "coward": true,
     "heavy": false,
-    "roots": ["культист", "сектант", "жрец", "фанатик", "cultist", "балахон"],
+    "roots": [
+      "культист",
+      "сектант",
+      "жрец",
+      "фанатик",
+      "cultist",
+      "балахон"
+    ],
     "color": "#6b3a8a",
     "art": "res://art/standees/_test_apprentice.png",
-    "art_prompt": "a hooded cultist in a purple robe holding a staff with a small flame, fanatical eyes"
+    "art_prompt": "a hooded cultist in a purple robe holding a staff with a small flame, fanatical eyes",
+    "model": "cultist"
+  },
+  "ink_blot": {
+    "name": "Чернильная клякса",
+    "hp": 4,
+    "damage": 1,
+    "behavior": "melee",
+    "speed": 1,
+    "range": 1,
+    "weak": [
+      "frost",
+      "light"
+    ],
+    "resist": [
+      "force",
+      "shadow"
+    ],
+    "tags": [
+      "липкая",
+      "чернила горят как масло",
+      "после гибели растекается лужей"
+    ],
+    "coward": false,
+    "heavy": false,
+    "roots": [
+      "клякс",
+      "чернил",
+      "пятн",
+      "слиз",
+      "blot",
+      "ink",
+      "slime"
+    ],
+    "color": "#16162a",
+    "model": "blot",
+    "on_death": {
+      "type": "surface",
+      "surface": "oil",
+      "radius": 0,
+      "turns": 4,
+      "text": "Клякса растекается чернильной лужей"
+    }
+  },
+  "echo": {
+    "name": "Эхо Наставника",
+    "hp": 20,
+    "damage": 3,
+    "behavior": "ranged",
+    "speed": 1,
+    "range": 3,
+    "weak": [
+      "light"
+    ],
+    "resist": [
+      "shadow",
+      "mind"
+    ],
+    "tags": [
+      "пожирает тлеющие слова",
+      "говорит голосом наставника",
+      "маска вместо лица",
+      "парит над полом"
+    ],
+    "coward": false,
+    "heavy": true,
+    "immune": [
+      "charmed",
+      "asleep",
+      "feared"
+    ],
+    "traits": [
+      "word_eater"
+    ],
+    "roots": [
+      "эхо",
+      "наставник",
+      "маск",
+      "учител",
+      "призрак",
+      "echo",
+      "mentor",
+      "mask"
+    ],
+    "color": "#1c1a2e",
+    "model": "echo"
   }
 }
