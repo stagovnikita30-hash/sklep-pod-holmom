@@ -9,7 +9,9 @@ var endpoint := "https://generativelanguage.googleapis.com/v1beta"
 var models: Array = []
 var thinking_level := "minimal"
 var temperature := 0.9
-var timeout := 8.0
+var timeout := 9.0
+## Через сколько секунд без ответа уходит второй параллельный запрос.
+var hedge_after := 3.0
 var _format_level := {}  # модель -> уровень упрощения
 var last_model := ""
 ## Токены последнего ответа: вход / выход / «мысли» (для замеров скорости).
@@ -28,8 +30,8 @@ func request_spell(owner: Node, system: String, user: String, schema: Dictionary
 		var model := str(m)
 		while true:
 			var level := int(_format_level.get(model, 0))
-			var r: Dictionary = await AiProvider.post_json(owner, "%s/models/%s:generateContent" % [endpoint, model],
-				PackedStringArray(["x-goog-api-key: " + api_key]), _body(system, user, schema, level), timeout)
+			var r: Dictionary = await AiProvider.post_json_hedged(owner, "%s/models/%s:generateContent" % [endpoint, model],
+				PackedStringArray(["x-goog-api-key: " + api_key]), _body(system, user, schema, level), hedge_after, timeout)
 			if r["ok"]:
 				last_model = model
 				return _extract(r["body"])

@@ -26,7 +26,7 @@ func _apply_config() -> void:
 	_gemini.endpoint = str(Config.value("gemini", "endpoint", _gemini.endpoint))
 	_gemini.thinking_level = str(Config.value("gemini", "thinking_level", "minimal"))
 	_gemini.temperature = float(Config.value("gemini", "temperature", 0.9))
-	_gemini.timeout = float(Config.value("gemini", "timeout_sec", 6.0))
+	_gemini.timeout = float(Config.value("gemini", "timeout_sec", 9.0))
 	_server.base_url = str(Config.value("server", "base_url", _server.base_url))
 	_server.model = str(Config.value("server", "model", ""))
 	_server.api_key = str(Config.value("server", "api_key", ""))
@@ -57,9 +57,6 @@ func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
 
 	if not force_offline and Config.cloud_enabled() and Time.get_ticks_msec() >= _cloud_off_until:
 		var r: Dictionary = await _gemini.request_spell(self, system, user, schema)
-		# Бывает, что запрос просто завис: один раз повторяем, пока не истёк общий срок
-		if not r.get("ok", false) and "тайм-аут" in str(r.get("error", "")):
-			r = await _gemini.request_spell(self, system, user, schema)
 		intent = _to_intent(r, board)
 		if not intent.is_empty():
 			source = "cloud"
@@ -87,6 +84,7 @@ func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
 	last_source = source
 	busy = false
 	source_changed.emit(source, detail, ms)
+	print("[ИИ-замер] %s · %d мс · токены %s" % [detail, ms, str(_gemini.last_usage)])
 	return {"intent": intent, "source": source, "detail": detail, "ms": ms, "error": last_error}
 
 

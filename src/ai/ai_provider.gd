@@ -68,3 +68,44 @@ static func post_json(owner: Node, url: String, headers: PackedStringArray, body
 		var why := "тайм-аут" if result == HTTPRequest.RESULT_TIMEOUT else "сеть недоступна (%d)" % result
 		return {"ok": false, "code": 0, "error": why, "body": text}
 	return {"ok": code >= 200 and code < 300, "code": code, "error": "" if code < 300 else "HTTP %d" % code, "body": text}
+
+
+## Состязание запросов: кто первым вернул успех — тот и победил.
+class Race:
+	extends RefCounted
+	signal done(res: Dictionary)
+	var fin := false
+	var pending := 0
+
+	func submit(r: Dictionary) -> void:
+		pending -= 1
+		if fin:
+			return
+		if r.get("ok", false) or pending <= 0:
+			fin = true
+			done.emit(r)
+
+	func expire() -> void:
+		if not fin:
+			fin = true
+			done.emit({"ok": false, "code": 0, "error": "тайм-аут", "body": ""})
+
+
+static func _attempt(owner: Node, url: String, headers: PackedStringArray, body: Dictionary, timeout: float, race: Race) -> void:
+	var r: Dictionary = await post_json(owner, url, headers, body, timeout)
+	race.submit(r)
+
+
+## Запрос с «подстраховкой»: если ответа нет за hedge_after секунд (зависшее соединение),
+## параллельно уходит второй такой же. Общий срок — timeout. Обычный ответ приходит за 2–3 с,
+## поэтому зависший запрос стоит игроку ~hedge_after, а не весь срок.
+static func post_json_hedged(owner: Node, url: String, headers: PackedStringArray, body: Dictionary, hedge_after: float, timeout: float) -> Dictionary:
+	var race := Race.new()
+	race.pending = 1
+	_attempt(owner, url, headers, body, timeout, race)
+	owner.get_tree().create_timer(hedge_after).timeout.connect(func():
+		if not race.fin:
+			race.pending += 1
+			_attempt(owner, url, headers, body, timeout - hedge_after, race))
+	owner.get_tree().create_timer(timeout).timeout.connect(race.expire)
+	return await race.done
