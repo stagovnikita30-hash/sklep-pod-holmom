@@ -346,6 +346,10 @@ const SURFACE_HINTS := {
 	"ice": "замедляет; тает от огня",
 	"oil": "стоящие здесь в масле: огонь подожжёт всё пятно",
 	"fog": "прячет ученика от стрелков; ветер разгоняет",
+	"mud": "липкая грязь: стоящие здесь замедлены; огонь запекает, холод смораживает",
+	"lava": "жжёт всех, кто встал; вода и холод её гасят",
+	"vines": "лианы опутывают тех, кто в них встал; огонь выжигает всё пятно разом",
+	"poison": "ядовитый газ: травит стоящих; огонь взрывает его, ветер и вода разгоняют",
 }
 
 
@@ -428,8 +432,14 @@ static func _names(arr: Array, names: Dictionary) -> String:
 ## Подсказка о фишке под курсором.
 static func entity_tip(e: EntityState, intent: String) -> String:
 	var lines := PackedStringArray()
+	if e.kind == "prop" and e.wall:
+		lines.append("[b][color=#b8c8d8]%s[/color][/b]   прочность %d" % [UiKit.esc(e.name), e.hp])
+		lines.append("[color=#d8ccb4]преграждает путь и стрельбу; враги ломают её; ещё ходов: %d[/color]" % e.lifetime)
+		return "\n".join(lines)
 	if e.kind == "prop":
 		lines.append("[b][color=#e0b070]%s[/color][/b]" % UiKit.esc(e.name))
+		if e.mass > 0 and not e.hanging:
+			lines.append("[color=#c9a8ff]вес %d — можно поднять и швырнуть во врага[/color]" % e.mass)
 		var act: Dictionary = e.actions.get("use", {})
 		if act.has("hint"):
 			lines.append(UiKit.esc(str(act["hint"])))
@@ -442,7 +452,9 @@ static func entity_tip(e: EntityState, intent: String) -> String:
 	if e.ward > 0:
 		head += "   [color=#8fb8ff]щит %d[/color]" % e.ward
 	lines.append(head)
-	if e.kind == "enemy":
+	if e.kind == "ally":
+		lines.append("[color=#7be07b]помощник — дерётся на твоей стороне, ещё ходов: %s[/color]" % (str(e.lifetime) if e.lifetime > 0 else "∞"))
+	if e.kind == "enemy" or e.kind == "ally":
 		var how := ("стрелок, дальность %d" % e.attack_range) if e.behavior == "ranged" else "ближний бой"
 		lines.append("[color=#d8ccb4]удар %d · %s · шагов за ход: %d[/color]" % [e.damage, how, e.speed])
 		if not e.weak.is_empty():
@@ -498,13 +510,18 @@ func start_weaving() -> void:
 
 
 ## Крупное имя заклинания, которое придумал ИИ; редкие находки получают пометку.
-func show_splash(title: String, school: String, creativity: int) -> void:
+func show_splash(title: String, school: String, creativity: int, legend: bool = false) -> void:
 	var col := Color(Balance.SCHOOL_COLORS.get(school, "#ffb85a"))
+	if legend:
+		creativity = 3
+		Audio.play("legend", -2.0)
 	if creativity >= 2:
 		Audio.play("splash_%d" % mini(creativity, 3), -4.0)
 	splash_title.text = "«%s»" % title
 	splash_title.add_theme_color_override("font_color", col.lerp(Color(1, 1, 1), 0.35))
 	splash_sub.text = ["", "", "Мастер доволен: образ живой", "✦ Редкая находка — кубик с преимуществом ✦"][clampi(creativity, 0, 3)]
+	if legend:
+		splash_sub.text = "⚡ ЛЕГЕНДАРНОЕ ЗАКЛИНАНИЕ — слова древних, сила богов ⚡"
 	for l in [splash_title, splash_sub]:
 		(l as Label).visible = (l == splash_title) or splash_sub.text != ""
 		(l as Label).modulate.a = 0.0
@@ -655,4 +672,13 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 			return "[color=#9cc8ff]%s пропускает ход (%s)[/color]" % [n.call(ev["target"]), Balance.status_name(str(ev.get("status", "")))]
 		"flee":
 			return "[color=#ffd27a]%s сбегает со стола![/color]" % n.call(ev["target"])
+		"spawn":
+			var kinds: Dictionary = {"ally": "приходит на помощь", "wall": "вырастает из пола", "object": "появляется из воздуха"}
+			return "[color=#7be07b]✦ %s %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), kinds.get(str(ev.get("kind", "ally")), "появляется")]
+		"conjure":
+			return "[color=#ffd27a]✦ из воздуха: %s ×%d летит в %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), int(ev.get("count", 1)), RulesUtil.cell_to_str(ev.get("cell", Vector2i.ZERO))]
+		"hurl":
+			return "[color=#c9a8ff]✦ %s летит на %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), RulesUtil.cell_to_str(ev.get("to", Vector2i.ZERO))]
+		"say":
+			return "[color=#e6d9b0]%s: «%s»[/color]" % [n.call(ev["target"]), UiKit.esc(str(ev.get("text", "")))]
 	return ""

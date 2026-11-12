@@ -14,6 +14,15 @@ const MODELS := {
 	"cultist": {"h": 1.0, "bulk": 1.0, "robe": true, "skin": "#120a16", "cloth": "#6b3a8a", "trim": "#c9a64a", "head": "hood", "weapon": "staff", "orb": "#ff8a3a", "tint": "cloth"},
 	"echo": {"h": 1.45, "bulk": 1.25, "robe": true, "float": true, "skin": "#f2ead8", "cloth": "#1c1a2e", "trim": "#d9b45a", "head": "mask", "weapon": "tome", "orb": "#ffd27a"},
 	"blot": {"blob": true, "h": 0.55, "skin": "#16162a", "tint": "skin"},
+	# помощники ученика
+	"golem": {"h": 1.25, "bulk": 1.9, "skin": "#8c8c96", "cloth": "#767680", "trim": "#6fcf5a", "head": "golem", "weapon": "none", "tint": "skin"},
+	"knight": {"h": 1.05, "bulk": 1.3, "skin": "#c9d3ee", "cloth": "#8ea0cf", "trim": "#e8d28a", "head": "knight", "weapon": "sword", "tint": "cloth"},
+	"imp": {"h": 0.6, "bulk": 0.8, "float": true, "skin": "#d8503a", "cloth": "#8a2d22", "head": "imp", "weapon": "none", "tint": "skin"},
+	"beast": {"special": "beast"},
+	"wisp": {"special": "wisp"},
+	"cloud": {"special": "cloud"},
+	"totem": {"special": "totem"},
+	"dragon": {"special": "dragon"},
 }
 
 var entity_id := ""
@@ -156,7 +165,7 @@ static func _box(x: float, y: float, z: float) -> BoxMesh:
 ## Подставка миниатюры: тёмный диск с цветной кромкой (синяя у ученика, красная у врагов).
 func _base(k: String, r: float = 0.34) -> void:
 	_part(body, _cone(r, r * 0.94, 0.05), _mat(Color(0.07, 0.06, 0.06), 0.5), Vector3(0, 0.025, 0))
-	var rim := Color(0.3, 0.5, 1.0) if k == "player" else Color(0.75, 0.2, 0.15)
+	var rim := Color(0.3, 0.5, 1.0) if k == "player" else (Color(0.3, 0.85, 0.4) if k == "ally" else Color(0.75, 0.2, 0.15))
 	var ring := TorusMesh.new()
 	ring.inner_radius = r * 0.93
 	ring.outer_radius = r * 1.0
@@ -176,6 +185,9 @@ func _build_model(p: Dictionary, col: Color, k: String) -> void:
 			skin = col
 		elif str(p.get("tint", "")) == "cloth":
 			cloth = col
+	if p.has("special"):
+		MiniExtra.build_special(self, str(p["special"]), col)
+		return
 	if p.get("blob", false):
 		_build_blob(skin)
 		return
@@ -207,9 +219,9 @@ func _build_humanoid(p: Dictionary, skin: Color, cloth: Color, k: String) -> voi
 	var head_kind := str(p.get("head", "goblin"))
 	var weapon := str(p.get("weapon", "none"))
 	var tr := 0.125 * bulk * h
-	var leg := h * (0.3 if head_kind in ["goblin", "ogre"] else 0.36)
+	var leg := h * (0.3 if head_kind in ["goblin", "ogre", "golem"] else 0.36)
 	var torso := h * 0.32
-	var head_r := h * (0.2 if head_kind == "goblin" else (0.17 if head_kind == "ogre" else 0.14))
+	var head_r := h * (0.2 if head_kind == "goblin" else (0.17 if head_kind in ["ogre", "golem"] else (0.2 if head_kind == "imp" else 0.14)))
 	var arm_len := h * 0.31
 	var ar := tr * 0.34
 	var cloth_m := _mat(cloth, 0.8)
@@ -252,6 +264,7 @@ func _build_humanoid(p: Dictionary, skin: Color, cloth: Color, k: String) -> voi
 		_part(_hips, _cone(tr * 1.04, tr * 1.04, h * 0.04), _mat(trim, 0.45, 0.0, 0.4), Vector3(0, h * 0.02, 0))
 	if head_kind == "ogre":
 		_part(_hips, _sphere(tr * 1.12), skin_m, Vector3(0, torso * 0.3, tr * 0.3))
+	MiniExtra.shoulders(self, head_kind, tr, torso, skin_m, cloth, trim)
 	if head_kind == "mask":
 		for side in [-1.0, 1.0]:
 			_part(_hips, _sphere(tr * 0.7), _mat(trim, 0.35, 0.0, 0.7), Vector3(side * tr * 1.15, torso * 0.95, 0), Vector3.ZERO, Vector3(1.2, 0.7, 1.0))
@@ -287,6 +300,12 @@ func _build_humanoid(p: Dictionary, skin: Color, cloth: Color, k: String) -> voi
 			_head_hood(head_r, cloth_m, cloth, Color(str(p.get("orb", "#ff8a3a"))))
 		"mask":
 			_head_mask(head_r, cloth_m, skin, trim)
+		"golem":
+			MiniExtra.head_golem(self, head_r, skin_m, trim)
+		"knight":
+			MiniExtra.head_knight(self, head_r, cloth, trim)
+		"imp":
+			MiniExtra.head_imp(self, head_r, skin_m, skin, h)
 	_weapon(weapon, h, Color(str(p.get("orb", "#ffffff"))), trim)
 
 	_rigged = true
@@ -428,6 +447,8 @@ func _weapon(kind_: String, h: float, orb: Color, trim: Color) -> void:
 			_part(bow, _cone(h * 0.004, h * 0.004, h * 0.6), _mat(Color(0.9, 0.9, 0.85)), Vector3(0, 0, -h * 0.09))
 			# колчан за спиной
 			_part(_hips, _cone(h * 0.045, h * 0.04, h * 0.3), _mat(Color(0.25, 0.15, 0.1)), Vector3(h * 0.06, h * 0.2, -h * 0.1), Vector3(0, 0, -0.35))
+		"sword":
+			MiniExtra.weapon_sword(self, h, trim)
 		"tome":
 			var book := _pivot(_hips, Vector3(_h * 0.36, _h * 0.3, _h * 0.3))
 			book.rotation = Vector3(-0.5, -0.4, 0)
@@ -460,6 +481,8 @@ func _build_standee(e: EntityState, _col: Color) -> void:
 # ---------------------------------------------------------------- предметы
 
 func _build_prop(e: EntityState, col: Color) -> void:
+	if MiniExtra.build_prop(self, e, col):
+		return
 	match e.def_id:
 		"oil_barrel":
 			_part(body, _cone(0.25, 0.25, 0.6), _mat(col, 0.8), Vector3(0, 0.3, 0))
@@ -537,6 +560,10 @@ func update_from(e: EntityState) -> void:
 	var t := "%s  ♥%d" % [e.name, e.hp]
 	if e.ward > 0:
 		t += "  ◈%d" % e.ward
+	if e.kind == "ally":
+		hp_label.modulate = Color(0.72, 1.0, 0.78)
+		if e.lifetime > 0:
+			t += "  ⏳%d" % e.lifetime
 	hp_label.text = t
 	var parts := PackedStringArray()
 	for s in e.status_list():

@@ -242,6 +242,9 @@ func _on_cast(text: String) -> void:
 	_count(text, intent, outcome)
 	await table.dice_view.roll(roll_ev["rolls"], int(roll_ev["natural"]), outcome)
 	hud.card.show_outcome(outcome, int(roll_ev["natural"]), int(roll_ev["dc"]))
+	if bool(result.get("legend", false)):
+		hud.show_splash(str(card.get("title", "")), str(card.get("school", "force")), 3, true)
+		table.shake(0.2)
 	hud.add_log(Hud.event_text(roll_ev, enc.board))
 	await get_tree().create_timer(0.45).timeout
 
@@ -262,6 +265,10 @@ func _on_cast(text: String) -> void:
 		return
 
 	await get_tree().create_timer(0.3).timeout
+	await table.play_events(enc.ally_phase(), enc.board)
+	_refresh()
+	if await _check_end():
+		return
 	await table.play_events(enc.enemy_phase(), enc.board)
 	_refresh()
 	if await _check_end():
@@ -306,7 +313,10 @@ func _reaction_line(intent: Dictionary, outcome: String) -> String:
 	if line == "" or outcome == "fail":
 		return ""
 	var e := enc.board.get_entity(str(r.get("speaker", "")))
-	return "%s: «%s»" % [e.name if e != null else "Голос", line]
+	# мёртвый или убежавший не может «не почувствовать» заклинание: его слово — предсмертная реплика из данных
+	if e == null or not e.is_active():
+		return ""
+	return "%s: «%s»" % [e.name, line]
 
 
 func _check_end() -> bool:

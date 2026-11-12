@@ -1,0 +1,25 @@
+{
+  "_comment": "Служебная комната: все помощники и предметы на одном столе — для скриншотов и проверки моделей. В забег не входит.",
+  "name": "Галерея",
+  "player": "A1",
+  "allies": [
+    {"def": "golem", "cell": "B2", "lifetime": 0},
+    {"def": "knight", "cell": "D2", "lifetime": 0},
+    {"def": "skeleton", "cell": "F2", "lifetime": 0},
+    {"def": "imp", "cell": "H2", "lifetime": 0},
+    {"def": "beast", "cell": "B4", "lifetime": 0},
+    {"def": "spirit", "cell": "D4", "lifetime": 0},
+    {"def": "totem", "cell": "F4", "lifetime": 0},
+    {"def": "clone", "cell": "H4", "lifetime": 0},
+    {"def": "wyrm", "cell": "C6", "lifetime": 0},
+    {"def": "cloud", "cell": "F6", "lifetime": 0}
+  ],
+  "enemies": [{"def": "echo", "cell": "I7", "hp": 99}],
+  "props": [
+    {"def": "wardrobe", "cell": "A7"}, {"def": "crate", "cell": "B7"}, {"def": "statue", "cell": "D7"},
+    {"def": "wall_stone", "cell": "G7"}, {"def": "wall_ice", "cell": "H7"}, {"def": "wall_thorns", "cell": "H6"}
+  ],
+  "surfaces": [
+    {"type": "mud", "cell": "I2"}, {"type": "lava", "cell": "I3"}, {"type": "vines", "cell": "I4"}, {"type": "poison", "cell": "I5"}
+  ]
+}

@@ -125,13 +125,19 @@ func _add_surface(c: Vector2i, type: String) -> void:
 	if type == "oil":
 		mat.albedo_color = Color(0.32, 0.24, 0.08, 0.82)
 		mat.metallic = 0.6
-	mat.roughness = 0.08 if type in ["water", "ice", "oil"] else 0.8
+	if type == "mud":
+		mat.albedo_color = Color(0.33, 0.22, 0.12, 0.9)
+	if type == "lava":
+		mat.albedo_color = Color(0.2, 0.05, 0.02, 0.95)
+	if type == "vines":
+		mat.albedo_color = Color(0.12, 0.3, 0.1, 0.7)
+	mat.roughness = 0.08 if type in ["water", "ice", "oil", "mud"] else 0.8
 	mat.metallic_specular = 0.9
-	if type in ["fire", "ice", "water"]:
+	if type in ["fire", "ice", "water", "lava"]:
 		mat.emission_enabled = true
 		mat.emission = col
-		mat.emission_energy_multiplier = 2.2 if type == "fire" else 0.12
-	if type == "fog":
+		mat.emission_energy_multiplier = 2.2 if type in ["fire", "lava"] else 0.12
+	if type == "fog" or type == "poison":
 		# три мягких клуба с радиальным градиентом, лежащих слоями
 		node.position = cell_pos(c)
 		for i in 3:
@@ -143,7 +149,7 @@ func _add_surface(c: Vector2i, type: String) -> void:
 			fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			fmat.albedo_texture = _puff_texture()
-			fmat.albedo_color = Color(0.8, 0.85, 0.92, 0.38 - i * 0.09)
+			fmat.albedo_color = Color(0.8, 0.85, 0.92, 0.38 - i * 0.09) if type == "fog" else Color(0.62, 0.85, 0.2, 0.46 - i * 0.1)
 			puff.material_override = fmat
 			puff.position = Vector3(randf_range(-0.12, 0.12), 0.08 + i * 0.12, randf_range(-0.12, 0.12))
 			puff.rotation.y = randf() * TAU
@@ -153,11 +159,31 @@ func _add_surface(c: Vector2i, type: String) -> void:
 		plane.size = Vector2(TILE * 0.9, TILE * 0.9)
 		node.mesh = plane
 		node.position = cell_pos(c) + Vector3(0, 0.006, 0)
-	if type != "fog":
+	if type != "fog" and type != "poison":
 		node.material_override = mat
 	node.set_meta("type", type)
 	if type == "fire":
 		node.add_child(_flames())
+	elif type == "vines":
+		var green := StandardMaterial3D.new()
+		green.albedo_color = Color(0.22, 0.55, 0.18)
+		green.roughness = 0.8
+		for i in 6:
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.0
+			cm.bottom_radius = 0.035
+			cm.height = 0.25 + randf() * 0.2
+			var spike := MeshInstance3D.new()
+			spike.mesh = cm
+			spike.material_override = green
+			spike.position = Vector3(randf_range(-0.3, 0.3), cm.height * 0.45, randf_range(-0.3, 0.3))
+			spike.rotation = Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
+			node.add_child(spike)
+	elif type == "lava":
+		var lp := _flames()
+		lp.amount = 5
+		lp.scale_amount_max = 0.5
+		node.add_child(lp)
 	node.scale = Vector3(0.2, 1, 0.2)
 	add_child(node)
 	create_tween().tween_property(node, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -220,9 +246,9 @@ func _process(delta: float) -> void:
 	_time += delta
 	for c in _surface_nodes.keys():
 		var n: MeshInstance3D = _surface_nodes[c]
-		if n.get_meta("type") == "fog":
+		if n.get_meta("type") == "fog" or n.get_meta("type") == "poison":
 			for i in n.get_child_count():
 				(n.get_child(i) as Node3D).rotation.y += delta * (0.15 + i * 0.07)
-		elif n.get_meta("type") == "fire":
+		elif n.get_meta("type") == "fire" or n.get_meta("type") == "lava":
 			var m: StandardMaterial3D = n.material_override
 			m.emission_energy_multiplier = 1.8 + 0.8 * sin(_time * 9.0 + c.x * 1.7 + c.y * 2.3)

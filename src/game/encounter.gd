@@ -43,6 +43,8 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 		_spawn(item, enemy_defs, "enemy", counters)
 	for item in room_data.get("props", []):
 		_spawn(item, prop_defs, "prop", counters)
+	for item in room_data.get("allies", []):
+		_spawn(item, summon_defs, "ally", counters)
 	for s in room_data.get("surfaces", []):
 		var c := _cell(s.get("cell", ""), RulesUtil.INVALID)
 		var t := str(s.get("type", ""))
@@ -74,6 +76,8 @@ func _spawn(item: Dictionary, defs: Dictionary, kind: String, counters: Dictiona
 		e.attack_range = RulesUtil.to_int(item["range"], e.attack_range)
 	if item.has("name"):
 		e.name = str(item["name"])
+	if item.has("lifetime"):
+		e.lifetime = RulesUtil.to_int(item["lifetime"], e.lifetime)
 	board.add_entity(e)
 
 

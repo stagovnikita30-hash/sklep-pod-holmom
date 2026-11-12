@@ -13,6 +13,9 @@ var _candles: Array = []  # [OmniLight3D, base_energy, phase]
 var _eyes: Array = []
 var _time := 0.0
 var _float_root := Node3D.new()
+var _blood_root := Node3D.new()
+var _blood_items: Array = []
+var _blood_tex: GradientTexture2D
 
 
 func build(board: BoardState) -> void:
@@ -30,6 +33,7 @@ func build(board: BoardState) -> void:
 	dice_view.position = Vector3(-5.35, 0, 2.2)
 	add_child(dice_view)
 	add_child(_float_root)
+	add_child(_blood_root)
 	rebuild_minis(board)
 
 
@@ -37,6 +41,7 @@ func rebuild_minis(board: BoardState) -> void:
 	for m in minis.values():
 		m.queue_free()
 	minis.clear()
+	clear_blood()
 	for e in board.entities.values():
 		var m := MiniView.new()
 		add_child(m)
@@ -59,8 +64,8 @@ func face_all(board: BoardState, instant: bool = false) -> void:
 			continue
 		if e.kind == "enemy":
 			m.face(board_view.cell_pos(pl.cell), instant)
-		elif e.kind == "player":
-			var near := board.nearest_enemy_to(pl.cell)
+		elif e.kind == "player" or e.kind == "ally":
+			var near := board.nearest_enemy_to(e.cell)
 			if near != null:
 				m.face(board_view.cell_pos(near.cell), instant)
 
@@ -426,13 +431,31 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 					m.hp_label.text = "%s  ♥%d" % [e.name, int(ev.get("hp", e.hp))]
 				Audio.play("hit", -3.0)
 				burst(m.position + Vector3(0, m.top * 0.6, 0), col.lerp(Color(1, 0.35, 0.3), 0.4), 12)
+				_bleed(m, e, amt, school, bool(ev.get("gore", false)))
 				if m.kind == "player":
 					shake(0.1)
 				await m.shake()
 		"death", "remove":
 			if m != null:
 				Audio.play("death")
+				if str(ev.get("type", "")) == "death":
+					_death_gore(m, board.get_entity(m.entity_id), bool(ev.get("gore", false)))
 				await m.die()
+		"spawn":
+			await _spawn(ev, board)
+		"conjure":
+			await _fx_conjure(ev)
+		"hurl":
+			if m != null:
+				await _fx_hurl(m, ev)
+		"say":
+			if m != null:
+				_speech(m, str(ev.get("text", "")))
+				var se := board.get_entity(m.entity_id)
+				if se != null and has_node("/root/Voice"):
+					get_node("/root/Voice").call("say_line", se, str(ev.get("text", "")), str(ev.get("kind", "")))
+		"zone_fx":
+			await _fx_zone(m, ev)
 		"heal":
 			if m != null:
 				float_text(m.position + Vector3(0, m.top, 0), "+%d" % int(ev["amount"]), Color(0.5, 1, 0.5))
@@ -468,6 +491,8 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 					"teleport":
 						Audio.play("teleport")
 						await m.blink_to(pts[pts.size() - 1])
+					"fly":
+						await m.slide_path(pts, 0.4)
 					_:
 						await m.walk_path(pts)
 		"surface_add", "surface_remove":
@@ -530,6 +555,410 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				await _wait(0.2)
 		"roll":
 			pass
+
+
+# ---------------------------------------------------------------- призыв, предметы, телекинез
+
+func _spawn(ev: Dictionary, board: BoardState) -> void:
+	var se := board.get_entity(str(ev.get("target", "")))
+	if se == null or minis.has(se.id):
+		return
+	var nm := MiniView.new()
+	add_child(nm)
+	nm.setup(se)
+	minis[se.id] = nm
+	var tp := board_view.cell_pos(se.cell)
+	nm.position = tp
+	nm.visible = true
+	var col := Color(se.color)
+	var skind := str(ev.get("kind", "ally"))
+	if skind == "wall":
+		Audio.play("wall_rise")
+		nm.position = tp - Vector3(0, 0.8, 0)
+		create_tween().tween_property(nm, "position", tp, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		burst(tp + Vector3(0, 0.1, 0), col.lerp(Color(0.6, 0.55, 0.5), 0.5), 14)
+		shake(0.04)
+		await _wait(0.12)
+		return
+	if skind == "object":
+		Audio.play("summon_small")
+		nm.position = tp + Vector3(0, 2.5, 0)
+		var dtw := create_tween()
+		dtw.tween_property(nm, "position", tp, 0.34).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		await dtw.finished
+		burst(tp + Vector3(0, 0.2, 0), col, 16)
+		return
+	Audio.play("summon")
+	nm.scale = Vector3(0.01, 0.01, 0.01)
+	var stw := create_tween()
+	stw.tween_property(nm, "scale", Vector3.ONE, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	burst(tp + Vector3(0, 0.5, 0), col.lightened(0.3), 34)
+	var flash := OmniLight3D.new()
+	flash.light_color = col.lightened(0.3)
+	flash.light_energy = 5.0
+	flash.omni_range = 3.2
+	flash.position = tp + Vector3(0, 0.9, 0)
+	add_child(flash)
+	var ftw := create_tween()
+	ftw.tween_property(flash, "light_energy", 0.0, 0.7)
+	ftw.tween_callback(flash.queue_free)
+	float_text(tp + Vector3(0, nm.top + 0.35, 0), se.name, Color(0.6, 1.0, 0.7), 1.5)
+	await stw.finished
+	var foe := board.nearest_enemy_to(se.cell)
+	if foe != null:
+		nm.face(board_view.cell_pos(foe.cell), true)
+
+
+## Дуга полёта: t от 0 до 1, по пути подъём на высоту h.
+func _arc(node: Node3D, a: Vector3, b: Vector3, h: float, dur: float, spin: float = 0.0) -> void:
+	var tw := create_tween()
+	tw.tween_method(_arc_step.bind(node, a, b, h, spin), 0.0, 1.0, dur)
+	await tw.finished
+
+
+func _arc_step(t: float, node: Node3D, a: Vector3, b: Vector3, h: float, spin: float) -> void:
+	if not is_instance_valid(node):
+		return
+	node.position = a.lerp(b, t) + Vector3(0, sin(t * PI) * h, 0)
+	if spin != 0.0:
+		node.rotation.x += spin * 0.016
+		node.rotation.z += spin * 0.011
+
+
+## Предметы из воздуха: возникают над ладонью ученика, зависают, летят в цель.
+func _fx_conjure(ev: Dictionary) -> void:
+	var col := Color(Balance.SCHOOL_COLORS.get(str(ev.get("school", "force")), "#ffffff"))
+	var from := pos(ev.get("from", Vector2i(0, 0)))
+	var to := pos(ev.get("cell", Vector2i(0, 0)))
+	var n := int(ev.get("count", 1))
+	var objs: Array = []
+	Audio.play("conjure")
+	for i in n:
+		var holder := Node3D.new()
+		var o := MiniExtra.shape_node(str(ev.get("shape", "box")), col)
+		o.scale = Vector3.ONE * 1.7
+		holder.add_child(o)
+		var lbl := Label3D.new()
+		lbl.text = str(ev.get("name", ""))
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.no_depth_test = true
+		lbl.font_size = 26
+		lbl.pixel_size = 0.005
+		lbl.outline_size = 12
+		lbl.modulate = Color(1.0, 0.95, 0.8)
+		lbl.position = Vector3(0, 0.75, 0)
+		holder.add_child(lbl)
+		var side := (float(i) - (n - 1) / 2.0) * 0.45
+		holder.position = from + Vector3(side, 1.1, 0.2)
+		holder.scale = Vector3(0.01, 0.01, 0.01)
+		add_child(holder)
+		objs.append(holder)
+		create_tween().tween_property(holder, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		burst(holder.position, col.lightened(0.4), 12)
+	await _wait(0.5)
+	Audio.play("whoosh")
+	var last: Node3D = null
+	for i in objs.size():
+		var h: Node3D = objs[i]
+		var spread := Vector3(randf_range(-0.25, 0.25), 0.15, randf_range(-0.25, 0.25))
+		if i > 0:
+			await _wait(0.12)
+		_arc(h, h.position, to + spread, 1.1, 0.42, 14.0)
+		last = h
+	await _wait(0.45)
+	Audio.play("crash")
+	for h2 in objs:
+		burst(h2.position + Vector3(0, 0.2, 0), col, 26)
+		h2.queue_free()
+	shake(0.1)
+	_flash(to + Vector3(0, 0.8, 0), col, 5.0)
+
+
+## Телекинез: предмет поднимается в сиянии, зависает и бьёт по цели.
+func _fx_hurl(m: MiniView, ev: Dictionary) -> void:
+	var a := pos(ev.get("from", Vector2i(0, 0)))
+	var b := pos(ev.get("to", Vector2i(0, 0)))
+	var glow := OmniLight3D.new()
+	glow.light_color = Color(0.75, 0.55, 1.0)
+	glow.light_energy = 2.5
+	glow.omni_range = 2.4
+	glow.position = Vector3(0, 0.6, 0)
+	m.add_child(glow)
+	Audio.play("levitate")
+	var up := create_tween()
+	up.tween_property(m, "position", a + Vector3(0, 1.3, 0), 0.45).set_trans(Tween.TRANS_SINE)
+	await up.finished
+	await _wait(0.12)
+	Audio.play("whoosh")
+	await _arc(m, m.position, b + Vector3(0, 0.25, 0), 0.5, 0.34, 9.0)
+	glow.queue_free()
+	Audio.play("crash")
+	shake(0.18)
+	burst(b + Vector3(0, 0.3, 0), Color(0.7, 0.62, 0.52), 34)
+	_flash(b + Vector3(0, 0.8, 0), Color(1.0, 0.8, 0.5), 4.0)
+
+
+## Тучи и тотемы: молния или шарик стихии бьёт цель.
+func _fx_zone(m: MiniView, ev: Dictionary) -> void:
+	var school := str(ev.get("school", "force"))
+	var col := Color(Balance.SCHOOL_COLORS.get(school, "#ffffff"))
+	var to := pos(ev.get("at", Vector2i(0, 0))) + Vector3(0, 0.4, 0)
+	var from := to + Vector3(0, 2.4, 0)
+	if m != null:
+		from = m.position + Vector3(0, m.top * 0.7, 0)
+	Audio.play("magic_" + school)
+	if school == "lightning":
+		var pts: Array = [from]
+		for i in 3:
+			var t := float(i + 1) / 4.0
+			pts.append(from.lerp(to, t) + Vector3(randf_range(-0.25, 0.25), 0, randf_range(-0.25, 0.25)))
+		pts.append(to)
+		for i in range(pts.size() - 1):
+			var seg := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			var d: Vector3 = pts[i + 1] - pts[i]
+			bm.size = Vector3(0.06, 0.06, d.length())
+			seg.mesh = bm
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.albedo_color = Color(1.0, 1.0, 0.8)
+			mat.emission_enabled = true
+			mat.emission = col
+			mat.emission_energy_multiplier = 6.0
+			seg.material_override = mat
+			seg.transform = Transform3D(Basis.looking_at(d.normalized(), Vector3.UP), (pts[i] + pts[i + 1]) / 2.0)
+			add_child(seg)
+			var ft := create_tween()
+			ft.tween_property(mat, "albedo_color:a", 0.0, 0.3).from(1.0)
+			ft.tween_callback(seg.queue_free)
+		await _wait(0.12)
+	else:
+		await _drop_orb(from, to, col)
+	burst(to, col, 24)
+	_flash(to + Vector3(0, 0.6, 0), col, 5.0)
+	shake(0.06)
+
+
+func _drop_orb(from: Vector3, to: Vector3, col: Color) -> void:
+	var orb := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.1
+	sm.height = 0.2
+	orb.mesh = sm
+	var om := StandardMaterial3D.new()
+	om.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	om.albedo_color = col
+	om.emission_enabled = true
+	om.emission = col
+	om.emission_energy_multiplier = 5.0
+	orb.material_override = om
+	orb.position = from
+	add_child(orb)
+	var tw := create_tween()
+	tw.tween_property(orb, "position", to, 0.28).set_ease(Tween.EASE_IN)
+	await tw.finished
+	orb.queue_free()
+
+
+func _flash(at: Vector3, col: Color, energy: float) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = 3.4
+	l.position = at
+	add_child(l)
+	var tw := create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 0.5)
+	tw.tween_callback(l.queue_free)
+
+
+## Реплика над фишкой: пузырёк, который держится пару секунд.
+func _speech(m: MiniView, text: String) -> void:
+	if text == "":
+		return
+	var l := Label3D.new()
+	l.text = "«%s»" % text
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.render_priority = 12
+	l.font_size = 34
+	l.pixel_size = 0.0055
+	l.outline_size = 16
+	l.outline_modulate = Color(0.05, 0.03, 0.02, 0.95)
+	l.modulate = Color(1.0, 0.96, 0.82)
+	l.width = 380.0
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.position = m.position + Vector3(0, m.top + 0.75, 0)
+	_float_root.add_child(l)
+	var tw := l.create_tween()
+	tw.tween_property(l, "position:y", l.position.y + 0.25, 2.6)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.6).set_delay(2.0)
+	tw.tween_callback(l.queue_free)
+
+
+# ---------------------------------------------------------------- кровь
+
+func _blood_texture() -> GradientTexture2D:
+	if _blood_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1.0))
+		g.set_color(1, Color(1, 1, 1, 0.0))
+		g.add_point(0.55, Color(1, 1, 1, 0.9))
+		_blood_tex = GradientTexture2D.new()
+		_blood_tex.gradient = g
+		_blood_tex.fill = GradientTexture2D.FILL_RADIAL
+		_blood_tex.fill_from = Vector2(0.5, 0.5)
+		_blood_tex.fill_to = Vector2(1.0, 0.5)
+		_blood_tex.width = 96
+		_blood_tex.height = 96
+	return _blood_tex
+
+
+func clear_blood() -> void:
+	for n in _blood_items:
+		if is_instance_valid(n):
+			n.queue_free()
+	_blood_items.clear()
+
+
+func _bleeds(e: EntityState) -> bool:
+	return e != null and e.kind != "prop" and not (e.model in ["wisp", "cloud", "totem", "echo"])
+
+
+## Цвет «крови»: у людей красный, у костяков костяная пыль, у кляксы чернила, у голема каменная крошка.
+func _blood_color(e: EntityState) -> Color:
+	match e.model:
+		"blot":
+			return Color(0.12, 0.07, 0.24)
+		"skeleton":
+			return Color(0.88, 0.85, 0.76)
+		"golem":
+			return Color(0.55, 0.55, 0.6)
+		"dragon":
+			return Color(0.45, 0.08, 0.04)
+	return Color(0.62, 0.04, 0.05)
+
+
+func _splat(at: Vector3, col: Color, size: float) -> void:
+	while _blood_items.size() > 90:
+		var old = _blood_items.pop_front()
+		if is_instance_valid(old):
+			old.queue_free()
+	var group := Node3D.new()
+	group.position = Vector3(at.x, BoardView.TILE_H + 0.05 + randf() * 0.004, at.z)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_texture = _blood_texture()
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.92)
+	mat.roughness = 0.2
+	mat.metallic_specular = 0.8
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in randi_range(3, 5):
+		var pm := PlaneMesh.new()
+		var sz := size * randf_range(0.4, 1.0)
+		pm.size = Vector2(sz, sz * randf_range(0.45, 1.0))
+		var mi := MeshInstance3D.new()
+		mi.mesh = pm
+		mi.material_override = mat
+		mi.position = Vector3(randf_range(-0.5, 0.5) * size * 0.5, i * 0.0006, randf_range(-0.5, 0.5) * size * 0.5)
+		mi.rotation.y = randf() * TAU
+		group.add_child(mi)
+	for i in randi_range(3, 6):
+		var dm := PlaneMesh.new()
+		var dsz := size * randf_range(0.08, 0.18)
+		dm.size = Vector2(dsz, dsz)
+		var di := MeshInstance3D.new()
+		di.mesh = dm
+		di.material_override = mat
+		var ang := randf() * TAU
+		var rr := size * randf_range(0.6, 1.3)
+		di.position = Vector3(cos(ang) * rr, 0.0003, sin(ang) * rr)
+		group.add_child(di)
+	group.scale = Vector3(0.2, 1, 0.2)
+	_blood_root.add_child(group)
+	_blood_items.append(group)
+	create_tween().tween_property(group, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _blood_burst(at: Vector3, col: Color, amount: int, big: bool) -> void:
+	var bp := CPUParticles3D.new()
+	bp.one_shot = true
+	bp.amount = amount
+	bp.lifetime = 0.75
+	bp.explosiveness = 1.0
+	bp.direction = Vector3.UP
+	bp.spread = 160.0
+	bp.gravity = Vector3(0, -10.0, 0)
+	bp.initial_velocity_min = 1.4
+	bp.initial_velocity_max = 4.6 if big else 3.2
+	bp.scale_amount_min = 0.5
+	bp.scale_amount_max = 1.6 if big else 1.1
+	var sm := SphereMesh.new()
+	sm.radius = 0.04
+	sm.height = 0.08
+	sm.radial_segments = 6
+	sm.rings = 3
+	var mm := StandardMaterial3D.new()
+	mm.albedo_color = col
+	mm.roughness = 0.2
+	sm.material = mm
+	bp.mesh = sm
+	bp.position = at
+	add_child(bp)
+	bp.emitting = true
+	get_tree().create_timer(1.4).timeout.connect(bp.queue_free)
+
+
+func _bleed(m: MiniView, e: EntityState, amt: int, school: String, gore: bool) -> void:
+	if not _bleeds(e) or amt <= 0 or school in ["burn_tick", "poison_tick"]:
+		return
+	var col := _blood_color(e)
+	var chest := m.position + Vector3(0, m.top * 0.55, 0)
+	_blood_burst(chest, col, 10 + amt * 5, false)
+	if amt >= 2 or gore:
+		_splat(m.position + Vector3(randf_range(-0.25, 0.25), 0, randf_range(-0.25, 0.25)), col, 0.3 + 0.07 * mini(amt, 7))
+	if gore:
+		_gore(m, e, col, 1.0)
+
+
+## Брызги и ошмётки: тяжёлый удар размазывает цель по столу.
+func _gore(m: MiniView, e: EntityState, col: Color, scale_: float) -> void:
+	var chest := m.position + Vector3(0, m.top * 0.5, 0)
+	_blood_burst(chest, col, 46, true)
+	Audio.play("splat")
+	shake(0.14)
+	for i in 4:
+		_splat(m.position + Vector3(randf_range(-0.5, 0.5), 0, randf_range(-0.5, 0.5)), col, 0.5 * scale_ + randf() * 0.35)
+	for i in 6:
+		var chunk := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		var cs := randf_range(0.05, 0.11)
+		bm.size = Vector3(cs, cs, cs)
+		chunk.mesh = bm
+		var cmat := StandardMaterial3D.new()
+		cmat.albedo_color = col.darkened(0.1)
+		cmat.roughness = 0.3
+		chunk.material_override = cmat
+		chunk.position = chest
+		add_child(chunk)
+		var land := Vector3(m.position.x + randf_range(-0.9, 0.9), BoardView.TILE_H + 0.08, m.position.z + randf_range(-0.9, 0.9))
+		_arc(chunk, chest, land, 0.9, randf_range(0.35, 0.55), 22.0)
+		get_tree().create_timer(0.6).timeout.connect(func():
+			_splat(Vector3(land.x, 0, land.z), col, 0.22)
+			chunk.queue_free())
+	float_text(chest + Vector3(0, 0.6, 0), "ХРЯСЬ!", Color(0.95, 0.15, 0.12), 1.2)
+
+
+func _death_gore(m: MiniView, e: EntityState, gore: bool) -> void:
+	if not _bleeds(e):
+		return
+	var col := _blood_color(e)
+	if gore:
+		_gore(m, e, col, 1.3)
+	else:
+		_blood_burst(m.position + Vector3(0, m.top * 0.4, 0), col, 30, true)
+		_splat(m.position, col, 0.85)
+		_splat(m.position + Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4)), col, 0.5)
 
 
 func _wait(t: float) -> void:
