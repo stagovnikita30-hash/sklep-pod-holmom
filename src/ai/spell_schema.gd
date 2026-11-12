@@ -253,6 +253,7 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 			e["name"] = nm2 if nm2 != "" else "предмет"
 			var sh := str(item.get("shape", "box")).to_lower()
 			e["shape"] = sh if Balance.OBJECT_SHAPES.has(sh) else "box"
+			e["icon"] = _icon(str(item.get("icon", "")))
 			var mode := str(item.get("mode", "throw")).to_lower()
 			e["mode"] = mode if Balance.CONJURE_MODES.has(mode) else "throw"
 			e["count"] = clampi(RulesUtil.to_int(item.get("count", 1), 1), 1, Balance.CONJURE_MAX)
@@ -280,6 +281,17 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 			e["at"] = at
 			e["pts"] = 1 + ent.mass
 	return e
+
+
+## Значок предмета: один-два символа-эмодзи; всё, что похоже на текст, отбрасывается (подставится картинка формы).
+static func _icon(v: String) -> String:
+	var t := v.strip_edges()
+	if t == "" or t.length() > 6:
+		return ""
+	for i in t.length():
+		if t.unicode_at(i) < 0x2190:
+			return ""
+	return t
 
 
 ## Стена по умолчанию: поперёк линии «ученик — ближайший враг», на шаг от ученика.
@@ -326,6 +338,7 @@ static func response_schema() -> Dictionary:
 			"shape": {"type": "STRING", "enum": Balance.OBJECT_SHAPES},
 			"mode": {"type": "STRING", "enum": Balance.CONJURE_MODES},
 			"at": s,
+			"icon": s,
 		},
 		"required": ["type", "target"],
 	}

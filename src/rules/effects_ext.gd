@@ -31,6 +31,9 @@ static func summon(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Arra
 	var school := str(eff.get("school", ""))
 	if not Balance.SCHOOLS.has(school):
 		school = str(ctx.get("school", "force"))
+	if RulesUtil.to_bool(base.get("transient", false), false):
+		_storm(board, eff, ctx, school, ev)
+		return
 	var count := clampi(RulesUtil.to_int(eff.get("count", 1), 1), 1, RulesUtil.to_int(base.get("max_count", 1), 1))
 	count = mini(count, Balance.MAX_ALLIES - board.active_allies().size())
 	if count <= 0:
@@ -85,6 +88,21 @@ static func summon(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Arra
 		ev.append({"type": "spawn", "target": e.id, "cell": cell, "name": e.name, "kind": "ally", "from": pl.cell})
 		Effects.say(e, "spawn", ev)
 		Effects.enter_cell(board, e, ev)
+
+
+## Туча: прилетает над врагом, бьёт дважды (второй раз по площади) и рассеивается. Помощником не становится.
+static func _storm(board: BoardState, eff: Dictionary, ctx: Dictionary, school: String, ev: Array) -> void:
+	var cell := RulesUtil.str_to_cell(str(eff.get("cell", "")))
+	if not board.inside(cell):
+		var near := board.nearest_enemy_to(board.player().cell)
+		cell = near.cell if near != null else board.player().cell
+	ev.append({"type": "storm", "phase": "arrive", "cell": cell, "school": school})
+	var strikes := 2 + (1 if int(ctx.get("extra_turns", 0)) > 0 else 0)
+	for i in strikes:
+		ev.append({"type": "zone_fx", "target": "", "at": cell, "school": school})
+		Effects.apply_damage(board, {"type": "damage", "target": RulesUtil.cell_to_str(cell), "power": 2,
+			"radius": 1 if i == strikes - 1 else 0, "school": school}, ctx, ev)
+	ev.append({"type": "storm", "phase": "leave", "cell": cell, "school": school})
 
 
 static func _summon_cell(board: BoardState, eff: Dictionary, d: Dictionary) -> Vector2i:
@@ -174,6 +192,9 @@ static func conjure(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Arr
 	if not board.inside(center):
 		return
 	var pl := board.player()
+	var icon := str(eff.get("icon", ""))
+	if icon == "":
+		icon = str(Balance.SHAPE_ICONS.get(shape, "📦"))
 	var count := clampi(RulesUtil.to_int(eff.get("count", 1), 1), 1, Balance.CONJURE_MAX)
 	if str(eff.get("mode", "throw")) == "place":
 		var c := board.nearest_free(center)
@@ -184,13 +205,13 @@ static func conjure(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Arr
 			return
 		var o := EntityState.from_def(board.new_id("obj"), "conjured", pd, "prop", c)
 		o.name = obj_name
-		o.model = "shape:" + shape
+		o.model = "icon:" + icon
 		o.color = str(Balance.SCHOOL_COLORS.get(school, "#c9a64a"))
 		o.lifetime += int(ctx.get("extra_turns", 0))
 		board.add_entity(o)
-		ev.append({"type": "spawn", "target": o.id, "cell": c, "name": o.name, "kind": "object", "shape": shape, "school": school, "from": pl.cell})
+		ev.append({"type": "spawn", "target": o.id, "cell": c, "name": o.name, "kind": "object", "shape": shape, "icon": icon, "school": school, "from": pl.cell})
 		return
-	ev.append({"type": "conjure", "name": obj_name, "shape": shape, "school": school, "cell": center, "count": count, "from": pl.cell})
+	ev.append({"type": "conjure", "name": obj_name, "shape": shape, "icon": icon, "school": school, "cell": center, "count": count, "from": pl.cell})
 	var d := {"type": "damage", "target": str(eff.get("target", "")), "power": mini(int(eff.get("power", 2)) + count - 1, Balance.EPIC_POWER_MAX),
 		"radius": int(eff.get("radius", 0)), "school": school}
 	Effects.apply_damage(board, d, ctx, ev)

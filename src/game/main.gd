@@ -257,7 +257,10 @@ func _on_cast(text: String) -> void:
 			var c := enc.board.target_cell(str(effects[0].get("target", "")))
 			if enc.board.inside(c):
 				at = c
-		await table.cast_fx(enc.board.player_id, table.pos(at), str(card.get("school", "force")))
+		var orb := true
+		if not effects.is_empty() and str(effects[0].get("type", "")) in ["teleport", "conjure", "hurl", "summon", "wall"]:
+			orb = false
+		await table.cast_fx(enc.board.player_id, table.pos(at), str(card.get("school", "force")), orb)
 	await table.play_events(events.slice(1), enc.board)
 	hud.card.hide_card()
 	_refresh()

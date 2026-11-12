@@ -19,6 +19,7 @@ const MODELS := {
 	"knight": {"h": 1.05, "bulk": 1.3, "skin": "#c9d3ee", "cloth": "#8ea0cf", "trim": "#e8d28a", "head": "knight", "weapon": "sword", "tint": "cloth"},
 	"imp": {"h": 0.6, "bulk": 0.8, "float": true, "skin": "#d8503a", "cloth": "#8a2d22", "head": "imp", "weapon": "none", "tint": "skin"},
 	"gnome": {"h": 0.58, "bulk": 1.0, "skin": "#e8b89a", "cloth": "#3a5fb0", "trim": "#d9b45a", "head": "wizard", "weapon": "dagger", "tint": "cloth"},
+	"altushka": {"h": 0.98, "bulk": 0.85, "robe": true, "skin": "#f3d9cd", "cloth": "#1e1b26", "trim": "#ff5fa8", "head": "alt", "weapon": "none"},
 	"beast": {"special": "beast"},
 	"wisp": {"special": "wisp"},
 	"cloud": {"special": "cloud"},
@@ -307,6 +308,8 @@ func _build_humanoid(p: Dictionary, skin: Color, cloth: Color, k: String) -> voi
 			MiniExtra.head_knight(self, head_r, cloth, trim)
 		"imp":
 			MiniExtra.head_imp(self, head_r, skin_m, skin, h)
+		"alt":
+			MiniExtra.head_alt(self, head_r, skin_m, trim)
 	_weapon(weapon, h, Color(str(p.get("orb", "#ffffff"))), trim)
 
 	_rigged = true
@@ -668,12 +671,14 @@ func _lean(angle: float, dur: float) -> void:
 	create_tween().tween_property(node, "rotation:x", angle, dur)
 
 
-func blink_to(p: Vector3) -> void:
+func blink_to(p: Vector3, on_arrive: Callable = Callable()) -> void:
 	var s := body.scale
 	var tw := create_tween()
 	tw.tween_property(body, "scale", Vector3(0.01, s.y * 1.6, 0.01), 0.18)
 	await tw.finished
 	position = p
+	if on_arrive.is_valid():
+		on_arrive.call()
 	var tw2 := create_tween()
 	tw2.tween_property(body, "scale", s, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await tw2.finished

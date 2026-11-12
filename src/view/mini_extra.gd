@@ -90,6 +90,33 @@ static func head_imp(mv: MiniView, r: float, skin_m: Material, skin: Color, h_: 
 		_add(mv._hips, _box(h_ * 0.28, h_ * 0.02, h_ * 0.2), wing_m, Vector3(sx2 * h_ * 0.22, h_ * 0.34, -h_ * 0.1), Vector3(0.3, sx2 * 0.5, sx2 * 0.5))
 
 
+## Альтушка: чёрное каре, розовые хвостики, подводка, чокер, заколки.
+static func head_alt(mv: MiniView, r: float, skin_m: Material, pink: Color) -> void:
+	var h := mv._head
+	var black := _mat(Color(0.07, 0.06, 0.09), 0.5)
+	var pink_m := _mat(pink, 0.4, 0.5)
+	_add(h, _sphere(r), skin_m, Vector3.ZERO)
+	_add(h, _sphere(r * 1.14), black, Vector3(0, r * 0.12, -r * 0.14), Vector3.ZERO, Vector3(1.0, 1.0, 0.95))
+	_add(h, _box(r * 1.5, r * 0.34, r * 0.3), black, Vector3(0, r * 0.62, r * 0.78), Vector3(0.45, 0, 0))
+	_add(h, _box(r * 0.22, r * 0.42, r * 0.12), pink_m, Vector3(-r * 0.45, r * 0.5, r * 0.9), Vector3(0.4, 0, 0.1))
+	for sx in [-1.0, 1.0]:
+		_add(h, _sphere(r * 0.13), pink_m, Vector3(sx * r * 1.0, r * 0.15, -r * 0.1))
+		_add(h, _cone(r * 0.26, r * 0.04, r * 1.7), pink_m, Vector3(sx * r * 1.15, -r * 0.7, -r * 0.1), Vector3(0, 0, sx * 0.12))
+		_add(h, _sphere(r * 0.2), _mat(Color(1, 1, 1), 0.3), Vector3(sx * r * 0.38, r * 0.0, r * 0.82), Vector3.ZERO, Vector3(1.0, 1.15, 0.5))
+		_add(h, _sphere(r * 0.12), _mat(pink, 0.3, 2.0), Vector3(sx * r * 0.38, r * 0.0, r * 0.93))
+		_add(h, _sphere(r * 0.06), _mat(Color(0.03, 0.02, 0.04)), Vector3(sx * r * 0.38, r * 0.0, r * 1.0))
+		_add(h, _box(r * 0.34, r * 0.05, r * 0.05), black, Vector3(sx * r * 0.4, r * 0.2, r * 0.95), Vector3(0, 0, -sx * 0.25))
+		_add(h, _sphere(r * 0.1), _mat(Color(1.0, 0.55, 0.6), 0.9), Vector3(sx * r * 0.6, -r * 0.25, r * 0.8), Vector3.ZERO, Vector3(1.0, 0.6, 0.4))
+	_add(h, _box(r * 0.26, r * 0.06, r * 0.05), _mat(Color(0.55, 0.1, 0.18), 0.5), Vector3(0, -r * 0.42, r * 0.93))
+	var choker := TorusMesh.new()
+	choker.inner_radius = r * 0.5
+	choker.outer_radius = r * 0.62
+	choker.rings = 16
+	choker.ring_segments = 8
+	_add(h, choker, _mat(Color(0.05, 0.04, 0.06), 0.4), Vector3(0, -r * 0.92, 0), Vector3.ZERO, Vector3(1, 0.8, 1))
+	_add(h, _sphere(r * 0.1), pink_m, Vector3(0, -r * 0.92, r * 0.6))
+
+
 static func shoulders(mv: MiniView, kind_: String, tr: float, torso: float, skin_m: Material, cloth: Color, moss: Color) -> void:
 	if kind_ == "golem":
 		for side in [-1.0, 1.0]:
@@ -255,9 +282,19 @@ static func build_prop(mv: MiniView, e: EntityState, col: Color) -> bool:
 			_add(b, _cone(0.3, 0.32, 0.06), _mat(Color(0.2, 0.15, 0.08), 0.9), Vector3(0, 0.03, 0))
 			mv.top = 0.9
 		"conjured":
-			var node := shape_node(str(e.model).trim_prefix("shape:"), col)
-			node.scale = Vector3.ONE * 2.0
-			b.add_child(node)
+			if str(e.model).begins_with("icon:"):
+				var pic := Label3D.new()
+				pic.text = str(e.model).trim_prefix("icon:")
+				pic.font_size = 200
+				pic.pixel_size = 0.0042
+				pic.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				pic.shaded = false
+				pic.position = Vector3(0, 0.55, 0)
+				b.add_child(pic)
+			else:
+				var node := shape_node(str(e.model).trim_prefix("shape:"), col)
+				node.scale = Vector3.ONE * 2.0
+				b.add_child(node)
 			_add(b, _cone(0.22, 0.24, 0.04), _mat(col.darkened(0.2), 0.5, 0.8), Vector3(0, 0.02, 0))
 			mv.top = 0.9
 		_:

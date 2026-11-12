@@ -66,3 +66,4 @@
 | `src/autoload/voice.gd`, `stt.gd`, `tools/gen_voices.py`, `audio/voice/*` | озвучка: запись реплик голосом Windows (Irina) с переодеванием по высоте, голос колдуна на лету (Gemini TTS или Windows), голосовой ввод (Groq/Cloudflare Whisper, Gemini) | 2026-11-13 | Claude Code |
 | `tools/gen_audio.py` (extras2), `audio/sfx/*` (новые) | звуки призыва, стен, бросков, крови, легенды, новых поверхностей | 2026-11-13 | Claude Code |
 | `tests/probe.*`, `tests/voice_probe.*`, `data/rooms/probe_room.json`, `gallery.json` | пробник офлайн-разбора, проверка озвучки/распознавания, галерея моделей | 2026-11-13 | Claude Code |
+| `src/view/table_view.gd`, `mini_extra.gd`, `mini_view.gd` (дополнение от 13.11, вечер) | разовая туча-кучевое облако с молнией/дождём/градом/пеплом, предметы из воздуха картинкой-эмодзи вместо шарика, телепорт с кольцом и колонной света без «выстрела», модель и реплики Альтушки | 2026-11-13 | Claude Code |

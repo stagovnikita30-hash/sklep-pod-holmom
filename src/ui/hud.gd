@@ -698,6 +698,8 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 		"spawn":
 			var kinds: Dictionary = {"ally": "приходит на помощь", "wall": "вырастает из пола", "object": "появляется из воздуха"}
 			return "[color=#7be07b]✦ %s %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), kinds.get(str(ev.get("kind", "ally")), "появляется")]
+		"storm":
+			return "[color=#9cc8ff]✦ над клеткой %s собирается туча[/color]" % RulesUtil.cell_to_str(ev.get("cell", Vector2i.ZERO)) if str(ev.get("phase", "")) == "arrive" else ""
 		"conjure":
 			return "[color=#ffd27a]✦ из воздуха: %s ×%d летит в %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), int(ev.get("count", 1)), RulesUtil.cell_to_str(ev.get("cell", Vector2i.ZERO))]
 		"hurl":

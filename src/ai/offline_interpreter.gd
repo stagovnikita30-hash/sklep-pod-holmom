@@ -201,7 +201,7 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 				ccount = 3
 			var tgt := default_enemy if default_enemy != "" else "self"
 			var place := _any(tokens, ["постав", "полож", "установ", "преград", "загородк"]) and not has.has("throw")
-			effects.append({"type": "conjure", "name": obj, "shape": shape, "mode": "place" if place else "throw", "target": tgt,
+			effects.append({"type": "conjure", "name": obj, "icon": _icon_of(tokens, lex), "shape": shape, "mode": "place" if place else "throw", "target": tgt,
 				"count": ccount, "power": power, "radius": 1 if explosive or area else 0, "school": csch})
 			mode = "conjure"
 			title_name = obj
@@ -539,6 +539,16 @@ static func _object_name(tokens: PackedStringArray, board: BoardState, content: 
 				if _match(t3, g[gk]):
 					return ""
 	return " ".join(out)
+
+
+## Эмодзи-картинка по корню слова; пустая строка — возьмётся картинка по форме.
+static func _icon_of(tokens: PackedStringArray, lex: Dictionary) -> String:
+	var icons: Dictionary = lex.get("icons", {})
+	for t in tokens:
+		for ic in icons.keys():
+			if _match(t, icons[ic]):
+				return str(ic)
+	return ""
 
 
 static func _shape_of(tokens: PackedStringArray, lex: Dictionary) -> String:

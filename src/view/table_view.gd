@@ -394,6 +394,8 @@ func _master_screen() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if _storm_node != null and is_instance_valid(_storm_node):
+		_storm_node.rotation.y += delta * 0.18
 	_candle_k = lerpf(_candle_k, _candle_k_target, minf(1.0, delta * 2.0))
 	for c in _candles:
 		var l: OmniLight3D = c[0]
@@ -493,6 +495,8 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 					get_node("/root/Voice").call("say_line", se, str(ev.get("text", "")), str(ev.get("kind", "")))
 		"zone_fx":
 			await _fx_zone(m, ev)
+		"storm":
+			await _storm_fx(ev)
 		"heal":
 			if m != null:
 				float_text(m.position + Vector3(0, m.top, 0), "+%d" % int(ev["amount"]), Color(0.5, 1, 0.5))
@@ -527,7 +531,10 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 						await m.slide_path(pts)
 					"teleport":
 						Audio.play("teleport")
-						await m.blink_to(pts[pts.size() - 1])
+						var tcol := Color(0.72, 0.55, 1.0)
+						var dest: Vector3 = pts[pts.size() - 1]
+						_tp_fx(m.position, tcol, false)
+						await m.blink_to(dest, func(): _tp_fx(dest, tcol, true))
 					"fly":
 						await m.slide_path(pts, 0.4)
 					_:
@@ -672,9 +679,43 @@ func _fx_conjure(ev: Dictionary) -> void:
 	Audio.play("conjure")
 	for i in n:
 		var holder := Node3D.new()
-		var o := MiniExtra.shape_node(str(ev.get("shape", "box")), col)
-		o.scale = Vector3.ONE * 1.7
-		holder.add_child(o)
+		var icon := str(ev.get("icon", ""))
+		if icon == "":
+			icon = str(Balance.SHAPE_ICONS.get(str(ev.get("shape", "box")), "📦"))
+		var glow := Sprite3D.new()
+		glow.texture = board_view._puff_texture()
+		glow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		glow.shaded = false
+		glow.pixel_size = 0.011
+		glow.modulate = Color(col.r, col.g, col.b, 0.55)
+		glow.position = Vector3(0, 0, -0.02)
+		holder.add_child(glow)
+		var pic := Label3D.new()
+		pic.text = icon
+		pic.font_size = 220
+		pic.pixel_size = 0.0042
+		pic.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		pic.shaded = false
+		pic.no_depth_test = true
+		holder.add_child(pic)
+		var trail := CPUParticles3D.new()
+		trail.amount = 16
+		trail.lifetime = 0.45
+		trail.local_coords = false
+		trail.direction = Vector3.UP
+		trail.spread = 180.0
+		trail.gravity = Vector3.ZERO
+		trail.initial_velocity_min = 0.2
+		trail.initial_velocity_max = 0.6
+		var tsm := SphereMesh.new()
+		tsm.radius = 0.03
+		tsm.height = 0.06
+		var tmat := StandardMaterial3D.new()
+		tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		tmat.albedo_color = col.lightened(0.3)
+		tsm.material = tmat
+		trail.mesh = tsm
+		holder.add_child(trail)
 		var lbl := Label3D.new()
 		lbl.text = str(ev.get("name", ""))
 		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -683,10 +724,10 @@ func _fx_conjure(ev: Dictionary) -> void:
 		lbl.pixel_size = 0.005
 		lbl.outline_size = 12
 		lbl.modulate = Color(1.0, 0.95, 0.8)
-		lbl.position = Vector3(0, 0.75, 0)
+		lbl.position = Vector3(0, -0.45, 0)
 		holder.add_child(lbl)
-		var side := (float(i) - (n - 1) / 2.0) * 0.45
-		holder.position = from + Vector3(side, 1.1, 0.2)
+		var side := (float(i) - (n - 1) / 2.0) * 0.75
+		holder.position = from + Vector3(side, 1.5, 0.2)
 		holder.scale = Vector3(0.01, 0.01, 0.01)
 		add_child(holder)
 		objs.append(holder)
@@ -700,7 +741,7 @@ func _fx_conjure(ev: Dictionary) -> void:
 		var spread := Vector3(randf_range(-0.25, 0.25), 0.15, randf_range(-0.25, 0.25))
 		if i > 0:
 			await _wait(0.12)
-		_arc(h, h.position, to + spread, 1.1, 0.42, 14.0)
+		_arc(h, h.position, to + spread + Vector3(0, 0.3, 0), 1.1, 0.42, 0.0)
 		last = h
 	await _wait(0.45)
 	Audio.play("crash")
@@ -743,6 +784,11 @@ func _fx_zone(m: MiniView, ev: Dictionary) -> void:
 	var from := to + Vector3(0, 2.4, 0)
 	if m != null:
 		from = m.position + Vector3(0, m.top * 0.7, 0)
+	elif _storm_node != null and is_instance_valid(_storm_node):
+		from = _storm_node.position + Vector3(0, -0.4, 0)
+		var cl: OmniLight3D = _storm_node.get_meta("light")
+		cl.light_energy = 9.0
+		create_tween().tween_property(cl, "light_energy", 0.7, 0.5)
 	Audio.play("magic_" + school)
 	if school == "lightning":
 		var pts: Array = [from]
@@ -831,6 +877,185 @@ func _speech(m: MiniView, text: String) -> void:
 	tw.tween_property(l, "position:y", l.position.y + 0.25, 2.6)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.6).set_delay(2.0)
 	tw.tween_callback(l.queue_free)
+
+
+# ---------------------------------------------------------------- туча, предметы-картинки, телепорт
+
+var _storm_node: Node3D = null
+
+
+## Туча над врагом: плывёт сверху, бьёт молнией (или поливает, или сыплет градом) и рассеивается.
+func _storm_fx(ev: Dictionary) -> void:
+	var cell: Vector2i = ev.get("cell", Vector2i(0, 0))
+	var school := str(ev.get("school", "lightning"))
+	if str(ev.get("phase", "")) == "arrive":
+		if _storm_node != null and is_instance_valid(_storm_node):
+			_storm_node.queue_free()
+		var node := _make_storm_cloud(school)
+		var base := pos(cell) + Vector3(0, 2.15, 0)
+		node.position = base + Vector3(-2.2, 0.9, 0)
+		node.scale = Vector3(0.05, 0.05, 0.05)
+		add_child(node)
+		_storm_node = node
+		Audio.play("magic_wind", -2.0)
+		var tw := create_tween().set_parallel(true)
+		tw.tween_property(node, "position", base, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tw.tween_property(node, "scale", Vector3.ONE, 0.8).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		await tw.finished
+		await _wait(0.25)
+	elif _storm_node != null and is_instance_valid(_storm_node):
+		var node2 := _storm_node
+		_storm_node = null
+		var tw2 := create_tween().set_parallel(true)
+		tw2.tween_property(node2, "scale", Vector3(0.05, 0.05, 0.05), 0.7)
+		tw2.tween_property(node2, "position:y", node2.position.y + 1.2, 0.7)
+		await tw2.finished
+		node2.queue_free()
+
+
+## Красивая туча: десятки мягких круглых клубов, тёмное брюхо и светлая макушка, под ней дождь, град или пепел.
+var _cloud_tex: GradientTexture2D
+
+
+## Клуб кучевого облака: почти круглый, с мягким краем (в отличие от размытого пятна тумана).
+func _cloud_texture() -> GradientTexture2D:
+	if _cloud_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1.0))
+		g.set_color(1, Color(1, 1, 1, 0.0))
+		g.add_point(0.6, Color(1, 1, 1, 0.92))
+		_cloud_tex = GradientTexture2D.new()
+		_cloud_tex.gradient = g
+		_cloud_tex.fill = GradientTexture2D.FILL_RADIAL
+		_cloud_tex.fill_from = Vector2(0.5, 0.5)
+		_cloud_tex.fill_to = Vector2(1.0, 0.5)
+		_cloud_tex.width = 128
+		_cloud_tex.height = 128
+	return _cloud_tex
+
+
+func _make_storm_cloud(school: String) -> Node3D:
+	var root := Node3D.new()
+	var tints := {"lightning": Color(0.55, 0.58, 0.74), "water": Color(0.5, 0.62, 0.8), "frost": Color(0.82, 0.92, 1.0),
+		"fire": Color(0.55, 0.34, 0.3), "shadow": Color(0.35, 0.3, 0.45), "nature": Color(0.5, 0.7, 0.5)}
+	var tint: Color = tints.get(school, Color(0.62, 0.64, 0.74))
+	var tex := _cloud_texture()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in 38:
+		var sp := Sprite3D.new()
+		sp.texture = tex
+		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sp.shaded = false
+		sp.pixel_size = rng.randf_range(0.006, 0.011)
+		var a := rng.randf() * TAU
+		var r := rng.randf() * 0.62
+		var hh := rng.randf()
+		sp.position = Vector3(cos(a) * r, hh * 0.38, sin(a) * r * 0.7)
+		var shade := lerpf(0.3, 0.85, hh)
+		sp.modulate = Color(minf(1.0, tint.r * shade), minf(1.0, tint.g * shade), minf(1.0, tint.b * shade), rng.randf_range(0.45, 0.7))
+		root.add_child(sp)
+	var col := Color(Balance.SCHOOL_COLORS.get(school, "#ffffff"))
+	var light := OmniLight3D.new()
+	light.light_color = col.lightened(0.3)
+	light.light_energy = 0.45
+	light.omni_range = 3.0
+	light.position = Vector3(0, -0.2, 0)
+	root.add_child(light)
+	root.set_meta("light", light)
+	var drops := CPUParticles3D.new()
+	drops.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	drops.emission_box_extents = Vector3(0.8, 0.05, 0.6)
+	drops.direction = Vector3(0, -1, 0)
+	drops.spread = 5.0
+	drops.position = Vector3(0, -0.1, 0)
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	match school:
+		"frost":
+			drops.amount = 40
+			drops.lifetime = 0.9
+			drops.gravity = Vector3(0, -3, 0)
+			drops.initial_velocity_min = 2.0
+			drops.initial_velocity_max = 3.0
+			var hs := SphereMesh.new()
+			hs.radius = 0.035
+			hs.height = 0.07
+			hs.material = dm
+			dm.albedo_color = Color(0.9, 0.97, 1.0)
+			drops.mesh = hs
+		"fire":
+			drops.amount = 30
+			drops.lifetime = 0.9
+			drops.gravity = Vector3(0, -2, 0)
+			drops.initial_velocity_min = 1.0
+			drops.initial_velocity_max = 2.0
+			var es := SphereMesh.new()
+			es.radius = 0.03
+			es.height = 0.06
+			es.material = dm
+			dm.albedo_color = Color(1.0, 0.6, 0.2)
+			dm.emission_enabled = true
+			dm.emission = Color(1.0, 0.45, 0.1)
+			drops.mesh = es
+		_:
+			drops.amount = 70 if school == "water" else 26
+			drops.lifetime = 0.55
+			drops.gravity = Vector3(0, -9, 0)
+			drops.initial_velocity_min = 5.0
+			drops.initial_velocity_max = 6.5
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.012, 0.22, 0.012)
+			bm.material = dm
+			dm.albedo_color = Color(0.75, 0.85, 1.0, 0.8)
+			dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			drops.mesh = bm
+	drops.local_coords = false
+	drops.emitting = true
+	root.add_child(drops)
+	return root
+
+
+## Вспышка кольца на столе: колонна света и расходящийся круг. arriving=false — схлопывается.
+func _tp_fx(at: Vector3, col: Color, arriving: bool) -> void:
+	burst(at + Vector3(0, 0.6, 0), col.lightened(0.3), 44)
+	_flash(at + Vector3(0, 1.0, 0), col, 6.0)
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.26
+	tm.outer_radius = 0.32
+	ring.mesh = tm
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.albedo_color = Color(col.r, col.g, col.b, 0.9)
+	ring.material_override = rm
+	ring.position = at + Vector3(0, 0.1, 0)
+	add_child(ring)
+	var s0 := 0.3 if arriving else 2.4
+	var s1 := 2.4 if arriving else 0.2
+	ring.scale = Vector3(s0, 1, s0)
+	var rt := create_tween().set_parallel(true)
+	rt.tween_property(ring, "scale", Vector3(s1, 1, s1), 0.5)
+	rt.tween_property(rm, "albedo_color:a", 0.0, 0.5).set_delay(0.15)
+	rt.chain().tween_callback(ring.queue_free)
+	var pillar := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.28
+	cm.bottom_radius = 0.28
+	cm.height = 2.6
+	pillar.mesh = cm
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pm.albedo_color = Color(col.r, col.g, col.b, 0.45)
+	pillar.material_override = pm
+	pillar.position = at + Vector3(0, 1.3, 0)
+	add_child(pillar)
+	var pt := create_tween().set_parallel(true)
+	pt.tween_property(pillar, "scale", Vector3(0.1, 1.0, 0.1), 0.5)
+	pt.tween_property(pm, "albedo_color:a", 0.0, 0.5)
+	pt.chain().tween_callback(pillar.queue_free)
 
 
 # ---------------------------------------------------------------- кровь
@@ -1041,7 +1266,7 @@ func _projectile(from: Vector3, to: Vector3) -> void:
 
 
 ## Заклинание в сцене: фигурка плетёт, сгусток стихии летит к цели, вспышка и искры.
-func cast_fx(caster_id: String, at: Vector3, school: String) -> void:
+func cast_fx(caster_id: String, at: Vector3, school: String, orb_on: bool = true) -> void:
 	var col := Color(Balance.SCHOOL_COLORS.get(school, "#ffffff"))
 	var caster: MiniView = minis.get(caster_id)
 	var from := at + Vector3(0, 2.2, 0)
@@ -1050,6 +1275,10 @@ func cast_fx(caster_id: String, at: Vector3, school: String) -> void:
 		from = caster.position + Vector3(0, caster.top * 0.9, 0)
 		await _wait(0.24)
 	Audio.play("magic_" + school)
+	if not orb_on:
+		# перенос, призыв, стена, предмет из воздуха: у них своя картинка, шарик не нужен
+		burst(from, col, 14)
+		return
 	var target := at + Vector3(0, 0.45, 0)
 	if from.distance_to(target) > 0.6:
 		var orb := MeshInstance3D.new()

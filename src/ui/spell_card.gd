@@ -129,7 +129,7 @@ static func describe_effect(e: Dictionary, board: BoardState) -> String:
 			return "перенос → %s на %s" % [who, str(e.get("cell", "?"))]
 		"summon":
 			var tn := str(e.get("name", ""))
-			return UiKit.colored("призыв: %s" % (tn if tn != "" else str(e.get("template", "?"))), "#7be07b") + (" ×%d" % int(e.get("count", 1)) if int(e.get("count", 1)) > 1 else "")
+			return UiKit.colored("призыв: %s" % (tn if tn != "" else str(Content.summons.get(str(e.get("template", "")), {}).get("name", e.get("template", "?")))), "#7be07b") + (" ×%d" % int(e.get("count", 1)) if int(e.get("count", 1)) > 1 else "")
 		"wall":
 			return "%s от %s до %s" % [UiKit.colored(Balance.WALL_NAMES.get(str(e.get("material", "stone")), "стена"), "#b8c8d8"), str(e.get("target", "?")), str(e.get("cell", "?"))]
 		"conjure":

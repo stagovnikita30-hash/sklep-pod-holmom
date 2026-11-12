@@ -131,6 +131,8 @@ const WALL_MATERIALS := ["stone", "ice", "thorns", "fire"]
 const WALL_NAMES := {"stone": "каменная стена", "ice": "ледяная стена", "thorns": "стена шипов", "fire": "стена огня"}
 const OBJECT_SHAPES := ["ball", "box", "cake", "bottle", "blade", "skull", "rock", "book", "star"]
 const CONJURE_MODES := ["throw", "place"]
+## Картинка по умолчанию для формы предмета, если ИИ не прислал свою (icon).
+const SHAPE_ICONS := {"ball": "🔮", "box": "📦", "cake": "🧁", "bottle": "🧪", "blade": "🗡️", "skull": "💀", "rock": "🪨", "book": "📖", "star": "⭐"}
 
 const OUTCOME_NAMES := {"crit": "Критический успех", "success": "Успех", "fail": "Провал", "fumble": "Дикая магия"}
 const OUTCOME_COLORS := {"crit": "#ffd84a", "success": "#7be07b", "fail": "#c9c9c9", "fumble": "#ff5a5a"}

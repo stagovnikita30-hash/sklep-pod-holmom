@@ -635,11 +635,12 @@ func test_summon() -> bool:
 		ok(_types(ev2).has("remove"), "событие remove при рассеивании")
 	# туча летит к врагу и бьёт
 	var enc3 := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "ogre", "cell": "F4"}]})
-	Effects.apply(enc3.board, {"type": "summon", "target": "self", "template": "cloud", "count": 1, "school": "lightning"}, CTX)
 	var og3: EntityState = enc3.board.get_entity("ogre_1")
 	var h3 := og3.hp
-	enc3.ally_phase()
-	ok(og3.hp < h3, "туча бьёт ближнего врага")
+	var ev3 := Effects.apply(enc3.board, {"type": "summon", "target": "self", "template": "cloud", "count": 1, "school": "lightning"}, CTX)
+	ok(_types(ev3).has("storm") and _types(ev3).has("zone_fx"), "туча: события прилёта и ударов")
+	ok(og3.hp < h3, "туча бьёт врага сразу")
+	eq(enc3.board.active_allies().size(), 0, "туча рассеивается сама")
 	return true
 
 

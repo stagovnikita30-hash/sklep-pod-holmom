@@ -9,7 +9,7 @@
  лечение / щит: {"type": "heal", "target": "self", "power": 3}, {"type": "ward", "target": "self", "power": 2};
  помощник: {"type": "summon", "template": "golem", "count": 1, "name": "Булыжник"}, туча над врагом: {"type": "summon", "template": "cloud", "school": "lightning", "target": "goblin_1"};
  стена: {"type": "wall", "target": "D2", "cell": "D6", "material": "stone"};
- предмет из воздуха: {"type": "conjure", "name": "взрывной кекс", "shape": "cake", "mode": "throw", "target": "goblin_1", "count": 2, "power": 2, "radius": 1, "school": "fire"};
+ предмет из воздуха: {"type": "conjure", "name": "взрывной кекс", "icon": "🧁", "shape": "cake", "mode": "throw", "target": "goblin_1", "count": 2, "power": 2, "radius": 1, "school": "fire"};
  телекинез: {"type": "hurl", "target": "wardrobe_1", "at": "goblin_1"}.
 Поле school на верхнем уровне обязательно и совпадает с главной стихией. fumble — МАССИВ эффектов (1–2 штуки), reaction — ОБЪЕКТ с speaker и line. При отказе: understood=false, refusal="...", effects=[]. epic = true только у длинного ритуала из десяти и более слов.
 
