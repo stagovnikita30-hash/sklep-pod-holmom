@@ -446,6 +446,7 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 		"status_add":
 			if m != null:
 				float_text(m.position + Vector3(0, m.top - 0.2, 0), Balance.status_name(str(ev["status"])), Color(0.75, 0.9, 1))
+				Audio.play("status", -4.0)
 				var e := board.get_entity(m.entity_id)
 				if e != null:
 					m.update_from(e)

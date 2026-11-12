@@ -220,7 +220,47 @@ def music_battle():
     save("battle", mix(smooth, bass, ticks[:len(bass)], padding), "music", 0.7)
 
 
+def extras():
+    """Звуки поверхностей, статусов, «вау» от ИИ и фон подвала (добавлено 12.11)."""
+    crackle = [v * (1.0 if random.random() < 0.15 else 0.1) for v in noise(0.7, 1.0, decay=0.6, lp=0.55)]
+    save("surface_fire", mix(crackle, sweep_noise(0.6, 0.04, 0.3, 0.7)), gain=0.6)
+    bub = []
+    for i in range(6):
+        bub = seq(bub, tone(random.uniform(250, 600), 0.06, 0.6, slide=180, decay=0.05), silence(0.03))
+    save("surface_water", mix(bub, sweep_noise(0.5, 0.25, 0.08, 0.4)), gain=0.5)
+    save("surface_ice", mix(*[at(tone(f, 0.35, 0.5, shape="bell", decay=0.2), t) for f, t in [(2093, 0.0), (2637, 0.04), (3136, 0.09)]], noise(0.2, 0.2, lp=1.0, hp=0.95)), gain=0.5)
+    save("surface_oil", mix(noise(0.5, 0.8, attack=0.05, decay=0.4, lp=0.1), tone(90, 0.45, 0.5, slide=-25, decay=0.35)), gain=0.5)
+    save("surface_fog", sweep_noise(0.9, 0.02, 0.15, 1.0), gain=0.4)
+    save("status", mix(tone(330, 0.3, 0.6, slide=250, decay=0.22), at(tone(660, 0.3, 0.4, shape="bell", decay=0.2), 0.08)), gain=0.5)
+    # «вау»: чем остроумнее заклинание, тем богаче перезвон
+    save("splash_2", mix(*[at(tone(NOTE[x], 0.6, 0.6, shape="bell", decay=0.45), i * 0.1) for i, x in enumerate(["E5", "G5"])]), gain=0.55)
+    save("splash_3", mix(*[at(tone(NOTE[x], 1.1, 0.7, shape="bell", decay=0.9), i * 0.09) for i, x in enumerate(["C5", "E5", "G5", "C6", "E5", "G5"])],
+                          noise(0.9, 0.12, attack=0.2, lp=0.95, hp=0.9)), gain=0.7)
+    # фон: тихий треск свечей и дыхание подвала, петля 8 с
+    total = n(8.0)
+    amb = [0.0] * total
+    low = 0.0
+    for i in range(total):
+        low += 0.012 * (random.uniform(-1, 1) - low)
+        amb[i] = low * (0.7 + 0.3 * math.sin(2 * math.pi * i / total))
+    for _ in range(26):
+        pos = random.randint(0, total - 2000)
+        amp = random.uniform(0.15, 0.6)
+        for j in range(random.randint(60, 400)):
+            amb[pos + j] += random.uniform(-1, 1) * amp * math.exp(-j / 120.0)
+    fade = n(0.06)
+    for i in range(fade):
+        amb[i] *= i / fade
+        amb[total - 1 - i] *= i / fade
+    save("ambient", amb, "music", 0.5)
+
+
 if __name__ == "__main__":
-    sfx()
-    music_calm()
-    music_battle()
+    import sys
+    if "--extras" in sys.argv:
+        extras()
+    else:
+        sfx()
+        extras()
+        music_calm()
+        music_battle()

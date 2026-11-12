@@ -54,3 +54,4 @@
 
 | `src/view/table_view.gd` (дополнение) | объёмная дымка, искры над свечами, пылинки в воздухе, цветокоррекция | 2026-11-12 | Claude Code |
 | `src/ui/hud.gd` (дополнение) | крупное имя заклинания от ИИ с пометкой за находчивость | 2026-11-12 | Claude Code |
+| `audio/sfx/surface_*`, `status`, `splash_*`, `audio/music/ambient`, `tools/gen_audio.py` (extras) | звуки поверхностей и статусов, перезвон «вау», фон подвала; синтез кодом | 2026-11-12 | Python, Claude Code |

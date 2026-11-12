@@ -500,6 +500,8 @@ func start_weaving() -> void:
 ## Крупное имя заклинания, которое придумал ИИ; редкие находки получают пометку.
 func show_splash(title: String, school: String, creativity: int) -> void:
 	var col := Color(Balance.SCHOOL_COLORS.get(school, "#ffb85a"))
+	if creativity >= 2:
+		Audio.play("splash_%d" % mini(creativity, 3), -4.0)
 	splash_title.text = "«%s»" % title
 	splash_title.add_theme_color_override("font_color", col.lerp(Color(1, 1, 1), 0.35))
 	splash_sub.text = ["", "", "Мастер доволен: образ живой", "✦ Редкая находка — кубик с преимуществом ✦"][clampi(creativity, 0, 3)]

@@ -9,6 +9,7 @@ const POOL := 8
 
 var _players: Array = []
 var _music: AudioStreamPlayer
+var _ambient: AudioStreamPlayer
 var _cache := {}
 var _next := 0
 
@@ -21,6 +22,19 @@ func _ready() -> void:
 	_music = AudioStreamPlayer.new()
 	_music.volume_db = -13.0
 	add_child(_music)
+	# тихий фон подвала поверх музыки
+	_ambient = AudioStreamPlayer.new()
+	_ambient.volume_db = -16.0
+	add_child(_ambient)
+	var amb := _find(MUSIC_DIR, "ambient")
+	if amb != null:
+		var wav := amb as AudioStreamWAV
+		if wav != null:
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			wav.loop_begin = 0
+			wav.loop_end = int(wav.get_length() * wav.mix_rate)
+		_ambient.stream = amb
+		_ambient.play()
 
 
 func _find(dir: String, name: String) -> AudioStream:
