@@ -55,28 +55,28 @@ func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
 	var detail := "офлайн-словарь"
 	last_error = ""
 
-	if not force_offline and Config.cloud_enabled() and Time.get_ticks_msec() >= _cloud_off_until:
-		var r: Dictionary = await _gemini.request_spell(self, system, user, schema)
-		intent = _to_intent(r, board)
-		if not intent.is_empty():
-			source = "cloud"
-			detail = _gemini.display_name()
-			_fail_streak = 0
+	# Gemini — основной канал. Если за hedge_after с нет ответа (или он упал), параллельно
+	# спрашивается запасной сервер (Groq и т. п.): побеждает первый осмысленный ответ.
+	var race := AiProvider.Race.new()
+	var state := {"server_started": false}
+	var gem_on := not force_offline and Config.cloud_enabled() and Time.get_ticks_msec() >= _cloud_off_until
+	var srv_on := not force_offline and Config.server_enabled()
+	var ctx := {"system": system, "user": user, "schema": schema, "board": board, "race": race, "state": state, "srv_on": srv_on}
+	if gem_on:
+		race.pending += 1
+		_try_gemini(ctx)
+		if srv_on:
+			get_tree().create_timer(_gemini.hedge_after).timeout.connect(func(): _start_server(ctx))
+	elif srv_on:
+		_start_server(ctx)
+	if race.pending > 0:
+		var won: Dictionary = await race.done
+		if won.get("ok", false):
+			intent = won["intent"]
+			source = str(won["source"])
+			detail = str(won["detail"])
 		else:
-			last_error = str(r.get("error", "невалидный JSON"))
-			_fail_streak += 1
-			if _fail_streak >= int(Config.value("fallback", "fail_streak_limit", 2)):
-				_cloud_off_until = Time.get_ticks_msec() + int(float(Config.value("fallback", "cooldown_sec", 60.0)) * 1000.0)
-				_fail_streak = 0
-
-	if intent.is_empty() and not force_offline and Config.server_enabled():
-		var r2: Dictionary = await _server.request_spell(self, system, user, schema)
-		intent = _to_intent(r2, board)
-		if not intent.is_empty():
-			source = "server"
-			detail = _server.display_name()
-		else:
-			last_error += ("; " if last_error != "" else "") + str(r2.get("error", "невалидный JSON"))
+			last_error = str(won.get("error", "невалидный JSON"))
 
 	if intent.is_empty():
 		intent = offline(spell, board)
@@ -86,6 +86,39 @@ func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
 	source_changed.emit(source, detail, ms)
 	print("[ИИ-замер] %s · %d мс · токены %s" % [detail, ms, str(_gemini.last_usage)])
 	return {"intent": intent, "source": source, "detail": detail, "ms": ms, "error": last_error}
+
+
+func _try_gemini(ctx: Dictionary) -> void:
+	var board: BoardState = ctx["board"]
+	var race: AiProvider.Race = ctx["race"]
+	var r: Dictionary = await _gemini.request_spell(self, ctx["system"], ctx["user"], ctx["schema"])
+	var intent := _to_intent(r, board)
+	if not intent.is_empty():
+		_fail_streak = 0
+		race.submit({"ok": true, "intent": intent, "source": "cloud", "detail": _gemini.display_name()})
+		return
+	_fail_streak += 1
+	if _fail_streak >= int(Config.value("fallback", "fail_streak_limit", 2)):
+		_cloud_off_until = Time.get_ticks_msec() + int(float(Config.value("fallback", "cooldown_sec", 60.0)) * 1000.0)
+		_fail_streak = 0
+	# Gemini не вышел — запасной сервер подключается сразу, не дожидаясь таймера
+	_start_server(ctx)
+	race.submit({"ok": false, "error": str(r.get("error", "невалидный JSON"))})
+
+
+func _start_server(ctx: Dictionary) -> void:
+	var race: AiProvider.Race = ctx["race"]
+	var state: Dictionary = ctx["state"]
+	if race.fin or state["server_started"] or not ctx["srv_on"]:
+		return
+	state["server_started"] = true
+	race.pending += 1
+	var r: Dictionary = await _server.request_spell(self, ctx["system"], ctx["user"], ctx["schema"])
+	var intent := _to_intent(r, ctx["board"])
+	if not intent.is_empty():
+		race.submit({"ok": true, "intent": intent, "source": "server", "detail": _server.display_name()})
+	else:
+		race.submit({"ok": false, "error": str(r.get("error", "невалидный JSON"))})
 
 
 func offline(spell: String, board: BoardState) -> Dictionary:

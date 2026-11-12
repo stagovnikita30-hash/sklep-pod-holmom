@@ -56,3 +56,4 @@
 | `src/ui/hud.gd` (дополнение) | крупное имя заклинания от ИИ с пометкой за находчивость | 2026-11-12 | Claude Code |
 | `audio/sfx/surface_*`, `status`, `splash_*`, `audio/music/ambient`, `tools/gen_audio.py` (extras) | звуки поверхностей и статусов, перезвон «вау», фон подвала; синтез кодом | 2026-11-12 | Python, Claude Code |
 | `src/ai/ai_provider.gd` (дополнение) | параллельный повторный запрос при зависании (`post_json_hedged`), короче реплики в промпте | 2026-11-12 | Claude Code |
+| `src/autoload/ai_service.gd`, `src/ai/provider_openai.gd` (дополнение) | гонка Gemini и запасного сервера, несколько ключей | 2026-11-12 | Claude Code |

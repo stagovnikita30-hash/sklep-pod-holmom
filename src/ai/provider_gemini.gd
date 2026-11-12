@@ -11,7 +11,7 @@ var thinking_level := "minimal"
 var temperature := 0.9
 var timeout := 9.0
 ## Через сколько секунд без ответа уходит второй параллельный запрос.
-var hedge_after := 3.0
+var hedge_after := 3.2
 var _format_level := {}  # модель -> уровень упрощения
 var last_model := ""
 ## Токены последнего ответа: вход / выход / «мысли» (для замеров скорости).

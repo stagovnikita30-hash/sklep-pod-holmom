@@ -4,7 +4,9 @@ extends AiProvider
 
 var base_url := "http://127.0.0.1:11434/v1"
 var model := ""
+## Один ключ или несколько через запятую: берутся по очереди, при 401/429 пробуется следующий.
 var api_key := ""
+var _key_index := 0
 var timeout := 8.0
 var temperature := 0.9
 var _plain := false  # сервер не понимает response_format
@@ -15,11 +17,16 @@ func display_name() -> String:
 
 
 func request_spell(owner: Node, system: String, user: String, _schema: Dictionary) -> Dictionary:
-	var headers := PackedStringArray()
-	if api_key != "":
-		headers.append("Authorization: Bearer " + api_key)
+	var keys: PackedStringArray = []
+	for k in api_key.split(",", false):
+		keys.append(k.strip_edges())
 	var url := base_url.trim_suffix("/") + "/chat/completions"
-	for attempt in 2:
+	var key_tries := 0
+	var attempt := 0
+	while attempt < 2:
+		var headers := PackedStringArray()
+		if not keys.is_empty():
+			headers.append("Authorization: Bearer " + keys[_key_index % keys.size()])
 		var body := {
 			"model": model,
 			"temperature": temperature,
@@ -30,6 +37,8 @@ func request_spell(owner: Node, system: String, user: String, _schema: Dictionar
 		}
 		if not _plain:
 			body["response_format"] = {"type": "json_object"}
+		if model.contains("gpt-oss"):
+			body["reasoning_effort"] = "low"
 		var r: Dictionary = await AiProvider.post_json(owner, url, headers, body, timeout)
 		if r["ok"]:
 			var data = AiProvider.parse_json(str(r["body"]))
@@ -39,9 +48,16 @@ func request_spell(owner: Node, system: String, user: String, _schema: Dictionar
 			if typeof(ch) != TYPE_ARRAY or ch.is_empty():
 				return {"ok": false, "error": "пустой ответ"}
 			var msg = ch[0].get("message", {})
+			_key_index += 1  # ключи чередуются, чтобы делить лимит
 			return {"ok": true, "text": str(msg.get("content", ""))}
-		if int(r.get("code", 0)) == 400 and not _plain:
+		var code := int(r.get("code", 0))
+		if (code == 401 or code == 429) and keys.size() > 1 and key_tries < keys.size() - 1:
+			key_tries += 1
+			_key_index += 1
+			continue
+		if code == 400 and not _plain:
 			_plain = true
+			attempt += 1
 			continue
 		return {"ok": false, "error": "%s: %s" % [base_url, r["error"]]}
 	return {"ok": false, "error": "сервер отклонил запрос"}
