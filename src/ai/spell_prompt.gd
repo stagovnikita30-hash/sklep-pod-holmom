@@ -6,13 +6,23 @@ extends RefCounted
 const MAX_SPELL_LEN := 300
 
 
-static func system_prompt(template: String, lore: String) -> String:
+static func system_prompt(template: String, lore: String, summons: Dictionary = {}) -> String:
 	return template \
+		.replace("{SUMMONS}", summons_list(summons)) \
 		.replace("{SCHOOLS}", ", ".join(PackedStringArray(Balance.SCHOOLS))) \
 		.replace("{STATUSES}", ", ".join(PackedStringArray(Balance.STATUSES))) \
 		.replace("{SURFACES}", ", ".join(PackedStringArray(Balance.SURFACES))) \
 		.replace("{EFFECTS}", ", ".join(PackedStringArray(Balance.EFFECT_TYPES))) \
 		.replace("{LORE}", lore.strip_edges())
+
+
+## Список помощников для промпта: id «имя» — описание; очки; сколько можно за раз.
+static func summons_list(summons: Dictionary) -> String:
+	var lines := PackedStringArray()
+	for id in summons.keys():
+		var d: Dictionary = summons[id]
+		lines.append("- %s «%s»: %s (стоит %d оч., за раз до %d)." % [id, d.get("name", id), d.get("desc", ""), int(d.get("cost", 3)), int(d.get("max_count", 1))])
+	return "\n".join(lines)
 
 
 static func user_message(template: String, board_text: String, spell: String) -> String:
@@ -59,17 +69,37 @@ static func board_description(board: BoardState, burn: WordBurn) -> String:
 			lines.append("  на %s не действуют статусы: %s." % [e.id, _list_names(e.immune, Balance.STATUS_NAMES)])
 		if e.traits.has("word_eater"):
 			lines.append("  %s пожирает тлеющие слова: повтор тлеющего слова лечит его." % e.id)
+	var allies := board.active_allies()
+	if not allies.is_empty():
+		lines.append("Помощники ученика (на его стороне):")
+		for a in allies:
+			lines.append("- %s «%s»: клетка %s, здоровье %d/%d, осталось ходов: %s." % [
+				a.id, a.name, RulesUtil.cell_to_str(a.cell), a.hp, a.max_hp, str(a.lifetime) if a.lifetime > 0 else "∞"])
+	if not board.corpses.is_empty():
+		var names := PackedStringArray()
+		for c in board.corpses:
+			names.append(str(c.get("name", "?")))
+		lines.append("Павшие враги (можно поднять нежитью, template risen): " + ", ".join(names) + ".")
 	var props := board.active_props()
-	if not props.is_empty():
-		lines.append("Предметы:")
-		for p in props:
-			var where := "висит над клеткой" if p.hanging else "стоит на клетке"
-			var act: Dictionary = p.actions.get("use", {})
-			var hint := str(act.get("hint", act.get("text", "")))
-			var trig := ""
-			if not p.on_hit.is_empty():
-				trig = "; срабатывает от удара: " + _list_names(p.on_hit, Balance.SCHOOL_NAMES)
-			lines.append("- %s «%s»: %s %s; use: %s%s." % [p.id, p.name, where, RulesUtil.cell_to_str(p.cell), hint, trig])
+	var walls := PackedStringArray()
+	var listed := false
+	for p in props:
+		if p.wall:
+			walls.append(RulesUtil.cell_to_str(p.cell))
+			continue
+		if not listed:
+			lines.append("Предметы:")
+			listed = true
+		var where := "висит над клеткой" if p.hanging else "стоит на клетке"
+		var act: Dictionary = p.actions.get("use", {})
+		var hint := str(act.get("hint", act.get("text", "")))
+		var trig := ""
+		if not p.on_hit.is_empty():
+			trig = "; срабатывает от удара: " + _list_names(p.on_hit, Balance.SCHOOL_NAMES)
+		var mass := "; масса %d — можно швырнуть (hurl)" % p.mass if p.mass > 0 and not p.hanging else ""
+		lines.append("- %s «%s»: %s %s; use: %s%s%s." % [p.id, p.name, where, RulesUtil.cell_to_str(p.cell), hint, trig, mass])
+	if not walls.is_empty():
+		lines.append("Стены (магические, преграждают путь): " + ", ".join(walls) + ".")
 	if board.surfaces.is_empty():
 		lines.append("Поверхности: нет.")
 	else:

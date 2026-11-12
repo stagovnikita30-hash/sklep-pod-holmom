@@ -1,15 +1,24 @@
 class_name OfflineInterpreter
 extends RefCounted
-## Уровень C: разбор заклинания без сети. Словарь корней (стихии, действия, цели)
+## Уровень C: разбор заклинания без сети. Словарь корней (стихии, действия, цели, помощники)
 ## и шаблоны рассказа. Отдаёт сырое намерение того же формата, что и облако.
 ##
-## content: {"lexicon": {...}, "narration": {...}, "enemies": {...}, "props": {...}}
+## content: {"lexicon": {...}, "narration": {...}, "enemies": {...}, "props": {...}, "summons": {...}}
 
-const ELEMENTAL_STATUSES := ["burning", "wet", "frozen", "oiled"]
+const ELEMENTAL_STATUSES := ["burning", "wet", "frozen", "oiled", "poisoned", "bleeding"]
+const NUMERALS_2 := ["два", "две", "двое", "пару", "парочку", "дважды", "двух", "двойной"]
+const NUMERALS_3 := ["три", "трое", "трёх", "трех", "несколько", "много", "кучу", "град", "рой", "стаю", "десяток", "толпу"]
+## Пары стихий, которые вместе дают поверхность: лава, грязь, лианы.
+const COMBO_SURFACES := {
+	"earth+fire": "lava", "earth+water": "mud", "nature+water": "vines", "fire+wind": "fire",
+	"fire+nature": "fire",
+}
+const STOP_WORDS := ["в", "во", "на", "по", "над", "к", "ко", "с", "со", "и", "а", "из", "для", "у", "от", "до", "за", "под", "перед", "прямо", "мне", "меня", "себе", "ему", "ей", "им", "всех", "врага", "врагов"]
 
 
 static func interpret(text: String, board: BoardState, content: Dictionary) -> Dictionary:
 	var lex: Dictionary = content.get("lexicon", {})
+	var summons: Dictionary = content.get("summons", {})
 	var tokens := RulesUtil.tokenize(text)
 	var matched_words: Array = []  # слова игрока, которые что-то значили
 
@@ -18,6 +27,7 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 	var best := 0
 	var best_pos := 999
 	var schools: Dictionary = lex.get("schools", {})
+	var school_hits := {}
 	for sk in schools.keys():
 		var roots: Array = schools[sk].get("roots", [])
 		var cnt := 0
@@ -27,6 +37,8 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 				cnt += 1
 				pos = mini(pos, i)
 				_remember(matched_words, tokens[i])
+		if cnt > 0:
+			school_hits[sk] = pos
 		if cnt > best or (cnt == best and cnt > 0 and pos < best_pos):
 			best = cnt
 			best_pos = pos
@@ -62,17 +74,20 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 	var weak := _any(tokens, lex.get("weak_words", []))
 	var floor_words := _any(tokens, lex.get("floor", []))
 	var mentions_self := _any(tokens, self_words)
+	var corpse_words := _any(tokens, lex.get("corpse", []))
+	var split := _any(tokens, lex.get("split", []))
+	var all_words := _any_exact(tokens, lex.get("all", []))
 
-	# --- цели: клетка в тексте, враг по корням, предмет по корням
-	var cell_target := ""
+	# --- цели: клетки в тексте, враг по корням, предмет по корням, помощник по корням
+	var cells: Array = []
 	for t in tokens:
 		var c := RulesUtil.str_to_cell(t)
-		if c != RulesUtil.INVALID:
-			cell_target = RulesUtil.cell_to_str(c)
-			break
+		if c != RulesUtil.INVALID and board.inside(c):
+			cells.append(RulesUtil.cell_to_str(c))
+	var cell_target: String = cells[0] if not cells.is_empty() else ""
 	var enemy_target := _find_entity(board, tokens, content.get("enemies", {}), "enemy")
 	var prop_target := _find_entity(board, tokens, content.get("props", {}), "prop")
-	# имена врагов и предметов — не ключевые слова: тлеть должны слова магии, а не цели
+	var ally_target := _find_entity(board, tokens, summons, "ally")
 
 	var pl := board.player()
 	var default_enemy := ""
@@ -94,27 +109,158 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 
 	if frost_on_floor(school, floor_words, surface):
 		surface = "ice"
+	if (school == "lightning" and surface in ["water", "mud"]) or (school == "fire" and surface in ["oil", "vines", "poison"]):
+		surface = ""  # это про то, что уже лежит на полу: стихия бьёт, а не создаёт поверхность
 
 	var effects: Array = []
-	if has.has("teleport"):
-		var dest := cell_target if cell_target != "" else _safe_cell(board)
-		effects.append({"type": "teleport", "target": "self", "cell": dest})
-	if has.has("heal"):
-		effects.append({"type": "heal", "target": "self", "power": power + 1})
-	if has.has("ward"):
-		effects.append({"type": "ward", "target": "self", "power": power})
-	var used_prop := false
-	if prop_target != "":
+	var mode := ""  # главный замысел: wall / summon / conjure / hurl / kick / punch
+	var title_name := ""
+	var epic_kinds := {}
+
+	# ---------- стена: «воздвигни стену от C3 до C6»
+	if has.has("wall"):
+		mode = "wall"
+		var material := "stone"
+		if school == "frost" or _any(tokens, ["ледян", "льда", "ледя"]):
+			material = "ice"
+		elif school == "fire" or _any(tokens, ["огненн", "пламенн", "горящ"]):
+			material = "fire"
+		elif school == "nature" or _any(tokens, ["шипов", "терн", "колюч", "лиан"]):
+			material = "thorns"
+		var a := ""
+		var b := ""
+		if cells.size() >= 2:
+			a = str(cells[0])
+			b = str(cells[cells.size() - 1])
+		elif cells.size() == 1:
+			var cc := RulesUtil.str_to_cell(str(cells[0]))
+			a = RulesUtil.cell_to_str(Vector2i(cc.x, maxi(0, cc.y - 1)))
+			b = RulesUtil.cell_to_str(Vector2i(cc.x, mini(board.height - 1, cc.y + 1)))
+		else:
+			var seg := SpellSchema.default_wall(board)
+			a = seg[0]
+			b = seg[1]
+		if strong or area:
+			var ca := RulesUtil.str_to_cell(a)
+			var cb := RulesUtil.str_to_cell(b)
+			var dir := RulesUtil.sign_dir(ca, cb)
+			if dir != Vector2i.ZERO and board.inside(ca - dir):
+				a = RulesUtil.cell_to_str(ca - dir)
+			if dir != Vector2i.ZERO and board.inside(cb + dir):
+				b = RulesUtil.cell_to_str(cb + dir)
+		effects.append({"type": "wall", "target": a, "cell": b, "material": material})
+		title_name = Balance.WALL_NAMES.get(material, "стена")
+		epic_kinds["wall"] = true
+
+	# ---------- телекинез: «подними шкаф и кинь в гоблина»
+	var hurled := false
+	if mode == "" and prop_target != "":
 		var prop := board.get_entity(prop_target)
-		var fits := prop != null and prop.on_hit.has(school)
+		if prop != null and prop.mass > 0 and not prop.hanging and (has.has("throw") or has.has("levitate") or has.has("push") or has.has("kick")):
+			var at := enemy_target if enemy_target != "" else (cell_target if cell_target != "" else default_enemy)
+			if at != "":
+				effects.append({"type": "hurl", "target": prop_target, "at": at})
+				mode = "hurl"
+				hurled = true
+				title_name = prop.name
+				epic_kinds["hurl"] = true
+
+	# ---------- помощники: клон, нежить из павших, голем, туча…
+	if mode == "":
+		var tid := _summon_template(tokens, has, corpse_words, board, summons)
+		if tid != "" and (has.has("summon") or has.has("clone") or has.has("raise") or tid == "cloud" and has.has("summon")):
+			var cnt := 1
+			if _any_exact(tokens, NUMERALS_2):
+				cnt = 2
+			if _any_exact(tokens, NUMERALS_3):
+				cnt = 3
+			var eff := {"type": "summon", "template": tid, "target": "self", "count": cnt}
+			if school != "" and tid in ["spirit", "cloud", "clone", "wyrm"]:
+				eff["school"] = school
+			elif tid == "cloud":
+				eff["school"] = _cloud_school(tokens)
+			if tid == "cloud":
+				eff["cell"] = default_enemy if default_enemy != "" else ""
+				eff["target"] = default_enemy if default_enemy != "" else "self"
+			effects.append(eff)
+			mode = "summon"
+			title_name = str(summons.get(tid, {}).get("name", "помощник"))
+			epic_kinds["summon"] = true
+
+	# ---------- предмет из воздуха: «брось в него взрывные кексы»
+	if mode == "" and (has.has("throw") or has.has("summon")) and prop_target == "":
+		var obj := _object_name(tokens, board, content, schools)
+		if obj != "":
+			var explosive := _any(tokens, ["взрывн", "взорв", "динамит", "бомб", "граната", "гранат"])
+			var shape := _shape_of(tokens, lex)
+			var csch := school if school != "" else ("fire" if explosive else "force")
+			var ccount := 1
+			if _any_exact(tokens, NUMERALS_2) or obj.ends_with("ы") or obj.ends_with("и"):
+				ccount = 2
+			if _any_exact(tokens, NUMERALS_3):
+				ccount = 3
+			var tgt := default_enemy if default_enemy != "" else "self"
+			var place := _any(tokens, ["постав", "полож", "установ", "преград", "загородк"]) and not has.has("throw")
+			effects.append({"type": "conjure", "name": obj, "shape": shape, "mode": "place" if place else "throw", "target": tgt,
+				"count": ccount, "power": power, "radius": 1 if explosive or area else 0, "school": csch})
+			mode = "conjure"
+			title_name = obj
+			epic_kinds["conjure"] = true
+			if school == "":
+				school = csch
+
+	# ---------- перенос, лечение, щит
+	var ally_or_self := ally_target if ally_target != "" else "self"
+	if has.has("teleport"):
+		var who := "self"
+		if enemy_target != "" and not mentions_self:
+			who = enemy_target
+		elif ally_target != "" and not mentions_self:
+			who = ally_target
+		var dest := ""
+		if cells.size() >= 2 and who != "self":
+			dest = str(cells[cells.size() - 1])
+		elif cell_target != "":
+			dest = cell_target
+		else:
+			dest = _safe_cell(board) if who == "self" else _far_cell(board)
+		effects.append({"type": "teleport", "target": who, "cell": dest})
+		epic_kinds["teleport"] = true
+	if has.has("heal"):
+		effects.append({"type": "heal", "target": ally_or_self if not mentions_self else "self", "power": power + 1})
+		epic_kinds["heal"] = true
+	if has.has("ward"):
+		effects.append({"type": "ward", "target": ally_or_self if not mentions_self else "self", "power": power})
+		epic_kinds["ward"] = true
+
+	# ---------- предмет по месту
+	var used_prop := hurled
+	if prop_target != "" and not hurled:
+		var prop2 := board.get_entity(prop_target)
+		var fits := prop2 != null and prop2.on_hit.has(school)
 		if fits and not has.has("use"):
 			effects.append({"type": "damage", "target": prop_target, "power": power, "radius": 0, "school": school})
 		else:
 			effects.append({"type": "use", "target": prop_target})
 		used_prop = true
-	if has.has("push") and default_enemy != "" and board.get_entity(default_enemy) != null:
+
+	# ---------- пинок и затрещина
+	var primary_hurt_mode := false
+	if has.has("kick") and default_enemy != "" and board.get_entity(default_enemy) != null:
+		effects.append({"type": "push", "target": default_enemy, "distance": 2})
+		effects.append({"type": "damage", "target": default_enemy, "power": 1, "radius": 0, "school": "force"})
+		mode = "kick" if mode == "" else mode
+		primary_hurt_mode = true
+	elif has.has("punch") and default_enemy != "":
+		effects.append({"type": "damage", "target": default_enemy, "power": power, "radius": 0, "school": "force"})
+		if board.get_entity(default_enemy) != null:
+			effects.append({"type": "push", "target": default_enemy, "distance": 1})
+		mode = "punch" if mode == "" else mode
+		primary_hurt_mode = true
+	elif has.has("push") and default_enemy != "" and board.get_entity(default_enemy) != null:
 		effects.append({"type": "push", "target": default_enemy, "distance": clampi(power - 1, 1, 3)})
-	if surface != "":
+
+	if surface != "" and mode != "wall":
 		var st := default_enemy
 		if cell_target != "":
 			st = cell_target
@@ -122,6 +268,7 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 			st = "self"
 		if st != "":
 			effects.append({"type": "surface", "target": st, "surface": surface, "radius": radius, "turns": 3})
+
 	var harmful := default_enemy
 	if mentions_self and not has.has("heal") and not has.has("ward") and not has.has("teleport") and enemy_target == "":
 		harmful = "self"
@@ -130,13 +277,46 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 	for s in statuses:
 		if not s in ELEMENTAL_STATUSES:
 			control_only = true
-	var wants_damage := has.has("damage") or (school != "" and not used_prop and surface == "" and not control_only \
+	var other_primary := mode in ["wall", "summon", "conjure", "hurl"] or primary_hurt_mode
+	var support_only := (has.has("heal") or has.has("ward") or has.has("teleport")) and enemy_target == "" and not split
+	var explicit_attack := _any(tokens, ["ударь", "бей", "убей", "убить", "атак", "порази", "сожги", "испепел", "разруб", "уничтож", "взорви"])
+	var wants_damage := has.has("damage") or (school != "" and not used_prop and surface == "" and not control_only and not other_primary \
 		and not has.has("heal") and not has.has("ward") and not has.has("teleport") and not has.has("push"))
+	if other_primary:
+		wants_damage = explicit_attack and mode != "kick" and mode != "punch"
+	if mode == "wall" and has.has("damage"):
+		wants_damage = true
+	if support_only:
+		wants_damage = false
+	# несколько стихий в одной фразе: вторая стихия идёт отдельным эффектом, а пары дают поверхности
+	var second := ""
+	if wants_damage and school_hits.size() >= 2 and not (split or all_words):
+		var keys: Array = school_hits.keys()
+		keys.sort_custom(func(x, y): return int(school_hits[x]) < int(school_hits[y]))
+		for k in keys:
+			if k != school:
+				second = k
+				break
 	if wants_damage and harmful != "":
-		effects.insert(0, {"type": "damage", "target": harmful, "power": power, "radius": radius, "school": school if school != "" else "force"})
+		if (split or all_words) and harmful != "self" and board.active_enemies().size() > 1:
+			# «раздели атаку», «по всем врагам»: каждому ближнему врагу по удару, послабее
+			for e in _nearest_enemies(board, 3):
+				effects.insert(0, {"type": "damage", "target": e.id, "power": maxi(1, power - 1), "radius": 0, "school": school if school != "" else "force"})
+		else:
+			effects.insert(0, {"type": "damage", "target": harmful, "power": power, "radius": radius, "school": school if school != "" else "force"})
+			if second != "":
+				var pair := [school, second]
+				pair.sort()
+				var combo: String = COMBO_SURFACES.get("+".join(PackedStringArray(pair)), "")
+				if combo != "":
+					effects.append({"type": "surface", "target": harmful, "surface": combo, "radius": maxi(radius, 1), "turns": 3})
+				else:
+					effects.append({"type": "damage", "target": harmful, "power": maxi(1, power - 1), "radius": radius, "school": second})
 	# «подожги бочку» — статус не перекидывается на случайного врага
 	var status_target := harmful
 	if used_prop and enemy_target == "" and cell_target == "":
+		status_target = ""
+	if other_primary and not has.has("damage"):
 		status_target = ""
 	for s in statuses:
 		if status_target == "":
@@ -157,19 +337,26 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 	var creativity := 0
 	if kinds.size() >= 2:
 		creativity += 1
-	if used_prop or surface != "":
+	if used_prop or surface != "" or mode in ["summon", "conjure", "wall", "hurl"]:
 		creativity += 1
-	creativity = mini(creativity, 2)
+	if school_hits.size() >= 2:
+		creativity += 1
+	creativity = mini(creativity, 3)
+
+	# Много слов и много замыслов — легендарное заклинание: те же эффекты, но в полную силу (только на 20).
+	var epic := tokens.size() >= Balance.EPIC_MIN_WORDS + 2 and (kinds.size() >= 3 or school_hits.size() >= 3)
+	if epic:
+		creativity = 3
+		for e in effects:
+			if e.has("power"):
+				e["power"] = int(e["power"]) * 3
+			if e.has("radius"):
+				e["radius"] = int(e["radius"]) + 1
 
 	var keywords: Array = matched_words.slice(0, 3)
 	var titles: Dictionary = narr.get("titles", {})
 	var title := str(RulesUtil.pick(titles.get(school, ["Плетение"]), text))
-	if has.has("heal") and not has.has("damage"):
-		title = str(RulesUtil.pick(["Исцеляющее слово", "Тёплое слово", "Слово-заплатка"], text))
-	elif has.has("ward") and not has.has("damage"):
-		title = str(RulesUtil.pick(["Щит из слов", "Слово-оберег", "Невидимая стена"], text))
-	elif has.has("teleport") and not has.has("damage"):
-		title = str(RulesUtil.pick(["Прыжок слова", "Шаг сквозь строчку"], text))
+	title = _title_for(mode, title_name, has, title, text, school, effects)
 	var target_name := _target_name(board, str(effects[0].get("target", "")))
 	var fill := func(list_key: String, salt: int) -> String:
 		var line := str(RulesUtil.pick(narr.get(list_key, ["{title}."]), text, salt))
@@ -188,6 +375,7 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 		"school": school,
 		"keywords": keywords,
 		"creativity": creativity,
+		"epic": epic,
 		"effects": effects,
 		"fumble": [{"type": "damage", "target": "self", "power": mini(power, 3), "radius": 0, "school": school}],
 		"narration": {"crit": fill.call("crit", 1), "success": fill.call("success", 2), "fail": fill.call("fail", 3), "fumble": fill.call("fumble", 4)},
@@ -195,16 +383,46 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 	}
 
 
+static func _title_for(mode: String, name_: String, has: Dictionary, base: String, text: String, school: String, effects: Array) -> String:
+	match mode:
+		"wall":
+			return str(RulesUtil.pick(["Возведённый довод", "Стена из слов", "Глухая оговорка"], text)) if name_ == "" else name_.capitalize()
+		"summon":
+			return "Зов: " + name_
+		"conjure":
+			return "Явление: " + name_
+		"hurl":
+			return str(RulesUtil.pick(["Летучая мебель", "Телекинетический довод", "Тяжёлый аргумент"], text))
+		"kick":
+			return str(RulesUtil.pick(["Пинок Слушающего", "Невидимый башмак", "Вселенский пинок"], text))
+		"punch":
+			return str(RulesUtil.pick(["Кулак из воздуха", "Затрещина слов", "Воздушный хук"], text))
+	if has.has("heal") and not has.has("damage"):
+		return str(RulesUtil.pick(["Исцеляющее слово", "Тёплое слово", "Слово-заплатка"], text))
+	if has.has("ward") and not has.has("damage"):
+		return str(RulesUtil.pick(["Щит из слов", "Слово-оберег", "Невидимая броня"], text))
+	if has.has("teleport") and not has.has("damage"):
+		return str(RulesUtil.pick(["Прыжок слова", "Шаг сквозь строчку", "Смена декораций"], text))
+	return base
+
+
 static func frost_on_floor(school: String, floor_words: bool, surface: String) -> bool:
 	return school == "frost" and (floor_words or surface == "water")
 
 
+## Короткие корни (до трёх букв) совпадают только со словом целиком или с его близкой формой:
+## иначе «бес» нашёлся бы в «бесконечном», а «под» — в «подожги».
 static func _match(token: String, roots) -> bool:
 	if typeof(roots) != TYPE_ARRAY:
 		return false
 	for r in roots:
 		var rs := RulesUtil.norm_word(str(r))
-		if rs != "" and token.begins_with(rs):
+		if rs == "":
+			continue
+		if rs.length() < 4:
+			if token == rs or (token.begins_with(rs) and token.length() <= rs.length() + 2):
+				return true
+		elif token.begins_with(rs):
 			return true
 	return false
 
@@ -216,9 +434,122 @@ static func _any(tokens: PackedStringArray, roots) -> bool:
 	return false
 
 
+static func _any_exact(tokens: PackedStringArray, words: Array) -> bool:
+	for t in tokens:
+		if words.has(t):
+			return true
+	return false
+
+
 static func _remember(list: Array, word: String) -> void:
 	if word != "" and not list.has(word):
 		list.append(word)
+
+
+## Какой помощник имеется в виду: клон, поднятый павший, туча или тот, чьё имя названо.
+static func _summon_template(tokens: PackedStringArray, has: Dictionary, corpse_words: bool, board: BoardState, summons: Dictionary) -> String:
+	if summons.is_empty():
+		return ""
+	if has.has("clone") and summons.has("clone"):
+		return "clone"
+	if has.has("raise") or corpse_words:
+		if not board.corpses.is_empty() and summons.has("risen") and (corpse_words or has.has("raise")):
+			return "risen"
+		if summons.has("skeleton"):
+			return "skeleton"
+	var best := ""
+	var best_len := 0
+	for id in summons.keys():
+		var roots: Array = summons[id].get("roots", [])
+		for r in roots:
+			var rs := RulesUtil.norm_word(str(r))
+			for t in tokens:
+				if _match(t, [rs]) and rs.length() > best_len:
+					best = id
+					best_len = rs.length()
+	if best == "risen" and board.corpses.is_empty():
+		best = "skeleton"
+	return best
+
+
+static func _cloud_school(tokens: PackedStringArray) -> String:
+	if _any(tokens, ["дожд", "ливн", "ливен", "потоп", "water"]):
+		return "water"
+	if _any(tokens, ["град", "снег", "метел", "холод", "мороз", "лед", "льд"]):
+		return "frost"
+	if _any(tokens, ["пепел", "огнен", "огн", "жар", "пламе"]):
+		return "fire"
+	return "lightning"
+
+
+## Слова между глаголом призыва/броска и предлогом/целью — название предмета («взрывные кексы»).
+static func _object_name(tokens: PackedStringArray, board: BoardState, content: Dictionary, schools: Dictionary) -> String:
+	var verbs := ["призов", "вызов", "вызыв", "созда", "сотвор", "брос", "кин", "метн", "запуст", "швыр", "зашвыр", "постав", "полож", "установ", "явь", "яви", "появ", "наколдуй", "наколдов"]
+	var start := -1
+	for i in tokens.size():
+		if _match(tokens[i], verbs):
+			start = i + 1
+			break
+	if start < 0 or start >= tokens.size():
+		return ""
+	var enemy_defs: Dictionary = content.get("enemies", {})
+	var out := PackedStringArray()
+	for i in range(start, tokens.size()):
+		var t: String = tokens[i]
+		if STOP_WORDS.has(t) or RulesUtil.str_to_cell(t) != RulesUtil.INVALID:
+			if out.size() > 0:
+				break
+			continue
+		var is_enemy := false
+		for e in board.active_enemies():
+			var roots: Array = Dictionary(enemy_defs.get(e.def_id, {})).get("roots", [])
+			if _match(t, roots):
+				is_enemy = true
+		if is_enemy:
+			if out.size() > 0:
+				break
+			continue
+		if NUMERALS_2.has(t) or NUMERALS_3.has(t):
+			continue
+		out.append(t)
+		if out.size() >= 3:
+			break
+	if out.is_empty():
+		return ""
+	# голая стихия («создай огонь») — не предмет
+	var all_school := true
+	for t2 in out:
+		var found := false
+		for sk in schools.keys():
+			if _match(t2, schools[sk].get("roots", [])):
+				found = true
+		if not found:
+			all_school = false
+	if all_school:
+		return ""
+	var lex2: Dictionary = content.get("lexicon", {})
+	for group in ["surfaces", "statuses"]:
+		var g: Dictionary = lex2.get(group, {})
+		for t3 in out:
+			for gk in g.keys():
+				if _match(t3, g[gk]):
+					return ""
+	return " ".join(out)
+
+
+static func _shape_of(tokens: PackedStringArray, lex: Dictionary) -> String:
+	var shapes: Dictionary = lex.get("shapes", {})
+	for sk in shapes.keys():
+		if _any(tokens, shapes[sk]):
+			return sk
+	return "box"
+
+
+static func _nearest_enemies(board: BoardState, n: int) -> Array:
+	var list: Array = board.active_enemies()
+	var pc := board.player().cell
+	list.sort_custom(func(a, b): return RulesUtil.dist(pc, a.cell) < RulesUtil.dist(pc, b.cell))
+	return list.slice(0, n)
 
 
 ## Находит фишку нужного вида по корням из data: при нескольких — ближайшую к ученику.
@@ -279,5 +610,22 @@ static func _safe_cell(board: BoardState) -> String:
 				score = mini(score, RulesUtil.dist(c, e.cell))
 			if score > best_score:
 				best_score = score
+				best = c
+	return RulesUtil.cell_to_str(best)
+
+
+## Клетка подальше от ученика — для «отправь врага подальше».
+static func _far_cell(board: BoardState) -> String:
+	var pc := board.player().cell
+	var best := pc
+	var best_d := -1
+	for y in board.height:
+		for x in board.width:
+			var c := Vector2i(x, y)
+			if not board.is_free(c) or board.surface_at(c) == "lava":
+				continue
+			var d := RulesUtil.dist(c, pc)
+			if d > best_d:
+				best_d = d
 				best = c
 	return RulesUtil.cell_to_str(best)

@@ -10,7 +10,7 @@ const TESTS := [
 	"test_dice", "test_points_cost_dc", "test_word_burn", "test_status_reactions",
 	"test_surface_reactions", "test_push", "test_props", "test_schema", "test_offline",
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
-	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards",
+	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics",
 ]
 
 
@@ -761,4 +761,40 @@ func test_guards() -> bool:
 	var r := SpellSchema.validate({"understood": true, "title": "Мертвец", "school": "shadow", "keywords": ["поднять"], "creativity": 1,
 		"effects": [{"type": "summon", "template": "risen"}], "fumble": [], "narration": {}}, b)
 	eq(r["effects"][0]["template"], "skeleton", "некого поднимать — вместо этого скелет")
+	return true
+
+
+func _phrase(text: String) -> Dictionary:
+	var enc := Encounter.new()
+	enc.setup(Content.room("probe_room"), Content.enemies, Content.props, 5, {}, Content.summons)
+	var raw := OfflineInterpreter.interpret(text, enc.board, Content.offline_pack())
+	return SpellSchema.validate(raw, enc.board)
+
+
+func _kinds(v: Dictionary) -> Array:
+	var out: Array = []
+	for e in v.get("effects", []):
+		out.append(str(e["type"]))
+	return out
+
+
+func test_offline_semantics() -> bool:
+	eq(_kinds(_phrase("телепортируй меня на C1")), ["teleport"], "телепорт без стрельбы")
+	eq(_kinds(_phrase("исчезни и появись на H7")), ["teleport"], "синонимы телепорта")
+	eq(_kinds(_phrase("подлатай мои раны")), ["heal"], "лечение без урона")
+	eq(_kinds(_phrase("перевяжи меня и вдохни жизнь")), ["heal"], "синонимы лечения")
+	eq(_kinds(_phrase("защити меня щитом")), ["ward"], "щит")
+	eq(_kinds(_phrase("призови каменного голема")), ["summon"], "голем")
+	eq(_phrase("призови каменного голема")["effects"][0]["template"], "golem", "голем из слов")
+	eq(_phrase("клонируй меня")["effects"][0]["template"], "clone", "двойник")
+	eq(_phrase("призови трёх бесов")["effects"][0]["count"], 3, "три беса")
+	eq(_phrase("призови грозовую тучу над гоблином")["effects"][0]["template"], "cloud", "туча")
+	eq(_kinds(_phrase("воздвигни каменную стену от C2 до C6")), ["wall"], "стена")
+	eq(_phrase("брось в гоблина взрывные кексы")["effects"][0]["type"], "conjure", "кексы летят")
+	eq(_phrase("брось в гоблина взрывные кексы")["effects"][0]["shape"], "cake", "кекс — это кекс")
+	eq(_kinds(_phrase("подними шкаф и кинь в гоблина")), ["hurl"], "шкаф летит")
+	eq(_kinds(_phrase("пинок гоблину")), ["push", "damage"], "пинок")
+	eq(_kinds(_phrase("врежь гоблину кулаком")), ["damage", "push"], "кулак")
+	var long_text := "призови грозовую тучу и каменного голема, подними огненный вихрь, засыпь всех врагов градом камней и сожги всё дотла"
+	ok(bool(_phrase(long_text).get("epic_requested", false)), "длинный ритуал просится в легенды")
 	return true

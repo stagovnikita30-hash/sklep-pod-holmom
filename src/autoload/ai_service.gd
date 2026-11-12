@@ -58,7 +58,7 @@ func cloud_state() -> String:
 func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
 	busy = true
 	var t0 := Time.get_ticks_msec()
-	var system := SpellPrompt.system_prompt(Content.prompt("system"), Content.prompt("world") + "\n" + Content.secret_lore())
+	var system := SpellPrompt.system_prompt(Content.prompt("system"), Content.prompt("world") + "\n" + Content.secret_lore(), Content.summons)
 	var user := SpellPrompt.user_message(Content.prompt("scene"), SpellPrompt.board_description(board, burn), spell)
 	var schema := SpellSchema.response_schema()
 	var intent := {}
@@ -103,6 +103,7 @@ func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
 
 	if intent.is_empty():
 		intent = offline(spell, board)
+	_finalize_epic(intent, spell)
 	var ms := Time.get_ticks_msec() - t0
 	last_source = source
 	busy = false
@@ -159,6 +160,16 @@ func _start_server(ctx: Dictionary) -> void:
 	else:
 		_start_server(ctx)  # этот не вышел — следующий в очереди
 		race.submit({"ok": false, "error": str(r.get("error", "невалидный JSON"))})
+
+
+## Легендарным заклинание становится только если слов достаточно и замысел выдуман.
+static func _finalize_epic(intent: Dictionary, spell: String) -> void:
+	var words := RulesUtil.tokenize(spell).size()
+	var ok_epic: bool = bool(intent.get("epic_requested", false)) and words >= Balance.EPIC_MIN_WORDS \
+		and int(intent.get("creativity", 0)) >= Balance.EPIC_MIN_CREATIVITY and not (intent.get("effects_epic", []) as Array).is_empty()
+	intent["epic"] = ok_epic
+	if not ok_epic:
+		intent["effects_epic"] = []
 
 
 func offline(spell: String, board: BoardState) -> Dictionary:
