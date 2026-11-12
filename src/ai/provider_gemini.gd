@@ -26,14 +26,20 @@ func request_spell(owner: Node, system: String, user: String, schema: Dictionary
 	if api_key == "":
 		return {"ok": false, "error": "нет ключа"}
 	var last_error := "нет моделей"
-	for m in models:
-		var model := str(m)
+	for idx in models.size():
+		var model := str(models[idx])
+		# запасная модель для «подстраховки» — следующая в списке
+		var alt_model := str(models[idx + 1]) if idx + 1 < models.size() else ""
 		while true:
 			var level := int(_format_level.get(model, 0))
-			var r: Dictionary = await AiProvider.post_json_hedged(owner, "%s/models/%s:generateContent" % [endpoint, model],
-				PackedStringArray(["x-goog-api-key: " + api_key]), _body(system, user, schema, level), hedge_after, timeout)
+			var main := {"url": "%s/models/%s:generateContent" % [endpoint, model], "body": _body(system, user, schema, level)}
+			var alt := {}
+			if alt_model != "":
+				alt = {"url": "%s/models/%s:generateContent" % [endpoint, alt_model], "body": _body(system, user, schema, int(_format_level.get(alt_model, 0)))}
+			var r: Dictionary = await AiProvider.post_json_hedged(owner, main, alt,
+				PackedStringArray(["x-goog-api-key: " + api_key]), hedge_after, timeout)
 			if r["ok"]:
-				last_model = model
+				last_model = alt_model if r.get("tag", "main") == "alt" else model
 				return _extract(r["body"])
 			last_error = "%s: %s %s" % [model, r["error"], _api_message(r.get("body", ""))]
 			var code := int(r.get("code", 0))

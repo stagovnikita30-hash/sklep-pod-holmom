@@ -91,21 +91,24 @@ class Race:
 			done.emit({"ok": false, "code": 0, "error": "тайм-аут", "body": ""})
 
 
-static func _attempt(owner: Node, url: String, headers: PackedStringArray, body: Dictionary, timeout: float, race: Race) -> void:
+static func _attempt(owner: Node, tag: String, url: String, headers: PackedStringArray, body: Dictionary, timeout: float, race: Race) -> void:
 	var r: Dictionary = await post_json(owner, url, headers, body, timeout)
+	r["tag"] = tag
 	race.submit(r)
 
 
-## Запрос с «подстраховкой»: если ответа нет за hedge_after секунд (зависшее соединение),
-## параллельно уходит второй такой же. Общий срок — timeout. Обычный ответ приходит за 2–3 с,
-## поэтому зависший запрос стоит игроку ~hedge_after, а не весь срок.
-static func post_json_hedged(owner: Node, url: String, headers: PackedStringArray, body: Dictionary, hedge_after: float, timeout: float) -> Dictionary:
+## Запрос с «подстраховкой»: если ответа нет за hedge_after секунд, параллельно уходит второй —
+## к запасной модели (задержки Google случайны и у разных моделей не совпадают).
+## Первый успешный ответ побеждает. Общий срок — timeout. В ответе поле "tag" — кто выиграл:
+## "main" или "alt". Если alt пуст ({}), второй запрос уходит на тот же адрес.
+static func post_json_hedged(owner: Node, main: Dictionary, alt: Dictionary, headers: PackedStringArray, hedge_after: float, timeout: float) -> Dictionary:
 	var race := Race.new()
 	race.pending = 1
-	_attempt(owner, url, headers, body, timeout, race)
+	_attempt(owner, "main", str(main["url"]), headers, main["body"], timeout, race)
 	owner.get_tree().create_timer(hedge_after).timeout.connect(func():
 		if not race.fin:
 			race.pending += 1
-			_attempt(owner, url, headers, body, timeout - hedge_after, race))
+			var a: Dictionary = main if alt.is_empty() else alt
+			_attempt(owner, "main" if alt.is_empty() else "alt", str(a["url"]), headers, a["body"], timeout - hedge_after, race))
 	owner.get_tree().create_timer(timeout).timeout.connect(race.expire)
 	return await race.done
