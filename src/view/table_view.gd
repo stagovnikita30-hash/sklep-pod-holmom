@@ -19,6 +19,7 @@ func build(board: BoardState) -> void:
 	_environment()
 	_camera()
 	_lights()
+	_dust()
 	_table()
 	_decor()
 	_master_screen()
@@ -87,6 +88,15 @@ func _environment() -> void:
 	env.ssao_enabled = true
 	env.ssao_radius = 0.6
 	env.ssao_intensity = 1.6
+	# лёгкая объёмная дымка: лучи свечей и лампы видны в воздухе
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.012
+	env.volumetric_fog_albedo = Color(0.9, 0.75, 0.6)
+	env.volumetric_fog_emission = Color(0.05, 0.03, 0.02)
+	env.volumetric_fog_length = 30.0
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.06
 	we.environment = env
 	add_child(we)
 
@@ -170,6 +180,64 @@ func _candle(p: Vector3) -> void:
 	light.position = p + Vector3(0, h + 0.25, 0)
 	add_child(light)
 	_candles.append([light, 2.0, randf() * 10.0, flame])
+	_embers(p + Vector3(0, h + 0.1, 0))
+
+
+## Искры над свечой
+func _embers(at: Vector3) -> void:
+	var e := CPUParticles3D.new()
+	e.amount = 6
+	e.lifetime = 2.2
+	e.position = at
+	e.direction = Vector3.UP
+	e.spread = 25.0
+	e.initial_velocity_min = 0.25
+	e.initial_velocity_max = 0.6
+	e.gravity = Vector3(0, 0.05, 0)
+	e.scale_amount_min = 0.5
+	e.scale_amount_max = 1.0
+	var sm := SphereMesh.new()
+	sm.radius = 0.012
+	sm.height = 0.024
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.7, 0.3)
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.55, 0.15)
+	m.emission_energy_multiplier = 5.0
+	sm.material = m
+	e.mesh = sm
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	e.color_ramp = g
+	add_child(e)
+
+
+## Пылинки в луче лампы над полем
+func _dust() -> void:
+	var d := CPUParticles3D.new()
+	d.amount = 36
+	d.lifetime = 9.0
+	d.preprocess = 9.0
+	d.position = Vector3(0, 3.0, 0.5)
+	d.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	d.emission_box_extents = Vector3(6.0, 2.6, 4.0)
+	d.direction = Vector3(0.3, 0.2, 0)
+	d.spread = 180.0
+	d.initial_velocity_min = 0.02
+	d.initial_velocity_max = 0.1
+	d.gravity = Vector3.ZERO
+	var sm := SphereMesh.new()
+	sm.radius = 0.01
+	sm.height = 0.02
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.9, 0.7, 0.3)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.material = m
+	d.mesh = sm
+	add_child(d)
 
 
 func _table() -> void:
