@@ -216,6 +216,7 @@ func _on_cast(text: String) -> void:
 	hud.stop_weaving()
 	table.master_glow(false)
 	hud.set_ai_indicator(str(res["source"]), str(res["detail"]), int(res["ms"]), str(res.get("error", "")))
+	print("[ИИ] %s · %d мс %s" % [res["source"], int(res["ms"]), str(res.get("error", ""))])
 	var intent: Dictionary = res["intent"]
 	if not intent.get("understood", false):
 		hud.master_say(str(intent.get("refusal", SpellSchema.DEFAULT_REFUSAL)))
@@ -278,6 +279,7 @@ func _on_cast(text: String) -> void:
 
 
 func _count(text: String, intent: Dictionary, outcome: String) -> void:
+	print("[заклинание] «%s» → «%s» · выдумка %d · %s · %s" % [RulesUtil.clip(text, 50), intent.get("title", ""), int(intent.get("creativity", 0)), outcome, enc.board.player().hp])
 	(stats["spells"] as Array).append({"text": text, "title": str(intent.get("title", "")), "outcome": outcome, "school": str(intent.get("school", ""))})
 	if stats.has(outcome):
 		stats[outcome] = int(stats[outcome]) + 1

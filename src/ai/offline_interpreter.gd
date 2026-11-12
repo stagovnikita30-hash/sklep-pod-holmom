@@ -164,6 +164,12 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 	var keywords: Array = matched_words.slice(0, 3)
 	var titles: Dictionary = narr.get("titles", {})
 	var title := str(RulesUtil.pick(titles.get(school, ["Плетение"]), text))
+	if has.has("heal") and not has.has("damage"):
+		title = str(RulesUtil.pick(["Исцеляющее слово", "Тёплое слово", "Слово-заплатка"], text))
+	elif has.has("ward") and not has.has("damage"):
+		title = str(RulesUtil.pick(["Щит из слов", "Слово-оберег", "Невидимая стена"], text))
+	elif has.has("teleport") and not has.has("damage"):
+		title = str(RulesUtil.pick(["Прыжок слова", "Шаг сквозь строчку"], text))
 	var target_name := _target_name(board, str(effects[0].get("target", "")))
 	var fill := func(list_key: String, salt: int) -> String:
 		var line := str(RulesUtil.pick(narr.get(list_key, ["{title}."]), text, salt))
