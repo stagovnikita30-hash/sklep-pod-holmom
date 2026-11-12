@@ -478,11 +478,11 @@ func float_text(at: Vector3, text: String, col: Color, life: float = 1.1) -> voi
 	l.outline_size = 14
 	l.outline_modulate = Color(0, 0, 0, 0.9)
 	l.modulate = col
-	l.position = at
+	l.position = at + Vector3(0, 0.3, 0)
 	_float_root.add_child(l)
 	var tw := l.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(l, "position:y", at.y + 0.7, life)
+	tw.tween_property(l, "position:y", at.y + 1.0, life)
 	tw.tween_property(l, "modulate:a", 0.0, life).set_delay(life * 0.5)
 	tw.chain().tween_callback(l.queue_free)
 

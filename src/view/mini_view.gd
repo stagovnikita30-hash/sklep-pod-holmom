@@ -64,9 +64,9 @@ func setup(e: EntityState) -> void:
 	else:
 		_build_model(MODELS["goblin"], col, e.kind)
 	top *= unit * 1.28
-	hp_label = _make_label(Vector3(0, top + 0.1, 0), 30, Color(1, 0.95, 0.85))
-	status_label = _make_label(Vector3(0, top - 0.06, 0), 21, Color(0.75, 0.9, 1.0))
-	intent_label = _make_label(Vector3(0, top + 0.31, 0), 27, Color(1.0, 0.62, 0.3))
+	hp_label = _make_label(Vector3(0, top + 0.1, 0), 26, Color(1, 0.95, 0.85))
+	status_label = _make_label(Vector3(0, top - 0.05, 0), 19, Color(0.75, 0.9, 1.0))
+	intent_label = _make_label(Vector3(0, top + 0.27, 0), 22, Color(1.0, 0.62, 0.3))
 	if e.kind == "player":
 		body.rotation.y = PI / 2.0
 	update_from(e)
