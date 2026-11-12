@@ -18,7 +18,7 @@ static func validate(raw, board: BoardState) -> Dictionary:
 	out["refusal"] = RulesUtil.clip(str(d.get("refusal", "")), 200)
 	var school := str(d.get("school", "")).to_lower()
 	if not Balance.SCHOOLS.has(school):
-		school = "force"
+		school = _school_from_effects(d.get("effects", []))
 	out["school"] = school
 	var title := RulesUtil.clip(str(d.get("title", "")), 40)
 	out["title"] = title if title != "" else "Безымянное плетение"
@@ -35,6 +35,17 @@ static func validate(raw, board: BoardState) -> Dictionary:
 	if not out["understood"] and out["refusal"] == "":
 		out["refusal"] = DEFAULT_REFUSAL
 	return out
+
+
+## Запасные модели иногда не пишут стихию на верхнем уровне — берём её из первого эффекта со стихией.
+static func _school_from_effects(effects) -> String:
+	if typeof(effects) == TYPE_ARRAY:
+		for e in effects:
+			if typeof(e) == TYPE_DICTIONARY:
+				var es := str(e.get("school", "")).to_lower()
+				if Balance.SCHOOLS.has(es) and es != "force":
+					return es
+	return "force"
 
 
 ## Ключевые слова — слова магии; имена существ и предметов не тлеют.

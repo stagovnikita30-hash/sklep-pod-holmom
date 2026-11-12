@@ -7,6 +7,10 @@ var model := ""
 ## Один ключ или несколько через запятую: берутся по очереди, при 401/429 пробуется следующий.
 var api_key := ""
 var _key_index := 0
+## Для моделей-«рассуждалок» (gpt-oss): low / medium / high.
+var reasoning_effort := "low"
+## Добавка к системному промпту для этой модели (напоминания о том, на чём она ошибается).
+var extra_system := ""
 var timeout := 8.0
 var temperature := 0.9
 var _plain := false  # сервер не понимает response_format
@@ -31,14 +35,16 @@ func request_spell(owner: Node, system: String, user: String, _schema: Dictionar
 			"model": model,
 			"temperature": temperature,
 			"messages": [
-				{"role": "system", "content": system},
+				{"role": "system", "content": system + ("
+
+" + extra_system if extra_system != "" else "")},
 				{"role": "user", "content": user + "\n\nОтветь одним JSON-объектом."},
 			],
 		}
 		if not _plain:
 			body["response_format"] = {"type": "json_object"}
 		if model.contains("gpt-oss"):
-			body["reasoning_effort"] = "low"
+			body["reasoning_effort"] = reasoning_effort
 		var r: Dictionary = await AiProvider.post_json(owner, url, headers, body, timeout)
 		if r["ok"]:
 			var data = AiProvider.parse_json(str(r["body"]))

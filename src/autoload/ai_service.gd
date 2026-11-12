@@ -38,6 +38,9 @@ func _apply_config() -> void:
 		sp.model = str(Config.value(sec, "model", ""))
 		sp.api_key = str(Config.value(sec, "api_key", ""))
 		sp.timeout = float(Config.value(sec, "timeout_sec", 8.0))
+		sp.reasoning_effort = str(Config.value(sec, "reasoning_effort", "low"))
+		var extra_name := str(Config.value(sec, "extra_prompt", ""))
+		sp.extra_system = Content.prompt(extra_name) if extra_name != "" else ""
 		_servers.append({"section": sec, "provider": sp})
 	_fail_streak = 0
 	_cloud_off_until = 0
@@ -140,6 +143,8 @@ func _start_server(ctx: Dictionary) -> void:
 	race.pending += 1
 	var sp: ProviderOpenAI = ctx["servers"][idx]
 	var r: Dictionary = await sp.request_spell(self, ctx["system"], ctx["user"], ctx["schema"])
+	if OS.get_cmdline_user_args().has("--dump-raw"):
+		print("[RAW] ", str(r.get("text", r.get("error", "")))) 
 	var intent := _to_intent(r, ctx["board"])
 	# Запасные модели строже и чаще отказывают творческим фразам: их отказ не перебивает
 	# Gemini, пока тот ещё думает (если Gemini сам не ответит — игра разберёт фразу офлайн).

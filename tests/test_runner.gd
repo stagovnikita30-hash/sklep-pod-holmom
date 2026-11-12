@@ -264,6 +264,8 @@ func test_schema() -> bool:
 	eq(v["fumble"][0]["target"], "player", "дикая магия бьёт по ученику")
 	eq(v["fumble"][0]["power"], Balance.FUMBLE_SELF_DAMAGE_MAX, "урон по себе не больше 3")
 	eq(v["fumble"][0]["radius"], 0, "дикая магия без радиуса")
+	var derived := SpellSchema.validate({"effects": [{"type": "damage", "target": "goblin_1", "power": 2, "school": "lightning"}]}, b)
+	eq(derived["school"], "lightning", "нет стихии наверху — берётся из эффекта")
 	var empty := SpellSchema.validate({"understood": true, "effects": []}, b)
 	ok(not empty["understood"] and empty["refusal"] != "", "пустые эффекты → отказ в мире игры")
 	eq(SpellSchema.validate("не словарь", b), {}, "не словарь → пусто")
