@@ -57,3 +57,4 @@
 | `audio/sfx/surface_*`, `status`, `splash_*`, `audio/music/ambient`, `tools/gen_audio.py` (extras) | звуки поверхностей и статусов, перезвон «вау», фон подвала; синтез кодом | 2026-11-12 | Python, Claude Code |
 | `src/ai/ai_provider.gd` (дополнение) | параллельный повторный запрос при зависании (`post_json_hedged`), короче реплики в промпте | 2026-11-12 | Claude Code |
 | `src/autoload/ai_service.gd`, `src/ai/provider_openai.gd` (дополнение) | гонка Gemini и запасного сервера, несколько ключей | 2026-11-12 | Claude Code |
+| `src/autoload/ai_service.gd`, `config.gd` (дополнение) | цепочка нескольких запасных серверов с очерёдностью и «мягким» отказом | 2026-11-12 | Claude Code |

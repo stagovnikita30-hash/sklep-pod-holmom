@@ -50,8 +50,8 @@ func cloud_enabled() -> bool:
 	return RulesUtil.to_bool(value("gemini", "enabled", true), true) and gemini_key() != ""
 
 
-func server_enabled() -> bool:
-	return RulesUtil.to_bool(value("server", "enabled", false), false) and str(value("server", "base_url", "")) != ""
+func server_enabled(section: String = "server") -> bool:
+	return RulesUtil.to_bool(value(section, "enabled", false), false) and str(value(section, "base_url", "")) != ""
 
 
 ## Сохраняет то, что игрок ввёл в окне настроек. Пример: {"gemini": {"api_key": "..."}}

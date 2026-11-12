@@ -5,7 +5,11 @@ extends Node
 signal source_changed(source: String, detail: String, ms: int)
 
 var _gemini := ProviderGemini.new()
-var _server := ProviderOpenAI.new()
+## Запасные серверы по порядку: разделы [server], [server2], [server3] в настройках.
+const SERVER_SECTIONS := ["server", "server2", "server3"]
+## Сколько максимум ждать Gemini, имея отказ от запасного сервера.
+const SOFT_WAIT_MS := 5000
+var _servers: Array = []  # [{"section", "provider"}]
 var _fail_streak := 0
 var _cloud_off_until := 0
 var busy := false
@@ -27,10 +31,14 @@ func _apply_config() -> void:
 	_gemini.thinking_level = str(Config.value("gemini", "thinking_level", "minimal"))
 	_gemini.temperature = float(Config.value("gemini", "temperature", 0.9))
 	_gemini.timeout = float(Config.value("gemini", "timeout_sec", 9.0))
-	_server.base_url = str(Config.value("server", "base_url", _server.base_url))
-	_server.model = str(Config.value("server", "model", ""))
-	_server.api_key = str(Config.value("server", "api_key", ""))
-	_server.timeout = float(Config.value("server", "timeout_sec", 8.0))
+	_servers.clear()
+	for sec in SERVER_SECTIONS:
+		var sp := ProviderOpenAI.new()
+		sp.base_url = str(Config.value(sec, "base_url", sp.base_url))
+		sp.model = str(Config.value(sec, "model", ""))
+		sp.api_key = str(Config.value(sec, "api_key", ""))
+		sp.timeout = float(Config.value(sec, "timeout_sec", 8.0))
+		_servers.append({"section": sec, "provider": sp})
 	_fail_streak = 0
 	_cloud_off_until = 0
 
@@ -60,13 +68,25 @@ func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
 	var race := AiProvider.Race.new()
 	var state := {"server_started": false}
 	var gem_on := not force_offline and Config.cloud_enabled() and Time.get_ticks_msec() >= _cloud_off_until
-	var srv_on := not force_offline and Config.server_enabled()
-	var ctx := {"system": system, "user": user, "schema": schema, "board": board, "race": race, "state": state, "srv_on": srv_on}
+	var srv_on := false
+	var active: Array = []
+	if not force_offline:
+		for sv in _servers:
+			if Config.server_enabled(str(sv["section"])):
+				active.append(sv["provider"])
+	srv_on = not active.is_empty()
+	state["started"] = []
+	for i in active.size():
+		(state["started"] as Array).append(false)
+	var ctx := {"system": system, "user": user, "schema": schema, "board": board, "race": race, "state": state, "srv_on": srv_on, "servers": active, "t0": t0}
 	if gem_on:
 		race.pending += 1
+		state["gem_pending"] = true
 		_try_gemini(ctx)
 		if srv_on:
-			get_tree().create_timer(_gemini.hedge_after).timeout.connect(func(): _start_server(ctx))
+			# запасные серверы подключаются по очереди: через hedge_after, 2×hedge_after, ...
+			for k in active.size():
+				get_tree().create_timer(_gemini.hedge_after * (k + 1)).timeout.connect(func(): _start_server(ctx))
 	elif srv_on:
 		_start_server(ctx)
 	if race.pending > 0:
@@ -92,6 +112,7 @@ func _try_gemini(ctx: Dictionary) -> void:
 	var board: BoardState = ctx["board"]
 	var race: AiProvider.Race = ctx["race"]
 	var r: Dictionary = await _gemini.request_spell(self, ctx["system"], ctx["user"], ctx["schema"])
+	ctx["state"]["gem_pending"] = false
 	var intent := _to_intent(r, board)
 	if not intent.is_empty():
 		_fail_streak = 0
@@ -106,18 +127,32 @@ func _try_gemini(ctx: Dictionary) -> void:
 	race.submit({"ok": false, "error": str(r.get("error", "невалидный JSON"))})
 
 
+## Запускает первый ещё не опрошенный запасной сервер.
 func _start_server(ctx: Dictionary) -> void:
 	var race: AiProvider.Race = ctx["race"]
-	var state: Dictionary = ctx["state"]
-	if race.fin or state["server_started"] or not ctx["srv_on"]:
+	var started: Array = ctx["state"]["started"]
+	if race.fin or not ctx["srv_on"]:
 		return
-	state["server_started"] = true
+	var idx := started.find(false)
+	if idx < 0:
+		return
+	started[idx] = true
 	race.pending += 1
-	var r: Dictionary = await _server.request_spell(self, ctx["system"], ctx["user"], ctx["schema"])
+	var sp: ProviderOpenAI = ctx["servers"][idx]
+	var r: Dictionary = await sp.request_spell(self, ctx["system"], ctx["user"], ctx["schema"])
 	var intent := _to_intent(r, ctx["board"])
-	if not intent.is_empty():
-		race.submit({"ok": true, "intent": intent, "source": "server", "detail": _server.display_name()})
+	# Запасные модели строже и чаще отказывают творческим фразам: их отказ не перебивает
+	# Gemini, пока тот ещё думает (если Gemini сам не ответит — игра разберёт фразу офлайн).
+	var soft_refusal: bool = not intent.is_empty() and not intent.get("understood", false) and bool(ctx["state"].get("gem_pending", false))
+	if soft_refusal:
+		# ждём Gemini не дольше SOFT_WAIT_MS от начала запроса, потом принимаем отказ
+		var wait_ms := maxi(0, SOFT_WAIT_MS - (Time.get_ticks_msec() - int(ctx["t0"])))
+		await get_tree().create_timer(wait_ms / 1000.0).timeout
+		race.submit({"ok": true, "intent": intent, "source": "server", "detail": sp.display_name()})
+	elif not intent.is_empty():
+		race.submit({"ok": true, "intent": intent, "source": "server", "detail": sp.display_name()})
 	else:
+		_start_server(ctx)  # этот не вышел — следующий в очереди
 		race.submit({"ok": false, "error": str(r.get("error", "невалидный JSON"))})
 
 
@@ -160,11 +195,14 @@ func test_connection() -> String:
 		lines.append("Облако: %s за %d мс" % ["отвечает (" + _gemini.last_model + ")" if r.get("ok", false) else "ошибка — " + str(r.get("error", "")), Time.get_ticks_msec() - t0])
 	else:
 		lines.append("Облако: ключ не задан")
-	if Config.server_enabled():
-		var t1 := Time.get_ticks_msec()
-		var r2: Dictionary = await _server.request_spell(self, sys, "Проверка связи.", SpellSchema.response_schema())
-		lines.append("Сервер: %s за %d мс" % ["отвечает" if r2.get("ok", false) else "ошибка — " + str(r2.get("error", "")), Time.get_ticks_msec() - t1])
-	else:
+	var any_server := false
+	for sv in _servers:
+		if Config.server_enabled(str(sv["section"])):
+			any_server = true
+			var t1 := Time.get_ticks_msec()
+			var r2: Dictionary = await (sv["provider"] as ProviderOpenAI).request_spell(self, sys, "Проверка связи.", SpellSchema.response_schema())
+			lines.append("Сервер %s: %s за %d мс" % [sv["section"], "отвечает" if r2.get("ok", false) else "ошибка — " + str(r2.get("error", "")), Time.get_ticks_msec() - t1])
+	if not any_server:
 		lines.append("Сервер: выключен")
 	lines.append("Офлайн: всегда готов")
 	_fail_streak = 0
