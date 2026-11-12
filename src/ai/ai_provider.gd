@@ -70,6 +70,31 @@ static func post_json(owner: Node, url: String, headers: PackedStringArray, body
 	return {"ok": code >= 200 and code < 300, "code": code, "error": "" if code < 300 else "HTTP %d" % code, "body": text}
 
 
+## То же, что post_json, но тело — готовые байты (multipart для распознавания речи). Заголовки задаёт вызывающий.
+static func post_raw(owner: Node, url: String, headers: PackedStringArray, body: PackedByteArray, timeout: float) -> Dictionary:
+	var http := HTTPRequest.new()
+	http.use_threads = true
+	http.timeout = 0.0
+	owner.add_child(http)
+	var err := http.request_raw(url, headers, HTTPClient.METHOD_POST, body)
+	if err != OK:
+		http.queue_free()
+		return {"ok": false, "code": 0, "error": "запрос не ушёл (%s)" % error_string(err), "body": ""}
+	var w := Waiter.new()
+	http.request_completed.connect(w.finish)
+	http.request_completed.connect(func(_a, _b, _c, _d): http.queue_free(), CONNECT_ONE_SHOT)
+	owner.get_tree().create_timer(timeout).timeout.connect(
+		func(): w.finish(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), PackedByteArray()))
+	var res: Array = await w.finished
+	var result: int = res[0]
+	var code: int = res[1]
+	var text := (res[3] as PackedByteArray).get_string_from_utf8()
+	if result != HTTPRequest.RESULT_SUCCESS:
+		var why := "тайм-аут" if result == HTTPRequest.RESULT_TIMEOUT else "сеть недоступна (%d)" % result
+		return {"ok": false, "code": 0, "error": why, "body": text}
+	return {"ok": code >= 200 and code < 300, "code": code, "error": "" if code < 300 else "HTTP %d" % code, "body": text}
+
+
 ## Состязание запросов: кто первым вернул успех — тот и победил.
 class Race:
 	extends RefCounted

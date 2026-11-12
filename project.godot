@@ -26,6 +26,12 @@ Config="*res://src/autoload/config.gd"
 Content="*res://src/autoload/content.gd"
 AiService="*res://src/autoload/ai_service.gd"
 Audio="*res://src/autoload/audio.gd"
+Voice="*res://src/autoload/voice.gd"
+Stt="*res://src/autoload/stt.gd"
+
+[audio]
+
+driver/enable_input=true
 
 [display]
 

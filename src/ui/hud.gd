@@ -3,12 +3,14 @@ extends CanvasLayer
 ## Интерфейс поверх стола. На экране всегда три вещи: доска, строка ввода и слова Мастера.
 
 signal cast_requested(text: String)
+signal mic_requested
 
 const RUNES := "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ"
 
 var root := Control.new()
 var input: LineEdit
 var cast_btn: Button
+var mic_btn: Button
 var echo: RichTextLabel
 var master_text: RichTextLabel
 var log_text: RichTextLabel
@@ -179,6 +181,13 @@ func _build_bottom() -> void:
 	input.text_submitted.connect(_on_submit)
 	input.text_changed.connect(_on_text_changed)
 	row.add_child(input)
+	mic_btn = Button.new()
+	mic_btn.text = "Голос (F4)"
+	mic_btn.custom_minimum_size = Vector2(150, 56)
+	mic_btn.add_theme_font_size_override("font_size", 22)
+	mic_btn.tooltip_text = "Нажми, прокричи заклинание, нажми ещё раз — Слушающий его услышит"
+	mic_btn.pressed.connect(func(): mic_requested.emit())
+	row.add_child(mic_btn)
 	cast_btn = Button.new()
 	cast_btn.text = "Сплести"
 	cast_btn.custom_minimum_size = Vector2(160, 56)
@@ -486,6 +495,20 @@ func add_log(bb: String) -> void:
 	if bb == "":
 		return
 	log_text.append_text(bb + "\n")
+
+
+## Кнопка голоса: idle / rec (идёт запись) / busy (распознаётся).
+func set_mic_state(st: String) -> void:
+	match st:
+		"rec":
+			mic_btn.text = "■ Стоп (F4)"
+			mic_btn.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
+		"busy":
+			mic_btn.text = "Слушаю…"
+			mic_btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+		_:
+			mic_btn.text = "Голос (F4)"
+			mic_btn.remove_theme_color_override("font_color")
 
 
 func set_input_enabled(on: bool) -> void:

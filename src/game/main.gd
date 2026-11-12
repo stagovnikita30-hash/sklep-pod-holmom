@@ -52,6 +52,7 @@ func _ready() -> void:
 	hud.root.remove_child(hud.settings)
 	layer.add_child(hud.settings)
 	hud.cast_requested.connect(_on_cast)
+	hud.mic_requested.connect(_on_mic)
 	screens.action.connect(_on_screen_action)
 	table.event_shown.connect(func(ev: Dictionary): hud.add_log(Hud.event_text(ev, enc.board)))
 	_reset_stats()
@@ -206,6 +207,7 @@ func _on_cast(text: String) -> void:
 	busy = true
 	hud.set_input_enabled(false)
 	hud.hide_tip()
+	Voice.prefetch_spell(text)
 	hud.add_log("[color=#d8ccb4]» %s[/color]" % UiKit.esc(text))
 	table.master_glow(true)
 	hud.start_weaving()
@@ -228,6 +230,7 @@ func _on_cast(text: String) -> void:
 	hud.echo.text = ""
 	var card := enc.prepare(intent)
 	hud.card.show_card(card, enc.board)
+	Voice.speak_spell(text)
 	hud.show_splash(str(card.get("title", "")), str(card.get("school", "force")), int(card.get("creativity", 0)))
 	await get_tree().create_timer(1.2).timeout
 
@@ -282,6 +285,35 @@ func _on_cast(text: String) -> void:
 		hud.set_input_enabled(true)
 
 
+## Голосовой ввод: нажал — запись, нажал ещё раз — распознавание и (если включено) сразу колдовство.
+func _on_mic() -> void:
+	if state != State.PLAY or (busy and not Stt.recording):
+		return
+	if not Stt.recording:
+		if Stt.start():
+			hud.set_mic_state("rec")
+			hud.master_say("Слушаю. Прокричи заклинание и нажми кнопку ещё раз (или F4).")
+		else:
+			hud.master_say("Микрофон недоступен: " + Stt.last_error)
+		return
+	hud.set_mic_state("busy")
+	var wav := Stt.stop()
+	hud.master_say("Слушающий разбирает твой крик…")
+	var r: Dictionary = await Stt.transcribe(wav)
+	hud.set_mic_state("idle")
+	if not r.get("ok", false):
+		hud.master_say("Не расслышал: " + str(r.get("error", "")))
+		return
+	var heard := str(r["text"])
+	hud.input.text = heard
+	hud._on_text_changed(heard)
+	hud.master_say("Услышано (%s): «%s»" % [r.get("via", ""), heard])
+	if RulesUtil.to_bool(Config.value("voice", "autocast", true), true) and not busy and state == State.PLAY:
+		await get_tree().create_timer(0.7).timeout
+		if not busy and state == State.PLAY and hud.input.text == heard:
+			_on_cast(heard)
+
+
 func _count(text: String, intent: Dictionary, outcome: String) -> void:
 	print("[заклинание] «%s» → «%s» · выдумка %d · %s · %s" % [RulesUtil.clip(text, 50), intent.get("title", ""), int(intent.get("creativity", 0)), outcome, enc.board.player().hp])
 	(stats["spells"] as Array).append({"text": text, "title": str(intent.get("title", "")), "outcome": outcome, "school": str(intent.get("school", ""))})
@@ -313,6 +345,7 @@ func _reaction_line(intent: Dictionary, outcome: String) -> String:
 	# мёртвый или убежавший не может «не почувствовать» заклинание: его слово — предсмертная реплика из данных
 	if e == null or not e.is_active():
 		return ""
+	Voice.say_line(e, line, "reaction")
 	return "%s: «%s»" % [e.name, line]
 
 
@@ -449,6 +482,9 @@ func _input(event: InputEvent) -> void:
 				hud.settings.close_panel()
 			else:
 				hud.settings.open_panel()
+			get_viewport().set_input_as_handled()
+		KEY_F4:
+			_on_mic()
 			get_viewport().set_input_as_handled()
 		KEY_F2:
 			if state == State.PLAY and not screens.is_open():

@@ -8,6 +8,8 @@ signal closed
 var _key: LineEdit
 var _models: LineEdit
 var _cloud_on: CheckBox
+var _voice_on: CheckBox
+var _autocast: CheckBox
 var _srv_on: CheckBox
 var _srv_url: LineEdit
 var _srv_model: LineEdit
@@ -37,6 +39,13 @@ func _ready() -> void:
 	_srv_model = _field(v, "Модель сервера")
 	_srv_key = _field(v, "Ключ сервера (если нужен)")
 	_srv_key.secret = true
+	v.add_child(HSeparator.new())
+	_voice_on = CheckBox.new()
+	_voice_on.text = "Озвучка: колдун произносит заклинания, враги кричат и стонут"
+	v.add_child(_voice_on)
+	_autocast = CheckBox.new()
+	_autocast.text = "Голосовой ввод (F4): колдовать сразу после распознавания"
+	v.add_child(_autocast)
 	_result = UiKit.label("", 18, UiKit.INK)
 	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_result)
@@ -75,6 +84,8 @@ func open_panel() -> void:
 	_srv_url.text = str(Config.value("server", "base_url", ""))
 	_srv_model.text = str(Config.value("server", "model", ""))
 	_srv_key.text = str(Config.value("server", "api_key", ""))
+	_voice_on.button_pressed = RulesUtil.to_bool(Config.value("voice", "enabled", true), true)
+	_autocast.button_pressed = RulesUtil.to_bool(Config.value("voice", "autocast", true), true)
 	_result.text = "Облако: " + AiService.cloud_state()
 	visible = true
 	_key.grab_focus()
@@ -92,6 +103,7 @@ func _on_save() -> void:
 			models.append(m.strip_edges())
 	Config.save_user({
 		"gemini": {"enabled": _cloud_on.button_pressed, "api_key": _key.text.strip_edges(), "models": models},
+		"voice": {"enabled": _voice_on.button_pressed, "autocast": _autocast.button_pressed},
 		"server": {"enabled": _srv_on.button_pressed, "base_url": _srv_url.text.strip_edges(), "model": _srv_model.text.strip_edges(), "api_key": _srv_key.text.strip_edges()},
 	})
 	_result.text = "Сохранено. Облако: " + AiService.cloud_state()

@@ -255,12 +255,43 @@ def extras():
     save("ambient", amb, "music", 0.5)
 
 
+def extras2():
+    """Звуки призыва, стен, предметов из воздуха, телекинеза, крови и новых поверхностей (добавлено 13.11)."""
+    # призыв помощника: восходящий перезвон и вздох
+    save("summon", mix(*[at(tone(NOTE[x], 0.9, 0.6, shape="bell", decay=0.6), i * 0.08) for i, x in enumerate(["G3", "D4", "G4", "D5"])],
+                       sweep_noise(0.7, 0.02, 0.25, 0.5), tone(110, 0.8, 0.5, slide=140, decay=0.6)), gain=0.65)
+    save("summon_small", mix(tone(700, 0.25, 0.6, slide=500, decay=0.18), at(tone(1400, 0.2, 0.4, shape="bell", decay=0.12), 0.05)), gain=0.5)
+    # стена вырастает: глухой грохот камня
+    save("wall_rise", mix(noise(0.55, 0.9, attack=0.03, decay=0.45, lp=0.12), tone(60, 0.5, 0.9, slide=-20, decay=0.4), at(noise(0.2, 0.7, decay=0.12, lp=0.3), 0.25)), gain=0.8)
+    # предмет возник из воздуха
+    save("conjure", mix(sweep_noise(0.45, 0.4, 0.05, 0.6), tone(500, 0.4, 0.5, slide=900, decay=0.3), at(tone(1500, 0.3, 0.4, shape="bell", decay=0.2), 0.2)), gain=0.6)
+    # бросок и свист
+    save("whoosh", sweep_noise(0.35, 0.03, 0.5, 0.9), gain=0.55)
+    # удар тяжёлого предмета
+    save("crash", mix(tone(70, 0.4, 1.0, slide=-35, decay=0.3), noise(0.35, 1.0, decay=0.25, lp=0.35), at(noise(0.25, 0.6, decay=0.2, lp=0.8, hp=0.7), 0.04)), gain=0.9)
+    # телекинез: низкий гул, нарастающий
+    save("levitate", mix(tone(140, 0.55, 0.6, slide=260, vib=8, decay=0.5, shape="saw"), sweep_noise(0.55, 0.02, 0.1, 0.4)), gain=0.5)
+    # кровь: мокрый шлепок
+    save("splat", mix(noise(0.22, 0.9, decay=0.15, lp=0.18), tone(120, 0.2, 0.8, slide=-60, decay=0.12), at(noise(0.12, 0.5, decay=0.08, lp=0.4), 0.06)), gain=0.8)
+    # легендарное заклинание: хор колоколов и раскат
+    save("legend", mix(*[at(tone(NOTE[x], 1.6, 0.7, shape="bell", decay=1.3), i * 0.12) for i, x in enumerate(["C4", "G4", "C5", "E5", "G5", "C6"])],
+                       noise(1.4, 0.35, attack=0.3, lp=0.9, hp=0.85), tone(55, 1.4, 0.8, decay=1.1)), gain=0.85)
+    # новые поверхности
+    save("surface_mud", mix(noise(0.45, 0.8, attack=0.05, decay=0.3, lp=0.08), tone(80, 0.4, 0.6, slide=-25, decay=0.3)), gain=0.5)
+    save("surface_lava", mix(noise(0.7, 0.8, decay=0.6, lp=0.1), tone(70, 0.6, 0.6, vib=5, decay=0.5), sweep_noise(0.5, 0.03, 0.3, 0.5)), gain=0.55)
+    save("surface_vines", mix(sweep_noise(0.5, 0.03, 0.4, 0.6), *[at(tone(f, 0.12, 0.4, slide=200, decay=0.08), t) for f, t in [(300, 0.0), (380, 0.12), (450, 0.25)]]), gain=0.5)
+    save("surface_poison", mix(sweep_noise(0.8, 0.5, 0.05, 0.7), noise(0.6, 0.3, decay=0.5, lp=0.9, hp=0.6)), gain=0.4)
+
+
 if __name__ == "__main__":
     import sys
-    if "--extras" in sys.argv:
+    if "--extras2" in sys.argv:
+        extras2()
+    elif "--extras" in sys.argv:
         extras()
     else:
         sfx()
         extras()
+        extras2()
         music_calm()
         music_battle()

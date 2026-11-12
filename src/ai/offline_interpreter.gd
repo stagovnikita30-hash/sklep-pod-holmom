@@ -357,7 +357,8 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 	var titles: Dictionary = narr.get("titles", {})
 	var title := str(RulesUtil.pick(titles.get(school, ["Плетение"]), text))
 	title = _title_for(mode, title_name, has, title, text, school, effects)
-	var target_name := _target_name(board, str(effects[0].get("target", "")))
+	var first: Dictionary = effects[0]
+	var target_name := _target_name(board, str(first.get("at", first.get("target", ""))) if first.get("type", "") == "hurl" else str(first.get("target", "")))
 	var fill := func(list_key: String, salt: int) -> String:
 		var line := str(RulesUtil.pick(narr.get(list_key, ["{title}."]), text, salt))
 		return line.replace("{title}", title).replace("{target}", target_name).replace("{school}", Balance.school_name(school))
