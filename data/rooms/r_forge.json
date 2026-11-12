@@ -19,22 +19,25 @@
     {
       "def": "lava_slug",
       "cell": "G3",
-      "hp": 7
+      "hp": 5,
+      "damage": 1
     },
     {
       "def": "lava_slug",
       "cell": "G7",
-      "hp": 7
+      "hp": 5,
+      "damage": 1
     },
     {
       "def": "dark_knight",
       "cell": "J5",
-      "hp": 12
+      "hp": 9,
+      "damage": 2
     },
     {
       "def": "gnome",
       "cell": "I2",
-      "hp": 4
+      "hp": 3
     }
   ],
   "props": [

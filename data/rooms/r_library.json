@@ -18,23 +18,18 @@
   "enemies": [
     {
       "def": "cultist",
-      "cell": "I2",
-      "hp": 6
+      "cell": "I3",
+      "hp": 5
     },
     {
-      "def": "cultist",
+      "def": "skeleton_archer",
       "cell": "I7",
-      "hp": 6
+      "hp": 4
     },
     {
       "def": "skeleton_archer",
       "cell": "G4",
-      "hp": 5
-    },
-    {
-      "def": "skeleton_archer",
-      "cell": "J5",
-      "hp": 5
+      "hp": 4
     }
   ],
   "props": [

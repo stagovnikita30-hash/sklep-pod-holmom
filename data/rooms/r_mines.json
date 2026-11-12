@@ -18,28 +18,24 @@
     {
       "def": "gnome",
       "cell": "F2",
-      "hp": 4
+      "hp": 3
     },
     {
       "def": "gnome",
       "cell": "F7",
-      "hp": 4
+      "hp": 3
     },
     {
       "def": "gnome",
       "cell": "I4",
-      "hp": 5
-    },
-    {
-      "def": "gnome",
-      "cell": "H6",
       "hp": 4
     },
     {
       "def": "bull",
-      "cell": "J4",
-      "hp": 10,
-      "damage": 2
+      "cell": "J6",
+      "hp": 8,
+      "damage": 2,
+      "speed": 1
     }
   ],
   "props": [

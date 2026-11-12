@@ -316,6 +316,11 @@ func _on_mic() -> void:
 
 func _count(text: String, intent: Dictionary, outcome: String) -> void:
 	print("[заклинание] «%s» → «%s» · выдумка %d · %s · %s" % [RulesUtil.clip(text, 50), intent.get("title", ""), int(intent.get("creativity", 0)), outcome, enc.board.player().hp])
+	if OS.get_cmdline_user_args().has("--show-effects"):
+		var bits := PackedStringArray()
+		for e in intent.get("effects", []):
+			bits.append(JSON.stringify(e))
+		print("    эффекты%s: %s" % [" (ЛЕГЕНДА)" if intent.get("epic", false) else "", " | ".join(bits)])
 	(stats["spells"] as Array).append({"text": text, "title": str(intent.get("title", "")), "outcome": outcome, "school": str(intent.get("school", ""))})
 	if stats.has(outcome):
 		stats[outcome] = int(stats[outcome]) + 1

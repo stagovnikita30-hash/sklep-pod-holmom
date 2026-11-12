@@ -6,12 +6,16 @@ extends Node
 
 var games := 300
 var skill := "plain"
+## --isolated: каждая комната с полным здоровьем, поражение не обрывает забег (чтобы мерить трудность каждой комнаты отдельно).
+var isolated := false
 
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--games="):
 			games = a.trim_prefix("--games=").to_int()
+		elif a == "--isolated":
+			isolated = true
 		elif a.begins_with("--skill="):
 			skill = a.trim_prefix("--skill=")
 	var rng := RandomNumberGenerator.new()
@@ -34,6 +38,8 @@ func _ready() -> void:
 		var alive := true
 		for i in order.size():
 			reached[i] += 1
+			if isolated:
+				hp = Balance.PLAYER_HP
 			var enc := Encounter.new()
 			enc.setup(Content.room(str(order[i])), Content.enemies, Content.props, rng.randi(), {"hp": hp, "burn": burn}, Content.summons)
 			var t := 0
@@ -46,6 +52,8 @@ func _ready() -> void:
 				enc.next_turn()
 			if enc.result != "win":
 				alive = false
+				if isolated:
+					continue
 				break
 			won[i] += 1
 			turns[i] += t

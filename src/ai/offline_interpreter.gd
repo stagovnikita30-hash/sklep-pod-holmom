@@ -458,6 +458,9 @@ static func _summon_template(tokens: PackedStringArray, has: Dictionary, corpse_
 			return "risen"
 		if summons.has("skeleton"):
 			return "skeleton"
+	# туча называется прямо: «грозовую тучу над скелетом» — это туча, а не скелет
+	if summons.has("cloud") and _any(tokens, ["туч", "облак", "грозов", "ураган", "метел", "ливн"]):
+		return "cloud"
 	var best := ""
 	var best_len := 0
 	for id in summons.keys():
@@ -502,8 +505,8 @@ static func _object_name(tokens: PackedStringArray, board: BoardState, content: 
 				break
 			continue
 		var is_enemy := false
-		for e in board.active_enemies():
-			var roots: Array = Dictionary(enemy_defs.get(e.def_id, {})).get("roots", [])
+		for def_id in enemy_defs.keys():
+			var roots: Array = Dictionary(enemy_defs[def_id]).get("roots", [])
 			if _match(t, roots):
 				is_enemy = true
 		if is_enemy:

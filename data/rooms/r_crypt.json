@@ -18,28 +18,19 @@
   "enemies": [
     {
       "def": "skeleton_archer",
-      "cell": "H2",
-      "hp": 5
+      "cell": "H3",
+      "hp": 4
     },
     {
       "def": "skeleton_archer",
       "cell": "H7",
-      "hp": 5
-    },
-    {
-      "def": "skeleton_archer",
-      "cell": "J4",
-      "hp": 5
+      "hp": 4
     },
     {
       "def": "dark_knight",
-      "cell": "I5",
-      "hp": 14
-    },
-    {
-      "def": "cultist",
-      "cell": "F4",
-      "hp": 6
+      "cell": "J5",
+      "hp": 8,
+      "damage": 2
     }
   ],
   "props": [
