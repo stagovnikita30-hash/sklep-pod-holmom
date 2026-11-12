@@ -35,7 +35,7 @@ func _ready() -> void:
 		for i in order.size():
 			reached[i] += 1
 			var enc := Encounter.new()
-			enc.setup(Content.room(str(order[i])), Content.enemies, Content.props, rng.randi(), {"hp": hp, "burn": burn})
+			enc.setup(Content.room(str(order[i])), Content.enemies, Content.props, rng.randi(), {"hp": hp, "burn": burn}, Content.summons)
 			var t := 0
 			while enc.result == "" and t < 60:
 				t += 1

@@ -4,6 +4,7 @@ extends Node
 
 var enemies := {}
 var props := {}
+var summons := {}
 var lexicon := {}
 var narration := {}
 var secret_words := {}
@@ -21,6 +22,7 @@ func reload() -> void:
 	errors.clear()
 	enemies = load_json("res://data/enemies.json")
 	props = load_json("res://data/props.json")
+	summons = load_json("res://data/summons.json")
 	lexicon = load_json("res://data/lexicon.json")
 	narration = load_json("res://data/narration.json")
 	secret_words = load_json("res://data/secret_words.json")
@@ -49,7 +51,7 @@ func prompt(name: String) -> String:
 
 ## Всё, что нужно офлайн-интерпретатору.
 func offline_pack() -> Dictionary:
-	return {"lexicon": lexicon, "narration": narration, "enemies": enemies, "props": props}
+	return {"lexicon": lexicon, "narration": narration, "enemies": enemies, "props": props, "summons": summons}
 
 
 func load_json(path: String) -> Dictionary:

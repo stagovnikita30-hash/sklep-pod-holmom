@@ -5,7 +5,8 @@ extends RefCounted
 
 const DEFAULT_REFUSAL := "Слушающий молчит. Эти слова не имеют силы."
 const EMPTY_REFUSAL := "Слушающий не нашёл, к чему приложить эти слова. Назови цель и действие."
-const TARGETLESS := ["heal", "ward", "teleport"]
+## Эффекты, у которых цель по умолчанию — сам ученик (или не нужна вовсе).
+const TARGETLESS := ["heal", "ward", "teleport", "summon", "wall"]
 
 
 ## Возвращает проверенное намерение или {} если разбирать нечего.
@@ -24,8 +25,11 @@ static func validate(raw, board: BoardState) -> Dictionary:
 	out["title"] = title if title != "" else "Безымянное плетение"
 	out["keywords"] = _keywords(d.get("keywords", []), board)
 	out["creativity"] = clampi(RulesUtil.to_int(d.get("creativity", 0), 0), 0, 3)
-	out["effects"] = _effects(d.get("effects", []), board, school, false)
-	out["fumble"] = _effects(d.get("fumble", []), board, school, true)
+	out["effects"] = _post(_effects(d.get("effects", []), board, school, false, false), board)
+	out["fumble"] = _effects(d.get("fumble", []), board, school, true, false)
+	# Легендарная версия (только на 20): те же эффекты с широкими пределами. Нужна ли она — решает AiService.
+	out["epic_requested"] = RulesUtil.to_bool(d.get("epic", false), false)
+	out["effects_epic"] = _post(_effects(d.get("effects", []), board, school, false, true), board) if out["epic_requested"] else []
 	out["narration"] = _narration(d.get("narration", {}))
 	out["reaction"] = _reaction(d.get("reaction", {}), board)
 	if out["understood"] and (out["effects"] as Array).is_empty():
@@ -34,6 +38,23 @@ static func validate(raw, board: BoardState) -> Dictionary:
 			out["refusal"] = EMPTY_REFUSAL
 	if not out["understood"] and out["refusal"] == "":
 		out["refusal"] = DEFAULT_REFUSAL
+	return out
+
+
+## Правила здравого смысла поверх ответа ИИ: телепорт не стреляет туда, куда переносит.
+static func _post(effects: Array, board: BoardState) -> Array:
+	var dests: Array = []
+	for e in effects:
+		if e.get("type", "") == "teleport" and e.get("target", "") == board.player_id:
+			dests.append(str(e.get("cell", "")))
+	if dests.is_empty():
+		return effects
+	var out: Array = []
+	for e in effects:
+		var t := str(e.get("type", ""))
+		if (t == "damage" or t == "status" or t == "surface" or t == "conjure") and dests.has(str(e.get("target", ""))):
+			continue
+		out.append(e)
 	return out
 
 
@@ -86,31 +107,48 @@ static func _reaction(v, board: BoardState) -> Dictionary:
 	return out
 
 
-static func _effects(v, board: BoardState, school: String, is_fumble: bool) -> Array:
+static func _effects(v, board: BoardState, school: String, is_fumble: bool, epic: bool) -> Array:
 	var out: Array = []
 	if typeof(v) != TYPE_ARRAY:
 		return out
+	var limit := Balance.EPIC_MAX_EFFECTS if epic else Balance.MAX_EFFECTS
 	for item in v:
-		if out.size() >= Balance.MAX_EFFECTS:
+		if out.size() >= limit:
 			break
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
-		var e := _effect(item, board, school, is_fumble)
+		var e := _effect(item, board, school, is_fumble, epic)
 		if not e.is_empty():
 			out.append(e)
 	return out
 
 
-static func _effect(item: Dictionary, board: BoardState, school: String, is_fumble: bool) -> Dictionary:
+## Клетка, на которую указывает значение: id/имя существа → его клетка, «C3» → «C3», иначе "".
+static func _cell_of(board: BoardState, v) -> String:
+	var t := board.resolve_target(v)
+	if t == "":
+		return ""
+	var c := board.target_cell(t)
+	return RulesUtil.cell_to_str(c) if board.inside(c) else ""
+
+
+static func _effect(item: Dictionary, board: BoardState, school: String, is_fumble: bool, epic: bool) -> Dictionary:
 	var t := str(item.get("type", "")).to_lower()
 	if not Balance.EFFECT_TYPES.has(t):
 		return {}
+	if is_fumble and t in ["summon", "wall", "conjure", "hurl"]:
+		return {}
+	var pmax := Balance.EPIC_POWER_MAX if epic else Balance.POWER_MAX
+	var rmax := Balance.EPIC_RADIUS_MAX if epic else Balance.RADIUS_MAX
 	var raw_target := str(item.get("target", "")).strip_edges()
 	var target := board.resolve_target(raw_target)
 	if is_fumble:
 		target = board.player_id
 	elif raw_target != "" and target == "":
-		return {}  # цель названа, но такой на доске нет
+		if t in ["summon", "wall"]:
+			raw_target = ""  # место названо неверно — возьмём подходящее само
+		else:
+			return {}  # цель названа, но такой на доске нет
 	if target == "":
 		if t in TARGETLESS:
 			target = board.player_id
@@ -121,10 +159,10 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 			target = near.id
 	var ent := board.get_entity(target)
 	var e := {"type": t, "target": target}
-	var radius := clampi(RulesUtil.to_int(item.get("radius", 0), 0), 0, Balance.RADIUS_MAX)
+	var radius := clampi(RulesUtil.to_int(item.get("radius", 0), 0), 0, rmax)
 	match t:
 		"damage":
-			e["power"] = clampi(RulesUtil.to_int(item.get("power", 2), 2), Balance.POWER_MIN, Balance.POWER_MAX)
+			e["power"] = clampi(RulesUtil.to_int(item.get("power", 2), 2), Balance.POWER_MIN, pmax)
 			e["radius"] = radius
 			var es := str(item.get("school", school)).to_lower()
 			e["school"] = es if Balance.SCHOOLS.has(es) else school
@@ -152,18 +190,116 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 		"heal", "ward":
 			if ent == null or not ent.is_creature():
 				return {}
-			e["power"] = clampi(RulesUtil.to_int(item.get("power", 2), 2), Balance.POWER_MIN, Balance.POWER_MAX)
+			e["power"] = clampi(RulesUtil.to_int(item.get("power", 2), 2), Balance.POWER_MIN, pmax)
 		"teleport":
 			if ent == null or not ent.is_creature():
 				return {}
 			var c := RulesUtil.str_to_cell(str(item.get("cell", item.get("destination", ""))))
-			if c == RulesUtil.INVALID:
+			if c == RulesUtil.INVALID or not board.inside(c):
 				return {}
 			e["cell"] = RulesUtil.cell_to_str(c)
 		"use":
 			if ent == null or ent.kind != "prop" or not ent.actions.has("use"):
 				return {}
+		"summon":
+			var defs: Dictionary = board.defs.get("summons", {})
+			var tid := str(item.get("template", item.get("summon", ""))).to_lower().strip_edges()
+			if not defs.has(tid):
+				return {}
+			if tid == "risen" and board.corpses.is_empty():
+				tid = "skeleton"
+			var base: Dictionary = defs[tid]
+			var count := clampi(RulesUtil.to_int(item.get("count", 1), 1), 1, RulesUtil.to_int(base.get("max_count", 1), 1))
+			e["target"] = board.player_id
+			e["template"] = tid
+			e["count"] = count
+			var nm := RulesUtil.clip(str(item.get("name", "")), 24)
+			if nm != "":
+				e["name"] = nm
+			var ss := str(item.get("school", "")).to_lower()
+			if Balance.SCHOOLS.has(ss):
+				e["school"] = ss
+			# место: враг, на которого указал игрок, или клетка (для туч); иначе рядом с учеником
+			var where := _cell_of(board, raw_target) if raw_target != "" else _cell_of(board, item.get("cell", ""))
+			if where != "" and (ent == null or ent.kind != "player"):
+				e["cell"] = where
+			e["pts"] = RulesUtil.to_int(base.get("cost", 3), 3) * count
+		"wall":
+			var mat := str(item.get("material", "stone")).to_lower()
+			if not Balance.WALL_MATERIALS.has(mat):
+				mat = "stone"
+			e["material"] = mat
+			var a := _cell_of(board, raw_target) if raw_target != "" else ""
+			var b := _cell_of(board, item.get("cell", item.get("to", item.get("end", ""))))
+			if a == "" and b == "":
+				var seg := default_wall(board)
+				a = seg[0]
+				b = seg[1]
+			elif a == "":
+				a = b
+			elif b == "":
+				b = a
+			var ca := RulesUtil.str_to_cell(a)
+			var cb := RulesUtil.str_to_cell(b)
+			var cells := RulesUtil.line_cells(ca, cb)
+			if cells.size() > Balance.WALL_MAX_LEN:
+				cells = cells.slice(0, Balance.WALL_MAX_LEN)
+				b = RulesUtil.cell_to_str(cells[cells.size() - 1])
+			e["target"] = a
+			e["cell"] = b
+			e["pts"] = cells.size() + (1 if mat == "fire" else 2)
+		"conjure":
+			var nm2 := RulesUtil.clip(str(item.get("name", item.get("object", ""))), 28)
+			e["name"] = nm2 if nm2 != "" else "предмет"
+			var sh := str(item.get("shape", "box")).to_lower()
+			e["shape"] = sh if Balance.OBJECT_SHAPES.has(sh) else "box"
+			var mode := str(item.get("mode", "throw")).to_lower()
+			e["mode"] = mode if Balance.CONJURE_MODES.has(mode) else "throw"
+			e["count"] = clampi(RulesUtil.to_int(item.get("count", 1), 1), 1, Balance.CONJURE_MAX)
+			e["power"] = clampi(RulesUtil.to_int(item.get("power", 2), 2), Balance.POWER_MIN, pmax)
+			e["radius"] = radius
+			var cs := str(item.get("school", school)).to_lower()
+			e["school"] = cs if Balance.SCHOOLS.has(cs) else school
+			if e["mode"] == "place":
+				e["pts"] = 2
+			else:
+				e["pts"] = int(e["power"]) + int(e["count"]) - 1 + 2 * radius
+		"hurl":
+			if ent == null or ent.kind != "prop" or ent.hanging or ent.wall or ent.mass <= 0:
+				return {}
+			var at_raw = item.get("at", item.get("destination", item.get("to", item.get("cell", ""))))
+			var at := board.resolve_target(at_raw)
+			if at == "" or at == target:
+				var near2 := board.nearest_enemy_to(board.player().cell)
+				if near2 == null:
+					return {}
+				at = near2.id
+			var at_cell := board.target_cell(at)
+			if not board.inside(at_cell):
+				return {}
+			e["at"] = at
+			e["pts"] = 1 + ent.mass
 	return e
+
+
+## Стена по умолчанию: поперёк линии «ученик — ближайший враг», на шаг от ученика.
+static func default_wall(board: BoardState) -> Array:
+	var pl := board.player()
+	var foe := board.nearest_enemy_to(pl.cell)
+	var dir := Vector2i(1, 0) if foe == null else RulesUtil.sign_dir(pl.cell, foe.cell)
+	var mid: Vector2i = pl.cell + dir * 2
+	if not board.inside(mid):
+		mid = pl.cell + dir
+	var side := Vector2i(-dir.y, dir.x)
+	if side == Vector2i.ZERO:
+		side = Vector2i(0, 1)
+	var a: Vector2i = mid - side
+	var b: Vector2i = mid + side
+	if not board.inside(a):
+		a = mid
+	if not board.inside(b):
+		b = mid
+	return [RulesUtil.cell_to_str(a), RulesUtil.cell_to_str(b)]
 
 
 ## Схема структурированного ответа для Gemini (generationConfig.responseSchema).
@@ -183,6 +319,13 @@ static func response_schema() -> Dictionary:
 			"surface": {"type": "STRING", "enum": Balance.SURFACES},
 			"school": {"type": "STRING", "enum": Balance.SCHOOLS},
 			"cell": s,
+			"template": s,
+			"name": s,
+			"count": i,
+			"material": {"type": "STRING", "enum": Balance.WALL_MATERIALS},
+			"shape": {"type": "STRING", "enum": Balance.OBJECT_SHAPES},
+			"mode": {"type": "STRING", "enum": Balance.CONJURE_MODES},
+			"at": s,
 		},
 		"required": ["type", "target"],
 	}
@@ -195,6 +338,7 @@ static func response_schema() -> Dictionary:
 			"school": {"type": "STRING", "enum": Balance.SCHOOLS},
 			"keywords": {"type": "ARRAY", "items": s},
 			"creativity": i,
+			"epic": {"type": "BOOLEAN"},
 			"effects": {"type": "ARRAY", "items": effect},
 			"fumble": {"type": "ARRAY", "items": effect},
 			"narration": {
@@ -205,5 +349,5 @@ static func response_schema() -> Dictionary:
 			"reaction": {"type": "OBJECT", "properties": {"speaker": s, "line": s}},
 		},
 		"required": ["understood", "refusal", "title", "school", "keywords", "creativity", "effects", "fumble", "narration"],
-		"propertyOrdering": ["understood", "refusal", "title", "school", "keywords", "creativity", "effects", "fumble", "narration", "reaction"],
+		"propertyOrdering": ["understood", "refusal", "title", "school", "keywords", "creativity", "epic", "effects", "fumble", "narration", "reaction"],
 	}

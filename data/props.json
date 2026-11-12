@@ -32,7 +32,8 @@
           }
         ]
       }
-    }
+    },
+    "mass": 3
   },
   "chandelier": {
     "name": "Люстра",
@@ -93,7 +94,8 @@
           }
         ]
       }
-    }
+    },
+    "mass": 4
   },
   "bookshelf": {
     "name": "Книжный шкаф",
@@ -124,7 +126,8 @@
           }
         ]
       }
-    }
+    },
+    "mass": 4
   },
   "brazier": {
     "name": "Жаровня",
@@ -157,6 +160,194 @@
           }
         ]
       }
+    },
+    "mass": 3
+  },
+  "wardrobe": {
+    "name": "Шкаф",
+    "hp": 6,
+    "mass": 4,
+    "blocks": true,
+    "hanging": false,
+    "on_hit": [
+      "force",
+      "earth",
+      "lightning"
+    ],
+    "roots": [
+      "шкаф",
+      "гардероб",
+      "комод",
+      "сервант"
+    ],
+    "color": "#6b4a32",
+    "actions": {
+      "use": {
+        "text": "Шкаф с грохотом падает",
+        "hint": "опрокинуть — 3 урона силой по клетке",
+        "effects": [
+          {
+            "type": "damage",
+            "school": "force",
+            "power": 3,
+            "radius": 0
+          }
+        ]
+      }
     }
+  },
+  "crate": {
+    "name": "Ящик",
+    "hp": 3,
+    "mass": 2,
+    "blocks": true,
+    "hanging": false,
+    "on_hit": [
+      "force",
+      "fire",
+      "earth"
+    ],
+    "roots": [
+      "ящик",
+      "короб",
+      "коробк",
+      "сундук",
+      "контейнер",
+      "тара"
+    ],
+    "color": "#8a6a3a",
+    "actions": {
+      "use": {
+        "text": "Ящик разлетается щепками",
+        "hint": "разбить — осколки (1 урон силой)",
+        "effects": [
+          {
+            "type": "damage",
+            "school": "force",
+            "power": 1,
+            "radius": 0
+          }
+        ]
+      }
+    }
+  },
+  "statue": {
+    "name": "Статуя",
+    "hp": 8,
+    "mass": 5,
+    "blocks": true,
+    "hanging": false,
+    "on_hit": [
+      "force",
+      "earth"
+    ],
+    "roots": [
+      "статуя",
+      "статую",
+      "статуи",
+      "истукан",
+      "бюст",
+      "идол",
+      "горгуль"
+    ],
+    "color": "#9a9a9a",
+    "actions": {
+      "use": {
+        "text": "Статуя обрушивается и крошится",
+        "hint": "обрушить — 4 урона силой",
+        "effects": [
+          {
+            "type": "damage",
+            "school": "force",
+            "power": 4,
+            "radius": 0
+          }
+        ]
+      }
+    }
+  },
+  "conjured": {
+    "name": "Призванный предмет",
+    "hp": 3,
+    "mass": 2,
+    "blocks": true,
+    "hanging": false,
+    "lifetime": 5,
+    "on_hit": [
+      "any"
+    ],
+    "roots": [],
+    "color": "#c9a64a",
+    "actions": {
+      "use": {
+        "text": "Предмет рассыпается",
+        "hint": "призванный предмет",
+        "effects": []
+      }
+    }
+  },
+  "wall_stone": {
+    "name": "Каменная стена",
+    "hp": 4,
+    "wall": true,
+    "blocks": true,
+    "hanging": false,
+    "lifetime": 6,
+    "weak": [],
+    "on_hit": [],
+    "roots": [
+      "стен",
+      "перегород",
+      "преград",
+      "камен"
+    ],
+    "color": "#85858f",
+    "mass": 0,
+    "actions": {}
+  },
+  "wall_ice": {
+    "name": "Ледяная стена",
+    "hp": 3,
+    "wall": true,
+    "blocks": true,
+    "hanging": false,
+    "lifetime": 4,
+    "weak": [
+      "fire"
+    ],
+    "on_hit": [],
+    "roots": [
+      "стен",
+      "перегород",
+      "преград",
+      "ледян",
+      "ледя"
+    ],
+    "color": "#b8ecff",
+    "mass": 0,
+    "actions": {}
+  },
+  "wall_thorns": {
+    "name": "Стена шипов",
+    "hp": 2,
+    "wall": true,
+    "blocks": true,
+    "hanging": false,
+    "lifetime": 5,
+    "weak": [
+      "fire"
+    ],
+    "on_hit": [],
+    "roots": [
+      "стен",
+      "перегород",
+      "преград",
+      "шип",
+      "терн",
+      "колюч"
+    ],
+    "color": "#4f8f3a",
+    "mass": 0,
+    "actions": {}
   }
 }

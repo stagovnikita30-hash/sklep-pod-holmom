@@ -3,7 +3,7 @@ extends RefCounted
 ## Состояние одной фишки на столе: ученик, враг или предмет.
 
 var id := ""
-var kind := "enemy"  # player / enemy / prop
+var kind := "enemy"  # player / ally (помощник ученика) / enemy / prop
 var def_id := ""
 var name := ""
 var cell := Vector2i.ZERO
@@ -38,6 +38,19 @@ var alive := true
 var fled := false
 var color := "#888888"
 var art := ""
+## Стихия ударов существа (оружие врагов — physical, дух огня — fire).
+var school := ""
+## Помощник или стена исчезают сами через столько ходов (0 — не исчезают).
+var lifetime := 0
+## Стена: предмет с запасом прочности, который можно разбить.
+var wall := false
+## Вес предмета: чем тяжелее, тем сильнее удар, если его швырнуть.
+var mass := 0
+## Зона: каждый ход действует на цель {"effects": [...], "who": "nearest_enemy|player|all_enemies"}.
+var zone := {}
+## Реплики для озвучки: {"death": [...], "hurt": [...], "taunt": [...], "spawn": [...]}.
+var lines := {}
+var voice := {}
 
 
 func is_active() -> bool:
@@ -45,7 +58,16 @@ func is_active() -> bool:
 
 
 func is_creature() -> bool:
-	return kind == "player" or kind == "enemy"
+	return kind == "player" or kind == "enemy" or kind == "ally"
+
+
+## Сторона ученика: он сам и его помощники.
+func is_friend() -> bool:
+	return kind == "player" or kind == "ally"
+
+
+func attack_school() -> String:
+	return school if school != "" else "physical"
 
 
 func has_status(s: String) -> bool:
@@ -70,7 +92,7 @@ func status_list() -> Array:
 func duplicate_state() -> EntityState:
 	var e := EntityState.new()
 	for p in ["id", "kind", "def_id", "name", "cell", "hp", "max_hp", "ward", "damage", "behavior", "speed",
-			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model"]:
+			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model", "school", "lifetime", "wall", "mass"]:
 		e.set(p, get(p))
 	e.weak = weak.duplicate()
 	e.resist = resist.duplicate()
@@ -80,6 +102,9 @@ func duplicate_state() -> EntityState:
 	e.immune = immune.duplicate()
 	e.on_death = on_death.duplicate(true)
 	e.traits = traits.duplicate()
+	e.zone = zone.duplicate(true)
+	e.lines = lines.duplicate(true)
+	e.voice = voice.duplicate(true)
 	e.statuses = statuses.duplicate()
 	return e
 
@@ -113,6 +138,13 @@ static func from_def(new_id: String, def_id_: String, def: Dictionary, kind_: St
 	e.immune = Array(def.get("immune", [])).duplicate()
 	e.on_death = Dictionary(def.get("on_death", {})).duplicate(true)
 	e.traits = Array(def.get("traits", [])).duplicate()
+	e.school = str(def.get("school", ""))
+	e.lifetime = RulesUtil.to_int(def.get("lifetime", 0), 0)
+	e.wall = RulesUtil.to_bool(def.get("wall", false), false)
+	e.mass = RulesUtil.to_int(def.get("mass", 0), 0)
+	e.zone = Dictionary(def.get("zone", {})).duplicate(true)
+	e.lines = Dictionary(def.get("lines", {})).duplicate(true)
+	e.voice = Dictionary(def.get("voice", {})).duplicate(true)
 	if e.hanging:
 		e.blocks = false
 	return e

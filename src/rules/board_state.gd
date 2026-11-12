@@ -13,6 +13,11 @@ var mana := Balance.PLAYER_MANA
 var max_mana := Balance.PLAYER_MANA
 var turn := 1
 var rng := RandomNumberGenerator.new()
+## Павшие враги этой комнаты: из них можно поднять нежить. {def_id, name, model, color, max_hp, damage, behavior, range, speed}
+var corpses: Array = []
+## Таблицы из data/: summons, props, enemies. Заполняет Encounter.setup.
+var defs := {}
+var _next_id := 1
 
 
 func player() -> EntityState:
@@ -69,6 +74,33 @@ func active_enemies() -> Array:
 	return out
 
 
+func active_allies() -> Array:
+	var out: Array = []
+	for e in entities.values():
+		if e.kind == "ally" and e.is_active():
+			out.append(e)
+	return out
+
+
+## Новый уникальный id для призванного существа или предмета.
+func new_id(prefix: String) -> String:
+	while entities.has("%s_%d" % [prefix, _next_id]):
+		_next_id += 1
+	var id := "%s_%d" % [prefix, _next_id]
+	_next_id += 1
+	return id
+
+
+## Прямая видимость: путь не перекрывает стена (стоящие предметы не мешают).
+func line_clear(a: Vector2i, b: Vector2i) -> bool:
+	var cells := RulesUtil.line_cells(a, b)
+	for i in range(1, cells.size() - 1):
+		for e in entities_at(cells[i]):
+			if e.kind == "prop" and e.wall:
+				return false
+	return true
+
+
 func active_props() -> Array:
 	var out: Array = []
 	for e in entities.values():
@@ -113,6 +145,24 @@ func connected_surface(start: Vector2i, type: String) -> Array:
 				seen[n] = true
 				queue.append(n)
 	return out
+
+
+## Ближайшая цель для врага: ученик или его помощник (при равенстве — помощник, он прикрывает).
+func nearest_friend_to(c: Vector2i) -> EntityState:
+	var best: EntityState = null
+	var best_score := 999.0
+	var pl := player()
+	if pl != null and pl.is_active():
+		best = pl
+		best_score = float(RulesUtil.dist(c, pl.cell))
+	for a in active_allies():
+		var score := float(RulesUtil.dist(c, a.cell)) - 0.5
+		if a.traits.has("taunt"):
+			score -= 2.0
+		if score < best_score:
+			best_score = score
+			best = a
+	return best
 
 
 func nearest_enemy_to(c: Vector2i) -> EntityState:
@@ -183,4 +233,7 @@ func duplicate_state() -> BoardState:
 	for id in entities.keys():
 		b.entities[id] = (entities[id] as EntityState).duplicate_state()
 	b.surfaces = surfaces.duplicate(true)
+	b.corpses = corpses.duplicate(true)
+	b.defs = defs
+	b._next_id = _next_id
 	return b

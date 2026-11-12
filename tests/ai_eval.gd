@@ -36,7 +36,7 @@ func _ready() -> void:
 	for i in spells.size():
 		var spell: String = spells[i]
 		var enc := Encounter.new()
-		enc.setup(Content.room("sandbox"), Content.enemies, Content.props, 7)
+		enc.setup(Content.room("sandbox"), Content.enemies, Content.props, 7, {}, Content.summons)
 		var res: Dictionary
 		AiService._cloud_off_until = 0  # мерим облако, а не паузу после сбоев
 		if force_offline:

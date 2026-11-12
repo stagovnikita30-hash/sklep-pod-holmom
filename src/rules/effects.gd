@@ -25,7 +25,20 @@ static func apply(board: BoardState, eff: Dictionary, ctx: Dictionary) -> Array:
 			_teleport_effect(board, eff, ctx, ev)
 		"use":
 			_use_effect(board, eff, ctx, ev)
+		"summon":
+			EffectsExt.summon(board, eff, ctx, ev)
+		"wall":
+			EffectsExt.wall(board, eff, ctx, ev)
+		"conjure":
+			EffectsExt.conjure(board, eff, ctx, ev)
+		"hurl":
+			EffectsExt.hurl(board, eff, ctx, ev)
 	return ev
+
+
+## Урон по области — тот же, что у заклинания damage; нужен призванным предметам.
+static func apply_damage(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Array) -> void:
+	_damage_effect(board, eff, ctx, ev)
 
 
 static func _scaled(v: int, ctx: Dictionary) -> int:
@@ -52,8 +65,9 @@ static func _damage_effect(board: BoardState, eff: Dictionary, ctx: Dictionary, 
 	if school == "lightning":
 		var extra_cells: Array = []
 		for c in cells:
-			if board.surface_at(c) == "water":
-				for wc in board.connected_surface(c, "water"):
+			var conductive := board.surface_at(c)
+			if conductive == "water" or conductive == "mud":
+				for wc in board.connected_surface(c, conductive):
 					if not extra_cells.has(wc):
 						extra_cells.append(wc)
 		if not extra_cells.is_empty():
@@ -63,8 +77,41 @@ static func _damage_effect(board: BoardState, eff: Dictionary, ctx: Dictionary, 
 					targets.append(e)
 	for c in cells:
 		school_hits_cell(board, c, school, ev)
+	var caster: EntityState = board.get_entity(str(ctx.get("caster", board.player_id)))
 	for e in targets:
+		var was_wet: bool = e.has_status("wet")
 		deal_damage(board, e, power, school, ev)
+		if e.is_active() and e.is_creature():
+			_school_aftermath(board, e, caster, power, school, was_wet, ev)
+
+
+## Что стихия делает с выжившей целью помимо урона: ветер сдувает, земля мешает идти, природа опутывает.
+static func _school_aftermath(board: BoardState, e: EntityState, caster: EntityState, power: int, school: String, was_wet: bool, ev: Array) -> void:
+	match school:
+		"wind":
+			if caster != null and caster.cell != e.cell and not e.heavy:
+				var dir := RulesUtil.sign_dir(caster.cell, e.cell)
+				if dir != Vector2i.ZERO:
+					ev.append({"type": "reaction", "text": "Порыв сдувает " + e.name, "cell": e.cell})
+					push(board, e, dir, 1, ev)
+		"earth":
+			if was_wet and board.surface_at(e.cell) == "":
+				board.set_surface(e.cell, "mud", Balance.SURFACE_BASE_TURNS)
+				ev.append({"type": "surface_add", "cell": e.cell, "surface": "mud", "turns": Balance.SURFACE_BASE_TURNS})
+				ev.append({"type": "reaction", "text": "Мокрая земля — получилась грязь", "cell": e.cell})
+			elif power >= 3 and not e.heavy:
+				add_status(board, e, "slowed", 1, ev)
+		"nature":
+			var s := board.surface_at(e.cell)
+			if s == "water" or s == "mud":
+				board.set_surface(e.cell, "vines", Balance.SURFACE_BASE_TURNS)
+				ev.append({"type": "surface_add", "cell": e.cell, "surface": "vines", "turns": Balance.SURFACE_BASE_TURNS})
+				ev.append({"type": "reaction", "text": "Лианы пробиваются сквозь влажную землю", "cell": e.cell})
+			if power >= 3:
+				add_status(board, e, "rooted", 1, ev)
+		"light":
+			if e.tags.has("нежить") and power >= 2:
+				add_status(board, e, "blinded", 1, ev)
 
 
 ## Удар стихией по клетке: реакции с поверхностью на полу.
@@ -74,15 +121,25 @@ static func school_hits_cell(board: BoardState, c: Vector2i, school: String, ev:
 		return false
 	match school:
 		"fire":
-			if s == "oil":
-				var patch := board.connected_surface(c, "oil")
+			if s == "oil" or s == "vines":
+				var patch := board.connected_surface(c, s)
 				for pc in patch:
 					board.set_surface(pc, "fire", 2)
 					ev.append({"type": "surface_add", "cell": pc, "surface": "fire", "turns": 2})
-				ev.append({"type": "reaction", "text": "Масло вспыхивает — пожар расходится по пятну", "cell": c})
+				ev.append({"type": "reaction", "text": "Масло вспыхивает — пожар расходится по пятну" if s == "oil" else "Сухие лианы вспыхивают разом", "cell": c})
 				for e in board.targets_in_cells(patch):
 					if e.is_creature():
 						add_status(board, e, "burning", 2, ev)
+				return true
+			if s == "poison":
+				var gas := board.connected_surface(c, "poison")
+				for pc in gas:
+					board.set_surface(pc, "fire", 2)
+					ev.append({"type": "surface_add", "cell": pc, "surface": "fire", "turns": 2})
+				ev.append({"type": "reaction", "text": "Ядовитый газ взрывается!", "cell": c})
+				for e in board.targets_in_cells(gas):
+					if e.is_creature():
+						deal_damage(board, e, 2, "fire", ev)
 				return true
 			if s == "water":
 				board.set_surface(c, "fog", 2)
@@ -94,24 +151,77 @@ static func school_hits_cell(board: BoardState, c: Vector2i, school: String, ev:
 				ev.append({"type": "surface_add", "cell": c, "surface": "water", "turns": Balance.SURFACE_BASE_TURNS})
 				ev.append({"type": "reaction", "text": "Лёд тает в лужу", "cell": c})
 				return true
+			if s == "mud":
+				board.clear_surface(c)
+				ev.append({"type": "surface_remove", "cell": c, "surface": "mud"})
+				ev.append({"type": "reaction", "text": "Грязь запекается в корку", "cell": c})
+				return false
 		"frost":
-			if s == "water":
+			if s == "water" or s == "mud":
 				board.set_surface(c, "ice", Balance.SURFACE_BASE_TURNS)
 				ev.append({"type": "surface_add", "cell": c, "surface": "ice", "turns": Balance.SURFACE_BASE_TURNS})
-				ev.append({"type": "reaction", "text": "Лужа схватывается льдом", "cell": c})
+				ev.append({"type": "reaction", "text": "Лужа схватывается льдом" if s == "water" else "Грязь смерзается", "cell": c})
 				return true
+			if s == "lava":
+				board.clear_surface(c)
+				ev.append({"type": "surface_remove", "cell": c, "surface": "lava"})
+				ev.append({"type": "reaction", "text": "Лава застывает чёрным камнем", "cell": c})
+				return false
 		"water":
 			if s == "fire":
 				board.clear_surface(c)
 				ev.append({"type": "surface_remove", "cell": c, "surface": "fire"})
 				ev.append({"type": "reaction", "text": "Вода гасит пламя", "cell": c})
 				return false
-		"wind":
-			if s == "fog":
+			if s == "lava":
+				board.set_surface(c, "fog", 2)
+				ev.append({"type": "surface_add", "cell": c, "surface": "fog", "turns": 2})
+				ev.append({"type": "reaction", "text": "Лава шипит и застывает, поднимается пар", "cell": c})
+				return true
+			if s == "poison":
 				board.clear_surface(c)
-				ev.append({"type": "surface_remove", "cell": c, "surface": "fog"})
-				ev.append({"type": "reaction", "text": "Ветер разгоняет туман", "cell": c})
+				ev.append({"type": "surface_remove", "cell": c, "surface": "poison"})
+				ev.append({"type": "reaction", "text": "Вода смывает ядовитый газ", "cell": c})
 				return false
+		"earth":
+			if s == "fire":
+				board.clear_surface(c)
+				ev.append({"type": "surface_remove", "cell": c, "surface": "fire"})
+				ev.append({"type": "reaction", "text": "Земля засыпает пламя", "cell": c})
+				return false
+			if s == "water":
+				board.set_surface(c, "mud", Balance.SURFACE_BASE_TURNS)
+				ev.append({"type": "surface_add", "cell": c, "surface": "mud", "turns": Balance.SURFACE_BASE_TURNS})
+				ev.append({"type": "reaction", "text": "Земля и вода — липкая грязь", "cell": c})
+				return true
+		"nature":
+			if s == "water" or s == "mud":
+				board.set_surface(c, "vines", Balance.SURFACE_BASE_TURNS)
+				ev.append({"type": "surface_add", "cell": c, "surface": "vines", "turns": Balance.SURFACE_BASE_TURNS})
+				ev.append({"type": "reaction", "text": "Лианы прорастают из влаги", "cell": c})
+				return true
+		"wind":
+			if s == "fog" or s == "poison":
+				board.clear_surface(c)
+				ev.append({"type": "surface_remove", "cell": c, "surface": s})
+				ev.append({"type": "reaction", "text": "Ветер разгоняет " + ("туман" if s == "fog" else "ядовитый газ"), "cell": c})
+				return false
+			if s == "fire":
+				# ветер раздувает пламя на соседние клетки
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var n: Vector2i = c + d
+					if not board.inside(n) or board.surface_at(n) != "":
+						continue
+					var blocker := board.blocker_at(n)
+					if blocker != null and not blocker.is_creature():
+						continue
+					board.set_surface(n, "fire", 2)
+					ev.append({"type": "surface_add", "cell": n, "surface": "fire", "turns": 2})
+					for e in board.entities_at(n):
+						if e.is_creature():
+							add_status(board, e, "burning", 2, ev)
+				ev.append({"type": "reaction", "text": "Ветер раздувает пламя", "cell": c})
+				return true
 	return false
 
 
@@ -120,7 +230,10 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 	if e == null or not e.is_active():
 		return
 	if e.kind == "prop":
-		prop_hit(board, e, school, ev)
+		if e.wall:
+			EffectsExt.wall_hit(board, e, amount, school, ev)
+		else:
+			prop_hit(board, e, school, ev)
 		return
 	var dmg := amount
 	var notes: Array = []
@@ -165,8 +278,22 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 	if e.hp <= 0:
 		e.hp = 0
 		e.alive = false
-		ev.append({"type": "death", "target": e.id})
+		ev.append({"type": "death", "target": e.id, "gore": dmg >= 4 or school in ["force", "physical", "earth"] and dmg >= 3})
+		say(e, "death", ev)
+		if e.kind == "enemy":
+			board.corpses.append({"def_id": e.def_id, "name": e.name, "model": e.model, "color": e.color, "max_hp": e.max_hp,
+				"damage": e.damage, "behavior": e.behavior, "range": e.attack_range, "speed": e.speed, "art": e.art})
 		_on_death(board, e, ev)
+	elif dmg >= 3 and e.kind != "player":
+		say(e, "hurt", ev)
+
+
+## Реплика существа (озвучка и пузырёк над фишкой): kind = death / hurt / spawn / taunt.
+static func say(e: EntityState, kind: String, ev: Array) -> void:
+	var list: Array = e.lines.get(kind, [])
+	if list.is_empty():
+		return
+	ev.append({"type": "say", "target": e.id, "kind": kind, "text": str(RulesUtil.pick(list, e.id + str(e.hp) + kind))})
 
 
 ## Посмертный эффект существа на его клетке (например, клякса растекается маслом).
@@ -320,7 +447,7 @@ static func enter_cell(board: BoardState, e: EntityState, ev: Array) -> void:
 	if s == "fog" and e.kind == "player":
 		return
 	if s != "" and Balance.SURFACE_STATUS.has(s):
-		var turns := 1 if s == "ice" or s == "fog" else Balance.SURFACE_STATUS_TURNS
+		var turns := 1 if s in ["ice", "fog", "mud", "vines"] else Balance.SURFACE_STATUS_TURNS
 		add_status(board, e, Balance.SURFACE_STATUS[s], turns, ev)
 
 
@@ -352,6 +479,8 @@ static func _heal_effect(board: BoardState, eff: Dictionary, ctx: Dictionary, ev
 	var amount := mini(_scaled(int(eff.get("power", 1)), ctx), e.max_hp - e.hp)
 	e.hp += amount
 	ev.append({"type": "heal", "target": e.id, "amount": amount, "hp": e.hp})
+	for bad in ["poisoned", "bleeding", "burning"]:
+		remove_status(e, bad, "cleanse", ev)
 
 
 static func _ward_effect(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Array) -> void:
@@ -381,6 +510,14 @@ static func start_of_turn(board: BoardState, e: EntityState) -> Array:
 	if e.has_status("burning") and e.is_active():
 		ev.append({"type": "reaction", "text": e.name + " горит", "cell": e.cell})
 		deal_damage(board, e, Balance.BURNING_TICK, "burn_tick", ev)
+	if e.has_status("poisoned") and e.is_active():
+		ev.append({"type": "reaction", "text": e.name + " корчится от яда", "cell": e.cell})
+		deal_damage(board, e, Balance.POISON_TICK, "poison_tick", ev)
+	if e.has_status("bleeding") and e.is_active():
+		ev.append({"type": "reaction", "text": e.name + " истекает кровью", "cell": e.cell})
+		deal_damage(board, e, Balance.BLEED_TICK, "bleed_tick", ev)
+		if ev.size() > 0 and ev[ev.size() - 1].get("type", "") == "damage":
+			ev[ev.size() - 1]["gore"] = true
 	return ev
 
 
@@ -398,6 +535,15 @@ static func end_of_turn(_board: BoardState, e: EntityState) -> Array:
 ## Конец раунда: поверхности высыхают и гаснут.
 static func end_of_round(board: BoardState) -> Array:
 	var ev: Array = []
+	# помощники и стены с ограниченным сроком
+	for e in board.entities.values():
+		if e.is_active() and e.lifetime > 0:
+			e.lifetime -= 1
+			if e.lifetime <= 0:
+				e.alive = false
+				var txt := "%s рассыпается" % e.name if e.kind == "prop" else "%s рассеивается" % e.name
+				ev.append({"type": "reaction", "text": txt, "cell": e.cell})
+				ev.append({"type": "remove", "target": e.id})
 	for c in board.surfaces.keys():
 		board.surfaces[c]["turns"] = int(board.surfaces[c]["turns"]) - 1
 		if int(board.surfaces[c]["turns"]) <= 0:

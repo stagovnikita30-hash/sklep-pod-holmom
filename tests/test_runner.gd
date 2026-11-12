@@ -10,7 +10,7 @@ const TESTS := [
 	"test_dice", "test_points_cost_dc", "test_word_burn", "test_status_reactions",
 	"test_surface_reactions", "test_push", "test_props", "test_schema", "test_offline",
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
-	"test_soak", "test_traits",
+	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards",
 ]
 
 
@@ -43,7 +43,7 @@ func eq(a, b, msg: String) -> void:
 
 func make(room: Dictionary) -> Encounter:
 	var e := Encounter.new()
-	e.setup(room, Content.enemies, Content.props, 42)
+	e.setup(room, Content.enemies, Content.props, 42, {}, Content.summons)
 	return e
 
 
@@ -256,7 +256,7 @@ func test_schema() -> bool:
 	var kw := SpellSchema.validate({"keywords": ["поджечь", "гоблина", "люстра"], "effects": [{"type": "use", "target": "chandelier_1"}]}, b)
 	eq(kw["keywords"], ["поджечь"], "имена целей не становятся ключевыми словами")
 	eq(v["creativity"], 3, "выдумка обрезана до 3")
-	eq(v["effects"].size(), 3, "не больше трёх эффектов")
+	eq(v["effects"].size(), Balance.MAX_EFFECTS, "не больше допустимого числа эффектов")
 	eq(v["effects"][0]["power"], Balance.POWER_MAX, "999 урона → 5")
 	eq(v["effects"][0]["radius"], Balance.RADIUS_MAX, "радиус обрезан")
 	eq(v["effects"][1]["type"], "heal", "неизвестный тип, статус и цель отброшены")
@@ -453,6 +453,7 @@ func test_soak() -> bool:
 				var card := enc.prepare(intent)
 				enc.cast(intent, card, rng.randi_range(1, 20))
 				violations += _check_invariants(enc, "игра %d, ход %d, после заклинания" % [game, turn])
+			enc.ally_phase()
 			enc.enemy_phase()
 			violations += _check_invariants(enc, "игра %d, ход %d, после врагов" % [game, turn])
 			enc.next_turn()
@@ -488,6 +489,14 @@ func _random_intent(rng: RandomNumberGenerator, b: BoardState) -> Dictionary:
 			"surface": Balance.SURFACES[rng.randi() % Balance.SURFACES.size()],
 			"school": Balance.SCHOOLS[rng.randi() % Balance.SCHOOLS.size()],
 			"cell": RulesUtil.cell_to_str(Vector2i(rng.randi_range(0, 6), rng.randi_range(0, 4))),
+			"template": str(Content.summons.keys()[rng.randi() % Content.summons.keys().size()]),
+			"count": rng.randi_range(0, 4),
+			"name": "шум%d" % rng.randi_range(0, 9),
+			"material": Balance.WALL_MATERIALS[rng.randi() % Balance.WALL_MATERIALS.size()],
+			"shape": Balance.OBJECT_SHAPES[rng.randi() % Balance.OBJECT_SHAPES.size()],
+			"mode": Balance.CONJURE_MODES[rng.randi() % Balance.CONJURE_MODES.size()],
+			"at": str(ids[rng.randi() % ids.size()]),
+			"epic": rng.randi() % 4 == 0,
 		})
 	return {
 		"understood": true, "title": "Шум", "school": Balance.SCHOOLS[rng.randi() % Balance.SCHOOLS.size()],
@@ -569,4 +578,187 @@ func test_traits() -> bool:
 	enc2.setup({"player": "A4", "enemies": [{"def": "blot", "cell": "C4"}]}, defs, {}, 1, {"hp": 7, "burn": burn})
 	eq(enc2.board.player().hp, 7, "здоровье переносится в следующую комнату")
 	ok(enc2.burn.is_burning("лёд"), "тлеющие слова переносятся")
+	return true
+
+
+# ---------------------------------------------------------------- призыв, стены, предметы, легенды
+
+func _custom(room: Dictionary) -> Encounter:
+	var e := Encounter.new()
+	var defs := Content.enemies.duplicate(true)
+	e.setup(room, defs, Content.props, 7, {}, Content.summons)
+	return e
+
+
+func _types(ev: Array) -> Array:
+	var out: Array = []
+	for x in ev:
+		out.append(str(x.get("type", "")))
+	return out
+
+
+const CTX := {"caster": "player", "mult": 1.0, "extra_turns": 0, "school": "force"}
+
+
+func test_summon() -> bool:
+	var enc := _custom({"player": "B4", "width": 9, "height": 7, "enemies": [{"def": "ogre", "cell": "F4"}]})
+	var b := enc.board
+	var ev := Effects.apply(b, {"type": "summon", "target": "self", "template": "golem", "count": 1}, CTX)
+	ok(_types(ev).has("spawn"), "призыв даёт событие spawn")
+	eq(b.active_allies().size(), 1, "голем стоит на столе")
+	var golem: EntityState = b.active_allies()[0]
+	eq(golem.kind, "ally", "голем — помощник")
+	ok(b.is_free(golem.cell) == false, "голем занимает клетку")
+	eq(golem.hp, 14, "здоровье голема из данных")
+	var ogre: EntityState = b.get_entity("ogre_1")
+	eq(b.nearest_friend_to(ogre.cell).id, golem.id, "огр идёт к голему, а не к ученику")
+	for i in 4:
+		Effects.apply(b, {"type": "summon", "target": "self", "template": "imp", "count": 3}, CTX)
+	ok(b.active_allies().size() <= Balance.MAX_ALLIES, "помощников не больше предела")
+	var hp_before := ogre.hp
+	for i in 3:
+		enc.ally_phase()
+	ok(ogre.hp < hp_before or not ogre.is_active(), "помощники бьют врага")
+	var imp: EntityState = null
+	for a in b.active_allies():
+		if a.def_id == "imp":
+			imp = a
+	if imp != null:
+		imp.lifetime = 1
+		var ev2 := Effects.end_of_round(b)
+		ok(not imp.is_active(), "помощник рассеивается по сроку")
+		ok(_types(ev2).has("remove"), "событие remove при рассеивании")
+	# туча летит к врагу и бьёт
+	var enc3 := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "ogre", "cell": "F4"}]})
+	Effects.apply(enc3.board, {"type": "summon", "target": "self", "template": "cloud", "count": 1, "school": "lightning"}, CTX)
+	var og3: EntityState = enc3.board.get_entity("ogre_1")
+	var h3 := og3.hp
+	enc3.ally_phase()
+	ok(og3.hp < h3, "туча бьёт ближнего врага")
+	return true
+
+
+func test_wall() -> bool:
+	var enc := _custom({"player": "A3", "width": 9, "height": 5, "enemies": [{"def": "goblin", "cell": "G3"}]})
+	var b := enc.board
+	var ev := Effects.apply(b, {"type": "wall", "target": "D1", "cell": "D5", "material": "stone"}, CTX)
+	var spawned := 0
+	for x in ev:
+		if x.get("type", "") == "spawn":
+			spawned += 1
+	eq(spawned, 5, "стена D1–D5 из пяти плит")
+	ok(not b.is_free(Vector2i(3, 2)), "в стене нет прохода")
+	ok(not b.line_clear(Vector2i(0, 2), Vector2i(6, 2)), "стена перекрывает линию стрельбы")
+	for i in 6:
+		enc.enemy_phase()
+	var left := 0
+	for w in b.entities.values():
+		if w.wall and w.is_active():
+			left += 1
+	ok(left < 5, "враг ломает стену, когда обойти нельзя (осталось %d)" % left)
+	var enc2 := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "G4"}]})
+	Effects.apply(enc2.board, {"type": "wall", "target": "C3", "cell": "C5", "material": "fire"}, CTX)
+	eq(enc2.board.surface_at(Vector2i(2, 3)), "fire", "огненная стена горит на полу")
+	return true
+
+
+func test_conjure_hurl() -> bool:
+	var enc := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "F4", "hp": 9}], "props": [{"def": "wardrobe", "cell": "C2"}]})
+	var b := enc.board
+	var gob: EntityState = b.get_entity("goblin_1")
+	var ev := Effects.apply(b, {"type": "conjure", "target": "goblin_1", "name": "взрывной кекс", "shape": "cake", "count": 2, "power": 2, "radius": 0, "school": "fire", "mode": "throw"}, CTX)
+	ok(_types(ev).has("conjure"), "событие conjure для сцены")
+	ok(gob.hp < 9, "кексы ранят цель")
+	var ev2 := Effects.apply(b, {"type": "conjure", "target": "C4", "name": "диван", "shape": "box", "mode": "place"}, CTX)
+	ok(_types(ev2).has("spawn"), "предмет остаётся на столе")
+	var hp := gob.hp
+	var ev3 := Effects.apply(b, {"type": "hurl", "target": "wardrobe_1", "at": "goblin_1"}, CTX)
+	ok(_types(ev3).has("hurl"), "событие hurl")
+	ok(gob.hp < hp or not gob.is_active(), "шкаф ударил гоблина")
+	ok(not b.get_entity("wardrobe_1").is_active(), "шкаф после удара не остаётся")
+	if gob.is_active():
+		Effects.deal_damage(b, gob, 99, "force", [])
+	eq(b.corpses.size(), 1, "павший записан в трупы")
+	Effects.apply(b, {"type": "summon", "target": "self", "template": "risen", "count": 1}, CTX)
+	var raised := b.active_allies()
+	ok(raised.size() == 1 and raised[0].name.begins_with("Восставший"), "нежить поднята из павшего гоблина")
+	return true
+
+
+func test_epic() -> bool:
+	var room := {"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "ogre", "cell": "F4", "hp": 30}]}
+	var enc := _custom(room)
+	var b := enc.board
+	var raw := {"understood": true, "title": "Конец света", "school": "fire", "keywords": ["конец"], "creativity": 3, "epic": true,
+		"effects": [{"type": "damage", "target": "ogre_1", "power": 9, "radius": 2, "school": "fire"}], "fumble": [], "narration": {}}
+	var intent := SpellSchema.validate(raw, b)
+	eq(int(intent["effects"][0]["power"]), 5, "обычная версия обрезана до 5")
+	eq(int(intent["effects_epic"][0]["power"]), 9, "легендарная версия держит 9")
+	intent["epic"] = true
+	var card := enc.prepare(intent)
+	ok(bool(card["epic"]), "карточка помечена легендарной")
+	ok(int(card["cost"]) >= ceili(b.max_mana * Balance.EPIC_MANA_SHARE), "легенда выпивает почти всю ману")
+	var res := enc.cast(intent, card, 20)
+	ok(bool(res["legend"]), "на 20 легенда срабатывает целиком")
+	ok(b.get_entity("ogre_1").hp <= 30 - 9, "полный урон легенды")
+	var enc2 := _custom(room)
+	var intent2 := SpellSchema.validate(raw, enc2.board)
+	intent2["epic"] = true
+	var card2 := enc2.prepare(intent2)
+	var res2 := enc2.cast(intent2, card2, 18)
+	ok(not bool(res2["legend"]), "не на 20 — без легенды")
+	ok(enc2.board.get_entity("ogre_1").hp >= 30 - 8, "обычная версия слабее")
+	return true
+
+
+func test_elements() -> bool:
+	var enc := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "F4", "hp": 9}]})
+	var b := enc.board
+	var ev: Array = []
+	b.set_surface(Vector2i(3, 3), "water", 3)
+	Effects.school_hits_cell(b, Vector2i(3, 3), "earth", ev)
+	eq(b.surface_at(Vector2i(3, 3)), "mud", "земля + вода = грязь")
+	b.set_surface(Vector2i(4, 3), "vines", 3)
+	b.set_surface(Vector2i(4, 2), "vines", 3)
+	Effects.school_hits_cell(b, Vector2i(4, 3), "fire", ev)
+	eq(b.surface_at(Vector2i(4, 2)), "fire", "огонь выжигает все лианы пятном")
+	b.set_surface(Vector2i(2, 5), "fog", 3)
+	Effects.school_hits_cell(b, Vector2i(2, 5), "wind", ev)
+	eq(b.surface_at(Vector2i(2, 5)), "", "ветер разгоняет туман")
+	b.set_surface(Vector2i(5, 5), "poison", 3)
+	Effects.school_hits_cell(b, Vector2i(5, 5), "fire", ev)
+	eq(b.surface_at(Vector2i(5, 5)), "fire", "огонь поджигает ядовитый газ")
+	var gob: EntityState = b.get_entity("goblin_1")
+	Effects.add_status(b, gob, "poisoned", 3, ev)
+	Effects.add_status(b, gob, "bleeding", 3, ev)
+	var hp := gob.hp
+	Effects.start_of_turn(b, gob)
+	eq(gob.hp, hp - Balance.POISON_TICK - Balance.BLEED_TICK, "яд и кровотечение жгут здоровье")
+	Effects.apply(b, {"type": "heal", "target": "goblin_1", "power": 1}, CTX)
+	ok(not gob.has_status("poisoned") and not gob.has_status("bleeding"), "лечение снимает яд и кровь")
+	var pl := b.player()
+	gob.cell = Vector2i(2, 3)
+	pl.cell = Vector2i(0, 3)
+	Effects.apply(b, {"type": "damage", "target": "goblin_1", "power": 1, "radius": 0, "school": "wind"}, CTX)
+	eq(gob.cell.x, 3, "ветер отталкивает цель на клетку")
+	return true
+
+
+func test_guards() -> bool:
+	var enc := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "F4"}]})
+	var b := enc.board
+	var v := SpellSchema.validate({"understood": true, "title": "Прыжок", "school": "force", "keywords": ["прыжок"], "creativity": 1,
+		"effects": [{"type": "teleport", "target": "self", "cell": "C1"}, {"type": "damage", "target": "C1", "power": 3, "radius": 1, "school": "fire"}],
+		"fumble": [], "narration": {}}, b)
+	eq(v["effects"].size(), 1, "телепорт не стреляет в клетку, куда переносит")
+	var w := SpellSchema.validate({"understood": true, "title": "Стена", "school": "earth", "keywords": ["стена"], "creativity": 1,
+		"effects": [{"type": "wall", "target": "unknown_thing", "material": "gold"}], "fumble": [], "narration": {}}, b)
+	ok(w["understood"], "стена без точных клеток ставится сама")
+	eq(w["effects"][0]["material"], "stone", "неизвестный материал → камень")
+	var s := SpellSchema.validate({"understood": true, "title": "Кто-то", "school": "force", "keywords": ["зови"], "creativity": 1,
+		"effects": [{"type": "summon", "template": "does_not_exist"}], "fumble": [], "narration": {}}, b)
+	ok(not s["understood"], "несуществующий помощник отбрасывается")
+	var r := SpellSchema.validate({"understood": true, "title": "Мертвец", "school": "shadow", "keywords": ["поднять"], "creativity": 1,
+		"effects": [{"type": "summon", "template": "risen"}], "fumble": [], "narration": {}}, b)
+	eq(r["effects"][0]["template"], "skeleton", "некого поднимать — вместо этого скелет")
 	return true

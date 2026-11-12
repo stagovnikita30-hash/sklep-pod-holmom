@@ -11,9 +11,10 @@ var result := ""  # "" / win / lose
 
 ## room: data/rooms/*.json; enemy_defs и prop_defs: data/enemies.json и data/props.json.
 ## carry: {"hp": здоровье из прошлой комнаты, "burn": WordBurn забега} — оба необязательны.
-func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary, rng_seed: int = -1, carry: Dictionary = {}) -> void:
+func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary, rng_seed: int = -1, carry: Dictionary = {}, summon_defs: Dictionary = {}) -> void:
 	room = room_data
 	board = BoardState.new()
+	board.defs = {"enemies": enemy_defs, "props": prop_defs, "summons": summon_defs}
 	board.width = clampi(RulesUtil.to_int(room_data.get("width", Balance.BOARD_W), Balance.BOARD_W), 3, RulesUtil.COLS.length())
 	board.height = clampi(RulesUtil.to_int(room_data.get("height", Balance.BOARD_H), Balance.BOARD_H), 3, 9)
 	burn = carry.get("burn", WordBurn.new())
@@ -115,6 +116,21 @@ func enemy_phase() -> Array:
 		if not board.player().is_active():
 			break
 		ev.append_array(EnemyAI.take_turn(board, e))
+	_check()
+	return ev
+
+
+## Ход помощников ученика: дерутся с врагами, тучи бьют, тотемы лечат.
+func ally_phase() -> Array:
+	var ev: Array = []
+	if result != "":
+		return ev
+	for a in board.active_allies():
+		if not board.player().is_active():
+			break
+		ev.append_array(EnemyAI.take_ally_turn(board, a))
+		if board.hostile_count() == 0:
+			break
 	_check()
 	return ev
 

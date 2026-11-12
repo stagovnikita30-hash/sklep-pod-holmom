@@ -27,9 +27,43 @@ static func take_turn(board: BoardState, e: EntityState) -> Array:
 	elif e.has_status("charmed"):
 		_fight_for_player(board, e, ev)
 	else:
-		_hunt(board, e, board.player(), ev)
+		_hunt(board, e, board.nearest_friend_to(e.cell), ev)
 	if e.is_active():
 		ev.append_array(Effects.end_of_turn(board, e))
+	return ev
+
+
+## Ход помощника: бьёт ближнего врага; тучи и тотемы действуют на зону.
+static func take_ally_turn(board: BoardState, a: EntityState) -> Array:
+	var ev: Array = []
+	if not a.is_active():
+		return ev
+	ev.append_array(Effects.start_of_turn(board, a))
+	if not a.is_active():
+		return ev
+	if a.behavior == "zone":
+		EffectsExt.zone_tick(board, a, ev)
+	elif a.is_controlled():
+		var why := ""
+		for s in Balance.CONTROL_STATUSES:
+			if a.has_status(s):
+				why = s
+				break
+		ev.append({"type": "skip", "target": a.id, "status": why})
+	else:
+		var foe: EntityState = null
+		var best := 999
+		for o in board.active_enemies():
+			if o.has_status("charmed"):
+				continue
+			var d := RulesUtil.dist(a.cell, o.cell)
+			if d < best:
+				best = d
+				foe = o
+		if foe != null:
+			_hunt(board, a, foe, ev)
+	if a.is_active():
+		ev.append_array(Effects.end_of_turn(board, a))
 	return ev
 
 
@@ -45,14 +79,15 @@ static func intent(board: BoardState, e: EntityState) -> Dictionary:
 		return {"kind": "flee", "text": "Пятится"}
 	if e.has_status("charmed"):
 		return {"kind": "charmed", "text": "За тебя"}
-	var pl := board.player()
+	var pl := board.nearest_friend_to(e.cell)
 	if pl == null or not pl.is_active():
 		return {}
 	var d := RulesUtil.dist(e.cell, pl.cell)
-	if e.behavior == "ranged" and not e.has_status("blinded") and d <= e.attack_range:
-		return {"kind": "shoot", "text": "Выстрел %d" % e.damage}
+	var who := "" if pl.kind == "player" else " → " + pl.name
+	if e.behavior == "ranged" and not e.has_status("blinded") and d <= e.attack_range and board.line_clear(e.cell, pl.cell):
+		return {"kind": "shoot", "text": "Выстрел %d%s" % [e.damage, who]}
 	if d <= 1:
-		return {"kind": "attack", "text": "Удар %d" % e.damage}
+		return {"kind": "attack", "text": "Удар %d%s" % [e.damage, who]}
 	if _steps(e) <= 0:
 		return {"kind": "wait", "text": "Ждёт"}
 	return {"kind": "move", "text": "Идёт"}
@@ -71,7 +106,7 @@ static func _hunt(board: BoardState, e: EntityState, target: EntityState, ev: Ar
 	if target == null or not target.is_active():
 		return
 	var ranged := e.behavior == "ranged" and not e.has_status("blinded")
-	if ranged and RulesUtil.dist(e.cell, target.cell) <= e.attack_range:
+	if ranged and RulesUtil.dist(e.cell, target.cell) <= e.attack_range and board.line_clear(e.cell, target.cell):
 		if RulesUtil.dist(e.cell, target.cell) <= 1:
 			_step_away(board, e, target.cell, 1, ev)
 			if not e.is_active():
@@ -80,10 +115,12 @@ static func _hunt(board: BoardState, e: EntityState, target: EntityState, ev: Ar
 		return
 	if RulesUtil.dist(e.cell, target.cell) > 1:
 		var goal_range := e.attack_range if ranged else 1
-		_move_towards(board, e, target.cell, goal_range, _steps(e), ev)
+		var found := _move_towards(board, e, target.cell, goal_range, _steps(e), ev, ranged)
 		if not e.is_active():
 			return
-	if ranged and RulesUtil.dist(e.cell, target.cell) <= e.attack_range:
+		if not found and _steps(e) > 0 and _breach(board, e, ev):
+			return
+	if ranged and RulesUtil.dist(e.cell, target.cell) <= e.attack_range and board.line_clear(e.cell, target.cell):
 		_shoot(board, e, target, ev)
 	elif RulesUtil.dist(e.cell, target.cell) <= 1:
 		_melee(board, e, target, ev)
@@ -94,7 +131,7 @@ static func _melee(board: BoardState, e: EntityState, target: EntityState, ev: A
 	if e.has_status("blinded") and board.rng.randf() < 0.5:
 		ev.append({"type": "miss", "source": e.id, "target": target.id})
 		return
-	Effects.deal_damage(board, target, e.damage, "physical", ev)
+	Effects.deal_damage(board, target, e.damage, e.attack_school(), ev)
 
 
 static func _shoot(board: BoardState, e: EntityState, target: EntityState, ev: Array) -> void:
@@ -102,7 +139,7 @@ static func _shoot(board: BoardState, e: EntityState, target: EntityState, ev: A
 	if board.surface_at(target.cell) == "fog" and board.rng.randf() < Balance.FOG_MISS_CHANCE:
 		ev.append({"type": "miss", "source": e.id, "target": target.id})
 		return
-	Effects.deal_damage(board, target, e.damage, "physical", ev)
+	Effects.deal_damage(board, target, e.damage, e.attack_school(), ev)
 
 
 ## Очарованный враг бьёт ближайшего другого врага.
@@ -160,35 +197,72 @@ static func _step_away(board: BoardState, e: EntityState, from: Vector2i, steps:
 
 
 ## Поиск пути в ширину с обходом огня (если можно обойти).
-static func _move_towards(board: BoardState, e: EntityState, goal: Vector2i, goal_range: int, steps: int, ev: Array) -> void:
+static func _move_towards(board: BoardState, e: EntityState, goal: Vector2i, goal_range: int, steps: int, ev: Array, need_los: bool = false) -> bool:
 	if steps <= 0:
-		return
-	var path := find_path(board, e.cell, goal, goal_range, true)
+		return true
+	var path := find_path(board, e.cell, goal, goal_range, true, need_los)
 	if path.is_empty():
-		path = find_path(board, e.cell, goal, goal_range, false)
+		path = find_path(board, e.cell, goal, goal_range, false, need_los)
+	if path.is_empty() and need_los:
+		path = find_path(board, e.cell, goal, goal_range, false, false)
 	if path.is_empty():
-		return
+		# Прохода нет: идём к стене, которая мешает, и бьём её.
+		var through := find_path(board, e.cell, goal, goal_range, false, false, true)
+		if through.is_empty():
+			return false
+		var stop: Array = [e.cell]
+		for c in through:
+			if _wall_at(board, c):
+				break
+			stop.append(c)
+			if stop.size() > steps:
+				break
+		if stop.size() > 1:
+			e.cell = stop[stop.size() - 1]
+			ev.append({"type": "move", "target": e.id, "path": stop, "kind": "walk"})
+			Effects.enter_cell(board, e, ev)
+		_breach(board, e, ev)
+		return true
 	var walk: Array = [e.cell]
 	for i in mini(steps, path.size()):
 		walk.append(path[i])
 	e.cell = walk[walk.size() - 1]
 	ev.append({"type": "move", "target": e.id, "path": walk, "kind": "walk"})
 	Effects.enter_cell(board, e, ev)
+	return true
+
+
+## Прохода нет — враг бьёт стену, которая стоит рядом.
+static func _breach(board: BoardState, e: EntityState, ev: Array) -> bool:
+	for d in DIRS:
+		for w in board.entities_at(e.cell + d):
+			if w.kind == "prop" and w.wall:
+				ev.append({"type": "attack", "source": e.id, "target": w.id})
+				Effects.deal_damage(board, w, maxi(1, e.damage), "physical", ev)
+				return true
+	return false
 
 
 ## Путь от start (без неё) до первой клетки на расстоянии goal_range от goal.
-static func find_path(board: BoardState, start: Vector2i, goal: Vector2i, goal_range: int, avoid_fire: bool) -> Array:
+static func _wall_at(board: BoardState, c: Vector2i) -> bool:
+	for w in board.entities_at(c):
+		if w.kind == "prop" and w.wall:
+			return true
+	return false
+
+
+static func find_path(board: BoardState, start: Vector2i, goal: Vector2i, goal_range: int, avoid_fire: bool, need_los: bool = false, through_walls: bool = false) -> Array:
 	var prev := {start: start}
 	var queue: Array = [start]
 	var found := RulesUtil.INVALID
 	while not queue.is_empty():
 		var c: Vector2i = queue.pop_front()
-		if c != start and RulesUtil.dist(c, goal) <= goal_range:
+		if c != start and RulesUtil.dist(c, goal) <= goal_range and (not need_los or board.line_clear(c, goal)):
 			found = c
 			break
 		for d in DIRS:
 			var n: Vector2i = c + d
-			if prev.has(n) or not board.is_free(n):
+			if prev.has(n) or not (board.is_free(n) or (through_walls and _wall_at(board, n))):
 				continue
 			if avoid_fire and board.surface_at(n) == "fire":
 				continue

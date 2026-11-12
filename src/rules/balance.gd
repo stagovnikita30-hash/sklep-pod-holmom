@@ -22,7 +22,22 @@ const DC_MAX := 19
 const COST_MULT := 0.75
 const COST_MIN := 1
 const COST_MAX := 10
-const MAX_EFFECTS := 3
+const MAX_EFFECTS := 4
+## Легендарное заклинание: больше эффектов и сильнее числа, но полностью срабатывает только на 20.
+const EPIC_MAX_EFFECTS := 6
+const EPIC_POWER_MAX := 9
+const EPIC_RADIUS_MAX := 3
+const EPIC_MIN_WORDS := 10
+const EPIC_MIN_CREATIVITY := 2
+## Сколько помощников ученика может стоять на столе одновременно.
+const EPIC_MANA_SHARE := 0.8
+const MAX_ALLIES := 3
+const WALL_MAX_LEN := 6
+const WALL_BASE_TURNS := 5
+const CONJURE_MAX := 3
+const HURL_MASS_DAMAGE := 2
+const POISON_TICK := 1
+const BLEED_TICK := 1
 
 const CRIT_MULT := 1.5
 const CRIT_EXTRA_TURNS := 1
@@ -69,6 +84,7 @@ const PLAYER_STATUS_DC := {
 }
 const PLAYER_STATUS_DC_MAX := 4
 
+## Стихии, которые игрок видит в списке слов (physical — только оружие врагов).
 const SCHOOLS := ["fire", "frost", "water", "lightning", "earth", "wind", "light", "shadow", "nature", "mind", "force"]
 const SCHOOL_NAMES := {
 	"fire": "огонь", "frost": "холод", "water": "вода", "lightning": "молния",
@@ -81,33 +97,40 @@ const SCHOOL_COLORS := {
 	"nature": "#6fcf5a", "mind": "#ff8fd0", "force": "#d9d9d9", "physical": "#cccccc",
 }
 
-const STATUSES := ["burning", "wet", "frozen", "stunned", "slowed", "rooted", "charmed", "feared", "blinded", "asleep", "oiled", "marked"]
+const STATUSES := ["burning", "wet", "frozen", "stunned", "slowed", "rooted", "charmed", "feared", "blinded", "asleep", "oiled", "marked", "poisoned", "bleeding"]
 const STATUS_NAMES := {
 	"burning": "горит", "wet": "мокрый", "frozen": "заморожен", "stunned": "оглушён",
 	"slowed": "замедлен", "rooted": "опутан", "charmed": "очарован", "feared": "напуган",
 	"blinded": "ослеплён", "asleep": "спит", "oiled": "в масле", "marked": "отмечен",
+	"poisoned": "отравлен", "bleeding": "кровоточит",
 }
 ## Тяжесть статуса для расчёта очков заклинания.
 const STATUS_SEVERITY := {
 	"burning": 2, "wet": 1, "frozen": 3, "stunned": 3, "slowed": 1, "rooted": 2,
-	"charmed": 3, "feared": 2, "blinded": 2, "asleep": 2, "oiled": 1, "marked": 1,
+	"charmed": 3, "feared": 2, "blinded": 2, "asleep": 2, "oiled": 1, "marked": 1, "poisoned": 2, "bleeding": 2,
 }
 ## Статусы, при которых существо пропускает ход.
 const CONTROL_STATUSES := ["frozen", "stunned", "asleep"]
 
-const SURFACES := ["fire", "water", "ice", "oil", "fog"]
-const SURFACE_NAMES := {"fire": "огонь", "water": "вода", "ice": "лёд", "oil": "масло", "fog": "туман"}
-const SURFACE_COLORS := {"fire": "#ff6a1a", "water": "#2f7dff", "ice": "#b8ecff", "oil": "#3a2a10", "fog": "#bfc6cc"}
+const SURFACES := ["fire", "water", "ice", "oil", "fog", "mud", "lava", "vines", "poison"]
+const SURFACE_NAMES := {"fire": "огонь", "water": "вода", "ice": "лёд", "oil": "масло", "fog": "туман", "mud": "грязь", "lava": "лава", "vines": "лианы", "poison": "ядовитый газ"}
+const SURFACE_COLORS := {"fire": "#ff6a1a", "water": "#2f7dff", "ice": "#b8ecff", "oil": "#3a2a10", "fog": "#bfc6cc", "mud": "#5e4128", "lava": "#ff3d00", "vines": "#3f9a3a", "poison": "#a6d63c"}
 ## Какой статус получает существо, стоящее на поверхности.
-const SURFACE_STATUS := {"fire": "burning", "water": "wet", "ice": "slowed", "oil": "oiled", "fog": "blinded"}
+const SURFACE_STATUS := {"fire": "burning", "water": "wet", "ice": "slowed", "oil": "oiled", "fog": "blinded", "mud": "slowed", "lava": "burning", "vines": "rooted", "poison": "poisoned"}
 ## Какой стихией поверхность «бьёт» по клетке при появлении.
 const SURFACE_SCHOOL := {"fire": "fire", "water": "water", "ice": "frost"}
 
-const EFFECT_TYPES := ["damage", "status", "push", "surface", "heal", "ward", "teleport", "use"]
+const EFFECT_TYPES := ["damage", "status", "push", "surface", "heal", "ward", "teleport", "use", "summon", "wall", "conjure", "hurl"]
 const EFFECT_NAMES := {
 	"damage": "урон", "status": "статус", "push": "толчок", "surface": "поверхность",
 	"heal": "лечение", "ward": "щит", "teleport": "перенос", "use": "предмет",
+	"summon": "призыв", "wall": "стена", "conjure": "предмет из воздуха", "hurl": "бросок предмета",
 }
+## Материалы стены и формы призванных предметов.
+const WALL_MATERIALS := ["stone", "ice", "thorns", "fire"]
+const WALL_NAMES := {"stone": "каменная стена", "ice": "ледяная стена", "thorns": "стена шипов", "fire": "стена огня"}
+const OBJECT_SHAPES := ["ball", "box", "cake", "bottle", "blade", "skull", "rock", "book", "star"]
+const CONJURE_MODES := ["throw", "place"]
 
 const OUTCOME_NAMES := {"crit": "Критический успех", "success": "Успех", "fail": "Провал", "fumble": "Дикая магия"}
 const OUTCOME_COLORS := {"crit": "#ffd84a", "success": "#7be07b", "fail": "#c9c9c9", "fumble": "#ff5a5a"}

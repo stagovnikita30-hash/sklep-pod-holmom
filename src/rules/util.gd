@@ -2,7 +2,7 @@ class_name RulesUtil
 extends RefCounted
 ## Мелкие помощники правил: клетки, расстояния, слова.
 
-const COLS := "ABCDEFGHI"
+const COLS := "ABCDEFGHIJKL"
 const INVALID := Vector2i(-1, -1)
 
 ## Русские окончания для грубого выделения основы слова (длинные раньше коротких).
@@ -23,7 +23,7 @@ static func cell_to_str(c: Vector2i) -> String:
 ## «C3», «c3», «С3» (кириллица) → Vector2i(2, 2). Неверная строка → INVALID.
 static func str_to_cell(s: String) -> Vector2i:
 	var t := s.strip_edges().to_upper()
-	t = t.replace("А", "A").replace("В", "B").replace("С", "C").replace("Е", "E").replace("Д", "D").replace("Ф", "F").replace("Г", "G").replace("Н", "H")
+	t = t.replace("А", "A").replace("В", "B").replace("С", "C").replace("Е", "E").replace("Д", "D").replace("Ф", "F").replace("Г", "G").replace("Н", "H").replace("И", "I").replace("К", "K").replace("Л", "L")
 	if t.length() < 2 or t.length() > 3:
 		return INVALID
 	var col := COLS.find(t[0])
@@ -31,7 +31,7 @@ static func str_to_cell(s: String) -> Vector2i:
 	if col < 0 or not row_s.is_valid_int():
 		return INVALID
 	var row := row_s.to_int() - 1
-	if row < 0 or row >= Balance.BOARD_H:
+	if row < 0 or row >= 12:
 		return INVALID
 	return Vector2i(col, row)
 
@@ -133,3 +133,29 @@ static func pick(list: Array, seed_text: String, salt: int = 0):
 		return ""
 	var h := absi(hash(seed_text) + salt * 7919)
 	return list[h % list.size()]
+
+
+## Клетки отрезка от a до b (алгоритм Брезенхэма), обе концевые включены.
+static func line_cells(a: Vector2i, b: Vector2i) -> Array:
+	var out: Array = []
+	var x := a.x
+	var y := a.y
+	var dx := absi(b.x - a.x)
+	var dy := absi(b.y - a.y)
+	var sx := 1 if a.x < b.x else -1
+	var sy := 1 if a.y < b.y else -1
+	var err := dx - dy
+	while true:
+		out.append(Vector2i(x, y))
+		if x == b.x and y == b.y:
+			break
+		var e2 := 2 * err
+		if e2 > -dy:
+			err -= dy
+			x += sx
+		if e2 < dx:
+			err += dx
+			y += sy
+		if out.size() > 40:
+			break
+	return out

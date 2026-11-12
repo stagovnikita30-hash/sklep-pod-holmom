@@ -25,6 +25,8 @@ static func effect_points(eff: Dictionary, player_id: String = BoardState.PLAYER
 			return 2 if str(eff.get("target", "")) == player_id else 3
 		"use":
 			return 1
+		"summon", "wall", "conjure", "hurl":
+			return maxi(1, int(eff.get("pts", 3)))
 	return 0
 
 
@@ -53,17 +55,25 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 	var effects: Array = intent.get("effects", [])
 	var keywords: Array = intent.get("keywords", [])
 	var p := points(effects, board.player_id)
+	var epic_effects: Array = intent.get("effects_epic", []) if bool(intent.get("epic", false)) else []
+	var epic := not epic_effects.is_empty()
 	var creativity := clampi(int(intent.get("creativity", 0)), 0, 3)
 	var burn_pen := burn.penalty(keywords)
 	var fresh := burn.has_fresh(keywords)
 	var st_pen := status_penalty(board)
 	var dc := Balance.DC_BASE + p + burn_pen + st_pen - int(Balance.CREATIVITY_DC[creativity]) - (Balance.FRESH_BONUS if fresh else 0)
 	dc = clampi(dc, Balance.DC_MIN, Balance.DC_MAX)
+	var cost := cost_for(p)
+	if epic:
+		# Легендарное плетение выпивает почти всю ману, даже если не выйдет на полную силу.
+		cost = clampi(maxi(cost_for(points(epic_effects, board.player_id)), ceili(board.max_mana * Balance.EPIC_MANA_SHARE)), Balance.COST_MIN, board.max_mana)
 	return {
 		"title": intent.get("title", ""),
 		"school": intent.get("school", "force"),
+		"epic": epic,
+		"effects_epic": epic_effects,
 		"points": p,
-		"cost": cost_for(p),
+		"cost": cost,
 		"dc": dc,
 		"creativity": creativity,
 		"advantage": creativity >= Balance.CREATIVITY_ADVANTAGE,
@@ -82,8 +92,9 @@ static func execute(board: BoardState, intent: Dictionary, card: Dictionary, bur
 	var natural := int(roll["natural"])
 	var dc := int(card["dc"])
 	var outcome := Dice.outcome(natural, dc)
+	var legend: bool = bool(card.get("epic", false)) and outcome == "crit"
 	var ev: Array = []
-	ev.append({"type": "roll", "rolls": roll["rolls"], "natural": natural, "total": natural + Balance.ROLL_BONUS, "dc": dc, "outcome": outcome, "advantage": roll["advantage"]})
+	ev.append({"type": "roll", "rolls": roll["rolls"], "natural": natural, "total": natural + Balance.ROLL_BONUS, "dc": dc, "outcome": outcome, "advantage": roll["advantage"], "legend": legend, "epic": bool(card.get("epic", false))})
 
 	var cost := int(card["cost"])
 	if outcome == "fail":
@@ -96,7 +107,7 @@ static func execute(board: BoardState, intent: Dictionary, card: Dictionary, bur
 		"crit":
 			ctx["mult"] = Balance.CRIT_MULT
 			ctx["extra_turns"] = Balance.CRIT_EXTRA_TURNS
-			_apply_all(board, card.get("effects", []), ctx, ev)
+			_apply_all(board, card.get("effects_epic", []) if legend else card.get("effects", []), ctx, ev)
 			var refund := mini(Balance.CRIT_MANA_REFUND, board.max_mana - board.mana)
 			if refund > 0:
 				board.mana += refund
@@ -108,7 +119,7 @@ static func execute(board: BoardState, intent: Dictionary, card: Dictionary, bur
 
 	burn.commit(intent.get("keywords", []))
 	var narration: Dictionary = intent.get("narration", {})
-	return {"roll": roll, "outcome": outcome, "events": ev, "narration": str(narration.get(outcome, ""))}
+	return {"roll": roll, "outcome": outcome, "legend": legend, "events": ev, "narration": str(narration.get(outcome, ""))}
 
 
 static func _apply_all(board: BoardState, effects: Array, ctx: Dictionary, ev: Array) -> void:
@@ -131,7 +142,7 @@ static func fumble_effects(board: BoardState, intent: Dictionary) -> Array:
 		var e: Dictionary = Dictionary(raw).duplicate()
 		var t := str(e.get("type", ""))
 		# Дикая магия только вредит: лечение и щит наизнанку не превращаются в пользу.
-		if t in ["push", "use", "heal", "ward"]:
+		if t in ["push", "use", "heal", "ward", "summon", "wall", "conjure", "hurl"]:
 			continue
 		if t == "surface":
 			e["target"] = RulesUtil.cell_to_str(board.player().cell)
