@@ -230,6 +230,7 @@ func _on_cast(text: String) -> void:
 	hud.echo.text = ""
 	var card := enc.prepare(intent)
 	hud.card.show_card(card, enc.board)
+	hud.show_splash(str(card.get("title", "")), str(card.get("school", "force")), int(card.get("creativity", 0)))
 	await get_tree().create_timer(1.2).timeout
 
 	# Слово не воробей: после броска отменить нельзя.

@@ -22,6 +22,8 @@ var ai_label: RichTextLabel
 var card: SpellCard
 var settings: SettingsPanel
 var weave: Label
+var splash_title: Label
+var splash_sub: Label
 var end_overlay: Control
 var end_title: Label
 var end_text: Label
@@ -204,6 +206,29 @@ func _build_overlays() -> void:
 	card.offset_right = -20
 	card.offset_top = 456
 	root.add_child(card)
+
+	splash_title = UiKit.label("", 56, UiKit.ACCENT)
+	splash_title.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	splash_title.offset_left = -500
+	splash_title.offset_right = 500
+	splash_title.offset_top = 130
+	splash_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	splash_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	splash_title.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	splash_title.add_theme_constant_override("outline_size", 12)
+	splash_title.visible = false
+	root.add_child(splash_title)
+	splash_sub = UiKit.label("", 24, UiKit.INK)
+	splash_sub.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	splash_sub.offset_left = -500
+	splash_sub.offset_right = 500
+	splash_sub.offset_top = 205
+	splash_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	splash_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	splash_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	splash_sub.add_theme_constant_override("outline_size", 8)
+	splash_sub.visible = false
+	root.add_child(splash_sub)
 
 	weave = UiKit.label("", 46, UiKit.ACCENT)
 	weave.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -470,6 +495,28 @@ func start_weaving() -> void:
 		weave.modulate.a = 0.6 + 0.4 * randf()
 		await get_tree().create_timer(0.09).timeout
 	weave.visible = false
+
+
+## Крупное имя заклинания, которое придумал ИИ; редкие находки получают пометку.
+func show_splash(title: String, school: String, creativity: int) -> void:
+	var col := Color(Balance.SCHOOL_COLORS.get(school, "#ffb85a"))
+	splash_title.text = "«%s»" % title
+	splash_title.add_theme_color_override("font_color", col.lerp(Color(1, 1, 1), 0.35))
+	splash_sub.text = ["", "", "Мастер доволен: образ живой", "✦ Редкая находка — кубик с преимуществом ✦"][clampi(creativity, 0, 3)]
+	for l in [splash_title, splash_sub]:
+		(l as Label).visible = (l == splash_title) or splash_sub.text != ""
+		(l as Label).modulate.a = 0.0
+	splash_title.pivot_offset = Vector2(500, 36)
+	splash_title.scale = Vector2(1.35, 1.35)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(splash_title, "modulate:a", 1.0, 0.25)
+	tw.tween_property(splash_title, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(splash_sub, "modulate:a", 1.0, 0.4).set_delay(0.25)
+	var out := create_tween()
+	out.tween_interval(2.4)
+	out.tween_property(splash_title, "modulate:a", 0.0, 0.5)
+	out.parallel().tween_property(splash_sub, "modulate:a", 0.0, 0.5)
+	out.tween_callback(func(): splash_title.visible = false; splash_sub.visible = false)
 
 
 func stop_weaving() -> void:
