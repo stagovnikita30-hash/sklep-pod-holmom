@@ -259,8 +259,6 @@ const BLEND_SEC := 0.18
 
 ## Стойка: спокойная у всех; у кого в руке посох или лук — рука с предметом вперёд (предмет стоит ровно).
 func _idle_clip() -> String:
-	if _holds_forward():
-		return HOLD_CLIP
 	return "Idle"
 
 
@@ -274,9 +272,32 @@ func _melee() -> bool:
 	return _prop_side() != "" and weapon in ["sword", "axe", "club"]
 
 
-const WEAPON_UP := Vector3(0.0, 0.86, 0.51)   # клинок вверх и чуть вперёд (пространство скелета: Y вверх, Z вперёд)
+const WEAPON_UP := Vector3(0.0, -0.45, 0.89)   # спокойный хват: остриё вперёд и к земле (пространство скелета: Y вверх, Z вперёд)
+const SPINE_BONES := ["spine_01", "spine_02", "spine_03", "spine_04", "spine_05", "neck_01", "neck_02", "neck", "head", "Head"]
 var _wep_dir := Vector3.DOWN   # куда смотрит предмет от кисти в позе покоя
 var _wep_rel := Quaternion.IDENTITY
+
+
+## Спокойная рука: плечо вниз, чуть в сторону и вперёд, локоть слегка согнут; swing — мах вперёд-назад (радианы).
+func _arm_calm(w: Dictionary, sd: String, swing: float) -> void:
+	var ua := "upperarm_" + sd
+	var la := "lowerarm_" + sd
+	var hd := "hand_" + sd
+	if not (_gpos.has(ua) and _gpos.has(la) and _gpos.has(hd)):
+		return
+	var side := 1.0 if sd == "l" else -1.0
+	var rot := Basis(Vector3.RIGHT, -swing)
+	var tu: Vector3 = rot * Vector3(side * 0.22, -1.0, 0.05).normalized()
+	var tl: Vector3 = rot * Vector3(side * 0.12, -1.0, 0.32).normalized()
+	var du: Vector3 = ((_gpos[la] as Vector3) - (_gpos[ua] as Vector3)).normalized()
+	var dl: Vector3 = ((_gpos[hd] as Vector3) - (_gpos[la] as Vector3)).normalized()
+	var qu := Quaternion(du, tu)
+	var ql := Quaternion(dl, tl)
+	w[ua] = qu
+	w[la] = ql
+	w[hd] = ql
+	if w.has("clavicle_" + sd):
+		w["clavicle_" + sd] = Quaternion.IDENTITY
 
 
 ## Рука не уходит за спину: если плечо в клипе смотрит назад, вся рука поворачивается вокруг плеча чуть вперёд.
@@ -364,29 +385,19 @@ func _animate_clip(delta: float) -> void:
 			play_clip(_base_clip())
 			t = 0.0
 	var w := lib.world_deltas(_rt, _clip, t, _mirror_for(_clip))
-	# в покое и на ходу рука с посохом/луком держит предмет перед собой, остальное тело — по клипу
-	if _holds_forward() and (_clip == "Walk" or _clip == "Idle"):
-		var hold := lib.world_deltas(_rt, HOLD_CLIP, fposmod(_clip_t, lib.lengths.get(HOLD_CLIP, 1.0)), _mirror_for(HOLD_CLIP))
-		for nm in ARM_BONES:
-			var b: String = nm + "_" + _prop_side()
-			if hold.has(b):
-				w[b] = hold[b]
-	# посох на земле: рука с ним в покое, на ходу и при попадании остаётся как на листе
-	if _planted() and not (_clip in SWING_CLIPS):
-		for nm in ARM_BONES:
-			w[nm + "_" + _prop_side()] = Quaternion.IDENTITY
-	# мечник в покое и на ходу — в стойке: рука с оружием как в «Sword_Idle», клинок вверх-вперёд
-	if _melee() and not (_clip in SWING_CLIPS) and not _clip.begins_with("Death"):
-		var guard := lib.world_deltas(_rt, "Sword_Idle", fposmod(_clip_t, lib.lengths.get("Sword_Idle", 1.0)), _prop_side() == "l")
-		for nm in ARM_BONES:
-			var b: String = nm + "_" + _prop_side()
-			if guard.has(b):
-				w[b] = guard[b]
-	# руки в клипах «Idle»/«Walk» уходят назад — у фигурок это выглядит вывернутым: держим их чуть впереди тела
-	for sd in ["l", "r"]:
-		if sd != _prop_side():
-			_arm_forward(w, sd)
-	# посох и лук стоят ровно (как на листе); оружие мечника — клинком вверх; в ударе оружие идёт за кистью
+	# в покое и на ходу руки спокойно опущены (своя поза, не из клипа: в клипах руки уходят назад и вширь),
+	# на ходу — небольшой мах; в ударе, выстреле, колдовстве и при попадании — как в клипе
+	if _clip == "Walk" or _clip == "Idle":
+		var swing := 0.0
+		if _clip == "Walk":
+			swing = sin(TAU * t / maxf(0.01, length)) * 0.3
+		for sd in ["l", "r"]:
+			_arm_calm(w, sd, (swing if sd == "l" else -swing) + sin(_t * 1.3 + _phase) * 0.02)
+		# корпус и голова прямо: наклоны клипа у фигурок в шлемах и плащах выглядят как сутулость
+		for b in SPINE_BONES:
+			if w.has(b):
+				w[b] = Quaternion.IDENTITY.slerp(w[b], 0.3)
+	# оружие: посох и лук стоят ровно (как на листе); меч, топор, дубина — клинком вперёд-вверх; в ударе идёт за кистью
 	var ws := "weapon_" + _prop_side()
 	if _prop_side() != "" and w.has(ws):
 		if _clip in SWING_CLIPS:
