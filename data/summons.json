@@ -91,7 +91,10 @@
       "style": "Произнеси как благородный призрачный рыцарь: твёрдо, глухо, с достоинством, по-русски: ",
       "cry": "poof"
     },
-    "weapon": "sword"
+    "weapon": "sword",
+    "mesh": "res://art/models/knight.glb",
+    "mesh_h": 1.1,
+    "mesh_yaw": 0.0
   },
   "skeleton": {
     "name": "Костяной воин",
@@ -126,7 +129,10 @@
       "mute": true,
       "cry": "bones"
     },
-    "weapon": "sword"
+    "weapon": "sword",
+    "mesh": "res://art/models/skeleton.glb",
+    "mesh_h": 1.0,
+    "mesh_yaw": 0.0
   },
   "risen": {
     "name": "Восставший",
@@ -207,7 +213,10 @@
       "style": "Произнеси как молодой ученик мага: бодро и с иронией, по-русски: ",
       "cry": "poof"
     },
-    "weapon": "staff"
+    "weapon": "staff",
+    "mesh": "res://art/models/student.glb",
+    "mesh_h": 1.0,
+    "mesh_yaw": 0.0
   },
   "spirit": {
     "name": "Дух стихии",
@@ -275,7 +284,10 @@
       "mute": true,
       "cry": "beast"
     },
-    "weapon": "claws"
+    "weapon": "claws",
+    "mesh": "res://art/models/beast.glb",
+    "mesh_h": 0.75,
+    "mesh_yaw": 0.0
   },
   "imp": {
     "name": "Бес-помощник",
@@ -314,7 +326,10 @@
       "mute": true,
       "cry": "poof"
     },
-    "weapon": "claws"
+    "weapon": "claws",
+    "mesh": "res://art/models/imp.glb",
+    "mesh_h": 0.6,
+    "mesh_yaw": 0.0
   },
   "cloud": {
     "name": "Грозовая туча",
@@ -436,7 +451,10 @@
       "mute": true,
       "cry": "beast"
     },
-    "weapon": "claws"
+    "weapon": "claws",
+    "mesh": "res://art/models/wyrm.glb",
+    "mesh_h": 0.7,
+    "mesh_yaw": 0.0
   },
   "gnome_pal": {
     "name": "Гном-приятель",
@@ -481,7 +499,10 @@
       "style": "Произнеси как бодрый бородатый гном-приятель: басовито, весело, не пискляво, по-русски: ",
       "cry": "groan"
     },
-    "weapon": "axe"
+    "weapon": "axe",
+    "mesh": "res://art/models/gnome.glb",
+    "mesh_h": 0.75,
+    "mesh_yaw": 0.0
   },
   "altushka": {
     "name": "Альтушка",

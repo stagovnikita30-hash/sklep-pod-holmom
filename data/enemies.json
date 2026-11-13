@@ -332,7 +332,10 @@
       "cry": "poof"
     },
     "weapon": "magic",
-    "walk_amp": 0.18
+    "walk_amp": 0.18,
+    "mesh": "res://art/models/echo.glb",
+    "mesh_h": 1.25,
+    "mesh_yaw": 0.0
   },
   "gnome": {
     "name": "Гном-бородач",
@@ -378,7 +381,10 @@
       "style": "Произнеси как ворчливый бородатый гном: басовито, бодро, грубовато, не пискляво, по-русски: ",
       "cry": "groan"
     },
-    "weapon": "axe"
+    "weapon": "axe",
+    "mesh": "res://art/models/gnome.glb",
+    "mesh_h": 0.75,
+    "mesh_yaw": 0.0
   },
   "bull": {
     "name": "Бык-мужик",
@@ -428,7 +434,10 @@
       "style": "Произнеси как могучий мужик-бык: низко, громко, с мычанием, по-русски: ",
       "cry": "beast"
     },
-    "weapon": "fists"
+    "weapon": "fists",
+    "mesh": "res://art/models/bull.glb",
+    "mesh_h": 1.25,
+    "mesh_yaw": 0.0
   },
   "lava_slug": {
     "name": "Лавовый слизень",
@@ -522,7 +531,10 @@
       "cry": "poof"
     },
     "weapon": "staff",
-    "walk_amp": 0.18
+    "walk_amp": 0.18,
+    "mesh": "res://art/models/mushroom.glb",
+    "mesh_h": 0.8,
+    "mesh_yaw": 0.0
   },
   "dark_knight": {
     "name": "Тёмный рыцарь",
