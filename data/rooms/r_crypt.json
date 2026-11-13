@@ -35,6 +35,10 @@
       "def": "witch",
       "cell": "K8",
       "hp": 4
+    },
+    {
+      "def": "skeleton_archer",
+      "cell": "J13"
     }
   ],
   "props": [

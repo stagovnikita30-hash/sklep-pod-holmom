@@ -53,15 +53,17 @@ ROOMS = {}
 
 # ------------------------------------------------------------------ 1. Притвор: прихожая, коридор и зал с люстрой над лужей
 c = Cave(16, 10).hall(1, 2, 4, 7).hall(5, 4, 7, 5).hall(8, 1, 14, 8).hall(2, 8, 8, 8).rock((10, 2), (10, 7), (14, 1), (14, 8))
+# первый гоблин и люстра — в пределах дальности заклинаний (8 клеток) от старта, второй — дальше: учит подходить
 ROOMS["r1_gate"] = dict(cave=c, biome="gate", player=(1, 4),
-    enemies=[("goblin", 12, 5), ("goblin", 13, 2)], props=[("chandelier", 11, 4)],
-    surfaces=[("water", 10, 4), ("water", 11, 4), ("water", 11, 5), ("water", 10, 5)],
-    replace={"F5": "L5"})
+    enemies=[("goblin", 9, 6), ("goblin", 13, 2)], props=[("chandelier", 9, 4)],
+    surfaces=[("water", 8, 4), ("water", 9, 4), ("water", 9, 5), ("water", 8, 5)],
+    replace={"L5": "J5", "Наведи курсор на фишку — увидишь слабости. Щёлкни по клетке — её имя попадёт в заклинание.":
+             "Слова слышны на 8 клеток: до дальнего гоблина не достать — подойди правой кнопкой мыши. Наведи курсор на фишку — увидишь слабости и расстояние."})
 
 # ------------------------------------------------------------------ 2. Кладовая: зал с бочками, верхний обход
 c = Cave(17, 11).hall(1, 3, 4, 7).hall(5, 5, 7, 5).hall(2, 1, 9, 1).hall(2, 1, 2, 3).hall(8, 1, 15, 9).rock((11, 3), (11, 7), (15, 1), (15, 9))
 ROOMS["r2_pantry"] = dict(cave=c, biome="pantry", player=(1, 5),
-    enemies=[("goblin", 12, 1), ("goblin", 13, 6), ("goblin", 14, 3)],
+    enemies=[("goblin", 12, 1), ("goblin", 13, 6), ("goblin", 14, 3), ("goblin", 9, 8)],
     props=[("oil_barrel", 10, 2), ("oil_barrel", 11, 6), ("brazier", 13, 2)],
     surfaces=[("oil", 11, 5), ("oil", 13, 5)])
 
@@ -69,7 +71,7 @@ ROOMS["r2_pantry"] = dict(cave=c, biome="pantry", player=(1, 5),
 c = Cave(18, 12).hall(1, 4, 4, 7).hall(5, 5, 7, 6).hall(2, 8, 2, 10).hall(2, 10, 8, 10).hall(8, 1, 16, 10) \
     .rock((11, 3), (11, 4), (11, 7), (11, 8), (14, 5), (14, 6), (16, 1), (16, 10))
 ROOMS["r3_archive"] = dict(cave=c, biome="archive", player=(1, 5),
-    enemies=[("skeleton_archer", 15, 2), ("skeleton_archer", 15, 9), ("ink_blot", 10, 5), ("ink_blot", 12, 6)],
+    enemies=[("skeleton_archer", 15, 2), ("skeleton_archer", 15, 9), ("ink_blot", 10, 5), ("ink_blot", 12, 6), ("skeleton_archer", 12, 9)],
     props=[("bookshelf", 13, 2), ("font", 4, 7)],
     surfaces=[("water", 9, 5), ("water", 10, 5), ("water", 10, 6), ("water", 11, 5), ("water", 11, 6), ("water", 12, 6), ("water", 13, 7)])
 
@@ -77,7 +79,7 @@ ROOMS["r3_archive"] = dict(cave=c, biome="archive", player=(1, 5),
 c = Cave(20, 13).hall(1, 4, 3, 8).hall(4, 5, 18, 7).hall(6, 1, 10, 4).hall(9, 8, 14, 11).hall(15, 2, 18, 10) \
     .rock((8, 1), (12, 11), (18, 2))
 ROOMS["r_mines"] = dict(cave=c, biome="mine", player=(1, 6),
-    enemies=[("gnome", 8, 2), ("gnome", 11, 10), ("gnome", 13, 6), ("bull", 17, 7)],
+    enemies=[("gnome", 8, 2), ("gnome", 11, 10), ("gnome", 13, 6), ("bull", 17, 7), ("gnome", 16, 4)],
     props=[("crate", 7, 5), ("crate", 7, 7), ("crate", 12, 9), ("statue", 9, 4), ("oil_barrel", 16, 9)],
     surfaces=[("mud", 8, 5), ("mud", 9, 5), ("mud", 9, 6), ("lava", 18, 10)])
 
@@ -110,7 +112,7 @@ ROOMS["r_fungal"] = dict(cave=c, biome="fungal", player=(1, 7),
 c = Cave(22, 15).hall(1, 5, 4, 9).hall(5, 6, 6, 8).hall(7, 1, 20, 13).rock((14, 3), (14, 11), (7, 1), (20, 13), (20, 1))
 lava = [("lava", x, y) for x in (11, 12) for y in range(3, 12) if y != 7]
 ROOMS["r_forge"] = dict(cave=c, biome="forge", player=(1, 7),
-    enemies=[("lava_slug", 10, 3), ("lava_slug", 10, 11), ("dark_knight", 18, 7), ("ice_mage", 17, 2)],
+    enemies=[("lava_slug", 10, 3), ("lava_slug", 10, 11), ("dark_knight", 18, 7), ("ice_mage", 17, 2), ("lava_slug", 16, 10)],
     props=[("brazier", 8, 2), ("brazier", 8, 12), ("oil_barrel", 15, 7), ("statue", 9, 7), ("wardrobe", 4, 5)],
     surfaces=lava + [("water", 19, 12), ("water", 18, 12)])
 
@@ -118,7 +120,7 @@ ROOMS["r_forge"] = dict(cave=c, biome="forge", player=(1, 7),
 c = Cave(22, 16).hall(1, 6, 4, 9).hall(5, 7, 5, 8).hall(6, 6, 20, 9).hall(8, 1, 11, 5).hall(14, 1, 17, 5).hall(8, 10, 11, 14).hall(14, 10, 17, 14) \
     .rock((13, 6), (13, 9))
 ROOMS["r_crypt"] = dict(cave=c, biome="crypt", player=(1, 8),
-    enemies=[("skeleton_archer", 15, 3), ("skeleton_mage", 15, 12), ("dark_knight", 19, 8), ("witch", 10, 7)],
+    enemies=[("skeleton_archer", 15, 3), ("skeleton_mage", 15, 12), ("dark_knight", 19, 8), ("witch", 10, 7), ("skeleton_archer", 9, 12)],
     props=[("statue", 9, 2), ("statue", 9, 13), ("crate", 12, 6), ("crate", 12, 9), ("wardrobe", 17, 7)],
     allies=[("altushka", 2, 9)], surfaces=[("fog", 7, 7, 0, 8), ("fog", 7, 8, 0, 8)])
 
@@ -130,7 +132,7 @@ ROOMS["r_void"] = dict(cave=c, biome="void", player=(1, 8),
     boss=("archbishop_mind", 21, 8), retinue=[("ink_blot", 20, 6), ("ink_blot", 20, 11)],
     props=[("statue", 8, 8), ("crate", 2, 3), ("crate", 2, 14), ("wardrobe", 21, 14)],
     surfaces=[("poison", 19, 13, 1, 99)],
-    hints={"прыгай через стену: телепортируй меня на M7": "прыгни через мост: телепортируй меня на P8"})
+    hints={"прыгни через мост: телепортируй меня на P8": "прыгни к мосту: телепортируй меня на J10"})
 
 # ------------------------------------------------------------------ 11. Слушающий: зал маски
 c = Cave(20, 14).hall(1, 5, 4, 8).hall(5, 6, 7, 7).hall(8, 1, 18, 12).corners(8, 1, 18, 12, 2).rock((11, 3), (11, 10), (15, 3), (15, 10))

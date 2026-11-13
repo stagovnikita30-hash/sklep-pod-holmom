@@ -35,6 +35,10 @@
       "hp": 8,
       "damage": 2,
       "speed": 1
+    },
+    {
+      "def": "gnome",
+      "cell": "Q5"
     }
   ],
   "props": [

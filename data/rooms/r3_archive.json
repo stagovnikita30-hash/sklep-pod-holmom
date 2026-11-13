@@ -36,6 +36,10 @@
       "cell": "M7",
       "hp": 3,
       "damage": 1
+    },
+    {
+      "def": "skeleton_archer",
+      "cell": "M10"
     }
   ],
   "props": [

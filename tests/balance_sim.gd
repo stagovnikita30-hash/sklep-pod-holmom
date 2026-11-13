@@ -46,6 +46,7 @@ func _ready() -> void:
 			while enc.result == "" and t < 60:
 				t += 1
 				word += 1
+				_approach(enc)
 				var intent := _choose(enc, word, rng)
 				enc.cast(intent, enc.prepare(intent))
 				enc.enemy_phase()
@@ -78,7 +79,8 @@ func _choose(enc: Encounter, word: int, rng: RandomNumberGenerator) -> Dictionar
 	if pl.hp <= 7 and b.mana >= 3:
 		return {"keywords": kw, "creativity": 0, "school": "light", "effects": [{"type": "heal", "target": b.player_id, "power": 3}]}
 	var target := b.nearest_enemy_to(pl.cell)
-	if target == null:
+	if target == null or RulesUtil.dist(pl.cell, target.cell) > Balance.SPELL_RANGE:
+		# враг дальше дальности заклинаний: бот уже подошёл, сколько мог, — ставит щит
 		return {"keywords": kw, "creativity": 0, "school": "force", "effects": [{"type": "ward", "target": b.player_id, "power": 1}]}
 	var school := "force"
 	var creativity := 0
@@ -88,7 +90,7 @@ func _choose(enc: Encounter, word: int, rng: RandomNumberGenerator) -> Dictionar
 			if not p.actions.has("use"):
 				continue
 			for e in b.active_enemies():
-				if RulesUtil.dist(p.cell, e.cell) <= (0 if p.hanging else 1) and RulesUtil.dist(p.cell, pl.cell) > 1:
+				if RulesUtil.dist(p.cell, e.cell) <= (0 if p.hanging else 1) and RulesUtil.dist(p.cell, pl.cell) > 1 and RulesUtil.dist(p.cell, pl.cell) <= Balance.SPELL_RANGE:
 					return {"keywords": kw, "creativity": 2, "school": "force", "effects": [{"type": "use", "target": p.id}]}
 		if not target.weak.is_empty():
 			school = str(target.weak[0])
@@ -101,6 +103,21 @@ func _choose(enc: Encounter, word: int, rng: RandomNumberGenerator) -> Dictionar
 	var power := 3 if b.mana >= 3 else 2
 	return {"keywords": kw, "creativity": creativity, "school": school,
 		"effects": [{"type": "damage", "target": target.id, "power": power, "radius": 0, "school": school}]}
+
+
+## Бот подходит к ближайшему врагу, если тот дальше дальности заклинаний (шаги не тратят ход).
+func _approach(enc: Encounter) -> void:
+	var b := enc.board
+	var pl := b.player()
+	var target := b.nearest_enemy_to(pl.cell)
+	if target == null or RulesUtil.dist(pl.cell, target.cell) <= Balance.SPELL_RANGE:
+		return
+	var path := EnemyAI.find_path(b, pl.cell, target.cell, Balance.SPELL_RANGE, true)
+	if path.is_empty():
+		return
+	var steps := mini(b.moves_left, path.size())
+	if steps > 0:
+		enc.move_player(path[steps - 1])
 
 
 ## Уникальное «слово» для каждого хода: три слога, чтобы основы не совпадали и слова не тлели.

@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range",
 ]
 
 
@@ -1413,4 +1413,40 @@ func test_cave_maps() -> bool:
 		ok(Time.get_ticks_msec() - t0 < 1500, "%s: комната и ход врагов быстрее 1,5 с (%d мс)" % [id, Time.get_ticks_msec() - t0])
 	ok(ResourceLoader.exists("res://audio/music/boss.wav"), "тема босса есть")
 	ok(ResourceLoader.exists("res://audio/music/ambient.wav"), "фон пещеры есть")
+	return true
+
+
+func test_spell_range() -> bool:
+	var pack := Content.offline_pack()
+	var enc := _custom({"player": "A4", "width": 16, "height": 7, "enemies": [{"def": "goblin", "cell": "I4"}, {"def": "ogre", "cell": "N4"}],
+		"props": [{"def": "crate", "cell": "M2"}]})
+	var b := enc.board
+	eq(Balance.SPELL_RANGE, 8, "дальность заклинаний — 8 клеток")
+	ok(SpellResolver.in_range(b, {"type": "damage", "target": "goblin_1"}), "гоблин в 8 клетках — достать можно")
+	ok(not SpellResolver.in_range(b, {"type": "damage", "target": "ogre_1"}), "огр в 13 клетках — нельзя")
+	ok(not SpellResolver.in_range(b, {"type": "teleport", "target": "player", "cell": "O4"}), "телепорт дальше 8 клеток — нельзя")
+	ok(SpellResolver.in_range(b, {"type": "teleport", "target": "player", "cell": "H4"}), "телепорт на 7 клеток — можно")
+	ok(not SpellResolver.in_range(b, {"type": "hurl", "target": "crate_1", "at": "goblin_1"}), "ящик дальше 8 клеток не поднять")
+	ok(SpellResolver.in_range(b, {"type": "heal", "target": "player"}), "себя — всегда")
+	# ответ ИИ про далёкого огра: отказ «Слишком далеко», мана не тратится
+	var far := SpellSchema.validate({"title": "Удар", "effects": [{"type": "damage", "target": "ogre_1", "power": 2}]}, b)
+	ok(not far["understood"], "далёкая цель — заклинание не сплетается")
+	eq(str(far["refusal"]), SpellSchema.TOO_FAR, "понятный отказ «подойди ближе»")
+	# смешанное: далёкий эффект отброшен, ближний остался
+	var mix := SpellSchema.validate({"title": "Двойной", "effects": [{"type": "damage", "target": "ogre_1", "power": 2}, {"type": "damage", "target": "goblin_1", "power": 2}]}, b)
+	eq((mix["effects"] as Array).size(), 1, "остался только ближний удар")
+	eq(str(mix["effects"][0]["target"]), "goblin_1", "по гоблину")
+	# офлайн «ударь огра» издалека — отказ; подошёл — сработало
+	var off := SpellSchema.validate(OfflineInterpreter.interpret("ударь огра силой", b, pack), b)
+	ok(not off["understood"] and str(off["refusal"]) == SpellSchema.TOO_FAR, "офлайн: огр далеко — отказ")
+	b.player().cell = RulesUtil.str_to_cell("F4")
+	var near := SpellSchema.validate(OfflineInterpreter.interpret("ударь огра силой", b, pack), b)
+	ok(near["understood"], "подошёл на 8 клеток — сплетается")
+	# правило работает и мимо проверки ответа (карточка считает только достижимое)
+	b.player().cell = RulesUtil.str_to_cell("A4")
+	var card := enc.prepare({"effects": [{"type": "damage", "target": "ogre_1", "power": 3, "school": "fire"}]})
+	eq(int(card["points"]), 0, "далёкий эффект не попадает в карточку")
+	# в описании сцены для ИИ далёкие помечены
+	var desc := SpellPrompt.board_description(b, WordBurn.new())
+	ok(desc.contains("далеко: 13 кл.") and desc.contains("Дальность заклинаний: 8"), "ИИ знает, кто далеко")
 	return true

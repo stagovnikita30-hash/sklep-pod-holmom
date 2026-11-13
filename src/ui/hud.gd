@@ -500,7 +500,8 @@ static func _names(arr: Array, names: Dictionary) -> String:
 
 
 ## Подсказка о фишке под курсором.
-static func entity_tip(e: EntityState, intent: String) -> String:
+## dist — расстояние от ученика (−1 — не показывать дальность).
+static func entity_tip(e: EntityState, intent: String, dist: int = -1) -> String:
 	var lines := PackedStringArray()
 	if e.def_id == "terrain_wall":
 		return "[b][color=#b8b8c8]Каменная стена[/color][/b]\nне пройти и не прострелить"
@@ -530,6 +531,8 @@ static func entity_tip(e: EntityState, intent: String) -> String:
 		lines.append("[color=#c9a8ff]связан душами: весь урон по нему делится между %d существами — убей их, и он станет уязвим[/color]" % e.link_ids.size())
 	if e.linked_by != "":
 		lines.append("[color=#c9a8ff]принимает на себя урон архиепископа[/color]")
+	if e.kind != "player" and dist > Balance.SPELL_RANGE:
+			lines.append("[color=#ff9a6a]далеко: %d клеток — заклинание не достанет (дальность %d). Подойди ближе[/color]" % [dist, Balance.SPELL_RANGE])
 	if e.kind == "enemy" and not e.alerted:
 		lines.append("[color=#9cc8ff]ещё не заметил тебя: стоит на месте. Заметит, если увидит (до %d клеток по прямой) или услышит заклинание[/color]" % Balance.SIGHT_RANGE)
 	if e.kind == "enemy" or e.kind == "ally":

@@ -3,6 +3,40 @@ extends RefCounted
 ## Цена и сложность заклинания, бросок, исполнение. Числа считает только движок.
 
 
+## Достаёт ли эффект: цель, клетка назначения, место призыва и концы стены — не дальше SPELL_RANGE от ученика.
+static func in_range(board: BoardState, eff: Dictionary) -> bool:
+	var pl := board.player()
+	if pl == null:
+		return true
+	var near := func(v) -> bool:
+		var s := str(v)
+		if s == "" or s == board.player_id or s == "self":
+			return true
+		var c := board.target_cell(board.resolve_target(s))
+		if not board.inside(c):
+			c = RulesUtil.str_to_cell(s)
+		return not board.inside(c) or RulesUtil.dist(pl.cell, c) <= Balance.SPELL_RANGE
+	match str(eff.get("type", "")):
+		"teleport":
+			return near.call(eff.get("target", "")) and near.call(eff.get("cell", ""))
+		"summon":
+			return near.call(eff.get("cell", "")) and (str(eff.get("template", "")) != "cloud" or near.call(eff.get("target", "")))
+		"wall":
+			return near.call(eff.get("target", "")) and near.call(eff.get("cell", ""))
+		"hurl":
+			return near.call(eff.get("target", "")) and near.call(eff.get("at", ""))
+	return near.call(eff.get("target", ""))
+
+
+## Только эффекты в пределах дальности.
+static func reachable_effects(board: BoardState, effects: Array) -> Array:
+	var out: Array = []
+	for e in effects:
+		if in_range(board, e):
+			out.append(e)
+	return out
+
+
 ## Очки одного эффекта (таблица «Эффекты и их очки» из ТЗ).
 static func effect_points(eff: Dictionary, player_id: String = BoardState.PLAYER_ID) -> int:
 	var radius := int(eff.get("radius", 0))
@@ -52,10 +86,11 @@ static func status_penalty(board: BoardState) -> int:
 
 ## Карточка заклинания: цена, сложность и всё, из чего они сложились.
 static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Dictionary:
-	var effects: Array = intent.get("effects", [])
+	# дальше SPELL_RANGE слова не долетают (защита для всех путей, не только для ответа ИИ)
+	var effects: Array = reachable_effects(board, intent.get("effects", []))
 	var keywords: Array = intent.get("keywords", [])
 	var p := points(effects, board.player_id)
-	var epic_effects: Array = intent.get("effects_epic", []) if bool(intent.get("epic", false)) else []
+	var epic_effects: Array = reachable_effects(board, intent.get("effects_epic", [])) if bool(intent.get("epic", false)) else []
 	var epic := not epic_effects.is_empty()
 	var creativity := clampi(int(intent.get("creativity", 0)), 0, 3)
 	var burn_pen := burn.penalty(keywords)

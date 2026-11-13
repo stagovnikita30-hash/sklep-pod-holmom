@@ -519,7 +519,7 @@ func _process(_delta: float) -> void:
 		var it := ""
 		if e.kind == "enemy":
 			it = str(EnemyAI.intent(enc.board, e).get("text", ""))
-		parts.append(Hud.entity_tip(e, it))
+		parts.append(Hud.entity_tip(e, it, RulesUtil.dist(enc.board.player().cell, e.cell)))
 	var s := enc.board.surface_at(cell)
 	if s != "":
 		parts.append(Hud.surface_tip(s, int(enc.board.surfaces[cell]["turns"])))

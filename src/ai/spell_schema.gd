@@ -5,6 +5,7 @@ extends RefCounted
 
 const DEFAULT_REFUSAL := "Слушающий молчит. Эти слова не имеют силы."
 const EMPTY_REFUSAL := "Слушающий не нашёл, к чему приложить эти слова. Назови цель и действие."
+const TOO_FAR := "Слишком далеко: слова слышны только на 8 клеток. Подойди ближе — правая кнопка мыши, шаг по пещере."
 const NO_CORPSES := "Некого поднимать: в этой комнате ещё никто не пал. Сначала победи врага — или призови обычного скелета."
 ## Эффекты, у которых цель по умолчанию — сам ученик (или не нужна вовсе).
 const TARGETLESS := ["heal", "ward", "teleport", "summon", "wall"]
@@ -36,9 +37,16 @@ static func validate(raw, board: BoardState, sel: Dictionary = {}) -> Dictionary
 	out["reaction"] = _reaction(d.get("reaction", {}), board)
 	# формула, которую произносит колдун: без кодов клеток, не длиннее десяти слов
 	out["incantation"] = RulesUtil.clip(Speech.spoken(str(d.get("incantation", ""))), 90)
+	# дальность: эффекты дальше 8 клеток отбрасываются; если не осталось ничего — понятный отказ
+	var before := (out["effects"] as Array).size()
+	out["effects"] = SpellResolver.reachable_effects(board, out["effects"])
+	out["effects_epic"] = SpellResolver.reachable_effects(board, out["effects_epic"])
+	var too_far := before > 0 and (out["effects"] as Array).is_empty()
 	if out["understood"] and (out["effects"] as Array).is_empty():
 		out["understood"] = false
-		if _wants_risen(d.get("effects", [])) and board.corpses.is_empty():
+		if too_far:
+			out["refusal"] = TOO_FAR
+		elif _wants_risen(d.get("effects", [])) and board.corpses.is_empty():
 			out["refusal"] = NO_CORPSES
 		elif out["refusal"] == "":
 			out["refusal"] = EMPTY_REFUSAL

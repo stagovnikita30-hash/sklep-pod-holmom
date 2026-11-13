@@ -37,6 +37,10 @@
       "def": "ice_mage",
       "cell": "R3",
       "hp": 5
+    },
+    {
+      "def": "lava_slug",
+      "cell": "Q11"
     }
   ],
   "props": [

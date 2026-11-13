@@ -38,8 +38,10 @@ const EPIC_MANA_SHARE := 0.8
 const MAX_ALLIES := 3
 ## Внимание врагов: видят ученика или помощника на SIGHT_RANGE клеток по прямой видимости;
 ## заклинание слышно на NOISE_RADIUS клеток; заметивший враг кричит своим в радиусе ALERT_SHOUT.
-const SIGHT_RANGE := 6
-const NOISE_RADIUS := 6
+## Дальность заклинаний: слова слышны на столько клеток от ученика (диагональ — тоже одна клетка).
+const SPELL_RANGE := 8
+const SIGHT_RANGE := 8
+const NOISE_RADIUS := 9
 const ALERT_SHOUT := 3
 ## Связующий архиепископ: фраза «Что ты мне сделал?» не чаще раза в столько ходов.
 const ABSORB_LINE_COOLDOWN := 4

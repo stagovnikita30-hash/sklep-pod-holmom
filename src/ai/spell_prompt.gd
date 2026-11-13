@@ -51,18 +51,25 @@ static func _statuses(e: EntityState) -> String:
 	return ", ".join(out) if out.size() > 0 else "нет"
 
 
+## Пометка для целей дальше дальности заклинаний.
+static func _far(board: BoardState, c: Vector2i) -> String:
+	var d := RulesUtil.dist(board.player().cell, c)
+	return " (далеко: %d кл. — не достать)" % d if d > Balance.SPELL_RANGE else ""
+
+
 ## Описание доски для ИИ: id, клетки, здоровье, статусы, слабости, предметы, поверхности.
 static func board_description(board: BoardState, burn: WordBurn) -> String:
 	var lines := PackedStringArray()
 	lines.append("Доска %d×%d: столбцы A–%s слева направо, строки 1–%d сверху вниз (1 — дальний край у ширмы Мастера)." % [
 		board.width, board.height, RulesUtil.COLS[board.width - 1], board.height])
 	var pl := board.player()
+	lines.append("Дальность заклинаний: %d клеток от ученика." % Balance.SPELL_RANGE)
 	lines.append("Ученик (id: self): клетка %s, здоровье %d/%d, щит %d, мана %d/%d, статусы: %s." % [
 		RulesUtil.cell_to_str(pl.cell), pl.hp, pl.max_hp, pl.ward, board.mana, board.max_mana, _statuses(pl)])
 	lines.append("Существа:")
 	for e in board.active_enemies():
-		lines.append("- %s «%s»: клетка %s, здоровье %d/%d, статусы: %s; слабости: %s; устойчивость: %s; теги: %s." % [
-			e.id, e.name, RulesUtil.cell_to_str(e.cell), e.hp, e.max_hp, _statuses(e),
+		lines.append("- %s «%s»: клетка %s%s, здоровье %d/%d, статусы: %s; слабости: %s; устойчивость: %s; теги: %s." % [
+			e.id, e.name, RulesUtil.cell_to_str(e.cell), _far(board, e.cell), e.hp, e.max_hp, _statuses(e),
 			_list_names(e.weak, Balance.SCHOOL_NAMES), _list_names(e.resist, Balance.SCHOOL_NAMES),
 			", ".join(PackedStringArray(e.tags)) if not e.tags.is_empty() else "—"])
 		if not e.immune.is_empty():
@@ -109,7 +116,7 @@ static func board_description(board: BoardState, burn: WordBurn) -> String:
 		if not p.on_hit.is_empty():
 			trig = "; срабатывает от удара: " + _list_names(p.on_hit, Balance.SCHOOL_NAMES)
 		var mass := "; масса %d — можно швырнуть (hurl)" % p.mass if p.mass > 0 and not p.hanging else ""
-		lines.append("- %s «%s»: %s %s; use: %s%s%s." % [p.id, p.name, where, RulesUtil.cell_to_str(p.cell), hint, trig, mass])
+		lines.append("- %s «%s»: %s %s%s; use: %s%s%s." % [p.id, p.name, where, RulesUtil.cell_to_str(p.cell), _far(board, p.cell), hint, trig, mass])
 	if not walls.is_empty():
 		lines.append("Стены (магические, преграждают путь): " + ", ".join(walls) + ".")
 	if board.surfaces.is_empty():
