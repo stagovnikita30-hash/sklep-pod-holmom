@@ -1,10 +1,13 @@
 class_name BoardView
 extends Node3D
-## Поле из каменных тайлов (по умолчанию 9×7), подписи клеток, подсветка клетки под курсором и поверхности.
+## Пещера вместо доски: неровный каменный пол без видимой сетки, скалы с гранями (передние — низкие, чтобы не закрывать
+## поле), колонны, факелы с живым светом, декор биома (data/biomes.json), паутина и капли. Сетка клеток проступает
+## только у курсора и при выборе цели. Подписи клеток бледные. Поверхности (лужи, огонь, слизь) — как раньше.
 
 const TILE := 0.86
 const TILE_H := 0.12
 const COLS := RulesUtil.COLS
+const FLOOR_Y := TILE_H + 0.04
 
 var w := Balance.BOARD_W
 var h := Balance.BOARD_H
@@ -12,59 +15,44 @@ var _surface_nodes := {}  # Vector2i -> Node3D
 var _time := 0.0
 var _hover: MeshInstance3D
 var floor_sig := ""
-var _terrain: MultiMeshInstance3D
+var _terrain: Node3D
 var _reach: Array = []
+var _grid_mat: ShaderMaterial
+var _labels: Array = []
+var _grid_all := 0.0
+var _grid_all_target := 0.0
+var _biome := {}
+## Факелы для мерцания: [OmniLight3D, базовая яркость, фаза, пламя] — их забирает TableView.
+var torches: Array = []
 
 
-## Пересобрать поле под другой размер комнаты.
-func rebuild(board: BoardState, floor_cols: Array = []) -> void:
+## Пересобрать поле под другой размер комнаты или другой биом.
+func rebuild(board: BoardState, theme: Dictionary = {}) -> void:
 	for c in get_children():
 		c.queue_free()
 	_surface_nodes.clear()
 	_reach.clear()
+	_labels.clear()
 	_terrain = null
-	build(board, floor_cols)
+	torches.clear()
+	build(board, theme)
 
 
-func build(board: BoardState, floor_cols: Array = []) -> void:
+static func signature(board: BoardState, theme: Dictionary) -> String:
+	return "%dx%d|%s|%s" % [board.width, board.height, str(theme.get("biome", "")), str(theme.get("floor", []))]
+
+
+func build(board: BoardState, theme: Dictionary = {}) -> void:
 	w = board.width
 	h = board.height
-	floor_sig = str(floor_cols)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	# подложка-рамка
-	var frame := MeshInstance3D.new()
-	var fm := BoxMesh.new()
-	fm.size = Vector3(w * TILE + 0.5, 0.08, h * TILE + 0.5)
-	frame.mesh = fm
-	frame.position = Vector3(0, 0.04, 0)
-	frame.material_override = _mat(Color(0.12, 0.11, 0.1), 0.95)
-	add_child(frame)
-	for y in h:
-		for x in w:
-			var tile := MeshInstance3D.new()
-			var m := BoxMesh.new()
-			m.size = Vector3(TILE * 0.94, TILE_H, TILE * 0.94)
-			tile.mesh = m
-			var g := rng.randf_range(0.27, 0.34) + (0.035 if (x + y) % 2 == 0 else -0.02)
-			if floor_cols.size() >= 2:
-				var fc := Color(str(floor_cols[(x + y) % 2])) * rng.randf_range(0.9, 1.1)
-				fc.a = 1.0
-				var tile_mat := _mat(fc, 0.35 if (x + y) % 2 == 1 else 0.7)
-				if (x + y) % 2 == 1:
-					tile_mat.emission_enabled = true
-					tile_mat.emission = fc
-					tile_mat.emission_energy_multiplier = 0.25
-				tile.material_override = tile_mat
-			else:
-				tile.material_override = _mat(Color(g, g * 0.97, g * 0.9), 0.85)
-			tile.position = Vector3(cx(x), TILE_H / 2.0 + 0.04, cz(y))
-			tile.rotation.y = rng.randf_range(-0.02, 0.02)
-			add_child(tile)
+	floor_sig = signature(board, theme)
+	_biome = Content.biome(theme) if has_node("/root/Content") else {}
+	_build_floor()
+	_build_grid()
 	for x in w:
-		_label(COLS[x], Vector3(cx(x), 0.02, cz(h - 1) + TILE * 0.5 + 0.36))
+		_label(COLS[x], Vector3(cx(x), FLOOR_Y + 0.02, cz(h - 1) + TILE * 0.5 + 0.42))
 	for y in h:
-		_label(str(y + 1), Vector3(cx(0) - TILE * 0.5 - 0.36, 0.02, cz(y)))
+		_label(str(y + 1), Vector3(cx(0) - TILE * 0.5 - 0.42, FLOOR_Y + 0.02, cz(y)))
 	# подсветка клетки под курсором
 	_hover = MeshInstance3D.new()
 	var hp := PlaneMesh.new()
@@ -73,55 +61,632 @@ func build(board: BoardState, floor_cols: Array = []) -> void:
 	var hm := StandardMaterial3D.new()
 	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	hm.albedo_color = Color(1.0, 0.85, 0.45, 0.22)
+	hm.albedo_color = Color(1.0, 0.85, 0.45, 0.16)
 	_hover.material_override = hm
 	_hover.visible = false
 	add_child(_hover)
 	sync(board)
 
 
-## Стены карты одним мешем: тёмные каменные блоки.
-func set_terrain(cells: Array) -> void:
-	if _terrain != null:
-		_terrain.queue_free()
-		_terrain = null
-	if cells.is_empty():
-		return
+func _cols(key: String, fallback: Array) -> Array:
+	var raw: Array = _biome.get(key, fallback)
+	var out: Array = []
+	for c in raw:
+		out.append(Color(str(c)))
+	if out.size() < 2:
+		out = [Color(str(fallback[0])), Color(str(fallback[1]))]
+	return out
+
+
+## Каменный пол: плиты впритык, без щелей, с разбросом высоты и цвета; у шахматного пола — клетка через одну светится.
+func _build_floor() -> void:
+	var cols := _cols("floor", ["#4c463e", "#3f3a33"])
+	var checker := bool(_biome.get("checker", false))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = w * 131 + h * 7
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	var bm := BoxMesh.new()
-	bm.size = Vector3(TILE * 0.99, 0.8, TILE * 0.99)
+	bm.size = Vector3(TILE * 1.005, TILE_H, TILE * 1.005)
 	mm.mesh = bm
-	mm.instance_count = cells.size()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
-	for i in cells.size():
-		var c: Vector2i = cells[i]
-		var hh := rng.randf_range(0.8, 1.15)
-		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(1, hh, 1)), Vector3(cx(c.x), TILE_H + 0.04 + 0.4 * hh, cz(c.y))))
-		var g := rng.randf_range(0.05, 0.1)
-		mm.set_instance_color(i, Color(g, g * 0.95, g * 1.15))
-	_terrain = MultiMeshInstance3D.new()
-	_terrain.multimesh = mm
+	mm.instance_count = w * h
+	var i := 0
+	for y in h:
+		for x in w:
+			var base: Color = cols[(x + y) % 2] if checker else (cols[0] as Color).lerp(cols[1], rng.randf())
+			var k := rng.randf_range(0.88, 1.12)
+			var col := Color(base.r * k, base.g * k, base.b * k)
+			var dy := rng.randf_range(-0.012, 0.006)
+			var t := Transform3D(Basis(Vector3.UP, rng.randf_range(-0.03, 0.03)), Vector3(cx(x), TILE_H / 2.0 + 0.04 + dy, cz(y)))
+			mm.set_instance_transform(i, t)
+			mm.set_instance_color(i, col)
+			i += 1
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.9
-	_terrain.material_override = mat
-	add_child(_terrain)
+	mat.roughness = 0.4 if checker else 0.88
+	# текстура в мировых координатах: камень идёт сплошь, без швов между клетками
+	mat.albedo_texture = _stone_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3(0.22, 0.22, 0.22)
+	if checker:
+		mat.emission_enabled = true
+		mat.emission = (cols[1] as Color) * 0.5
+		mat.emission_energy_multiplier = 0.35
+	mi.material_override = mat
+	add_child(mi)
+	# земля пещеры за краем карты
+	var ground := MeshInstance3D.new()
+	var gm := PlaneMesh.new()
+	gm.size = Vector2(w * TILE + 30.0, h * TILE + 30.0)
+	ground.mesh = gm
+	var gmat := StandardMaterial3D.new()
+	var rc := _cols("rock", ["#2f2a26", "#3d352d"])
+	gmat.albedo_color = (rc[0] as Color).darkened(0.35)
+	gmat.albedo_texture = _stone_texture()
+	gmat.uv1_scale = Vector3(18, 18, 18)
+	gmat.roughness = 0.95
+	ground.material_override = gmat
+	ground.position = Vector3(0, 0.02, 0)
+	add_child(ground)
 
+
+var _stone: NoiseTexture2D
+
+
+## Шум «камня»: светлые и тёмные пятна, чтобы пол и скалы не были пластиком.
+func _stone_texture() -> NoiseTexture2D:
+	if _stone == null:
+		var n := FastNoiseLite.new()
+		n.noise_type = FastNoiseLite.TYPE_CELLULAR
+		n.frequency = 0.035
+		n.fractal_type = FastNoiseLite.FRACTAL_FBM
+		n.fractal_octaves = 3
+		_stone = NoiseTexture2D.new()
+		_stone.width = 256
+		_stone.height = 256
+		_stone.seamless = true
+		_stone.noise = n
+		var g := Gradient.new()
+		g.set_color(0, Color(0.72, 0.72, 0.72))
+		g.set_color(1, Color(1.08, 1.06, 1.04))
+		_stone.color_ramp = g
+	return _stone
+
+
+## Сетка клеток шейдером: видна вокруг курсора и целиком — при выборе цели.
+func _build_grid() -> void:
+	var plane := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(w * TILE, h * TILE)
+	plane.mesh = pm
+	var sh := Shader.new()
+	sh.code = GRID_SHADER
+	_grid_mat = ShaderMaterial.new()
+	_grid_mat.shader = sh
+	_grid_mat.set_shader_parameter("tile", TILE)
+	_grid_mat.set_shader_parameter("size_cells", Vector2(w, h))
+	plane.material_override = _grid_mat
+	plane.position = Vector3(0, FLOOR_Y + 0.004, 0)
+	add_child(plane)
+
+
+const GRID_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
+uniform vec2 hover = vec2(-100.0, -100.0);
+uniform float tile = 0.86;
+uniform vec2 size_cells = vec2(11.0, 8.0);
+uniform float all_strength = 0.0;
+varying vec3 lp;
+void vertex() { lp = VERTEX; }
+void fragment() {
+	vec2 c = lp.xz / tile + size_cells * 0.5;
+	vec2 f = fract(c);
+	float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+	float line = 1.0 - smoothstep(0.0, 0.035, edge);
+	float d = length(c - (hover + vec2(0.5)));
+	float near_cursor = 1.0 - smoothstep(1.0, 2.8, d);
+	ALBEDO = vec3(1.0, 0.86, 0.55);
+	ALPHA = line * max(near_cursor * 0.5, all_strength * 0.3);
+}
+"""
+
+
+## Показать сетку целиком (когда выбрана цель).
+func set_grid_all(on: bool) -> void:
+	_grid_all_target = 1.0 if on else 0.0
+
+
+# ---------------------------------------------------------------- скалы, колонны, факелы, декор
+
+## Скалы карты, кольцо скал вокруг поля, колонны, факелы и декор биома.
+func set_terrain(cells: Array) -> void:
+	if _terrain != null:
+		_terrain.queue_free()
+		_terrain = null
+	for t in torches:
+		if is_instance_valid(t[0]):
+			(t[0] as Node).queue_free()
+	torches.clear()
+	_terrain = Node3D.new()
+	add_child(_terrain)
+	var rock := {}
+	for c in cells:
+		rock[c] = true
+	# кольцо снаружи поля — стены пещеры (только для вида)
+	var ring := {}
+	for k in [1, 2]:
+		for x in range(-k, w + k):
+			ring[Vector2i(x, -k)] = k
+			ring[Vector2i(x, h + k - 1)] = k
+		for y in range(-k, h + k):
+			ring[Vector2i(-k, y)] = k
+			ring[Vector2i(w + k - 1, y)] = k
+	var rng := RandomNumberGenerator.new()
+	rng.seed = w * 977 + h * 31 + cells.size()
+	var rcols := _cols("rock", ["#2f2a26", "#3d352d"])
+	var xforms: Array = []
+	var colors: Array = []
+	var pillars: Array = []
+	var all_walls := rock.duplicate()
+	for c in ring.keys():
+		all_walls[c] = true
+	for c in all_walls.keys():
+		var is_ring := ring.has(c) and not rock.has(c)
+		var floor_n := _floor(rock, c + Vector2i(0, -1))  # пол «за» скалой (дальше от камеры)
+		var floor_s := _floor(rock, c + Vector2i(0, 1))   # пол перед скалой (ближе к камере)
+		var lonely := rock.has(c) and not is_ring
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if all_walls.has(c + d):
+				lonely = false
+		if lonely:
+			pillars.append(c)
+			continue
+		# передняя стена (за ней пол) — низкая, чтобы не закрывать клетки; задняя — высокая
+		var tall := rng.randf_range(1.05, 1.9) * (1.25 if is_ring and int(ring.get(c, 1)) == 2 else 1.0)
+		var hh := rng.randf_range(0.28, 0.42) if floor_n else tall
+		if floor_s and not floor_n:
+			hh = maxf(hh, 1.2)
+		var n := 1 if hh < 0.5 else 2
+		for j in n:
+			var sx := TILE * rng.randf_range(1.05, 1.3) * (1.0 if j == 0 else 0.6)
+			var sy := hh * TILE * (1.0 if j == 0 else rng.randf_range(0.45, 0.8)) / 0.62
+			var sz := TILE * rng.randf_range(1.05, 1.3) * (1.0 if j == 0 else 0.6)
+			var off := Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12)) * (1.0 if j == 0 else 2.5)
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sx, sy, sz))
+			xforms.append(Transform3D(basis, Vector3(cx(c.x), FLOOR_Y - 0.02 + 0.12 * sy, cz(c.y)) + off))
+			var col: Color = (rcols[0] as Color).lerp(rcols[1], rng.randf()) * rng.randf_range(0.85, 1.12)
+			col.a = 1.0
+			colors.append(col)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = rock_mesh(11)
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+		mm.set_instance_color(i, colors[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _stone_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3(1.4, 1.4, 1.4)
+	mat.roughness = 0.92
+	mi.material_override = mat
+	_terrain.add_child(mi)
+	for c in pillars:
+		_pillar(c, rcols, rng)
+	_torches_and_decor(rock, all_walls, rng)
+
+
+func _floor(rock: Dictionary, c: Vector2i) -> bool:
+	return c.x >= 0 and c.y >= 0 and c.x < w and c.y < h and not rock.has(c)
+
+
+## Камень с гранями: сфера, искажённая шумом, с плоскими нормалями; низ срезан, чтобы стоял.
+static func rock_mesh(seed_: int) -> ArrayMesh:
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sm.radial_segments = 9
+	sm.rings = 6
+	var arr := sm.get_mesh_arrays()
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_
+	noise.frequency = 1.4
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in idx:
+		var v := verts[i]
+		var p := v * (1.0 + noise.get_noise_3dv(v * 2.0) * 0.5)
+		p.y = maxf(p.y, -0.12)
+		st.set_uv(Vector2(p.x + p.z, p.y))
+		st.add_vertex(p)
+	st.generate_normals()
+	return st.commit()
+
+
+## Колонна на одиночной скале: ствол, база и капитель.
+func _pillar(c: Vector2i, rcols: Array, rng: RandomNumberGenerator) -> void:
+	var col: Color = (rcols[1] as Color).lightened(0.12)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.albedo_texture = _stone_texture()
+	m.uv1_triplanar = true
+	m.roughness = 0.85
+	var p := cell_pos(c)
+	var hh := rng.randf_range(1.4, 1.9)
+	var shaft := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = TILE * 0.26
+	cm.bottom_radius = TILE * 0.3
+	cm.height = hh
+	cm.radial_segments = 10
+	shaft.mesh = cm
+	shaft.material_override = m
+	shaft.position = p + Vector3(0, hh / 2.0, 0)
+	_terrain.add_child(shaft)
+	for yy in [0.08, hh - 0.04]:
+		var cap := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(TILE * 0.78, 0.16, TILE * 0.78)
+		cap.mesh = bm
+		cap.material_override = m
+		cap.position = p + Vector3(0, yy, 0)
+		_terrain.add_child(cap)
+
+
+## Факелы — на задних и боковых стенах, лицом к полу; декор биома — у стен; паутина — в углах; капли.
+func _torches_and_decor(rock: Dictionary, walls: Dictionary, rng: RandomNumberGenerator) -> void:
+	var faces: Array = []  # [клетка стены, направление к полу]
+	for c in walls.keys():
+		for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]:
+			if _floor(rock, c + d):
+				faces.append([c, d])
+				break
+	# порядок детерминирован: по клетке
+	faces.sort_custom(func(a, b): return a[0].y * 100 + a[0].x < b[0].y * 100 + b[0].x)
+	var placed: Array = []
+	var budget := clampi(int((w * h) / 22.0), 4, 18)
+	var order := range(faces.size())
+	for i in range(order.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp = order[i]
+		order[i] = order[j]
+		order[j] = tmp
+	var shadows := 0
+	for k in order:
+		if torches.size() >= budget:
+			break
+		var f: Array = faces[k]
+		var c: Vector2i = f[0]
+		var ok := true
+		for p in placed:
+			if RulesUtil.dist(p, c) < 4:
+				ok = false
+				break
+		if not ok:
+			continue
+		placed.append(c)
+		_torch(c, f[1], shadows < 3)
+		shadows += 1
+	# декор биома
+	var kinds: Array = _biome.get("decor", ["stalagmites", "cobweb"])
+	for k in order:
+		var f2: Array = faces[k]
+		if placed.has(f2[0]) or rng.randf() > 0.42:
+			continue
+		_decor(str(kinds[rng.randi() % kinds.size()]), f2[0], f2[1], rng)
+	if bool(_biome.get("drips", false)):
+		_drips(faces, rng)
+
+
+func _face_point(c: Vector2i, d: Vector2i, inset: float) -> Vector3:
+	return cell_pos(c) + Vector3(d.x, 0, d.y) * TILE * inset
+
+
+## Факел: древко из стены, пламя, искры и живой свет (у первых трёх — тени).
+func _torch(c: Vector2i, d: Vector2i, shadow: bool) -> void:
+	var col := Color(str(_biome.get("torch", "#ffa04a")))
+	var base := _face_point(c, d, 0.52) + Vector3(0, 0.62, 0)
+	var stick := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.035
+	cm.bottom_radius = 0.025
+	cm.height = 0.38
+	stick.mesh = cm
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.25, 0.15, 0.08)
+	stick.material_override = wood
+	stick.position = base
+	stick.rotation = Vector3(d.y * 0.5, 0, -d.x * 0.5)
+	_terrain.add_child(stick)
+	var tip := base + Vector3(d.x * 0.1, 0.2, d.y * 0.1)
+	var flame := MeshInstance3D.new()
+	var fm := SphereMesh.new()
+	fm.radius = 0.06
+	fm.height = 0.18
+	flame.mesh = fm
+	var fmat := StandardMaterial3D.new()
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.albedo_color = col.lightened(0.3)
+	fmat.emission_enabled = true
+	fmat.emission = col
+	fmat.emission_energy_multiplier = 6.0
+	flame.material_override = fmat
+	flame.position = tip
+	_terrain.add_child(flame)
+	var sparks := CPUParticles3D.new()
+	sparks.amount = 8
+	sparks.lifetime = 0.8
+	sparks.position = tip
+	sparks.direction = Vector3.UP
+	sparks.spread = 18.0
+	sparks.initial_velocity_min = 0.2
+	sparks.initial_velocity_max = 0.5
+	sparks.gravity = Vector3(0, 0.6, 0)
+	sparks.scale_amount_min = 0.4
+	sparks.scale_amount_max = 1.0
+	var sm := SphereMesh.new()
+	sm.radius = 0.025
+	sm.height = 0.05
+	var smat := StandardMaterial3D.new()
+	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smat.albedo_color = col
+	smat.emission_enabled = true
+	smat.emission = col
+	smat.emission_energy_multiplier = 4.0
+	sm.material = smat
+	sparks.mesh = sm
+	_terrain.add_child(sparks)
+	var light := OmniLight3D.new()
+	light.light_color = col
+	light.light_energy = 1.7
+	light.omni_range = 4.2
+	light.omni_attenuation = 1.3
+	light.shadow_enabled = shadow
+	light.position = tip + Vector3(d.x * 0.25, 0.1, d.y * 0.25)
+	_terrain.add_child(light)
+	torches.append([light, 1.7, randf() * 10.0, flame])
+
+
+func _m(col: Color, rough: float = 0.8, glow: float = 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = rough
+	if glow > 0.0:
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = glow
+	return m
+
+
+func _piece(mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	_terrain.add_child(mi)
+	return mi
+
+
+func _box(sx: float, sy: float, sz: float) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = Vector3(sx, sy, sz)
+	return b
+
+
+func _cyl(r0: float, r1: float, hh: float, seg: int = 8) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = r0
+	c.bottom_radius = r1
+	c.height = hh
+	c.radial_segments = seg
+	return c
+
+
+func _ball(r: float) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = r * 2.0
+	s.radial_segments = 10
+	s.rings = 6
+	return s
+
+
+## Декор у стены (на полу у её подножия, со стороны клетки пола).
+func _decor(kind: String, c: Vector2i, d: Vector2i, rng: RandomNumberGenerator) -> void:
+	var foot := _face_point(c, d, 0.42)
+	var side := Vector3(d.y, 0, d.x) * rng.randf_range(-0.2, 0.2)
+	var p := foot + side
+	match kind:
+		"stalagmites":
+			var rm := _m(Color(str((_biome.get("rock", ["#3d352d"]) as Array)[-1])).lightened(0.1), 0.9)
+			for i in rng.randi_range(1, 3):
+				var hh := rng.randf_range(0.25, 0.7)
+				_piece(_cyl(0.0, rng.randf_range(0.06, 0.12), hh, 6), rm, p + Vector3(rng.randf_range(-0.15, 0.15), hh / 2.0, rng.randf_range(-0.1, 0.1)))
+		"barrels":
+			var wm := _m(Color(0.36, 0.22, 0.1), 0.8)
+			_piece(_cyl(0.13, 0.13, 0.32, 10), wm, p + Vector3(0, 0.16, 0))
+			if rng.randf() < 0.5:
+				_piece(_cyl(0.11, 0.11, 0.28, 10), wm, p + Vector3(0.22, 0.14, 0.05))
+		"sacks":
+			var sm := _m(Color(0.55, 0.47, 0.32), 0.95)
+			for i in 2:
+				var s := _piece(_ball(0.13), sm, p + Vector3(i * 0.2 - 0.1, 0.1, 0))
+				s.scale = Vector3(1, 0.75, 1)
+		"supports":
+			# деревянная крепь: две стойки и перекладина вдоль стены
+			var wm2 := _m(Color(0.33, 0.21, 0.11), 0.85)
+			var along := Vector3(d.y, 0, d.x).abs() if d.y != 0 else Vector3(0, 0, 1)
+			if d.y != 0:
+				along = Vector3(1, 0, 0)
+			var base := _face_point(c, d, 0.46)
+			for sgn in [-1.0, 1.0]:
+				_piece(_box(0.08, 1.1, 0.08), wm2, base + along * sgn * TILE * 0.42 + Vector3(0, 0.55, 0))
+			var beam := _piece(_box(0.08, 0.08, 0.08), wm2, base + Vector3(0, 1.08, 0))
+			beam.scale = Vector3(1, 1, 1) + along * (TILE * 0.95 / 0.08 - 1.0)
+		"shelves":
+			var sh := _m(Color(0.3, 0.19, 0.1), 0.8)
+			var base2 := _face_point(c, d, 0.48)
+			var shelf := _piece(_box(TILE * 0.85, 1.0, 0.18), sh, base2 + Vector3(0, 0.5, 0))
+			if d.x != 0:
+				shelf.rotation.y = PI / 2.0
+			for row in 3:
+				for b in 5:
+					var bc := Color.from_hsv(rng.randf(), 0.5, rng.randf_range(0.25, 0.5))
+					var book := _piece(_box(0.07, 0.2, 0.12), _m(bc, 0.7), base2 + Vector3(0, 0.18 + row * 0.3, 0))
+					var offs := (b - 2) * 0.13
+					book.position += Vector3(offs, 0, 0) if d.y != 0 else Vector3(0, 0, offs)
+					book.position += Vector3(d.x, 0, d.y) * 0.05
+		"books":
+			for i in rng.randi_range(2, 4):
+				var bc2 := Color.from_hsv(rng.randf(), 0.45, rng.randf_range(0.3, 0.55))
+				_piece(_box(0.26, 0.06, 0.18), _m(bc2, 0.7), p + Vector3(0, 0.03 + i * 0.06, 0), Vector3(0, rng.randf() * 0.6, 0))
+		"candles":
+			for i in rng.randi_range(2, 4):
+				var hh2 := rng.randf_range(0.12, 0.3)
+				var cp := p + Vector3(rng.randf_range(-0.18, 0.18), 0, rng.randf_range(-0.1, 0.1))
+				_piece(_cyl(0.03, 0.035, hh2), _m(Color(0.9, 0.85, 0.72), 0.6), cp + Vector3(0, hh2 / 2.0, 0))
+				_piece(_ball(0.025), _m(Color(1.0, 0.7, 0.3), 0.2, 6.0), cp + Vector3(0, hh2 + 0.03, 0))
+		"banners":
+			var bm := _m(Color(0.45, 0.06, 0.08), 0.9)
+			var ban := _piece(_box(0.4, 0.9, 0.02), bm, _face_point(c, d, 0.5) + Vector3(0, 0.75, 0))
+			if d.x != 0:
+				ban.rotation.y = PI / 2.0
+		"bones":
+			var bone := _m(Color(0.86, 0.83, 0.74), 0.7)
+			_piece(_ball(0.08), bone, p + Vector3(0, 0.07, 0))
+			for i in 3:
+				_piece(_cyl(0.015, 0.015, 0.22), bone, p + Vector3(rng.randf_range(-0.2, 0.2), 0.02, rng.randf_range(-0.12, 0.12)), Vector3(PI / 2.0, rng.randf() * TAU, 0))
+		"coffins":
+			var cm2 := _m(Color(0.2, 0.13, 0.08), 0.8)
+			var cof := _piece(_box(0.32, 0.18, 0.7), cm2, p + Vector3(0, 0.09, 0))
+			if d.y != 0:
+				cof.rotation.y = PI / 2.0
+		"mushrooms":
+			var glow := Color.from_hsv(rng.randf_range(0.35, 0.55), 0.7, 1.0)
+			for i in rng.randi_range(2, 4):
+				var hh3 := rng.randf_range(0.1, 0.3)
+				var mp := p + Vector3(rng.randf_range(-0.2, 0.2), 0, rng.randf_range(-0.12, 0.12))
+				_piece(_cyl(0.025, 0.035, hh3), _m(Color(0.85, 0.82, 0.7), 0.8), mp + Vector3(0, hh3 / 2.0, 0))
+				var cap := _piece(_ball(rng.randf_range(0.06, 0.11)), _m(glow, 0.4, 2.2), mp + Vector3(0, hh3, 0))
+				cap.scale = Vector3(1, 0.45, 1)
+		"roots":
+			var rm2 := _m(Color(0.25, 0.18, 0.1), 0.9)
+			for i in 3:
+				_piece(_cyl(0.015, 0.03, rng.randf_range(0.5, 1.0)), rm2, _face_point(c, d, 0.5) + Vector3(rng.randf_range(-0.3, 0.3), 0.5, 0), Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)))
+		"crystals":
+			var cc := Color.from_hsv(rng.randf_range(0.72, 0.85), 0.6, 1.0)
+			for i in rng.randi_range(2, 4):
+				var hh4 := rng.randf_range(0.2, 0.6)
+				_piece(_cyl(0.0, rng.randf_range(0.04, 0.08), hh4, 5), _m(cc, 0.15, 2.5), p + Vector3(rng.randf_range(-0.15, 0.15), hh4 / 2.0, 0), Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)))
+		"eyes":
+			var ep := _face_point(c, d, 0.5) + Vector3(0, rng.randf_range(0.5, 1.0), 0)
+			_piece(_ball(0.07), _m(Color(1.0, 0.85, 0.4), 0.2, 5.0), ep)
+			_piece(_ball(0.03), _m(Color(0.02, 0.0, 0.03), 0.2), ep + Vector3(d.x, 0, d.y) * 0.06)
+		"cracks":
+			var lc := _m(Color(1.0, 0.4, 0.1), 0.5, 4.0)
+			_piece(_box(0.5, 0.02, 0.05), lc, p + Vector3(0, 0.01, 0), Vector3(0, rng.randf() * TAU, 0))
+			_piece(_box(0.3, 0.02, 0.04), lc, p + Vector3(0.1, 0.01, 0.1), Vector3(0, rng.randf() * TAU, 0))
+		"anvils":
+			var am := _m(Color(0.22, 0.22, 0.24), 0.35)
+			am.metallic = 0.8
+			_piece(_box(0.18, 0.2, 0.18), am, p + Vector3(0, 0.1, 0))
+			_piece(_box(0.4, 0.1, 0.18), am, p + Vector3(0, 0.25, 0))
+		"cobweb":
+			_cobweb(c, d)
+
+
+## Паутина в проёме стены: полупрозрачная плоскость с нарисованной сетью.
+func _cobweb(c: Vector2i, d: Vector2i) -> void:
+	var web := MeshInstance3D.new()
+	var pm := QuadMesh.new()
+	pm.size = Vector2(0.8, 0.8)
+	web.mesh = pm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.albedo_texture = _web_texture()
+	m.albedo_color = Color(0.9, 0.9, 0.9, 0.55)
+	web.material_override = m
+	web.position = _face_point(c, d, 0.5) + Vector3(0, 0.75, 0)
+	web.rotation.y = 0.0 if d.y != 0 else PI / 2.0
+	_terrain.add_child(web)
+
+
+var _web: ImageTexture
+
+
+func _web_texture() -> ImageTexture:
+	if _web != null:
+		return _web
+	var img := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var center := Vector2(4, 4)
+	for k in 7:
+		var ang := k * PI / 12.0
+		var dir := Vector2(cos(ang), sin(ang))
+		for t in 160:
+			var q: Vector2 = center + dir * t
+			if q.x < 128 and q.y < 128:
+				img.set_pixelv(Vector2i(q), Color(1, 1, 1, 0.9))
+	for r in [20, 38, 58, 80, 104]:
+		for s in 200:
+			var a := s / 200.0 * PI / 2.0
+			var q2: Vector2 = center + Vector2(cos(a), sin(a)) * (float(r) + sin(a * 6.0) * 2.0)
+			if q2.x < 128 and q2.y < 128:
+				img.set_pixelv(Vector2i(q2), Color(1, 1, 1, 0.75))
+	_web = ImageTexture.create_from_image(img)
+	return _web
+
+
+## Капли с потолка у стен.
+func _drips(faces: Array, rng: RandomNumberGenerator) -> void:
+	var n := mini(6, faces.size())
+	for i in n:
+		var f: Array = faces[rng.randi() % faces.size()]
+		var e := CPUParticles3D.new()
+		e.amount = 2
+		e.lifetime = 1.6
+		e.explosiveness = 0.0
+		e.randomness = 0.8
+		e.position = _face_point(f[0], f[1], 0.35) + Vector3(0, 2.4, 0)
+		e.direction = Vector3.DOWN
+		e.spread = 2.0
+		e.initial_velocity_min = 0.1
+		e.initial_velocity_max = 0.3
+		e.gravity = Vector3(0, -3.2, 0)
+		var sm := _ball(0.018)
+		sm.material = _m(Color(0.6, 0.75, 0.9), 0.05, 0.6)
+		e.mesh = sm
+		_terrain.add_child(e)
+
+
+# ---------------------------------------------------------------- ходьба, курсор, клетки
 
 ## Подсветка клеток, куда ученик дойдёт в этом ходу.
 func show_reachable(cells: Array) -> void:
 	while _reach.size() < cells.size():
 		var mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
-		pm.size = Vector2(TILE * 0.9, TILE * 0.9)
+		pm.size = Vector2(TILE * 0.95, TILE * 0.95)
 		mi.mesh = pm
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_color = Color(0.45, 0.8, 1.0, 0.13)
+		m.albedo_texture = _puff_texture()  # мягкое пятно вместо квадрата — сетка не проступает
+		m.albedo_color = Color(0.5, 0.82, 1.0, 0.22)
 		mi.material_override = m
 		add_child(mi)
 		_reach.append(mi)
@@ -144,6 +709,8 @@ func cell_at(local: Vector3) -> Vector2i:
 
 
 func set_hover(c: Vector2i) -> void:
+	if _grid_mat != null:
+		_grid_mat.set_shader_parameter("hover", Vector2(c) if c != RulesUtil.INVALID else Vector2(-100, -100))
 	if c == RulesUtil.INVALID:
 		_hover.visible = false
 		return
@@ -151,23 +718,20 @@ func set_hover(c: Vector2i) -> void:
 	_hover.position = cell_pos(c) + Vector3(0, 0.012, 0)
 
 
-func _mat(c: Color, rough: float) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = rough
-	return m
-
-
 func _label(text: String, pos: Vector3) -> void:
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = 64
 	l.pixel_size = 0.004
-	l.modulate = Color(0.93, 0.85, 0.66, 0.85)
-	l.outline_size = 0
+	l.modulate = Color(0.93, 0.85, 0.66, 0.35)
+	l.outline_size = 8
+	l.outline_modulate = Color(0, 0, 0, 0.5)
+	l.no_depth_test = true
+	l.render_priority = 3
 	l.rotation_degrees = Vector3(-90, 0, 0)
 	l.position = pos
 	add_child(l)
+	_labels.append(l)
 
 
 func cx(x: int) -> float:
@@ -180,7 +744,7 @@ func cz(y: int) -> float:
 
 ## Точка на верхней грани тайла (локально).
 func cell_pos(c: Vector2i) -> Vector3:
-	return Vector3(cx(c.x), TILE_H + 0.04, cz(c.y))
+	return Vector3(cx(c.x), FLOOR_Y, cz(c.y))
 
 
 func sync(board: BoardState) -> void:
@@ -240,10 +804,13 @@ func _add_surface(c: Vector2i, type: String) -> void:
 			puff.rotation.y = randf() * TAU
 			node.add_child(puff)
 	else:
+		# лужа с мягкими краями и чуть больше клетки: соседние пятна сливаются, сетка не проступает
 		var plane := PlaneMesh.new()
-		plane.size = Vector2(TILE * 0.9, TILE * 0.9)
+		plane.size = Vector2(TILE * 1.18, TILE * 1.18)
 		node.mesh = plane
-		node.position = cell_pos(c) + Vector3(0, 0.006, 0)
+		node.position = cell_pos(c) + Vector3(0, 0.006 + randf() * 0.002, 0)
+		node.rotation.y = randf_range(-0.2, 0.2)
+		mat.albedo_texture = _soft_square()
 	if type != "fog" and type != "poison":
 		node.material_override = mat
 	node.set_meta("type", type)
@@ -310,6 +877,24 @@ func _flames() -> CPUParticles3D:
 
 
 var _puff: GradientTexture2D
+var _soft: GradientTexture2D
+
+
+## Квадрат с мягкими краями — маска для луж, огня, лавы, слизи.
+func _soft_square() -> GradientTexture2D:
+	if _soft == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.add_point(0.55, Color(1, 1, 1, 0.95))
+		g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0.0))
+		_soft = GradientTexture2D.new()
+		_soft.gradient = g
+		_soft.fill = GradientTexture2D.FILL_SQUARE
+		_soft.fill_from = Vector2(0.5, 0.5)
+		_soft.fill_to = Vector2(1.0, 0.5)
+		_soft.width = 64
+		_soft.height = 64
+	return _soft
 
 
 func _puff_texture() -> GradientTexture2D:
@@ -329,6 +914,11 @@ func _puff_texture() -> GradientTexture2D:
 
 func _process(delta: float) -> void:
 	_time += delta
+	if _grid_mat != null and absf(_grid_all - _grid_all_target) > 0.005:
+		_grid_all = lerpf(_grid_all, _grid_all_target, minf(1.0, delta * 6.0))
+		_grid_mat.set_shader_parameter("all_strength", _grid_all)
+		for l in _labels:
+			(l as Label3D).modulate.a = 0.35 + 0.5 * _grid_all
 	for c in _surface_nodes.keys():
 		var n: MeshInstance3D = _surface_nodes[c]
 		if n.get_meta("type") == "fog" or n.get_meta("type") == "poison":

@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps",
 ]
 
 
@@ -1375,4 +1375,42 @@ func test_materials_and_weapons() -> bool:
 		if str(e.get("type", "")) == "death":
 			dmat = str(e.get("material", ""))
 	eq(dmat, "ice", "ледяная стена разлетается осколками льда")
+	return true
+
+
+# ---------------------------------------------------------------- этап F: пещеры и музыка
+
+func test_cave_maps() -> bool:
+	eq(RulesUtil.str_to_cell("X18"), Vector2i(23, 17), "клетка X18 — край карты 24×18")
+	eq(RulesUtil.str_to_cell("Y1"), RulesUtil.INVALID, "столбца Y нет")
+	eq(Speech.strip_cells("телепортируй меня на W17"), "телепортируй меня", "коды дальних клеток тоже не озвучиваются")
+	for id in Content.room_order:
+		var room := Content.room(str(id))
+		var enc := Encounter.new()
+		var t0 := Time.get_ticks_msec()
+		enc.setup(room, Content.enemies, Content.props, 1, {}, Content.summons)
+		var b := enc.board
+		ok(room.has("map"), "%s: карта пещеры" % id)
+		ok(b.width >= 16 and b.width <= 24 and b.height >= 10 and b.height <= 18, "%s: %d×%d — больше экрана, не больше 24×18" % [id, b.width, b.height])
+		ok(b.terrain.size() > 0, "%s: есть скалы" % id)
+		var biome := str(room.get("theme", {}).get("biome", ""))
+		ok(Content.biomes.has(biome), "%s: биом «%s» описан" % [id, biome])
+		ok(ResourceLoader.exists("res://audio/music/%s.wav" % str(room.get("music", ""))), "%s: своя музыка «%s»" % [id, room.get("music", "")])
+		var pl := b.player()
+		for e in b.movers():
+			if e == pl or e.hanging:
+				continue
+			ok(not b.terrain.has(e.cell), "%s: %s не в скале" % [id, e.name])
+			ok(not EnemyAI.find_path(b, pl.cell, e.cell, 1, false).is_empty() or RulesUtil.dist(pl.cell, e.cell) <= 1, "%s: до %s можно дойти" % [id, e.name])
+		var bp: Dictionary = room.get("boss", {})
+		if not bp.is_empty():
+			var bc := RulesUtil.str_to_cell(str(bp.get("cell", "")))
+			ok(b.inside(bc) and not b.terrain.has(bc), "%s: клетка босса — пол" % id)
+		# ход врагов на большой карте не тормозит
+		for e in b.active_enemies():
+			e.alerted = true
+		enc.enemy_phase()
+		ok(Time.get_ticks_msec() - t0 < 1500, "%s: комната и ход врагов быстрее 1,5 с (%d мс)" % [id, Time.get_ticks_msec() - t0])
+	ok(ResourceLoader.exists("res://audio/music/boss.wav"), "тема босса есть")
+	ok(ResourceLoader.exists("res://audio/music/ambient.wav"), "фон пещеры есть")
 	return true

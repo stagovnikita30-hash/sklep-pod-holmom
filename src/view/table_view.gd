@@ -11,6 +11,8 @@ var minis := {}  # id -> MiniView
 var camera: Camera3D
 var _candles: Array = []  # [OmniLight3D, base_energy, phase]
 var _eyes: Array = []
+## Ширма Мастера и его глаза: стоят за дальней стеной пещеры.
+var _screen_root := Node3D.new()
 var _time := 0.0
 var _float_root := Node3D.new()
 var _env: Environment
@@ -21,17 +23,17 @@ var _blood_items: Array = []
 var _blood_tex: GradientTexture2D
 
 
-func build(board: BoardState) -> void:
+func build(board: BoardState, theme: Dictionary = {}) -> void:
 	_environment()
 	_camera()
 	_lights()
 	_dust()
-	_table()
-	_decor()
+	# стола со свечами больше нет: поле — пещера (BoardView), свет дают факелы на её стенах
+	add_child(_screen_root)
 	_master_screen()
 	board_view = BoardView.new()
 	add_child(board_view)
-	board_view.build(board)
+	board_view.build(board, theme)
 	dice_view = DiceView.new()
 	dice_view.position = Vector3(-5.35, 0, 2.2)
 	add_child(dice_view)
@@ -42,21 +44,16 @@ func build(board: BoardState) -> void:
 
 ## Новая комната: поле нужного размера, фишки, камера и освещение под тему комнаты.
 func set_board(board: BoardState, theme: Dictionary = {}) -> void:
-	var floor_cols: Array = theme.get("floor", [])
 	if board_view == null:
-		build(board)
-		if not floor_cols.is_empty():
-			board_view.rebuild(board, floor_cols)
-		rebuild_minis(board)
-	else:
-		if board_view.w != board.width or board_view.h != board.height or board_view.floor_sig != str(floor_cols):
-			board_view.rebuild(board, floor_cols)
-		rebuild_minis(board)
-	var walls: Array = []
-	for e in board.entities.values():
-		if e.def_id == "terrain_wall":
-			walls.append(e.cell)
-	board_view.set_terrain(walls)
+		build(board, theme)
+	elif board_view.floor_sig != BoardView.signature(board, theme):
+		board_view.rebuild(board, theme)
+	rebuild_minis(board)
+	board_view.set_terrain(board.terrain.keys())
+	# мерцают факелы на стенах этой пещеры
+	_candles = board_view.torches.duplicate()
+	# ширма Мастера — за дальней стеной пещеры
+	_screen_root.position = Vector3(0, 0, -(board.height * BoardView.TILE / 2.0 + 2.6) + 4.75)
 	frame_camera(board.width, board.height)
 	_board_w = board.width
 	_board_h = board.height
@@ -161,6 +158,8 @@ var _sel_rings: Array = []
 
 ## Кольца-маркеры на выбранных клетках: первая — золотая (цель или источник), вторая — фиолетовая.
 func set_selection(cells: Array) -> void:
+	if board_view != null:
+		board_view.set_grid_all(not cells.is_empty())
 	while _sel_rings.size() < 2:
 		var mi := MeshInstance3D.new()
 		var tm := TorusMesh.new()
@@ -322,81 +321,6 @@ func _lights() -> void:
 	key.position = Vector3(0.5, 8.0, 1.5)
 	add_child(key)
 	key.look_at(Vector3(0, 0, 0), Vector3.FORWARD)
-	for p in [Vector3(-5.6, 0, -3.3), Vector3(5.7, 0, -3.1), Vector3(-6.1, 0, 3.2), Vector3(6.5, 0, -0.4)]:
-		_candle(p)
-
-
-func _candle(p: Vector3) -> void:
-	var h := randf_range(0.5, 0.9)
-	var wax := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.09
-	cm.bottom_radius = 0.1
-	cm.height = h
-	wax.mesh = cm
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.93, 0.88, 0.76)
-	wm.roughness = 0.6
-	wm.subsurf_scatter_enabled = true
-	wm.subsurf_scatter_strength = 0.4
-	wax.material_override = wm
-	wax.position = p + Vector3(0, h / 2.0, 0)
-	add_child(wax)
-	var flame := MeshInstance3D.new()
-	var fm := SphereMesh.new()
-	fm.radius = 0.045
-	fm.height = 0.14
-	flame.mesh = fm
-	var fmat := StandardMaterial3D.new()
-	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fmat.albedo_color = Color(1.0, 0.75, 0.35)
-	fmat.emission_enabled = true
-	fmat.emission = Color(1.0, 0.6, 0.2)
-	fmat.emission_energy_multiplier = 6.0
-	flame.material_override = fmat
-	flame.position = p + Vector3(0, h + 0.08, 0)
-	add_child(flame)
-	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.62, 0.3)
-	light.light_energy = 2.0
-	light.omni_range = 7.5
-	light.omni_attenuation = 1.4
-	light.shadow_enabled = _candles.size() < 2
-	light.position = p + Vector3(0, h + 0.25, 0)
-	add_child(light)
-	_candles.append([light, 2.0, randf() * 10.0, flame])
-	_embers(p + Vector3(0, h + 0.1, 0))
-
-
-## Искры над свечой
-func _embers(at: Vector3) -> void:
-	var e := CPUParticles3D.new()
-	e.amount = 6
-	e.lifetime = 2.2
-	e.position = at
-	e.direction = Vector3.UP
-	e.spread = 25.0
-	e.initial_velocity_min = 0.25
-	e.initial_velocity_max = 0.6
-	e.gravity = Vector3(0, 0.05, 0)
-	e.scale_amount_min = 0.5
-	e.scale_amount_max = 1.0
-	var sm := SphereMesh.new()
-	sm.radius = 0.012
-	sm.height = 0.024
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(1.0, 0.7, 0.3)
-	m.emission_enabled = true
-	m.emission = Color(1.0, 0.55, 0.15)
-	m.emission_energy_multiplier = 5.0
-	sm.material = m
-	e.mesh = sm
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
-	e.color_ramp = g
-	add_child(e)
 
 
 ## Пылинки в луче лампы над полем
@@ -425,64 +349,6 @@ func _dust() -> void:
 	add_child(d)
 
 
-func _table() -> void:
-	var t := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(19, 0.4, 12.5)
-	t.mesh = bm
-	var mat := StandardMaterial3D.new()
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_PERLIN
-	noise.frequency = 0.03
-	noise.fractal_octaves = 3
-	var tex := NoiseTexture2D.new()
-	tex.width = 512
-	tex.height = 512
-	tex.seamless = true
-	tex.noise = noise
-	var grad := Gradient.new()
-	grad.set_color(0, Color(0.16, 0.09, 0.05))
-	grad.set_color(1, Color(0.38, 0.23, 0.12))
-	tex.color_ramp = grad
-	mat.albedo_texture = tex
-	mat.uv1_scale = Vector3(6, 0.6, 1)
-	mat.roughness = 0.75
-	t.material_override = mat
-	t.position = Vector3(0, -0.2, 0)
-	add_child(t)
-
-
-func _decor() -> void:
-	# стопка книг
-	var colors := [Color(0.35, 0.1, 0.08), Color(0.12, 0.2, 0.32), Color(0.2, 0.28, 0.12), Color(0.4, 0.3, 0.12)]
-	var y := 0.0
-	for i in 4:
-		var b := MeshInstance3D.new()
-		var m := BoxMesh.new()
-		var th := randf_range(0.14, 0.22)
-		m.size = Vector3(randf_range(1.0, 1.3), th, randf_range(0.75, 0.95))
-		b.mesh = m
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = colors[i]
-		mat.roughness = 0.7
-		b.material_override = mat
-		b.position = Vector3(-6.3, y + th / 2.0, -1.0)
-		b.rotation.y = randf_range(-0.35, 0.35)
-		y += th
-		add_child(b)
-	# свиток с подсказкой
-	var scroll := MeshInstance3D.new()
-	var sm := CylinderMesh.new()
-	sm.top_radius = 0.08
-	sm.bottom_radius = 0.08
-	sm.height = 1.2
-	scroll.mesh = sm
-	var smat := StandardMaterial3D.new()
-	smat.albedo_color = Color(0.85, 0.78, 0.6)
-	scroll.material_override = smat
-	scroll.rotation_degrees = Vector3(0, 20, 90)
-	scroll.position = Vector3(5.6, 0.08, 3.0)
-	add_child(scroll)
 
 
 func _master_screen() -> void:
@@ -511,7 +377,7 @@ func _master_screen() -> void:
 		panel.add_child(trim)
 		panel.position = Vector3(i * 2.6, 0, -4.75 + absi(i) * 0.45)
 		panel.rotation.y = -i * 0.35
-		add_child(panel)
+		_screen_root.add_child(panel)
 	var eye_mat := StandardMaterial3D.new()
 	eye_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	eye_mat.albedo_color = Color(1.0, 0.9, 0.45)
@@ -526,14 +392,14 @@ func _master_screen() -> void:
 		eye.mesh = em
 		eye.material_override = eye_mat
 		eye.position = Vector3(x, 1.22, -5.05)
-		add_child(eye)
+		_screen_root.add_child(eye)
 		_eyes.append(eye)
 	var glow := OmniLight3D.new()
 	glow.light_color = Color(1.0, 0.85, 0.4)
 	glow.light_energy = 0.6
 	glow.omni_range = 2.5
 	glow.position = Vector3(0, 1.3, -4.8)
-	add_child(glow)
+	_screen_root.add_child(glow)
 
 
 func _process(delta: float) -> void:
@@ -1357,7 +1223,7 @@ func _boss_intro(ev: Dictionary) -> void:
 	var p := pos(c)
 	Audio.play("legend")
 	Audio.play("crash", -4.0, 0.7)
-	Audio.music("battle")
+	Audio.music("boss")  # своя тема босса
 	shake(0.25)
 	_flash(p + Vector3(0, 1.2, 0), Color(0.8, 0.5, 1.0), 9.0)
 	burst(p + Vector3(0, 0.6, 0), Color(0.75, 0.45, 1.0), 80)

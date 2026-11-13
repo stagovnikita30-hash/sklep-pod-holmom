@@ -18,8 +18,13 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	room = room_data
 	board = BoardState.new()
 	board.defs = {"enemies": enemy_defs, "props": prop_defs, "summons": summon_defs}
-	board.width = clampi(RulesUtil.to_int(room_data.get("width", Balance.BOARD_W), Balance.BOARD_W), 3, RulesUtil.COLS.length())
-	board.height = clampi(RulesUtil.to_int(room_data.get("height", Balance.BOARD_H), Balance.BOARD_H), 3, 16)
+	# карта символами: «#» — скала (непроходимо), «.» — пол; размер берётся из неё
+	var rows: Array = room_data.get("map", [])
+	var map_w := 0
+	for r in rows:
+		map_w = maxi(map_w, str(r).length())
+	board.width = clampi(map_w if map_w > 0 else RulesUtil.to_int(room_data.get("width", Balance.BOARD_W), Balance.BOARD_W), 3, RulesUtil.COLS.length())
+	board.height = clampi(rows.size() if not rows.is_empty() else RulesUtil.to_int(room_data.get("height", Balance.BOARD_H), Balance.BOARD_H), 3, RulesUtil.MAX_ROWS)
 	burn = carry.get("burn", WordBurn.new())
 	result = ""
 	if rng_seed >= 0:
@@ -55,6 +60,11 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	var tcount := 0
 	for item in room_data.get("blocked", []):
 		tcount = _block(str(item), prop_defs, tcount)
+	for y in rows.size():
+		var line := str(rows[y])
+		for x in line.length():
+			if line[x] == "#":
+				tcount = _block(RulesUtil.cell_to_str(Vector2i(x, y)), prop_defs, tcount)
 	for item in room_data.get("allies", []):
 		_spawn(item, summon_defs, "ally", counters)
 	for s in room_data.get("surfaces", []):

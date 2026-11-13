@@ -110,7 +110,7 @@ static func _ability(board: BoardState, e: EntityState, ev: Array) -> bool:
 					best_d = d
 					best = p
 		if best != null:
-			e.cooldowns["telekinesis"] = 3
+			e.cooldowns["telekinesis"] = 4  # тяжёлые вещи летят реже: раз в четыре хода
 			ev.append({"type": "reaction", "text": "%s поднимает «%s» силой мысли" % [e.name, best.name], "cell": best.cell})
 			EffectsExt.hurl(board, {"type": "hurl", "target": best.id, "at": pl.id}, ctx, ev)
 			return true

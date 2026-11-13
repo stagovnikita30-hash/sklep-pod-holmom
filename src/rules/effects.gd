@@ -352,7 +352,7 @@ static func alert(board: BoardState, e: EntityState, ev: Array, shout: bool = tr
 
 ## Погиб тот, к кому привязан босс: когда не остаётся никого, связь рвётся и босс уязвим.
 static func _unlink(board: BoardState, dead: EntityState, ev: Array) -> void:
-	for b in board.entities.values():
+	for b in board.movers():
 		if b.link_ids.has(dead.id):
 			b.link_ids.erase(dead.id)
 			var left := false
@@ -620,7 +620,7 @@ static func end_of_turn(_board: BoardState, e: EntityState) -> Array:
 static func end_of_round(board: BoardState) -> Array:
 	var ev: Array = []
 	# помощники и стены с ограниченным сроком
-	for e in board.entities.values():
+	for e in board.movers():
 		if e.is_active() and e.lifetime > 0:
 			e.lifetime -= 1
 			if e.lifetime <= 0:

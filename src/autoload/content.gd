@@ -8,6 +8,8 @@ var summons := {}
 var lexicon := {}
 var narration := {}
 var secret_words := {}
+## Облик пещер по биомам (data/biomes.json): цвета пола и скал, факелы, декор.
+var biomes := {}
 var room_order: Array = []
 var sandbox_room := "sandbox"
 var _prompts := {}
@@ -26,6 +28,7 @@ func reload() -> void:
 	lexicon = load_json("res://data/lexicon.json")
 	narration = load_json("res://data/narration.json")
 	secret_words = load_json("res://data/secret_words.json")
+	biomes = load_json("res://data/biomes.json")
 	var index := load_json("res://data/rooms/index.json")
 	room_order = Array(index.get("order", []))
 	sandbox_room = str(index.get("sandbox", "sandbox"))
@@ -117,3 +120,14 @@ func _apply_secret_words() -> void:
 				if not roots.has(root):
 					roots.append(root)
 			defs[id]["roots"] = roots
+
+
+## Облик биома комнаты; неизвестный — «gate». В комнате theme.floor (два цвета) заменяет цвета пола биома.
+func biome(theme: Dictionary) -> Dictionary:
+	var id := str(theme.get("biome", "gate"))
+	var b: Dictionary = Dictionary(biomes.get(id, biomes.get("gate", {}))).duplicate(true)
+	b["id"] = id
+	if (theme.get("floor", []) as Array).size() >= 2:
+		b["floor"] = theme["floor"]
+		b["checker"] = true
+	return b

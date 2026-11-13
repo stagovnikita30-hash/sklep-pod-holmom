@@ -20,6 +20,10 @@ var corpses: Array = []
 ## Таблицы из data/: summons, props, enemies. Заполняет Encounter.setup.
 var defs := {}
 var _next_id := 1
+## Скалы карты (terrain_wall) — по клетке; они не двигаются и не гибнут, поэтому их не перебирают в каждом поиске.
+var terrain := {}
+## Все остальные фишки по порядку добавления (порядок хода).
+var _dyn: Array = []
 
 
 func player() -> EntityState:
@@ -32,6 +36,15 @@ func get_entity(id: String) -> EntityState:
 
 func add_entity(e: EntityState) -> void:
 	entities[e.id] = e
+	if e.def_id == "terrain_wall":
+		terrain[e.cell] = e
+	else:
+		_dyn.append(e)
+
+
+## Фишки без скал карты: существа, предметы, магические стены.
+func movers() -> Array:
+	return _dyn
 
 
 func inside(c: Vector2i) -> bool:
@@ -40,7 +53,9 @@ func inside(c: Vector2i) -> bool:
 
 ## Активная фишка, занимающая клетку (висящие предметы клетку не занимают).
 func blocker_at(c: Vector2i) -> EntityState:
-	for e in entities.values():
+	if terrain.has(c):
+		return terrain[c]
+	for e in _dyn:
 		if e.is_active() and e.blocks and e.cell == c:
 			return e
 	return null
@@ -49,7 +64,9 @@ func blocker_at(c: Vector2i) -> EntityState:
 ## Любая активная фишка в клетке, включая висящие предметы.
 func entities_at(c: Vector2i) -> Array:
 	var out: Array = []
-	for e in entities.values():
+	if terrain.has(c):
+		out.append(terrain[c])
+	for e in _dyn:
 		if e.is_active() and e.cell == c:
 			out.append(e)
 	return out
@@ -62,7 +79,10 @@ func is_free(c: Vector2i) -> bool:
 ## Существа и стоящие предметы в клетках (висящие предметы не задеваются).
 func targets_in_cells(cells: Array) -> Array:
 	var out: Array = []
-	for e in entities.values():
+	for c in cells:
+		if terrain.has(c):
+			out.append(terrain[c])
+	for e in _dyn:
 		if e.is_active() and not e.hanging and cells.has(e.cell):
 			out.append(e)
 	return out
@@ -70,7 +90,7 @@ func targets_in_cells(cells: Array) -> Array:
 
 func active_enemies() -> Array:
 	var out: Array = []
-	for e in entities.values():
+	for e in _dyn:
 		if e.kind == "enemy" and e.is_active():
 			out.append(e)
 	return out
@@ -78,7 +98,7 @@ func active_enemies() -> Array:
 
 func active_allies() -> Array:
 	var out: Array = []
-	for e in entities.values():
+	for e in _dyn:
 		if e.kind == "ally" and e.is_active():
 			out.append(e)
 	return out
@@ -97,6 +117,8 @@ func new_id(prefix: String) -> String:
 func line_clear(a: Vector2i, b: Vector2i) -> bool:
 	var cells := RulesUtil.line_cells(a, b)
 	for i in range(1, cells.size() - 1):
+		if terrain.has(cells[i]):
+			return false
 		for e in entities_at(cells[i]):
 			if e.kind == "prop" and e.wall:
 				return false
@@ -105,7 +127,7 @@ func line_clear(a: Vector2i, b: Vector2i) -> bool:
 
 func active_props() -> Array:
 	var out: Array = []
-	for e in entities.values():
+	for e in _dyn:
 		if e.kind == "prop" and e.is_active():
 			out.append(e)
 	return out
@@ -234,7 +256,7 @@ func duplicate_state() -> BoardState:
 	b.rng.seed = rng.seed
 	b.rng.state = rng.state
 	for id in entities.keys():
-		b.entities[id] = (entities[id] as EntityState).duplicate_state()
+		b.add_entity((entities[id] as EntityState).duplicate_state())
 	b.surfaces = surfaces.duplicate(true)
 	b.corpses = corpses.duplicate(true)
 	b.defs = defs

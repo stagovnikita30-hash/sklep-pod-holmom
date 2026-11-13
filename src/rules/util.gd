@@ -2,7 +2,9 @@ class_name RulesUtil
 extends RefCounted
 ## Мелкие помощники правил: клетки, расстояния, слова.
 
-const COLS := "ABCDEFGHIJKLMNOPQRST"
+## Столбцы поля (до 24) и наибольшее число строк (до 18): карты пещер больше экрана.
+const COLS := "ABCDEFGHIJKLMNOPQRSTUVWX"
+const MAX_ROWS := 18
 const INVALID := Vector2i(-1, -1)
 
 ## Русские окончания для грубого выделения основы слова (длинные раньше коротких).
@@ -31,7 +33,7 @@ static func str_to_cell(s: String) -> Vector2i:
 	if col < 0 or not row_s.is_valid_int():
 		return INVALID
 	var row := row_s.to_int() - 1
-	if row < 0 or row >= 16:
+	if row < 0 or row >= MAX_ROWS:
 		return INVALID
 	return Vector2i(col, row)
 
