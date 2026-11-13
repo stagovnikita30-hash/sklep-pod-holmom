@@ -279,6 +279,9 @@ var _wep_rel := Quaternion.IDENTITY
 
 
 ## Спокойная рука: плечо вниз, чуть в сторону и вперёд, локоть слегка согнут; swing — мах вперёд-назад (радианы).
+var _arm_drawn := {}   # сторона -> рука на листе уже опущена (её не трогаем)
+
+
 func _arm_calm(w: Dictionary, sd: String, swing: float) -> void:
 	var ua := "upperarm_" + sd
 	var la := "lowerarm_" + sd
@@ -293,6 +296,11 @@ func _arm_calm(w: Dictionary, sd: String, swing: float) -> void:
 	var dl: Vector3 = ((_gpos[hd] as Vector3) - (_gpos[la] as Vector3)).normalized()
 	var qu := Quaternion(du, tu)
 	var ql := Quaternion(dl, tl)
+	_arm_drawn[sd] = du.dot(Vector3.DOWN) > 0.6
+	if _arm_drawn[sd]:
+		# на листе руки уже опущены: оставляем как нарисовано (никаких растяжек), только лёгкий мах на ходу
+		qu = Quaternion(Vector3.RIGHT, -swing)
+		ql = qu
 	w[ua] = qu
 	w[la] = ql
 	w[hd] = ql
@@ -326,6 +334,7 @@ const HOLD_CLIP := "Spell_Simple_Idle"   # в клипе вперёд вытян
 const LEFT_HAND_CLIPS := ["Spell_Simple_Idle", "Spell_Simple_Enter", "Spell_Simple_Exit", "Spell_Simple_Shoot"]
 const ARM_BONES := ["clavicle", "upperarm", "lowerarm", "hand", "weapon"]
 const SWING_CLIPS := ["Sword_Attack", "Punch_Jab", "Punch_Cross"]
+const ARM_ACT_K := 0.4   # доля движения руки из клипа в ударе и колдовстве
 ## Сколько движения ног и таза брать из клипа: у фигурок длинные юбки и плащи, широкая стойка их рвёт.
 const LEG_K := {"Idle": 0.2, "Spell_Simple_Idle": 0.35, "Walk": 0.7, "Sword_Attack": 0.45, "Punch_Jab": 0.5, "Punch_Cross": 0.5, "Pistol_Shoot": 0.4, "Spell_Simple_Shoot": 0.4, "Hit_Chest": 0.5, "Hit_Head": 0.5}
 const LEG_BONES := ["pelvis", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r"]
@@ -397,17 +406,33 @@ func _animate_clip(delta: float) -> void:
 		for b in SPINE_BONES:
 			if w.has(b):
 				w[b] = Quaternion.IDENTITY.slerp(w[b], 0.3)
+	else:
+		# удар, выстрел, колдовство, попадание: рука проходит только часть пути клипа от спокойной позы —
+		# иначе плащ, рукава и украшения шлема, частично привязанные к руке, растягиваются
+		var calm := w.duplicate()
+		for sd in ["l", "r"]:
+			_arm_calm(calm, sd, 0.0)
+		for sd in ["l", "r"]:
+			for nm in ["upperarm_", "lowerarm_", "hand_"]:
+				var b: String = nm + sd
+				if w.has(b) and calm.has(b):
+					w[b] = (calm[b] as Quaternion).slerp(w[b], ARM_ACT_K)
+		for b in SPINE_BONES:
+			if w.has(b):
+				w[b] = Quaternion.IDENTITY.slerp(w[b], 0.25)   # плащ привязан к тазу: сильный разворот торса рвёт его
 	# оружие: посох и лук стоят ровно (как на листе); меч, топор, дубина — клинком вперёд-вверх; в ударе идёт за кистью
 	var ws := "weapon_" + _prop_side()
 	if _prop_side() != "" and w.has(ws):
 		if _clip in SWING_CLIPS:
 			if _melee() and _wep_rel != Quaternion.IDENTITY:
 				w[ws] = (w["hand_" + _prop_side()] as Quaternion) * _wep_rel
-		elif _melee():
+		elif _melee() and not _arm_drawn.get(_prop_side(), false):
 			w[ws] = Quaternion(_wep_dir, WEAPON_UP)
 			_wep_rel = (w["hand_" + _prop_side()] as Quaternion).inverse() * (w[ws] as Quaternion)
 		else:
 			w[ws] = Quaternion.IDENTITY
+			if _melee():
+				_wep_rel = (w["hand_" + _prop_side()] as Quaternion).inverse()
 	var lk: float = LEG_K.get(_clip, 1.0)
 	if lk < 1.0:
 		var al: Dictionary = _rt["align"]
