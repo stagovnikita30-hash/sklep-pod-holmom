@@ -10,6 +10,7 @@
     "r_fungal",
     "r_forge",
     "r_crypt",
+    "r_void",
     "r5_listener"
   ],
   "sandbox": "sandbox"

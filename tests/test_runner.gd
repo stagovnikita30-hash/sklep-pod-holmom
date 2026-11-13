@@ -10,7 +10,7 @@ const TESTS := [
 	"test_dice", "test_points_cost_dc", "test_word_burn", "test_status_reactions",
 	"test_surface_reactions", "test_push", "test_props", "test_schema", "test_offline",
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
-	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics",
+	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 ]
 
 
@@ -803,4 +803,87 @@ func test_offline_semantics() -> bool:
 	eq(_kinds(_phrase("врежь гоблину кулаком")), ["damage", "push"], "кулак")
 	var long_text := "призови грозовую тучу и каменного голема, подними огненный вихрь, засыпь всех врагов градом камней и сожги всё дотла"
 	ok(bool(_phrase(long_text).get("epic_requested", false)), "длинный ритуал просится в легенды")
+	return true
+
+
+# ---------------------------------------------------------------- боссы: связь, рука, камни
+
+func test_bosses() -> bool:
+	var enc := _custom({"player": "A4", "width": 11, "height": 8, "enemies": [
+		{"def": "archbishop_mind", "cell": "I4"}, {"def": "goblin", "cell": "F2"}, {"def": "goblin", "cell": "F6"}], "props": [{"def": "wardrobe", "cell": "D2"}]})
+	var b := enc.board
+	var boss: EntityState = b.get_entity("archbishop_mind_1")
+	var ev := EnemyAI.take_turn(b, boss)
+	ok(_types(ev).has("link"), "архиепископ связывает души первым ходом")
+	eq(boss.link_ids.size(), 2, "связан с двумя гоблинами")
+	var hp := boss.hp
+	var evd: Array = []
+	Effects.deal_damage(b, boss, 6, "fire", evd)
+	eq(boss.hp, hp, "связанный босс не теряет здоровья")
+	ok(_types(evd).has("link_absorb"), "событие: урон ушёл по связи")
+	var g1: EntityState = b.get_entity("goblin_1")
+	var g2: EntityState = b.get_entity("goblin_2")
+	ok(g1.hp < 6 or g2.hp < 6 or not g1.is_active() or not g2.is_active(), "урон поделили гоблины")
+	var ev2: Array = []
+	Effects.deal_damage(b, g1, 99, "force", ev2)
+	Effects.deal_damage(b, g2, 99, "force", ev2)
+	ok(_types(ev2).has("link_break"), "когда связанные погибли, связь рвётся")
+	Effects.deal_damage(b, boss, 5, "light", [])
+	ok(boss.hp < hp, "после разрыва связи босс уязвим")
+	# невидимая рука
+	var enc2 := _custom({"player": "C4", "width": 11, "height": 8, "enemies": [{"def": "archbishop_hand", "cell": "H4"}]})
+	var pl := enc2.board.player()
+	var boss2: EntityState = enc2.board.get_entity("archbishop_hand_1")
+	var ev3 := EnemyAI.take_turn(enc2.board, boss2)
+	ok(_types(ev3).has("hand"), "рука хватает ученика")
+	ok(pl.hp < 20, "рука бьёт")
+	# град камней
+	var enc3 := _custom({"player": "C4", "width": 11, "height": 8, "enemies": [{"def": "archbishop_mind", "cell": "H4"}]})
+	enc3.board.get_entity("archbishop_mind_1").link_done = true
+	var ev4 := EnemyAI.take_turn(enc3.board, enc3.board.get_entity("archbishop_mind_1"))
+	ok(_types(ev4).has("conjure"), "камни летят в ученика")
+	# телекинез: шкаф летит в ученика
+	var enc4 := _custom({"player": "C4", "width": 11, "height": 8, "enemies": [{"def": "archbishop_hand", "cell": "H4"}], "props": [{"def": "wardrobe", "cell": "D2"}]})
+	var ev5 := EnemyAI.take_turn(enc4.board, enc4.board.get_entity("archbishop_hand_1"))
+	ok(_types(ev5).has("hurl"), "архиепископ швыряет шкаф мыслью")
+	# ледяная чародейка замедляет, культист с мечом бьёт вблизи
+	var enc5 := _custom({"player": "C4", "width": 11, "height": 8, "enemies": [{"def": "ice_mage", "cell": "F4"}, {"def": "cultist", "cell": "D4"}]})
+	var slowed := false
+	for i in 12:
+		EnemyAI.take_turn(enc5.board, enc5.board.get_entity("ice_mage_1"))
+		if enc5.board.player().has_status("slowed"):
+			slowed = true
+			break
+	ok(slowed, "ледяная чародейка замедляет")
+	var ev6 := EnemyAI.take_turn(enc5.board, enc5.board.get_entity("cultist_1"))
+	ok(_types(ev6).has("attack"), "культист с мечом бьёт вплотную, а не отступает")
+	return true
+
+
+# ---------------------------------------------------------------- ходьба и стены карты
+
+func test_movement() -> bool:
+	var enc := _custom({"player": "A4", "width": 14, "height": 8, "blocked": ["D1-D3", "D5-D8"], "enemies": [{"def": "goblin", "cell": "N4"}]})
+	var b := enc.board
+	ok(not b.is_free(Vector2i(3, 0)), "стена карты занимает клетки")
+	ok(b.is_free(Vector2i(3, 3)), "проход в стене свободен")
+	ok(not b.line_clear(Vector2i(0, 1), Vector2i(8, 1)), "стена карты не пропускает стрелы")
+	eq(b.moves_left, Balance.MOVE_POINTS, "в начале хода три шага")
+	var ev := enc.move_player(Vector2i(3, 3))
+	ok(not ev.is_empty(), "до прохода идти три клетки")
+	eq(b.moves_left, 0, "шаги потрачены")
+	eq(b.player().cell, Vector2i(3, 3), "ученик стоит в проходе")
+	ok(enc.move_player(Vector2i(5, 3)).is_empty(), "без шагов дальше не пойти")
+	enc.next_turn()
+	eq(b.moves_left, Balance.MOVE_POINTS, "новый ход — новые шаги")
+	ok(enc.move_player(Vector2i(12, 3)).is_empty(), "слишком далеко за один ход")
+	ok(not enc.reachable().has(Vector2i(3, 0)), "в стену не дойти")
+	ok(enc.reachable().has(Vector2i(5, 3)), "вперёд за проход дойти можно")
+	Effects.add_status(b, b.player(), "rooted", 1, [])
+	enc.reset_moves()
+	eq(b.moves_left, 0, "опутанный стоит на месте")
+	# стену карты нельзя разрушить
+	var wall: EntityState = b.get_entity("terrain_1")
+	Effects.deal_damage(b, wall, 999, "force", [])
+	ok(wall.is_active(), "стена карты неразрушима")
 	return true

@@ -235,6 +235,20 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 		else:
 			prop_hit(board, e, school, ev)
 		return
+	if not e.link_ids.is_empty():
+		var living: Array = []
+		for id in e.link_ids:
+			var o: EntityState = board.get_entity(str(id))
+			if o != null and o.is_active():
+				living.append(o)
+		if not living.is_empty():
+			# связанный босс не получает урона: его делят те, с кем он связан
+			ev.append({"type": "link_absorb", "target": e.id, "amount": amount})
+			var share := ceili(float(amount) / float(living.size()))
+			for o2 in living:
+				deal_damage(board, o2, share, school, ev)
+			return
+		e.link_ids = []
 	var dmg := amount
 	var notes: Array = []
 	if school == "lightning" and e.has_status("wet"):
@@ -280,12 +294,29 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 		e.alive = false
 		ev.append({"type": "death", "target": e.id, "gore": dmg >= 4 or school in ["force", "physical", "earth"] and dmg >= 3})
 		say(e, "death", ev)
+		_unlink(board, e, ev)
 		if e.kind == "enemy":
 			board.corpses.append({"def_id": e.def_id, "name": e.name, "model": e.model, "color": e.color, "max_hp": e.max_hp,
 				"damage": e.damage, "behavior": e.behavior, "range": e.attack_range, "speed": e.speed, "art": e.art})
 		_on_death(board, e, ev)
 	elif dmg >= 3 and e.kind != "player":
 		say(e, "hurt", ev)
+
+
+## Погиб тот, к кому привязан босс: когда не остаётся никого, связь рвётся и босс уязвим.
+static func _unlink(board: BoardState, dead: EntityState, ev: Array) -> void:
+	for b in board.entities.values():
+		if b.link_ids.has(dead.id):
+			b.link_ids.erase(dead.id)
+			var left := false
+			for id in b.link_ids:
+				var o: EntityState = board.get_entity(str(id))
+				if o != null and o.is_active():
+					left = true
+			if not left:
+				b.link_ids = []
+				ev.append({"type": "link_break", "target": b.id})
+				ev.append({"type": "reaction", "text": "Связь оборвана — %s уязвим!" % b.name, "cell": b.cell})
 
 
 ## Реплика существа (озвучка и пузырёк над фишкой): kind = death / hurt / spawn / taunt.

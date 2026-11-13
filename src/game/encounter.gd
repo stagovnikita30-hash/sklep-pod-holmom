@@ -16,7 +16,7 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	board = BoardState.new()
 	board.defs = {"enemies": enemy_defs, "props": prop_defs, "summons": summon_defs}
 	board.width = clampi(RulesUtil.to_int(room_data.get("width", Balance.BOARD_W), Balance.BOARD_W), 3, RulesUtil.COLS.length())
-	board.height = clampi(RulesUtil.to_int(room_data.get("height", Balance.BOARD_H), Balance.BOARD_H), 3, 9)
+	board.height = clampi(RulesUtil.to_int(room_data.get("height", Balance.BOARD_H), Balance.BOARD_H), 3, 16)
 	burn = carry.get("burn", WordBurn.new())
 	result = ""
 	if rng_seed >= 0:
@@ -33,6 +33,8 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	pl.cell = _cell(room_data.get("player", "A3"), Vector2i(0, 2))
 	pl.color = "#5b7cfa"
 	pl.model = "wizard"
+	pl.mesh = Balance.PLAYER_MESH
+	pl.mesh_h = 1.0
 	if carry.has("hp"):
 		pl.hp = clampi(int(carry["hp"]), 1, pl.max_hp)
 	board.add_entity(pl)
@@ -43,6 +45,9 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 		_spawn(item, enemy_defs, "enemy", counters)
 	for item in room_data.get("props", []):
 		_spawn(item, prop_defs, "prop", counters)
+	var tcount := 0
+	for item in room_data.get("blocked", []):
+		tcount = _block(str(item), prop_defs, tcount)
 	for item in room_data.get("allies", []):
 		_spawn(item, summon_defs, "ally", counters)
 	for s in room_data.get("surfaces", []):
@@ -51,6 +56,75 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 		if c != RulesUtil.INVALID and Balance.SURFACES.has(t):
 			for cc in RulesUtil.cells_in_radius(c, RulesUtil.to_int(s.get("radius", 0), 0), board.width, board.height):
 				board.set_surface(cc, t, RulesUtil.to_int(s.get("turns", 99), 99))
+
+
+## Стены карты: «H1» или прямоугольник «H1-K4». Непроходимы и не пропускают стрелы; разрушить нельзя.
+func _block(spec: String, prop_defs: Dictionary, n: int) -> int:
+	if not prop_defs.has("terrain_wall"):
+		return n
+	var parts := spec.split("-")
+	var a := _cell(parts[0], RulesUtil.INVALID)
+	var b := _cell(parts[parts.size() - 1], RulesUtil.INVALID)
+	if a == RulesUtil.INVALID or b == RulesUtil.INVALID:
+		return n
+	for y in range(mini(a.y, b.y), maxi(a.y, b.y) + 1):
+		for x in range(mini(a.x, b.x), maxi(a.x, b.x) + 1):
+			var c := Vector2i(x, y)
+			if board.inside(c) and board.blocker_at(c) == null:
+				n += 1
+				board.add_entity(EntityState.from_def("terrain_%d" % n, "terrain_wall", prop_defs["terrain_wall"], "prop", c))
+	return n
+
+
+## Шаги ученика на этот ход: замедление режет, путы и оглушение отнимают.
+func reset_moves() -> void:
+	var pl := board.player()
+	var n := Balance.MOVE_POINTS
+	if pl.has_status("slowed"):
+		n = n / 2
+	if pl.has_status("rooted") or pl.is_controlled():
+		n = 0
+	board.moves_left = n
+
+
+## Клетки, куда ученик может дойти в этом ходу.
+func reachable() -> Array:
+	var out: Array = []
+	var start := board.player().cell
+	var dist := {start: 0}
+	var queue: Array = [start]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		if int(dist[c]) >= board.moves_left:
+			continue
+		for d in EnemyAI.DIRS:
+			var n: Vector2i = c + d
+			if dist.has(n) or not board.is_free(n) or board.surface_at(n) in ["fire", "lava"]:
+				continue
+			dist[n] = int(dist[c]) + 1
+			out.append(n)
+			queue.append(n)
+	return out
+
+
+## Шаг ученика по доске: события хода или пустой список, если дойти нельзя.
+func move_player(dest: Vector2i) -> Array:
+	var ev: Array = []
+	if result != "" or not board.player().is_active() or board.moves_left <= 0:
+		return ev
+	var start := board.player().cell
+	if dest == start or not board.is_free(dest):
+		return ev
+	var path := EnemyAI.find_path(board, start, dest, 0, true)
+	if path.is_empty() or path.size() > board.moves_left or board.surface_at(dest) in ["fire", "lava"]:
+		return ev
+	var walk: Array = [start]
+	walk.append_array(path)
+	board.player().cell = dest
+	board.moves_left -= path.size()
+	ev.append({"type": "move", "target": board.player_id, "path": walk, "kind": "walk"})
+	Effects.enter_cell(board, board.player(), ev)
+	return ev
 
 
 func _spawn(item: Dictionary, defs: Dictionary, kind: String, counters: Dictionary) -> void:
@@ -151,6 +225,7 @@ func next_turn() -> Array:
 		board.mana += gain
 		ev.append({"type": "mana", "amount": gain, "mana": board.mana, "reason": "regen"})
 	ev.append_array(Effects.start_of_turn(board, board.player()))
+	reset_moves()
 	_check()
 	return ev
 

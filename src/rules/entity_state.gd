@@ -51,6 +51,20 @@ var zone := {}
 ## Реплики для озвучки: {"death": [...], "hurt": [...], "taunt": [...], "spawn": [...]}.
 var lines := {}
 var voice := {}
+## Умения босса: link (связать с другими), rocks (град камней), telekinesis (швырнуть предмет), hand (невидимая рука).
+var abilities: Array = []
+var cooldowns := {}
+## Босс «связан» с этими существами: пока кто-то из них жив, весь урон по боссу делится между ними.
+var link_ids: Array = []
+var link_done := false
+var linked_by := ""
+## Статус, который удар существа накладывает на цель: {"status": "slowed", "turns": 1, "chance": 0.5}.
+var hit_status := {}
+## Объёмная модель из картинки: res://art/models/<имя>.glb, высота в метрах (до масштаба стола), поворот и «пружинка» шара.
+var mesh := ""
+var mesh_h := 1.0
+var mesh_yaw := 0.0
+var squash := false
 
 
 func is_active() -> bool:
@@ -92,7 +106,7 @@ func status_list() -> Array:
 func duplicate_state() -> EntityState:
 	var e := EntityState.new()
 	for p in ["id", "kind", "def_id", "name", "cell", "hp", "max_hp", "ward", "damage", "behavior", "speed",
-			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model", "school", "lifetime", "wall", "mass"]:
+			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model", "school", "lifetime", "wall", "mass", "link_done", "linked_by", "mesh", "mesh_h", "mesh_yaw", "squash"]:
 		e.set(p, get(p))
 	e.weak = weak.duplicate()
 	e.resist = resist.duplicate()
@@ -105,6 +119,10 @@ func duplicate_state() -> EntityState:
 	e.zone = zone.duplicate(true)
 	e.lines = lines.duplicate(true)
 	e.voice = voice.duplicate(true)
+	e.abilities = abilities.duplicate()
+	e.cooldowns = cooldowns.duplicate()
+	e.link_ids = link_ids.duplicate()
+	e.hit_status = hit_status.duplicate()
 	e.statuses = statuses.duplicate()
 	return e
 
@@ -145,6 +163,12 @@ static func from_def(new_id: String, def_id_: String, def: Dictionary, kind_: St
 	e.zone = Dictionary(def.get("zone", {})).duplicate(true)
 	e.lines = Dictionary(def.get("lines", {})).duplicate(true)
 	e.voice = Dictionary(def.get("voice", {})).duplicate(true)
+	e.abilities = Array(def.get("abilities", [])).duplicate()
+	e.hit_status = Dictionary(def.get("hit_status", {})).duplicate(true)
+	e.mesh = str(def.get("mesh", ""))
+	e.mesh_h = float(def.get("mesh_h", 1.0))
+	e.mesh_yaw = float(def.get("mesh_yaw", 0.0))
+	e.squash = RulesUtil.to_bool(def.get("squash", false), false)
 	if e.hanging:
 		e.blocks = false
 	return e

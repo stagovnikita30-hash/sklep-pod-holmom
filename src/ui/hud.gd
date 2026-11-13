@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal cast_requested(text: String)
 signal mic_requested
+signal pass_requested
 
 const RUNES := "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ"
 
@@ -11,6 +12,7 @@ var root := Control.new()
 var input: LineEdit
 var cast_btn: Button
 var mic_btn: Button
+var pass_btn: Button
 var echo: RichTextLabel
 var master_text: RichTextLabel
 var log_text: RichTextLabel
@@ -188,6 +190,13 @@ func _build_bottom() -> void:
 	mic_btn.tooltip_text = "Нажми, прокричи заклинание, нажми ещё раз — Слушающий его услышит"
 	mic_btn.pressed.connect(func(): mic_requested.emit())
 	row.add_child(mic_btn)
+	pass_btn = Button.new()
+	pass_btn.text = "Конец хода"
+	pass_btn.custom_minimum_size = Vector2(150, 56)
+	pass_btn.add_theme_font_size_override("font_size", 22)
+	pass_btn.tooltip_text = "Пропустить заклинание: враги и помощники ходят сразу"
+	pass_btn.pressed.connect(func(): pass_requested.emit())
+	row.add_child(pass_btn)
 	cast_btn = Button.new()
 	cast_btn.text = "Сплести"
 	cast_btn.custom_minimum_size = Vector2(160, 56)
@@ -310,7 +319,7 @@ func update_player(board: BoardState) -> void:
 	for s in pl.status_list():
 		var pen := int(Balance.PLAYER_STATUS_DC.get(s, 0))
 		parts.append("%s %d%s" % [Balance.status_name(s), int(pl.statuses[s]), (" (+%d к сложности)" % pen) if pen > 0 else ""])
-	status_label.text = "[color=#9cc8ff]" + (", ".join(parts) if parts.size() > 0 else "[color=#777]без статусов[/color]") + "[/color]"
+	status_label.text = "[color=#9cc8ff]" + (", ".join(parts) if parts.size() > 0 else "[color=#777]без статусов[/color]") + "[/color]   [color=#9be59b]шагов: %d (ПКМ по клетке)[/color]" % board.moves_left
 
 
 func update_burn(burn: WordBurn) -> void:
@@ -441,6 +450,8 @@ static func _names(arr: Array, names: Dictionary) -> String:
 ## Подсказка о фишке под курсором.
 static func entity_tip(e: EntityState, intent: String) -> String:
 	var lines := PackedStringArray()
+	if e.def_id == "terrain_wall":
+		return "[b][color=#b8b8c8]Каменная стена[/color][/b]\nне пройти и не прострелить"
 	if e.kind == "prop" and e.wall:
 		lines.append("[b][color=#b8c8d8]%s[/color][/b]   прочность %d" % [UiKit.esc(e.name), e.hp])
 		lines.append("[color=#d8ccb4]преграждает путь и стрельбу; враги ломают её; ещё ходов: %d[/color]" % e.lifetime)
@@ -463,6 +474,10 @@ static func entity_tip(e: EntityState, intent: String) -> String:
 	lines.append(head)
 	if e.kind == "ally":
 		lines.append("[color=#7be07b]помощник — дерётся на твоей стороне, ещё ходов: %s[/color]" % (str(e.lifetime) if e.lifetime > 0 else "∞"))
+	if not e.link_ids.is_empty():
+		lines.append("[color=#c9a8ff]связан душами: весь урон по нему делится между %d существами — убей их, и он станет уязвим[/color]" % e.link_ids.size())
+	if e.linked_by != "":
+		lines.append("[color=#c9a8ff]принимает на себя урон архиепископа[/color]")
 	if e.kind == "enemy" or e.kind == "ally":
 		var how := ("стрелок, дальность %d" % e.attack_range) if e.behavior == "ranged" else "ближний бой"
 		lines.append("[color=#d8ccb4]удар %d · %s · шагов за ход: %d[/color]" % [e.damage, how, e.speed])
@@ -514,6 +529,7 @@ func set_mic_state(st: String) -> void:
 func set_input_enabled(on: bool) -> void:
 	input.editable = on
 	cast_btn.disabled = not on
+	pass_btn.disabled = not on
 	if on:
 		input.grab_focus()
 
@@ -698,6 +714,14 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 		"spawn":
 			var kinds: Dictionary = {"ally": "приходит на помощь", "wall": "вырастает из пола", "object": "появляется из воздуха"}
 			return "[color=#7be07b]✦ %s %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), kinds.get(str(ev.get("kind", "ally")), "появляется")]
+		"link":
+			return "[color=#c9a8ff]✦ %s связывает души: урон по нему теперь делится[/color]" % n.call(ev["source"])
+		"link_break":
+			return "[color=#c9a8ff]✦ связь оборвана: %s уязвим[/color]" % n.call(ev["target"])
+		"link_absorb":
+			return "[color=#c9a8ff]%s: урон ушёл по связи[/color]" % n.call(ev["target"])
+		"hand":
+			return "[color=#8fb8ff]✦ Невидимая рука хватает %s[/color]" % n.call(ev["target"])
 		"storm":
 			return "[color=#9cc8ff]✦ над клеткой %s собирается туча[/color]" % RulesUtil.cell_to_str(ev.get("cell", Vector2i.ZERO)) if str(ev.get("phase", "")) == "arrive" else ""
 		"conjure":

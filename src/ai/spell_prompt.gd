@@ -84,6 +84,8 @@ static func board_description(board: BoardState, burn: WordBurn) -> String:
 	var walls := PackedStringArray()
 	var listed := false
 	for p in props:
+		if p.def_id == "terrain_wall":
+			continue
 		if p.wall:
 			walls.append(RulesUtil.cell_to_str(p.cell))
 			continue

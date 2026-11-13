@@ -2,7 +2,7 @@ class_name RulesUtil
 extends RefCounted
 ## Мелкие помощники правил: клетки, расстояния, слова.
 
-const COLS := "ABCDEFGHIJKL"
+const COLS := "ABCDEFGHIJKLMNOPQRST"
 const INVALID := Vector2i(-1, -1)
 
 ## Русские окончания для грубого выделения основы слова (длинные раньше коротких).
@@ -31,7 +31,7 @@ static func str_to_cell(s: String) -> Vector2i:
 	if col < 0 or not row_s.is_valid_int():
 		return INVALID
 	var row := row_s.to_int() - 1
-	if row < 0 or row >= 12:
+	if row < 0 or row >= 16:
 		return INVALID
 	return Vector2i(col, row)
 

@@ -11,19 +11,25 @@ var h := Balance.BOARD_H
 var _surface_nodes := {}  # Vector2i -> Node3D
 var _time := 0.0
 var _hover: MeshInstance3D
+var floor_sig := ""
+var _terrain: MultiMeshInstance3D
+var _reach: Array = []
 
 
 ## Пересобрать поле под другой размер комнаты.
-func rebuild(board: BoardState) -> void:
+func rebuild(board: BoardState, floor_cols: Array = []) -> void:
 	for c in get_children():
 		c.queue_free()
 	_surface_nodes.clear()
-	build(board)
+	_reach.clear()
+	_terrain = null
+	build(board, floor_cols)
 
 
-func build(board: BoardState) -> void:
+func build(board: BoardState, floor_cols: Array = []) -> void:
 	w = board.width
 	h = board.height
+	floor_sig = str(floor_cols)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	# подложка-рамка
@@ -41,7 +47,17 @@ func build(board: BoardState) -> void:
 			m.size = Vector3(TILE * 0.94, TILE_H, TILE * 0.94)
 			tile.mesh = m
 			var g := rng.randf_range(0.27, 0.34) + (0.035 if (x + y) % 2 == 0 else -0.02)
-			tile.material_override = _mat(Color(g, g * 0.97, g * 0.9), 0.85)
+			if floor_cols.size() >= 2:
+				var fc := Color(str(floor_cols[(x + y) % 2])) * rng.randf_range(0.9, 1.1)
+				fc.a = 1.0
+				var tile_mat := _mat(fc, 0.35 if (x + y) % 2 == 1 else 0.7)
+				if (x + y) % 2 == 1:
+					tile_mat.emission_enabled = true
+					tile_mat.emission = fc
+					tile_mat.emission_energy_multiplier = 0.25
+				tile.material_override = tile_mat
+			else:
+				tile.material_override = _mat(Color(g, g * 0.97, g * 0.9), 0.85)
 			tile.position = Vector3(cx(x), TILE_H / 2.0 + 0.04, cz(y))
 			tile.rotation.y = rng.randf_range(-0.02, 0.02)
 			add_child(tile)
@@ -62,6 +78,60 @@ func build(board: BoardState) -> void:
 	_hover.visible = false
 	add_child(_hover)
 	sync(board)
+
+
+## Стены карты одним мешем: тёмные каменные блоки.
+func set_terrain(cells: Array) -> void:
+	if _terrain != null:
+		_terrain.queue_free()
+		_terrain = null
+	if cells.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var bm := BoxMesh.new()
+	bm.size = Vector3(TILE * 0.99, 0.8, TILE * 0.99)
+	mm.mesh = bm
+	mm.instance_count = cells.size()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in cells.size():
+		var c: Vector2i = cells[i]
+		var hh := rng.randf_range(0.8, 1.15)
+		mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(1, hh, 1)), Vector3(cx(c.x), TILE_H + 0.04 + 0.4 * hh, cz(c.y))))
+		var g := rng.randf_range(0.05, 0.1)
+		mm.set_instance_color(i, Color(g, g * 0.95, g * 1.15))
+	_terrain = MultiMeshInstance3D.new()
+	_terrain.multimesh = mm
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.9
+	_terrain.material_override = mat
+	add_child(_terrain)
+
+
+## Подсветка клеток, куда ученик дойдёт в этом ходу.
+func show_reachable(cells: Array) -> void:
+	while _reach.size() < cells.size():
+		var mi := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(TILE * 0.9, TILE * 0.9)
+		mi.mesh = pm
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color = Color(0.45, 0.8, 1.0, 0.13)
+		mi.material_override = m
+		add_child(mi)
+		_reach.append(mi)
+	for i in _reach.size():
+		var node: MeshInstance3D = _reach[i]
+		if i < cells.size():
+			node.visible = true
+			node.position = cell_pos(cells[i]) + Vector3(0, 0.01, 0)
+		else:
+			node.visible = false
 
 
 ## Клетка под точкой стола (в координатах поля) или RulesUtil.INVALID.

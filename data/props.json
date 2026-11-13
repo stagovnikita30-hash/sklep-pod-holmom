@@ -349,5 +349,19 @@
     "color": "#4f8f3a",
     "mass": 0,
     "actions": {}
+  },
+  "terrain_wall": {
+    "name": "Каменная стена",
+    "hp": 999,
+    "wall": true,
+    "blocks": true,
+    "hanging": false,
+    "lifetime": 0,
+    "weak": [],
+    "on_hit": [],
+    "roots": [],
+    "color": "#2a2630",
+    "mass": 0,
+    "actions": {}
   }
 }

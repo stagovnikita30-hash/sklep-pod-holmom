@@ -42,19 +42,61 @@ func build(board: BoardState) -> void:
 
 ## Новая комната: поле нужного размера, фишки, камера и освещение под тему комнаты.
 func set_board(board: BoardState, theme: Dictionary = {}) -> void:
+	var floor_cols: Array = theme.get("floor", [])
 	if board_view == null:
 		build(board)
-	else:
-		if board_view.w != board.width or board_view.h != board.height:
-			board_view.rebuild(board)
+		if not floor_cols.is_empty():
+			board_view.rebuild(board, floor_cols)
 		rebuild_minis(board)
+	else:
+		if board_view.w != board.width or board_view.h != board.height or board_view.floor_sig != str(floor_cols):
+			board_view.rebuild(board, floor_cols)
+		rebuild_minis(board)
+	var walls: Array = []
+	for e in board.entities.values():
+		if e.def_id == "terrain_wall":
+			walls.append(e.cell)
+	board_view.set_terrain(walls)
 	frame_camera(board.width, board.height)
+	follow_cell(board.player().cell, board, true)
 	apply_theme(theme)
 
 
 ## Камера отъезжает, если поле больше обычного.
+var _cam_base_pos := Vector3.ZERO
+var _cam_base_look := Vector3.ZERO
+var _cam_off := Vector3.ZERO
+var _cam_target := Vector3.ZERO
+
+
+## Камера смещается к ученику, но не выходит за края карты.
+func follow_cell(c: Vector2i, board: BoardState, instant: bool = false) -> void:
+	var p := board_view.cell_pos(c)
+	var half_x := board.width * BoardView.TILE / 2.0
+	var half_z := board.height * BoardView.TILE / 2.0
+	var lim_x := maxf(0.0, half_x - 4.9)
+	var lim_z := maxf(0.0, half_z - 3.3)
+	_cam_target = Vector3(clampf(p.x, -lim_x, lim_x), 0.0, clampf(p.z, -lim_z, lim_z))
+	if instant:
+		_cam_off = _cam_target
+		_apply_camera_offset()
+
+
+func _apply_camera_offset() -> void:
+	camera.position = _cam_base_pos + _cam_off
+	camera.look_at(_cam_base_look + _cam_off, Vector3.UP)
+	if dice_view != null:
+		dice_view.position = Vector3(-5.35, 0, 2.2) + _cam_off
+
+
+func show_reachable(cells: Array) -> void:
+	if board_view != null:
+		board_view.show_reachable(cells)
+
+
 func frame_camera(w: int, h: int) -> void:
-	var s := maxf(1.0, maxf((w * BoardView.TILE + 0.5) / 8.24, (h * BoardView.TILE + 0.5) / 6.52))
+	# большая карта не уменьшается до точки: камера держит обзор 11×8 и едет за учеником
+	var s := maxf(1.0, maxf((mini(w, 11) * BoardView.TILE + 0.5) / 8.24, (mini(h, 8) * BoardView.TILE + 0.5) / 6.52))
 	camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(35.6) / 2.0) * s))
 
 
@@ -78,6 +120,8 @@ func rebuild_minis(board: BoardState) -> void:
 	minis.clear()
 	clear_blood()
 	for e in board.entities.values():
+		if e.def_id == "terrain_wall":
+			continue  # стены карты рисует BoardView одним мешем
 		var m := MiniView.new()
 		add_child(m)
 		m.setup(e)
@@ -148,6 +192,8 @@ func _camera() -> void:
 	camera.position = Vector3(0, 10.9, 11.3)
 	add_child(camera)
 	camera.look_at(Vector3(0, 0, 1.2), Vector3.UP)
+	_cam_base_pos = camera.position
+	_cam_base_look = Vector3(0, 0, 1.2)
 	var attr := CameraAttributesPractical.new()
 	# эффект миниатюры: резкость только на поле, ближний и дальний края размыты
 	attr.dof_blur_far_enabled = true
@@ -396,6 +442,11 @@ func _process(delta: float) -> void:
 	_time += delta
 	if _storm_node != null and is_instance_valid(_storm_node):
 		_storm_node.rotation.y += delta * 0.18
+	if not _links.is_empty():
+		_update_links()
+	if camera != null and _cam_off.distance_to(_cam_target) > 0.002:
+		_cam_off = _cam_off.lerp(_cam_target, minf(1.0, delta * 3.0))
+		_apply_camera_offset()
 	_candle_k = lerpf(_candle_k, _candle_k_target, minf(1.0, delta * 2.0))
 	for c in _candles:
 		var l: OmniLight3D = c[0]
@@ -497,6 +548,21 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 			await _fx_zone(m, ev)
 		"storm":
 			await _storm_fx(ev)
+		"link":
+			await _link_fx(ev)
+		"link_break":
+			_clear_links(str(ev.get("target", "")))
+			if m != null:
+				burst(m.position + Vector3(0, m.top * 0.5, 0), Color(0.75, 0.4, 1.0), 50)
+				Audio.play("crash")
+				shake(0.12)
+		"link_absorb":
+			if m != null:
+				float_text(m.position + Vector3(0, m.top + 0.3, 0), "урон делится", Color(0.8, 0.55, 1.0), 1.2)
+				burst(m.position + Vector3(0, m.top * 0.5, 0), Color(0.75, 0.4, 1.0), 14)
+				await _wait(0.2)
+		"hand":
+			await _fx_hand(ev, board)
 		"heal":
 			if m != null:
 				float_text(m.position + Vector3(0, m.top, 0), "+%d" % int(ev["amount"]), Color(0.5, 1, 0.5))
@@ -564,7 +630,8 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 			if src2 != null and m != null:
 				Audio.play("shoot")
 				await src2.aim(m.position)
-				await _projectile(src2.position + Vector3(0, 0.7, 0), m.position + Vector3(0, 0.6, 0))
+				var sch := str(ev.get("school", "physical"))
+				await _projectile(src2.position + Vector3(0, 0.7, 0), m.position + Vector3(0, 0.6, 0), Color(Balance.SCHOOL_COLORS.get(sch, "#e6e6cc")), sch != "physical")
 		"immune":
 			if m != null:
 				float_text(m.position + Vector3(0, m.top, 0), "не действует: " + Balance.status_name(str(ev.get("status", ""))), Color(0.8, 0.8, 0.8))
@@ -1058,6 +1125,137 @@ func _tp_fx(at: Vector3, col: Color, arriving: bool) -> void:
 	pt.chain().tween_callback(pillar.queue_free)
 
 
+# ---------------------------------------------------------------- умения боссов
+
+var _links := {}  # id босса -> {id цели -> MeshInstance3D луч}
+
+
+func _make_beam() -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = BoxMesh.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.75, 0.4, 1.0, 0.8)
+	mat.emission_enabled = true
+	mat.emission = Color(0.7, 0.35, 1.0)
+	mat.emission_energy_multiplier = 3.0
+	mi.material_override = mat
+	add_child(mi)
+	return mi
+
+
+## Связь: фиолетовые лучи от босса к тем, кто принимает его урон.
+func _link_fx(ev: Dictionary) -> void:
+	var boss := str(ev.get("source", ""))
+	_clear_links(boss)
+	var beams := {}
+	for t in ev.get("targets", []):
+		beams[str(t)] = _make_beam()
+	_links[boss] = beams
+	var bm: MiniView = minis.get(boss)
+	if bm != null:
+		float_text(bm.position + Vector3(0, bm.top + 0.4, 0), "СВЯЗЬ ДУШ", Color(0.8, 0.5, 1.0), 1.6)
+		burst(bm.position + Vector3(0, bm.top * 0.5, 0), Color(0.75, 0.4, 1.0), 40)
+	Audio.play("levitate")
+	_flash(bm.position + Vector3(0, 1.0, 0) if bm != null else Vector3.ZERO, Color(0.7, 0.4, 1.0), 5.0)
+	await _wait(0.5)
+
+
+func _clear_links(boss: String) -> void:
+	if _links.has(boss):
+		for b in (_links[boss] as Dictionary).values():
+			if is_instance_valid(b):
+				b.queue_free()
+		_links.erase(boss)
+
+
+func _update_links() -> void:
+	for boss in _links.keys():
+		var bm: MiniView = minis.get(boss)
+		var beams: Dictionary = _links[boss]
+		for tid in beams.keys():
+			var beam: MeshInstance3D = beams[tid]
+			var tm: MiniView = minis.get(tid)
+			if bm == null or tm == null or not tm.visible or not bm.visible:
+				beam.visible = false
+				continue
+			beam.visible = true
+			var a := bm.position + Vector3(0, bm.top * 0.55, 0)
+			var b := tm.position + Vector3(0, tm.top * 0.55, 0)
+			var d := b - a
+			if d.length() < 0.05:
+				continue
+			(beam.mesh as BoxMesh).size = Vector3(0.035, 0.035, d.length())
+			beam.transform = Transform3D(Basis.looking_at(d.normalized(), Vector3.UP), (a + b) / 2.0)
+			var pulse := 0.6 + 0.4 * sin(_time * 6.0)
+			(beam.material_override as StandardMaterial3D).albedo_color.a = 0.45 + 0.4 * pulse
+
+
+## Невидимая рука: синяя полупрозрачная ладонь опускается на цель и смахивает её.
+func _fx_hand(ev: Dictionary, board: BoardState) -> void:
+	var tm: MiniView = minis.get(str(ev.get("target", "")))
+	var sm: MiniView = minis.get(str(ev.get("source", "")))
+	if tm == null:
+		return
+	var col := Color(0.35, 0.65, 1.0)
+	var hand := Node3D.new()
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.62)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 2.0
+	var palm := MeshInstance3D.new()
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.55, 0.12, 0.6)
+	palm.mesh = pm
+	palm.material_override = mat
+	hand.add_child(palm)
+	for i in 4:
+		var fi := MeshInstance3D.new()
+		var cm := CapsuleMesh.new()
+		cm.radius = 0.055
+		cm.height = 0.5 - abs(i - 1.5) * 0.05
+		fi.mesh = cm
+		fi.material_override = mat
+		fi.rotation = Vector3(PI / 2.0, 0, 0)
+		fi.position = Vector3(-0.2 + i * 0.134, 0, 0.5)
+		hand.add_child(fi)
+	var th := MeshInstance3D.new()
+	var tcm := CapsuleMesh.new()
+	tcm.radius = 0.06
+	tcm.height = 0.38
+	th.mesh = tcm
+	th.material_override = mat
+	th.rotation = Vector3(PI / 2.0, 0, -0.9)
+	th.position = Vector3(0.36, 0, 0.18)
+	hand.add_child(th)
+	var tpos := tm.position
+	hand.position = tpos + Vector3(0, 2.6, 0)
+	hand.scale = Vector3.ONE * 1.5
+	if sm != null:
+		var dirv := tpos - sm.position
+		hand.rotation.y = atan2(dirv.x, dirv.z)
+	add_child(hand)
+	Audio.play("levitate")
+	float_text(tpos + Vector3(0, tm.top + 0.5, 0), "НЕВИДИМАЯ РУКА", Color(0.55, 0.78, 1.0), 1.4)
+	var down := create_tween()
+	down.tween_property(hand, "position", tpos + Vector3(0, 0.55, 0), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	await down.finished
+	Audio.play("crash")
+	shake(0.16)
+	burst(tpos + Vector3(0, 0.6, 0), col, 36)
+	_flash(tpos + Vector3(0, 1.0, 0), col, 5.0)
+	var sweep := create_tween().set_parallel(true)
+	var away := (tpos - sm.position).normalized() * 1.4 if sm != null else Vector3(1, 0, 0)
+	sweep.tween_property(hand, "position", hand.position + away, 0.3)
+	sweep.tween_property(mat, "albedo_color:a", 0.0, 0.35).set_delay(0.1)
+	sweep.chain().tween_callback(hand.queue_free)
+	await _wait(0.25)
+
+
 # ---------------------------------------------------------------- кровь
 
 func _blood_texture() -> GradientTexture2D:
@@ -1247,21 +1445,32 @@ func float_text(at: Vector3, text: String, col: Color, life: float = 1.1) -> voi
 	tw.chain().tween_callback(l.queue_free)
 
 
-func _projectile(from: Vector3, to: Vector3) -> void:
+func _projectile(from: Vector3, to: Vector3, col: Color = Color(0.9, 0.9, 0.8), magic: bool = false) -> void:
 	var p := MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = 0.06
-	sm.height = 0.12
+	sm.radius = 0.13 if magic else 0.06
+	sm.height = sm.radius * 2.0
 	p.mesh = sm
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(0.9, 0.9, 0.8)
+	mat.albedo_color = col
+	if magic:
+		mat.emission_enabled = true
+		mat.emission = col
+		mat.emission_energy_multiplier = 4.0
+		var gl := OmniLight3D.new()
+		gl.light_color = col
+		gl.light_energy = 2.0
+		gl.omni_range = 2.2
+		p.add_child(gl)
 	p.material_override = mat
 	p.position = from
 	add_child(p)
 	var tw := create_tween()
 	tw.tween_property(p, "position", to, 0.3)
 	await tw.finished
+	if magic:
+		burst(to, col, 20)
 	p.queue_free()
 
 

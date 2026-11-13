@@ -27,10 +27,72 @@ static func take_turn(board: BoardState, e: EntityState) -> Array:
 	elif e.has_status("charmed"):
 		_fight_for_player(board, e, ev)
 	else:
-		_hunt(board, e, board.nearest_friend_to(e.cell), ev)
+		if not _ability(board, e, ev):
+			_hunt(board, e, board.nearest_friend_to(e.cell), ev)
 	if e.is_active():
 		ev.append_array(Effects.end_of_turn(board, e))
 	return ev
+
+
+static func _ready_ability(e: EntityState, name_: String) -> bool:
+	return e.abilities.has(name_) and int(e.cooldowns.get(name_, 0)) <= 0
+
+
+## Умения боссов. Возвращает true, если существо потратило ход на умение.
+static func _ability(board: BoardState, e: EntityState, ev: Array) -> bool:
+	if e.abilities.is_empty():
+		return false
+	for k in e.cooldowns.keys():
+		e.cooldowns[k] = maxi(0, int(e.cooldowns[k]) - 1)
+	var pl := board.player()
+	if pl == null or not pl.is_active():
+		return false
+	var ctx := {"caster": e.id, "mult": 1.0, "extra_turns": 0, "school": "force"}
+	if e.abilities.has("link") and not e.link_done:
+		var cand: Array = []
+		for o in board.active_enemies():
+			if o != e and not o.abilities.has("link"):
+				cand.append(o)
+		cand.sort_custom(func(a, b): return RulesUtil.dist(e.cell, a.cell) < RulesUtil.dist(e.cell, b.cell))
+		if not cand.is_empty():
+			e.link_done = true
+			var ids: Array = []
+			for o2 in cand.slice(0, 3):
+				ids.append(o2.id)
+				o2.linked_by = e.id
+			e.link_ids = ids
+			ev.append({"type": "link", "source": e.id, "targets": ids})
+			Effects.say(e, "taunt", ev)
+			return true
+	if _ready_ability(e, "telekinesis"):
+		var best: EntityState = null
+		var best_d := 999
+		for p in board.active_props():
+			if p.mass > 0 and not p.hanging and not p.wall:
+				var d := RulesUtil.dist(p.cell, pl.cell)
+				if d < best_d:
+					best_d = d
+					best = p
+		if best != null:
+			e.cooldowns["telekinesis"] = 3
+			ev.append({"type": "reaction", "text": "%s поднимает «%s» силой мысли" % [e.name, best.name], "cell": best.cell})
+			EffectsExt.hurl(board, {"type": "hurl", "target": best.id, "at": pl.id}, ctx, ev)
+			return true
+	if _ready_ability(e, "hand") and RulesUtil.dist(e.cell, pl.cell) <= 8:
+		e.cooldowns["hand"] = 2
+		ev.append({"type": "hand", "source": e.id, "target": pl.id, "cell": pl.cell})
+		Effects.deal_damage(board, pl, 2, "force", ev)
+		if pl.is_active():
+			var dir := RulesUtil.sign_dir(e.cell, pl.cell)
+			if dir != Vector2i.ZERO:
+				Effects.push(board, pl, dir, 2, ev)
+		return true
+	if _ready_ability(e, "rocks") and RulesUtil.dist(e.cell, pl.cell) <= 8:
+		e.cooldowns["rocks"] = 2
+		ev.append({"type": "conjure", "name": "камни", "shape": "rock", "icon": "🪨", "school": "earth", "cell": pl.cell, "count": 3, "from": e.cell})
+		Effects.apply_damage(board, {"type": "damage", "target": pl.id, "power": 2, "radius": 1, "school": "earth"}, ctx, ev)
+		return true
+	return false
 
 
 ## Ход помощника: бьёт ближнего врага; тучи и тотемы действуют на зону.
@@ -79,6 +141,18 @@ static func intent(board: BoardState, e: EntityState) -> Dictionary:
 		return {"kind": "flee", "text": "Пятится"}
 	if e.has_status("charmed"):
 		return {"kind": "charmed", "text": "За тебя"}
+	if e.abilities.has("link") and not e.link_done:
+		return {"kind": "ability", "text": "Связывает!"}
+	for ab in ["telekinesis", "hand", "rocks"]:
+		if _ready_ability(e, ab):
+			if ab == "telekinesis":
+				var has_prop := false
+				for p in board.active_props():
+					if p.mass > 0 and not p.hanging and not p.wall:
+						has_prop = true
+				if not has_prop:
+					continue
+			return {"kind": "ability", "text": {"telekinesis": "Швыряет вещь!", "hand": "Невидимая рука!", "rocks": "Град камней!"}[ab]}
 	var pl := board.nearest_friend_to(e.cell)
 	if pl == null or not pl.is_active():
 		return {}
@@ -108,6 +182,9 @@ static func _hunt(board: BoardState, e: EntityState, target: EntityState, ev: Ar
 	var ranged := e.behavior == "ranged" and not e.has_status("blinded")
 	if ranged and RulesUtil.dist(e.cell, target.cell) <= e.attack_range and board.line_clear(e.cell, target.cell):
 		if RulesUtil.dist(e.cell, target.cell) <= 1:
+			if e.traits.has("duelist"):
+				_melee(board, e, target, ev)
+				return
 			_step_away(board, e, target.cell, 1, ev)
 			if not e.is_active():
 				return
@@ -135,11 +212,20 @@ static func _melee(board: BoardState, e: EntityState, target: EntityState, ev: A
 
 
 static func _shoot(board: BoardState, e: EntityState, target: EntityState, ev: Array) -> void:
-	ev.append({"type": "shoot", "source": e.id, "target": target.id})
+	ev.append({"type": "shoot", "source": e.id, "target": target.id, "school": e.attack_school()})
 	if board.surface_at(target.cell) == "fog" and board.rng.randf() < Balance.FOG_MISS_CHANCE:
 		ev.append({"type": "miss", "source": e.id, "target": target.id})
 		return
 	Effects.deal_damage(board, target, e.damage, e.attack_school(), ev)
+	_on_hit(board, e, target, ev)
+
+
+## Удар колдуна может наложить статус: ледяная чародейка замедляет.
+static func _on_hit(board: BoardState, e: EntityState, target: EntityState, ev: Array) -> void:
+	if e.hit_status.is_empty() or not target.is_active():
+		return
+	if board.rng.randf() <= float(e.hit_status.get("chance", 1.0)):
+		Effects.add_status(board, target, str(e.hit_status.get("status", "")), RulesUtil.to_int(e.hit_status.get("turns", 1), 1), ev)
 
 
 ## Очарованный враг бьёт ближайшего другого врага.
@@ -236,7 +322,7 @@ static func _move_towards(board: BoardState, e: EntityState, goal: Vector2i, goa
 static func _breach(board: BoardState, e: EntityState, ev: Array) -> bool:
 	for d in DIRS:
 		for w in board.entities_at(e.cell + d):
-			if w.kind == "prop" and w.wall:
+			if w.kind == "prop" and w.wall and w.def_id != "terrain_wall":
 				ev.append({"type": "attack", "source": e.id, "target": w.id})
 				Effects.deal_damage(board, w, maxi(1, e.damage), "physical", ev)
 				return true
@@ -246,7 +332,7 @@ static func _breach(board: BoardState, e: EntityState, ev: Array) -> bool:
 ## Путь от start (без неё) до первой клетки на расстоянии goal_range от goal.
 static func _wall_at(board: BoardState, c: Vector2i) -> bool:
 	for w in board.entities_at(c):
-		if w.kind == "prop" and w.wall:
+		if w.kind == "prop" and w.wall and w.def_id != "terrain_wall":
 			return true
 	return false
 

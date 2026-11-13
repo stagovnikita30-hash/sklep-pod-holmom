@@ -17,19 +17,20 @@
   "player": "B5",
   "enemies": [
     {
-      "def": "cultist",
+      "def": "witch",
       "cell": "I3",
       "hp": 5
     },
     {
-      "def": "skeleton_archer",
+      "def": "skeleton_mage",
       "cell": "I7",
-      "hp": 4
+      "hp": 5
     },
     {
-      "def": "skeleton_archer",
-      "cell": "G4",
-      "hp": 4
+      "def": "archbishop_hand",
+      "cell": "J5",
+      "hp": 12,
+      "damage": 2
     }
   ],
   "props": [

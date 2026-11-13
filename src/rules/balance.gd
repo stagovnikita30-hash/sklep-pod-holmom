@@ -8,6 +8,10 @@ const BOARD_W := 11
 const BOARD_H := 8
 const PLAYER_HP := 20
 const PLAYER_MANA := 10
+## Сколько клеток ученик может пройти за ход (правая кнопка мыши), не тратя ход на заклинание.
+const MOVE_POINTS := 3
+## Объёмная модель ученика, собранная из картинки (если файла нет, фигурка собирается кодом).
+const PLAYER_MESH := "res://art/models/student.glb"
 const MANA_REGEN := 3
 ## Лечение между комнатами забега.
 const ROOM_HEAL := 8

@@ -68,6 +68,8 @@ func setup(e: EntityState) -> void:
 	var col := Color(e.color)
 	if e.kind == "prop":
 		_build_prop(e, col)
+	elif _try_mesh(e):
+		pass
 	elif MODELS.has(e.model):
 		_build_model(MODELS[e.model], col, e.kind)
 	elif e.art != "" and ResourceLoader.exists(e.art):
@@ -174,6 +176,87 @@ func _base(k: String, r: float = 0.34) -> void:
 	ring.rings = 24
 	ring.ring_segments = 6
 	_part(body, ring, _mat(rim, 0.4, 0.6), Vector3(0, 0.045, 0), Vector3.ZERO, Vector3(1, 0.5, 1))
+
+
+# ---------------------------------------------------------------- объёмные модели из картинок
+
+var _mesh_pivot: Node3D
+
+
+static func _collect_aabb(n: Node, xf: Transform3D, acc: Array) -> void:
+	var here := xf
+	if n is Node3D:
+		here = xf * (n as Node3D).transform
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		var box: AABB = here * (n as MeshInstance3D).mesh.get_aabb()
+		acc.append(box if acc.is_empty() else (acc[0] as AABB).merge(box))
+		if acc.size() > 1:
+			acc.remove_at(0)
+	for c in n.get_children():
+		_collect_aabb(c, here, acc)
+
+
+static func _find_texture(n: Node) -> Texture2D:
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		var mesh := (n as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var bm := mesh.surface_get_material(i) as BaseMaterial3D
+			if bm != null and bm.albedo_texture != null:
+				return bm.albedo_texture
+	for c in n.get_children():
+		var t := _find_texture(c)
+		if t != null:
+			return t
+	return null
+
+
+static func _paint_vertex_colors(n: Node, mat: Material) -> void:
+	if n is MeshInstance3D:
+		(n as MeshInstance3D).material_override = mat
+	for c in n.get_children():
+		_paint_vertex_colors(c, mat)
+
+
+## Модель из картинки (Hunyuan3D): масштаб по высоте, центр по ногам, цвета вершин. false — файла нет.
+func _try_mesh(e: EntityState) -> bool:
+	if e.mesh == "" or not ResourceLoader.exists(e.mesh):
+		return false
+	var scene := load(e.mesh) as PackedScene
+	if scene == null:
+		return false
+	var inst := scene.instantiate()
+	var acc: Array = []
+	_collect_aabb(inst, Transform3D.IDENTITY, acc)
+	if acc.is_empty():
+		inst.queue_free()
+		return false
+	var box: AABB = acc[0]
+	var s := e.mesh_h * 1.2 / maxf(0.001, box.size.y)
+	var holder := Node3D.new()
+	holder.rotation.y = deg_to_rad(e.mesh_yaw)
+	body.add_child(holder)
+	var model := Node3D.new()
+	model.add_child(inst)
+	var c := box.get_center()
+	model.scale = Vector3.ONE * s
+	model.position = Vector3(-c.x * s, 0.06 - box.position.y * s, -c.z * s)
+	holder.add_child(model)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = _find_texture(inst)
+	mat.roughness = 0.8
+	mat.metallic = 0.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# стол освещён тускло: чуть подсвечиваем саму текстуру, чтобы лица и рисунок на броне читались
+	mat.emission_enabled = true
+	mat.emission_texture = mat.albedo_texture
+	mat.emission_energy_multiplier = 0.45
+	_paint_vertex_colors(inst, mat)
+	_mesh_pivot = holder
+	_base(e.kind, clampf(maxf(box.size.x, box.size.z) * s * 0.42, 0.26, 0.5))
+	top = e.mesh_h * 1.2 + 0.12
+	_h = e.mesh_h
+	_rigged = true
+	return true
 
 
 # ---------------------------------------------------------------- модели существ
@@ -587,6 +670,15 @@ func _process(delta: float) -> void:
 		_orb_light.light_energy = lerpf(_orb_light.light_energy, 0.8, delta * 3.0) + sin(_t * 9.0 + _phase) * 0.02
 	if not _rigged or _dead:
 		return
+	if _mesh_pivot != null:
+		if _anim == "walk":
+			_mesh_pivot.position.y = absf(sin(_t * 12.0)) * 0.07
+			_mesh_pivot.rotation.x = lerpf(_mesh_pivot.rotation.x, 0.1, delta * 10.0)
+		else:
+			_mesh_pivot.position.y = lerpf(_mesh_pivot.position.y, sin(_t * 2.0 + _phase) * 0.012, delta * 8.0)
+			_mesh_pivot.rotation.x = lerpf(_mesh_pivot.rotation.x, 0.0, delta * 8.0)
+			_mesh_pivot.rotation.z = sin(_t * 1.2 + _phase) * 0.02
+		return
 	if _blob != null:
 		var k := 1.0 + sin(_t * (9.0 if _anim == "walk" else 2.6) + _phase) * (0.16 if _anim == "walk" else 0.05)
 		_blob.scale = Vector3(1.0 / sqrt(k), k, 1.0 / sqrt(k))
@@ -718,6 +810,10 @@ func aim(toward: Vector3) -> void:
 ## Плетение заклинания: руки вверх, посох вспыхивает.
 func cast(toward: Vector3) -> void:
 	face(toward)
+	if _mesh_pivot != null:
+		var hop := create_tween()
+		hop.tween_property(_mesh_pivot, "position:y", 0.18, 0.15).set_ease(Tween.EASE_OUT)
+		hop.tween_property(_mesh_pivot, "position:y", 0.0, 0.25).set_ease(Tween.EASE_IN)
 	if _orb_light != null:
 		_orb_light.light_energy = 6.0
 	if _arm_l == null:

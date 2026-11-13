@@ -45,7 +45,10 @@
     },
     "voice": {
       "pitch": 1.35
-    }
+    },
+    "mesh": "res://art/models/goblin.glb",
+    "mesh_h": 0.68,
+    "mesh_yaw": 0.0
   },
   "ogre": {
     "name": "Огр",
@@ -96,7 +99,10 @@
     },
     "voice": {
       "pitch": 0.72
-    }
+    },
+    "mesh": "res://art/models/ogre.glb",
+    "mesh_h": 1.4,
+    "mesh_yaw": 0.0
   },
   "skeleton_archer": {
     "name": "Скелет-лучник",
@@ -146,7 +152,10 @@
     },
     "voice": {
       "pitch": 0.9
-    }
+    },
+    "mesh": "res://art/models/skeleton_archer.glb",
+    "mesh_h": 1.0,
+    "mesh_yaw": 0.0
   },
   "cultist": {
     "name": "Культист",
@@ -165,7 +174,8 @@
     ],
     "tags": [
       "фанатик",
-      "читает чужие заклинания",
+      "кидает огненные шары",
+      "с мечом в ближнем бою",
       "боится огня"
     ],
     "coward": true,
@@ -195,7 +205,14 @@
     },
     "voice": {
       "pitch": 0.95
-    }
+    },
+    "mesh": "res://art/models/cultist.glb",
+    "mesh_h": 1.05,
+    "mesh_yaw": 0.0,
+    "school": "fire",
+    "traits": [
+      "duelist"
+    ]
   },
   "ink_blot": {
     "name": "Чернильная клякса",
@@ -249,7 +266,11 @@
     },
     "voice": {
       "pitch": 1.5
-    }
+    },
+    "mesh": "res://art/models/slime.glb",
+    "mesh_h": 0.62,
+    "mesh_yaw": 0.0,
+    "squash": true
   },
   "echo": {
     "name": "Эхо Наставника",
@@ -514,8 +535,8 @@
     ],
     "tags": [
       "тяжёлый",
-      "бесшумный",
-      "латы"
+      "латы",
+      "много здоровья"
     ],
     "coward": false,
     "heavy": true,
@@ -542,6 +563,303 @@
     },
     "voice": {
       "pitch": 0.7
-    }
+    },
+    "mesh": "res://art/models/dark_knight.glb",
+    "mesh_h": 1.3,
+    "mesh_yaw": 0.0
+  },
+  "archbishop_mind": {
+    "name": "Архиепископ Связующий",
+    "hp": 14,
+    "damage": 2,
+    "behavior": "ranged",
+    "speed": 1,
+    "range": 5,
+    "school": "mind",
+    "weak": [
+      "light",
+      "lightning"
+    ],
+    "resist": [
+      "mind",
+      "shadow"
+    ],
+    "immune": [
+      "charmed",
+      "asleep",
+      "feared"
+    ],
+    "tags": [
+      "привязывает своё здоровье к другим",
+      "пока они живы — неуязвим",
+      "швыряет камни",
+      "двигает вещи мыслью"
+    ],
+    "coward": false,
+    "heavy": true,
+    "abilities": [
+      "link",
+      "rocks",
+      "telekinesis"
+    ],
+    "roots": [
+      "архиепископ",
+      "связующ",
+      "епископ",
+      "первосвященник",
+      "жрец",
+      "белый"
+    ],
+    "color": "#d8d8e8",
+    "model": "echo",
+    "lines": {
+      "taunt": [
+        "Ваши души — моя броня.",
+        "Пока вы живы — я бессмертен."
+      ],
+      "death": [
+        "Связь… оборвалась…",
+        "Вы разорвали мои цепи.",
+        "Свет… слишком яркий."
+      ],
+      "hurt": [
+        "Не меня! Их!",
+        "Больно… им."
+      ]
+    },
+    "voice": {
+      "pitch": 0.82
+    },
+    "mesh": "res://art/models/archbishop_mind.glb",
+    "mesh_h": 1.2,
+    "mesh_yaw": 0.0
+  },
+  "archbishop_hand": {
+    "name": "Архиепископ Незримой Руки",
+    "hp": 16,
+    "damage": 2,
+    "behavior": "ranged",
+    "speed": 1,
+    "range": 6,
+    "school": "force",
+    "weak": [
+      "lightning",
+      "wind"
+    ],
+    "resist": [
+      "force"
+    ],
+    "immune": [
+      "charmed",
+      "feared"
+    ],
+    "tags": [
+      "невидимая рука бьёт и отбрасывает издалека",
+      "швыряет предметы",
+      "хохочет"
+    ],
+    "coward": false,
+    "heavy": true,
+    "abilities": [
+      "hand",
+      "telekinesis"
+    ],
+    "roots": [
+      "архиепископ",
+      "незрим",
+      "рука",
+      "руки",
+      "шут",
+      "хохотун"
+    ],
+    "color": "#8a4aa0",
+    "model": "echo",
+    "lines": {
+      "taunt": [
+        "Хи-хи! Держись за воздух!",
+        "Моя рука длинная!"
+      ],
+      "death": [
+        "Хи… хи… рука устала.",
+        "Невидимая рука… разжалась."
+      ],
+      "hurt": [
+        "Хе-хе, щекотно!",
+        "Ай! Ну зачем так грубо!"
+      ]
+    },
+    "voice": {
+      "pitch": 1.25
+    },
+    "mesh": "res://art/models/archbishop_hand.glb",
+    "mesh_h": 1.2,
+    "mesh_yaw": 0.0
+  },
+  "ice_mage": {
+    "name": "Ледяная чародейка",
+    "hp": 6,
+    "damage": 2,
+    "behavior": "ranged",
+    "speed": 1,
+    "range": 4,
+    "school": "frost",
+    "weak": [
+      "fire",
+      "lightning"
+    ],
+    "resist": [
+      "frost",
+      "water"
+    ],
+    "immune": [],
+    "hit_status": {
+      "status": "slowed",
+      "turns": 1,
+      "chance": 0.6
+    },
+    "tags": [
+      "бьёт льдом",
+      "замедляет",
+      "боится огня"
+    ],
+    "coward": true,
+    "heavy": false,
+    "roots": [
+      "чародейк",
+      "ледян",
+      "маг",
+      "колдунья",
+      "снежн",
+      "холодн"
+    ],
+    "color": "#a8c8ff",
+    "model": "cultist",
+    "lines": {
+      "taunt": [
+        "Замёрзни!"
+      ],
+      "death": [
+        "Лёд… тает…",
+        "Я не думала, что растаю.",
+        "Слишком горячо…"
+      ],
+      "hurt": [
+        "Ай! Мои снежинки!"
+      ]
+    },
+    "voice": {
+      "pitch": 1.1
+    },
+    "mesh": "res://art/models/ice_mage.glb",
+    "mesh_h": 1.0,
+    "mesh_yaw": 0.0
+  },
+  "witch": {
+    "name": "Чёрная ведьма",
+    "hp": 6,
+    "damage": 2,
+    "behavior": "ranged",
+    "speed": 1,
+    "range": 4,
+    "school": "shadow",
+    "weak": [
+      "light",
+      "fire"
+    ],
+    "resist": [
+      "shadow",
+      "mind"
+    ],
+    "immune": [],
+    "tags": [
+      "бьёт тьмой",
+      "хрупкая"
+    ],
+    "coward": false,
+    "heavy": false,
+    "roots": [
+      "ведьм",
+      "чёрн",
+      "черн",
+      "колдун",
+      "witch"
+    ],
+    "color": "#403060",
+    "model": "cultist",
+    "lines": {
+      "taunt": [
+        "Тьма слышит меня."
+      ],
+      "death": [
+        "Тьма… забирает… назад.",
+        "Мой посох…"
+      ],
+      "hurt": [
+        "Как ты смеешь!"
+      ]
+    },
+    "voice": {
+      "pitch": 1.0
+    },
+    "mesh": "res://art/models/witch.glb",
+    "mesh_h": 1.0,
+    "mesh_yaw": 0.0
+  },
+  "skeleton_mage": {
+    "name": "Скелет-маг",
+    "hp": 7,
+    "damage": 2,
+    "behavior": "ranged",
+    "speed": 1,
+    "range": 4,
+    "school": "shadow",
+    "weak": [
+      "light",
+      "force"
+    ],
+    "resist": [
+      "shadow",
+      "mind",
+      "frost"
+    ],
+    "immune": [
+      "asleep",
+      "feared"
+    ],
+    "tags": [
+      "нежить",
+      "колдует тьмой",
+      "хрупкий"
+    ],
+    "coward": false,
+    "heavy": false,
+    "roots": [
+      "скелет-маг",
+      "некромант",
+      "чернокнижник",
+      "скелет",
+      "маг",
+      "кост"
+    ],
+    "color": "#9a8aa8",
+    "model": "skeleton",
+    "lines": {
+      "taunt": [
+        "Ещё одна душа для коллекции."
+      ],
+      "death": [
+        "Заклинание… рассыпалось.",
+        "Кости… кости мои."
+      ],
+      "hurt": [
+        "Щёлк!"
+      ]
+    },
+    "voice": {
+      "pitch": 0.88
+    },
+    "mesh": "res://art/models/skeleton_mage.glb",
+    "mesh_h": 1.05,
+    "mesh_yaw": 0.0
   }
 }

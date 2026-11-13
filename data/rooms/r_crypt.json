@@ -22,15 +22,20 @@
       "hp": 4
     },
     {
-      "def": "skeleton_archer",
+      "def": "skeleton_mage",
       "cell": "H7",
-      "hp": 4
+      "hp": 5
     },
     {
       "def": "dark_knight",
       "cell": "J5",
       "hp": 8,
       "damage": 2
+    },
+    {
+      "def": "witch",
+      "cell": "F4",
+      "hp": 4
     }
   ],
   "props": [

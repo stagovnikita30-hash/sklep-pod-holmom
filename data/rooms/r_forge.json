@@ -35,9 +35,9 @@
       "damage": 2
     },
     {
-      "def": "gnome",
+      "def": "ice_mage",
       "cell": "I2",
-      "hp": 3
+      "hp": 5
     }
   ],
   "props": [

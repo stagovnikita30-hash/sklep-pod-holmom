@@ -53,6 +53,7 @@ func _ready() -> void:
 	layer.add_child(hud.settings)
 	hud.cast_requested.connect(_on_cast)
 	hud.mic_requested.connect(_on_mic)
+	hud.pass_requested.connect(_on_pass)
 	screens.action.connect(_on_screen_action)
 	table.event_shown.connect(func(ev: Dictionary): hud.add_log(Hud.event_text(ev, enc.board)))
 	_reset_stats()
@@ -148,7 +149,38 @@ func _update_guide() -> void:
 	hud.set_guide(str(g[i]) if i < g.size() else "")
 
 
+## Конец хода без заклинания.
+func _on_pass() -> void:
+	if busy or enc.result != "" or state != State.PLAY or Stt.recording:
+		return
+	busy = true
+	hud.set_input_enabled(false)
+	table.show_reachable([])
+	table.clear_intents()
+	hud.add_log("[color=#d8ccb4]» (ученик ждёт)[/color]")
+	await _finish_turn()
+
+
+## Шаг по карте правой кнопкой мыши.
+func _on_move(cell: Vector2i) -> void:
+	if busy or state != State.PLAY or enc.result != "" or screens.is_open() or cell == RulesUtil.INVALID:
+		return
+	var ev := enc.move_player(cell)
+	if ev.is_empty():
+		hud.master_say("Туда не дойти: осталось шагов %d. Подсвеченные клетки — в пределах хода." % enc.board.moves_left)
+		return
+	busy = true
+	hud.set_input_enabled(false)
+	table.show_reachable([])
+	await table.play_events(ev, enc.board)
+	busy = false
+	hud.set_input_enabled(true)
+	_refresh()
+
+
 func _refresh() -> void:
+	table.show_reachable(enc.reachable() if state == State.PLAY and enc.result == "" else [])
+	table.follow_cell(enc.board.player().cell, enc.board)
 	hud.update_player(enc.board)
 	hud.update_burn(enc.burn)
 	table.show_intents(enc.intents())
@@ -267,6 +299,11 @@ func _on_cast(text: String) -> void:
 	if await _check_end():
 		return
 
+	await _finish_turn()
+
+
+## Остаток хода: помощники, враги, начало нового хода.
+func _finish_turn() -> void:
 	await get_tree().create_timer(0.3).timeout
 	await table.play_events(enc.ally_phase(), enc.board)
 	_refresh()
@@ -474,6 +511,9 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
+	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+		_on_move(_hover)
+		return
 	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 		if state == State.PLAY and not screens.is_open() and _hover != RulesUtil.INVALID:
 			hud.insert_cell(RulesUtil.cell_to_str(_hover))

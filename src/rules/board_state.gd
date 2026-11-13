@@ -12,6 +12,8 @@ var player_id := PLAYER_ID
 var mana := Balance.PLAYER_MANA
 var max_mana := Balance.PLAYER_MANA
 var turn := 1
+## Шагов ученика, оставшихся в этом ходу.
+var moves_left := Balance.MOVE_POINTS
 var rng := RandomNumberGenerator.new()
 ## Павшие враги этой комнаты: из них можно поднять нежить. {def_id, name, model, color, max_hp, damage, behavior, range, speed}
 var corpses: Array = []
@@ -228,6 +230,7 @@ func duplicate_state() -> BoardState:
 	b.mana = mana
 	b.max_mana = max_mana
 	b.turn = turn
+	b.moves_left = moves_left
 	b.rng.seed = rng.seed
 	b.rng.state = rng.state
 	for id in entities.keys():
