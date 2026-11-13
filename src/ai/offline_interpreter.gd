@@ -16,7 +16,8 @@ const COMBO_SURFACES := {
 const STOP_WORDS := ["в", "во", "на", "по", "над", "к", "ко", "с", "со", "и", "а", "из", "для", "у", "от", "до", "за", "под", "перед", "прямо", "мне", "меня", "себе", "ему", "ей", "им", "всех", "врага", "врагов"]
 
 
-static func interpret(text: String, board: BoardState, content: Dictionary) -> Dictionary:
+## sel — выбор игрока кликом (Selection.context): подставляется, когда слова не называют цель или место.
+static func interpret(text: String, board: BoardState, content: Dictionary, sel: Dictionary = {}) -> Dictionary:
 	var lex: Dictionary = content.get("lexicon", {})
 	var summons: Dictionary = content.get("summons", {})
 	var tokens := RulesUtil.tokenize(text)
@@ -88,6 +89,35 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 	var enemy_target := _find_entity(board, tokens, content.get("enemies", {}), "enemy")
 	var prop_target := _find_entity(board, tokens, content.get("props", {}), "prop")
 	var ally_target := _find_entity(board, tokens, summons, "ally")
+	# выбор кликом: только там, где слова ничего не назвали (слова побеждают)
+	var sel_dest := str(sel.get("dest", ""))
+	if not sel.is_empty() and enemy_target == "" and prop_target == "" and ally_target == "" and cell_target == "":
+		var se := board.get_entity(board.resolve_target(sel.get("target", "")))
+		if se == null:
+			cell_target = str(sel.get("target_cell", ""))
+			cells = [cell_target]
+		elif se.kind == "enemy":
+			enemy_target = se.id
+		elif se.kind == "ally":
+			ally_target = se.id
+		elif se.kind == "prop":
+			prop_target = se.id
+		if str(sel.get("source", "")) != "" and str(sel.get("source", "")) != str(sel.get("target", "")):
+			prop_target = str(sel["source"])
+		if sel_dest != "":
+			cells.append(sel_dest)
+			if cell_target == "":
+				cell_target = sel_dest  # первым выбрано существо, вторым — место: «перенеси его туда»
+	elif not sel.is_empty():
+		# щелчок по шкафу + «брось в гоблина»: бросаемый предмет — выбранный
+		if prop_target == "" and str(sel.get("source", "")) != "" and (has.has("throw") or has.has("levitate")):
+			prop_target = str(sel["source"])
+		# «брось шкаф» + щелчок по гоблину: цель броска — выбранная
+		if prop_target != "" and enemy_target == "" and cell_target == "":
+			var se2 := board.get_entity(board.resolve_target(sel.get("target", "")))
+			if se2 != null and se2.kind == "enemy":
+				enemy_target = se2.id
+	var sel_cell := str(sel.get("target_cell", ""))
 
 	var pl := board.player()
 	var default_enemy := ""
@@ -182,6 +212,10 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 			if tid == "cloud":
 				eff["cell"] = default_enemy if default_enemy != "" else ""
 				eff["target"] = default_enemy if default_enemy != "" else "self"
+			elif cell_target != "":
+				eff["cell"] = cell_target  # «призови голема на D4» или щелчок по клетке
+			elif sel_cell != "" and board.player().cell != RulesUtil.str_to_cell(sel_cell):
+				eff["cell"] = sel_cell  # щелчок по врагу: помощник встаёт рядом с ним
 			effects.append(eff)
 			mode = "summon"
 			title_name = str(summons.get(tid, {}).get("name", "помощник"))

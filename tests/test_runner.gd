@@ -11,7 +11,7 @@ const TESTS := [
 	"test_surface_reactions", "test_push", "test_props", "test_schema", "test_offline",
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
-	"test_speech_rules", "test_speech_reaction", "test_speech_data",
+	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 ]
 
 
@@ -1038,4 +1038,108 @@ func test_speech_data() -> bool:
 	for path in ["res://data/narration.json", "res://data/enemies.json", "res://data/summons.json",
 			"res://data/prompts/system.txt", "res://data/prompts/server_hints.txt", "res://data/prompts/world.txt"]:
 		ok(not Content.read_text(path).to_lower().contains("хозя"), path + " без «хозяина»")
+	return true
+
+
+# ---------------------------------------------------------------- выбор цели кликом (этап B)
+
+func _sel_room() -> Encounter:
+	return _custom({"player": "A4", "width": 9, "height": 7,
+		"enemies": [{"def": "goblin", "cell": "F4"}, {"def": "ogre", "cell": "G2"}],
+		"props": [{"def": "wardrobe", "cell": "C2"}]})
+
+
+func _first(intent: Dictionary, type: String) -> Dictionary:
+	for e in intent.get("effects", []):
+		if str(e.get("type", "")) == type:
+			return e
+	return {}
+
+
+func test_selection_rules() -> bool:
+	var b := _sel_room().board
+	var d5 := RulesUtil.str_to_cell("D5")
+	var f4 := RulesUtil.str_to_cell("F4")
+	var c2 := RulesUtil.str_to_cell("C2")
+	# щелчки: добавить, снять повторным, третий заменяет второй
+	var p := Selection.toggle([], d5)
+	eq(p, [d5], "первый щелчок выбирает клетку")
+	eq(Selection.toggle(p, d5), [], "повторный щелчок снимает выбор")
+	p = Selection.toggle(Selection.toggle(p, f4), c2)
+	eq(p, [d5, c2], "третий щелчок заменяет второй")
+	# смысл выбора
+	var s1 := Selection.context(b, [f4])
+	eq(str(s1.get("target", "")), "goblin_1", "щелчок по гоблину — цель гоблин")
+	var s2 := Selection.context(b, [c2, f4])
+	eq(str(s2.get("source", "")), "wardrobe_1", "предмет, потом враг: предмет — источник")
+	eq(str(s2.get("target", "")), "goblin_1", "предмет, потом враг: враг — цель")
+	var s3 := Selection.context(b, [f4, d5])
+	eq(str(s3.get("dest", "")), "D5", "существо, потом клетка: клетка — место")
+	eq(str(Selection.context(b, [d5]).get("target", "")), "D5", "пустая клетка — сама клетка")
+	eq(Selection.context(b, []), {}, "ничего не выбрано — пусто")
+	ok(Selection.label(b, [c2, f4]).contains("Шкаф (C2)") and Selection.label(b, [c2, f4]).contains("Гоблин (F4)"), "подпись плашки")
+	ok(Selection.prompt_line(b, s2).begins_with("ВЫБРАНО ИГРОКОМ"), "блок ВЫБРАНО для ИИ")
+	ok(Selection.prompt_line(b, s2).contains("wardrobe_1") and Selection.prompt_line(b, s2).contains("goblin_1"), "в блоке id источника и цели")
+	return true
+
+
+func test_selection_spells() -> bool:
+	var pack := Content.offline_pack()
+	var d5 := RulesUtil.str_to_cell("D5")
+	var f4 := RulesUtil.str_to_cell("F4")
+	var c2 := RulesUtil.str_to_cell("C2")
+	# голем на выбранную клетку (офлайн)
+	var enc := _sel_room()
+	var b := enc.board
+	var sel := Selection.context(b, [d5])
+	var golem := SpellSchema.validate(OfflineInterpreter.interpret("призови голема", b, pack, sel), b, sel)
+	eq(str(_first(golem, "summon").get("cell", "")), "D5", "офлайн: голем на выбранную клетку")
+	Effects.apply(b, _first(golem, "summon"), CTX)
+	var g: EntityState = null
+	for a in b.active_allies():
+		g = a
+	ok(g != null and g.cell == d5, "голем встал на D5")
+	# телепорт в выбранную клетку (офлайн)
+	var b2 := _sel_room().board
+	var sel2 := Selection.context(b2, [RulesUtil.str_to_cell("E6")])
+	var tp := SpellSchema.validate(OfflineInterpreter.interpret("телепортируй меня", b2, pack, sel2), b2, sel2)
+	eq(str(_first(tp, "teleport").get("cell", "")), "E6", "офлайн: телепорт в выбранную клетку")
+	# бросок: предмет → враг (офлайн)
+	var b3 := _sel_room().board
+	var sel3 := Selection.context(b3, [c2, f4])
+	var hurl := SpellSchema.validate(OfflineInterpreter.interpret("брось", b3, pack, sel3), b3, sel3)
+	var h := _first(hurl, "hurl")
+	ok(str(h.get("target", "")) == "wardrobe_1" and str(h.get("at", "")) == "goblin_1", "офлайн: шкаф летит в гоблина: " + str(hurl.get("effects", [])))
+	# щелчок по шкафу + слова называют цель
+	var sel3b := Selection.context(b3, [c2])
+	var hurl2 := SpellSchema.validate(OfflineInterpreter.interpret("брось это в огра", b3, pack, sel3b), b3, sel3b)
+	var h2 := _first(hurl2, "hurl")
+	ok(str(h2.get("target", "")) == "wardrobe_1" and str(h2.get("at", "")) == "ogre_1", "офлайн: выбранный шкаф летит в названного огра: " + str(hurl2.get("effects", [])))
+	# слова побеждают выбор
+	var b4 := _sel_room().board
+	var sel4 := Selection.context(b4, [f4])
+	var hit := SpellSchema.validate(OfflineInterpreter.interpret("ударь огра огнём", b4, pack, sel4), b4, sel4)
+	eq(str(_first(hit, "damage").get("target", "")), "ogre_1", "слова «огра» побеждают щелчок по гоблину")
+	var hit2 := SpellSchema.validate(OfflineInterpreter.interpret("подожги его", b4, pack, sel4), b4, sel4)
+	eq(str(_first(hit2, "damage").get("target", "")), "goblin_1", "«его» — выбранный гоблин")
+	# ответ ИИ без цели и места: проверка подставляет выбор
+	var b5 := _sel_room().board
+	var sel5 := Selection.context(b5, [d5])
+	var ai1 := SpellSchema.validate({"title": "Страж", "effects": [{"type": "summon", "template": "golem"}]}, b5, sel5)
+	eq(str(_first(ai1, "summon").get("cell", "")), "D5", "ИИ: голем без места — на выбранную клетку")
+	var ai2 := SpellSchema.validate({"title": "Шаг", "effects": [{"type": "teleport", "target": "self"}]}, b5, sel5)
+	eq(str(_first(ai2, "teleport").get("cell", "")), "D5", "ИИ: телепорт без клетки — в выбранную")
+	var sel6 := Selection.context(b5, [c2, f4])
+	var ai3 := SpellSchema.validate({"title": "Бросок", "effects": [{"type": "hurl"}]}, b5, sel6)
+	var h3 := _first(ai3, "hurl")
+	ok(str(h3.get("target", "")) == "wardrobe_1" and str(h3.get("at", "")) == "goblin_1", "ИИ: бросок без полей — выбранный предмет в выбранную цель")
+	var ai4 := SpellSchema.validate({"title": "Искра", "effects": [{"type": "damage", "power": 2, "school": "fire"}]}, b5, Selection.context(b5, [RulesUtil.str_to_cell("G2")]))
+	eq(str(_first(ai4, "damage").get("target", "")), "ogre_1", "ИИ: удар без цели — по выбранному огру, а не ближайшему")
+	var ai5 := SpellSchema.validate({"title": "Шаг", "effects": [{"type": "teleport", "target": "goblin_1", "cell": "A1"}]}, b5, sel5)
+	eq(str(_first(ai5, "teleport").get("cell", "")), "A1", "ИИ: названная клетка важнее выбранной")
+	var ai6 := SpellSchema.validate({"title": "Перенос", "effects": [{"type": "teleport", "target": "goblin_1"}]}, b5, Selection.context(b5, [f4, RulesUtil.str_to_cell("H7")]))
+	eq(str(_first(ai6, "teleport").get("cell", "")), "H7", "ИИ: «перенеси его туда» — во вторую выбранную клетку")
+	var ai7 := SpellSchema.validate({"title": "Стена", "effects": [{"type": "wall", "material": "stone"}]}, b5, sel5)
+	var w := _first(ai7, "wall")
+	ok(str(w.get("target", "")) != "" and RulesUtil.line_cells(RulesUtil.str_to_cell(str(w["target"])), RulesUtil.str_to_cell(str(w["cell"]))).has(d5), "ИИ: стена через выбранную клетку")
 	return true

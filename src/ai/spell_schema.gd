@@ -10,7 +10,8 @@ const TARGETLESS := ["heal", "ward", "teleport", "summon", "wall"]
 
 
 ## Возвращает проверенное намерение или {} если разбирать нечего.
-static func validate(raw, board: BoardState) -> Dictionary:
+## sel — выбор игрока кликом (Selection.context): значения по умолчанию, если ИИ цель или место не назвал.
+static func validate(raw, board: BoardState, sel: Dictionary = {}) -> Dictionary:
 	if typeof(raw) != TYPE_DICTIONARY:
 		return {}
 	var d: Dictionary = raw
@@ -25,11 +26,11 @@ static func validate(raw, board: BoardState) -> Dictionary:
 	out["title"] = title if title != "" else "Безымянное плетение"
 	out["keywords"] = _keywords(d.get("keywords", []), board)
 	out["creativity"] = clampi(RulesUtil.to_int(d.get("creativity", 0), 0), 0, 3)
-	out["effects"] = _post(_effects(d.get("effects", []), board, school, false, false), board)
+	out["effects"] = _post(_effects(d.get("effects", []), board, school, false, false, sel), board)
 	out["fumble"] = _effects(d.get("fumble", []), board, school, true, false)
 	# Легендарная версия (только на 20): те же эффекты с широкими пределами. Нужна ли она — решает AiService.
 	out["epic_requested"] = RulesUtil.to_bool(d.get("epic", false), false)
-	out["effects_epic"] = _post(_effects(d.get("effects", []), board, school, false, true), board) if out["epic_requested"] else []
+	out["effects_epic"] = _post(_effects(d.get("effects", []), board, school, false, true, sel), board) if out["epic_requested"] else []
 	out["narration"] = _narration(d.get("narration", {}))
 	out["reaction"] = _reaction(d.get("reaction", {}), board)
 	# формула, которую произносит колдун: без кодов клеток, не длиннее десяти слов
@@ -110,7 +111,7 @@ static func _reaction(v, board: BoardState) -> Dictionary:
 	return out
 
 
-static func _effects(v, board: BoardState, school: String, is_fumble: bool, epic: bool) -> Array:
+static func _effects(v, board: BoardState, school: String, is_fumble: bool, epic: bool, sel: Dictionary = {}) -> Array:
 	var out: Array = []
 	if typeof(v) != TYPE_ARRAY:
 		return out
@@ -120,7 +121,7 @@ static func _effects(v, board: BoardState, school: String, is_fumble: bool, epic
 			break
 		if typeof(item) != TYPE_DICTIONARY:
 			continue
-		var e := _effect(item, board, school, is_fumble, epic)
+		var e := _effect(item, board, school, is_fumble, epic, sel)
 		if not e.is_empty():
 			out.append(e)
 	return out
@@ -135,12 +136,14 @@ static func _cell_of(board: BoardState, v) -> String:
 	return RulesUtil.cell_to_str(c) if board.inside(c) else ""
 
 
-static func _effect(item: Dictionary, board: BoardState, school: String, is_fumble: bool, epic: bool) -> Dictionary:
+static func _effect(item: Dictionary, board: BoardState, school: String, is_fumble: bool, epic: bool, sel: Dictionary = {}) -> Dictionary:
 	var t := str(item.get("type", "")).to_lower()
 	if not Balance.EFFECT_TYPES.has(t):
 		return {}
 	if is_fumble and t in ["summon", "wall", "conjure", "hurl"]:
 		return {}
+	var sel_target := board.resolve_target(sel.get("target", "")) if not is_fumble else ""
+	var sel_cell := str(sel.get("target_cell", "")) if not is_fumble else ""
 	var pmax := Balance.EPIC_POWER_MAX if epic else Balance.POWER_MAX
 	var rmax := Balance.EPIC_RADIUS_MAX if epic else Balance.RADIUS_MAX
 	var raw_target := str(item.get("target", "")).strip_edges()
@@ -152,9 +155,13 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 			raw_target = ""  # место названо неверно — возьмём подходящее само
 		else:
 			return {}  # цель названа, но такой на доске нет
+	if target == "" and t == "hurl" and str(sel.get("source", "")) != "" and not is_fumble:
+		target = board.resolve_target(sel["source"])  # бросают выбранный предмет
 	if target == "":
 		if t in TARGETLESS:
 			target = board.player_id
+		elif sel_target != "" and sel_target != board.player_id:
+			target = sel_target  # цель не названа — берём выбранную кликом
 		else:
 			var near := board.nearest_enemy_to(board.player().cell)
 			if near == null:
@@ -199,7 +206,11 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 				return {}
 			var c := RulesUtil.str_to_cell(str(item.get("cell", item.get("destination", ""))))
 			if c == RulesUtil.INVALID or not board.inside(c):
-				return {}
+				# место не названо — выбранная кликом клетка (вторая, если первой выбрали того, кого переносят)
+				var alt := str(sel.get("dest", "")) if sel_target == target else sel_cell
+				c = RulesUtil.str_to_cell(alt)
+				if c == RulesUtil.INVALID or not board.inside(c):
+					return {}
 			e["cell"] = RulesUtil.cell_to_str(c)
 		"use":
 			if ent == null or ent.kind != "prop" or not ent.actions.has("use"):
@@ -223,8 +234,14 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 			if Balance.SCHOOLS.has(ss):
 				e["school"] = ss
 			# место: враг, на которого указал игрок, или клетка (для туч); иначе рядом с учеником
-			var where := _cell_of(board, raw_target) if raw_target != "" else _cell_of(board, item.get("cell", ""))
-			if where != "" and (ent == null or ent.kind != "player"):
+			var where := ""
+			if raw_target != "" and (ent == null or ent.kind != "player"):
+				where = _cell_of(board, raw_target)
+			if where == "":
+				where = _cell_of(board, item.get("cell", ""))
+			if where == "" and sel_cell != "" and sel_target != board.player_id:
+				where = sel_cell  # «призови голема» после щелчка по клетке — голем встаёт туда
+			if where != "" and where != RulesUtil.cell_to_str(board.player().cell):
 				e["cell"] = where
 			e["pts"] = RulesUtil.to_int(base.get("cost", 3), 3) * count
 		"wall":
@@ -234,6 +251,13 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 			e["material"] = mat
 			var a := _cell_of(board, raw_target) if raw_target != "" else ""
 			var b := _cell_of(board, item.get("cell", item.get("to", item.get("end", ""))))
+			if a == "" and b == "" and sel_cell != "":
+				a = sel_cell
+				b = str(sel.get("dest", ""))
+				if b == "":
+					var seg0 := wall_through(board, RulesUtil.str_to_cell(sel_cell))
+					a = seg0[0]
+					b = seg0[1]
 			if a == "" and b == "":
 				var seg := default_wall(board)
 				a = seg[0]
@@ -273,6 +297,8 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 				return {}
 			var at_raw = item.get("at", item.get("destination", item.get("to", item.get("cell", ""))))
 			var at := board.resolve_target(at_raw)
+			if (at == "" or at == target) and sel_target != "" and sel_target != target:
+				at = sel_target  # куда бросать — выбранная кликом цель
 			if at == "" or at == target:
 				var near2 := board.nearest_enemy_to(board.player().cell)
 				if near2 == null:
@@ -295,6 +321,21 @@ static func _icon(v: String) -> String:
 		if t.unicode_at(i) < 0x2190:
 			return ""
 	return t
+
+
+## Стена через выбранную клетку: три клетки поперёк линии «ученик — клетка».
+static func wall_through(board: BoardState, mid: Vector2i) -> Array:
+	var dir := RulesUtil.sign_dir(board.player().cell, mid)
+	var side := Vector2i(-dir.y, dir.x)
+	if side == Vector2i.ZERO:
+		side = Vector2i(0, 1)
+	var a: Vector2i = mid - side
+	var b: Vector2i = mid + side
+	if not board.inside(a):
+		a = mid
+	if not board.inside(b):
+		b = mid
+	return [RulesUtil.cell_to_str(a), RulesUtil.cell_to_str(b)]
 
 
 ## Стена по умолчанию: поперёк линии «ученик — ближайший враг», на шаг от ученика.

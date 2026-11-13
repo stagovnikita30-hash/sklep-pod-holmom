@@ -5,6 +5,10 @@ extends CanvasLayer
 signal cast_requested(text: String)
 signal mic_requested
 signal pass_requested
+## Игрок снял выбор цели кнопкой «✕» на плашке.
+signal selection_cleared
+## Галочка «камера за учеником».
+signal follow_toggled(on: bool)
 
 const RUNES := "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ"
 
@@ -14,6 +18,9 @@ var cast_btn: Button
 var mic_btn: Button
 var pass_btn: Button
 var echo: RichTextLabel
+var sel_box: PanelContainer
+var sel_label: RichTextLabel
+var follow_check: CheckBox
 var master_text: RichTextLabel
 var log_text: RichTextLabel
 var hp_bar: ProgressBar
@@ -166,6 +173,27 @@ func _build_bottom() -> void:
 	guide.add_theme_constant_override("outline_size", 6)
 	guide.visible = false
 	box.add_child(guide)
+	# плашка выбора: «Выбрано: Гоблин (F4)» и кнопка снять
+	sel_box = PanelContainer.new()
+	sel_box.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.12, 0.09, 0.03, 0.92), Color(1.0, 0.8, 0.3), 6))
+	sel_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	sel_box.visible = false
+	var sh := HBoxContainer.new()
+	sh.add_theme_constant_override("separation", 10)
+	sel_box.add_child(sh)
+	sel_label = UiKit.rich(21)
+	sel_label.fit_content = true
+	sel_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	sel_label.custom_minimum_size = Vector2(0, 0)
+	sel_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sh.add_child(sel_label)
+	var x_btn := Button.new()
+	x_btn.text = "✕"
+	x_btn.tooltip_text = "Снять выбор (Esc)"
+	x_btn.custom_minimum_size = Vector2(34, 30)
+	x_btn.pressed.connect(func(): selection_cleared.emit())
+	sh.add_child(x_btn)
+	box.add_child(sel_box)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	box.add_child(row)
@@ -203,9 +231,22 @@ func _build_bottom() -> void:
 	cast_btn.add_theme_font_size_override("font_size", 24)
 	cast_btn.pressed.connect(func(): _on_submit(input.text))
 	row.add_child(cast_btn)
-	hint = UiKit.label("Enter — сплести · щелчок по клетке вставит её имя · F2 — как играть · Esc — пауза", 16, UiKit.DIM)
+	var hrow := HBoxContainer.new()
+	hrow.add_theme_constant_override("separation", 12)
+	box.add_child(hrow)
+	hint = UiKit.label("Enter — сплести · ЛКМ — выбрать цель (Shift+ЛКМ — вписать клетку) · ПКМ — шаг · стрелки, колесо — камера · Пробел — к ученику · Esc — снять выбор / пауза", 15, UiKit.DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(hint)
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hrow.add_child(hint)
+	follow_check = CheckBox.new()
+	follow_check.text = "камера за мной"
+	follow_check.button_pressed = true
+	follow_check.focus_mode = Control.FOCUS_NONE
+	follow_check.add_theme_font_size_override("font_size", 15)
+	follow_check.tooltip_text = "Камера следует за учеником. Стрелками можно увести её; Пробел или Home вернут."
+	follow_check.toggled.connect(func(on: bool): follow_toggled.emit(on))
+	hrow.add_child(follow_check)
 
 
 func _build_overlays() -> void:
@@ -412,6 +453,16 @@ func set_hints(list: Array) -> void:
 
 
 ## Вставить имя клетки в заклинание (щелчок по полю).
+## Плашка выбора над строкой ввода; пустой текст прячет её.
+func set_selection_text(t: String) -> void:
+	sel_box.visible = t != ""
+	sel_label.text = "[color=#ffd27a]%s[/color]" % UiKit.esc(t) if t != "" else ""
+
+
+func set_follow(on: bool) -> void:
+	follow_check.set_pressed_no_signal(on)
+
+
 func insert_cell(cell_name: String) -> void:
 	if not input.editable:
 		return

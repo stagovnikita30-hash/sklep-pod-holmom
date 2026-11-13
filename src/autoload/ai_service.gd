@@ -55,11 +55,16 @@ func cloud_state() -> String:
 
 
 ## Разобрать заклинание. Возвращает {"intent", "source": cloud/server/offline, "detail", "ms", "error"}.
-func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
+## sel — выбор игрока кликом (Selection.context): блок «ВЫБРАНО» в запросе и значения по умолчанию при проверке.
+func interpret(spell: String, board: BoardState, burn: WordBurn, sel: Dictionary = {}) -> Dictionary:
 	busy = true
 	var t0 := Time.get_ticks_msec()
 	var system := SpellPrompt.system_prompt(Content.prompt("system"), Content.prompt("world") + "\n" + Content.secret_lore(), Content.summons)
-	var user := SpellPrompt.user_message(Content.prompt("scene"), SpellPrompt.board_description(board, burn), spell)
+	var scene := SpellPrompt.board_description(board, burn)
+	var picked := Selection.prompt_line(board, sel)
+	if picked != "":
+		scene += "\n" + picked
+	var user := SpellPrompt.user_message(Content.prompt("scene"), scene, spell)
 	var schema := SpellSchema.response_schema()
 	var intent := {}
 	var source := "offline"
@@ -81,7 +86,7 @@ func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
 	state["started"] = []
 	for i in active.size():
 		(state["started"] as Array).append(false)
-	var ctx := {"system": system, "user": user, "schema": schema, "board": board, "race": race, "state": state, "srv_on": srv_on, "servers": active, "t0": t0}
+	var ctx := {"system": system, "user": user, "schema": schema, "board": board, "race": race, "state": state, "srv_on": srv_on, "servers": active, "t0": t0, "sel": sel}
 	if gem_on:
 		race.pending += 1
 		state["gem_pending"] = true
@@ -102,7 +107,7 @@ func interpret(spell: String, board: BoardState, burn: WordBurn) -> Dictionary:
 			last_error = str(won.get("error", "невалидный JSON"))
 
 	if intent.is_empty():
-		intent = offline(spell, board)
+		intent = offline(spell, board, sel)
 	_finalize_epic(intent, spell)
 	var ms := Time.get_ticks_msec() - t0
 	last_source = source
@@ -117,7 +122,7 @@ func _try_gemini(ctx: Dictionary) -> void:
 	var race: AiProvider.Race = ctx["race"]
 	var r: Dictionary = await _gemini.request_spell(self, ctx["system"], ctx["user"], ctx["schema"])
 	ctx["state"]["gem_pending"] = false
-	var intent := _to_intent(r, board)
+	var intent := _to_intent(r, board, ctx["sel"])
 	if not intent.is_empty():
 		_fail_streak = 0
 		race.submit({"ok": true, "intent": intent, "source": "cloud", "detail": _gemini.display_name()})
@@ -146,7 +151,7 @@ func _start_server(ctx: Dictionary) -> void:
 	var r: Dictionary = await sp.request_spell(self, ctx["system"], ctx["user"], ctx["schema"])
 	if OS.get_cmdline_user_args().has("--dump-raw"):
 		print("[RAW] ", str(r.get("text", r.get("error", "")))) 
-	var intent := _to_intent(r, ctx["board"])
+	var intent := _to_intent(r, ctx["board"], ctx["sel"])
 	# Запасные модели строже и чаще отказывают творческим фразам: их отказ не перебивает
 	# Gemini, пока тот ещё думает (если Gemini сам не ответит — игра разберёт фразу офлайн).
 	var soft_refusal: bool = not intent.is_empty() and not intent.get("understood", false) and bool(ctx["state"].get("gem_pending", false))
@@ -172,19 +177,19 @@ static func _finalize_epic(intent: Dictionary, spell: String) -> void:
 		intent["effects_epic"] = []
 
 
-func offline(spell: String, board: BoardState) -> Dictionary:
-	var raw := OfflineInterpreter.interpret(SpellPrompt.sanitize_spell(spell), board, Content.offline_pack())
-	return SpellSchema.validate(raw, board)
+func offline(spell: String, board: BoardState, sel: Dictionary = {}) -> Dictionary:
+	var raw := OfflineInterpreter.interpret(SpellPrompt.sanitize_spell(spell), board, Content.offline_pack(), sel)
+	return SpellSchema.validate(raw, board, sel)
 
 
-func _to_intent(r: Dictionary, board: BoardState) -> Dictionary:
+func _to_intent(r: Dictionary, board: BoardState, sel: Dictionary = {}) -> Dictionary:
 	if not r.get("ok", false):
 		return {}
 	if r.get("blocked", false):
 		var refusals: Array = Content.narration.get("refusal", [SpellSchema.DEFAULT_REFUSAL])
 		return SpellSchema.validate({"understood": false, "refusal": str(RulesUtil.pick(refusals, str(Time.get_ticks_msec())))}, board)
 	var raw = JsonExtract.parse(str(r.get("text", "")))
-	return SpellSchema.validate(raw, board)
+	return SpellSchema.validate(raw, board, sel)
 
 
 ## Хроника забега от Мастера в финале: {"title", "text", "source"}. Один запрос; без сети — шаблон.

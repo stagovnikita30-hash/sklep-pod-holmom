@@ -24,6 +24,8 @@ var _burn_at_room_start := WordBurn.new()
 var stats := {}
 var _hover := RulesUtil.INVALID
 var _dev := false
+## Клетки, выбранные кликом до заклинания (до двух), см. Selection.
+var picks: Array = []
 
 
 func _ready() -> void:
@@ -54,6 +56,8 @@ func _ready() -> void:
 	hud.cast_requested.connect(_on_cast)
 	hud.mic_requested.connect(_on_mic)
 	hud.pass_requested.connect(_on_pass)
+	hud.selection_cleared.connect(clear_picks)
+	hud.follow_toggled.connect(_on_follow_toggled)
 	screens.action.connect(_on_screen_action)
 	table.event_shown.connect(func(ev: Dictionary): hud.add_log(Hud.event_text(ev, enc.board)))
 	_reset_stats()
@@ -136,6 +140,8 @@ func start_room() -> void:
 	hud.master_say(str(room.get("intro", "Мастер расставляет фишки.")))
 	hud.set_hints(room.get("hints", []))
 	hud.set_ai_idle()
+	hud.set_follow(true)
+	picks = []
 	_update_guide()
 	_refresh()
 	Audio.music(str(room.get("music", "calm")))
@@ -181,6 +187,7 @@ func _on_move(cell: Vector2i) -> void:
 func _refresh() -> void:
 	table.show_reachable(enc.reachable() if state == State.PLAY and enc.result == "" else [])
 	table.follow_cell(enc.board.player().cell, enc.board)
+	_show_picks()
 	hud.update_player(enc.board)
 	hud.update_burn(enc.burn)
 	table.show_intents(enc.intents())
@@ -242,7 +249,8 @@ func _on_cast(text: String) -> void:
 	hud.add_log("[color=#d8ccb4]» %s[/color]" % UiKit.esc(text))
 	table.master_glow(true)
 	hud.start_weaving()
-	var res: Dictionary = await AiService.interpret(text, enc.board, enc.burn)
+	var sel := Selection.context(enc.board, picks)
+	var res: Dictionary = await AiService.interpret(text, enc.board, enc.burn, sel)
 	hud.stop_weaving()
 	table.master_glow(false)
 	hud.set_ai_indicator(str(res["source"]), str(res["detail"]), int(res["ms"]), str(res.get("error", "")))
@@ -259,6 +267,7 @@ func _on_cast(text: String) -> void:
 
 	hud.input.text = ""
 	hud.echo.text = ""
+	clear_picks()  # выбор израсходован этим заклинанием
 	var card := enc.prepare(intent)
 	hud.card.show_card(card, enc.board)
 	# колдун произносит формулу заклинания (без кодов клеток), и только если оно сработает — см. после броска
@@ -488,6 +497,8 @@ func _run_summary() -> String:
 # ---------------------------------------------------------------- мышь и клавиши
 
 func _process(_delta: float) -> void:
+	if state == State.PLAY and not screens.is_open() and not hud.settings.visible:
+		_camera_keys(_delta)
 	if state != State.PLAY or screens.is_open() or hud.settings.visible:
 		if _hover != RulesUtil.INVALID:
 			_hover = RulesUtil.INVALID
@@ -517,20 +528,81 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var mm := event as InputEventMouseMotion
+	if mm != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0 and state == State.PLAY:
+		table.pan_pixels(mm.relative)
+		hud.set_follow(false)
+		return
 	var mb := event as InputEventMouseButton
-	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
+	if mb == null or not mb.pressed:
+		return
+	if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		if state == State.PLAY or state == State.MENU:
+			table.zoom_by(1.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
+		return
+	if mb.button_index == MOUSE_BUTTON_RIGHT:
 		_on_move(_hover)
 		return
-	if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+	if mb.button_index == MOUSE_BUTTON_LEFT:
 		if state == State.PLAY and not screens.is_open() and _hover != RulesUtil.INVALID:
-			hud.insert_cell(RulesUtil.cell_to_str(_hover))
+			if mb.shift_pressed:
+				hud.insert_cell(RulesUtil.cell_to_str(_hover))  # старое поведение: вписать имя клетки
+			else:
+				picks = Selection.toggle(picks, _hover)
+				_show_picks()
 			Audio.play("ui_click", -10.0)
+
+
+## Выбор кликом: кольца на столе и плашка над строкой ввода.
+func _show_picks() -> void:
+	table.set_selection(picks)
+	hud.set_selection_text(Selection.label(enc.board, picks))
+
+
+func clear_picks() -> void:
+	picks = []
+	_show_picks()
+
+
+func _on_follow_toggled(on: bool) -> void:
+	table.follow = on
+	if on:
+		table.recenter(enc.board.player().cell, enc.board)
+
+
+## Стрелки (и WASD, когда строка ввода не в фокусе) двигают камеру.
+func _camera_keys(delta: float) -> void:
+	var typing := hud.input.has_focus()
+	var v := Vector2.ZERO
+	if Input.is_key_pressed(KEY_UP) or (not typing and Input.is_key_pressed(KEY_W)):
+		v.y -= 1
+	if Input.is_key_pressed(KEY_DOWN) or (not typing and Input.is_key_pressed(KEY_S)):
+		v.y += 1
+	var caret_free := not typing or hud.input.text == ""
+	if (caret_free and Input.is_key_pressed(KEY_LEFT)) or (not typing and Input.is_key_pressed(KEY_A)):
+		v.x -= 1
+	if (caret_free and Input.is_key_pressed(KEY_RIGHT)) or (not typing and Input.is_key_pressed(KEY_D)):
+		v.x += 1
+	if v != Vector2.ZERO:
+		table.pan(v, delta)
+		hud.set_follow(false)
 
 
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
+	# камера: стрелки вверх/вниз всегда её, влево/вправо — когда в строке нет текста (иначе двигают курсор)
+	if state == State.PLAY and not screens.is_open() and not hud.settings.visible:
+		var free := not hud.input.has_focus() or hud.input.text == ""
+		if key.keycode == KEY_UP or key.keycode == KEY_DOWN or (free and (key.keycode == KEY_LEFT or key.keycode == KEY_RIGHT)):
+			get_viewport().set_input_as_handled()
+			return
+		if key.keycode == KEY_HOME and free or key.keycode == KEY_SPACE and (not hud.input.has_focus() or hud.input.text == ""):
+			table.recenter(enc.board.player().cell, enc.board)
+			hud.set_follow(true)
+			get_viewport().set_input_as_handled()
+			return
 	match key.keycode:
 		KEY_F1:
 			if hud.settings.visible:
@@ -555,6 +627,8 @@ func _input(event: InputEvent) -> void:
 				hud.settings.close_panel()
 			elif screens.is_open():
 				screens.back()
+			elif state == State.PLAY and not picks.is_empty():
+				clear_picks()  # сначала Esc снимает выбор, второй Esc — пауза
 			elif state == State.PLAY:
 				_pause(true)
 			get_viewport().set_input_as_handled()
@@ -601,6 +675,23 @@ func _dev_script() -> void:
 	if spells.is_empty() and shot == "":
 		return
 	await get_tree().create_timer(1.5).timeout
+	# служебные щелчки и камера: --pick=D2,F4 (выбор целей), --zoom=-2 (шаги колеса), --pan=3,-1 (сдвиг на секунды стрелок)
+	var cam_args := false
+	for a in OS.get_cmdline_user_args():
+		cam_args = cam_args or a.begins_with("--zoom=") or a.begins_with("--pan=")
+		if a.begins_with("--pick="):
+			for c in a.trim_prefix("--pick=").split(",", false):
+				picks = Selection.toggle(picks, RulesUtil.str_to_cell(c.strip_edges()))
+			_show_picks()
+		elif a.begins_with("--zoom="):
+			table.zoom_by(a.trim_prefix("--zoom=").to_float())
+		elif a.begins_with("--pan="):
+			var pv := a.trim_prefix("--pan=").split(",")
+			if pv.size() == 2:
+				table.pan(Vector2(pv[0].to_float(), pv[1].to_float()), 1.0)
+				hud.set_follow(false)
+	if not picks.is_empty() or cam_args:
+		await get_tree().create_timer(0.6).timeout
 	for s in spells:
 		while busy:
 			await get_tree().process_frame

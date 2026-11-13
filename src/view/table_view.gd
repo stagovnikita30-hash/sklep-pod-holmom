@@ -58,19 +58,36 @@ func set_board(board: BoardState, theme: Dictionary = {}) -> void:
 			walls.append(e.cell)
 	board_view.set_terrain(walls)
 	frame_camera(board.width, board.height)
+	_board_w = board.width
+	_board_h = board.height
+	follow = true
+	_zoom_target = 1.0
+	_zoom = 1.0
+	set_selection([])
 	follow_cell(board.player().cell, board, true)
 	apply_theme(theme)
 
 
-## Камера отъезжает, если поле больше обычного.
+## Камера: следует за учеником (follow), двигается стрелками и средней кнопкой, приближается колесом.
 var _cam_base_pos := Vector3.ZERO
 var _cam_base_look := Vector3.ZERO
 var _cam_off := Vector3.ZERO
 var _cam_target := Vector3.ZERO
+var _zoom := 1.0
+var _zoom_target := 1.0
+var _board_w := 9
+var _board_h := 7
+## Следить за учеником: выключается, когда игрок сам двигает камеру; Пробел/Home включает снова.
+var follow := true
+const ZOOM_MIN := 0.5
+const ZOOM_MAX := 1.75
+const PAN_SPEED := 7.0
 
 
-## Камера смещается к ученику, но не выходит за края карты.
+## Камера смещается к ученику, но не выходит за края карты. Если слежение выключено — стоит на месте.
 func follow_cell(c: Vector2i, board: BoardState, instant: bool = false) -> void:
+	if not follow and not instant:
+		return
 	var p := board_view.cell_pos(c)
 	var half_x := board.width * BoardView.TILE / 2.0
 	var half_z := board.height * BoardView.TILE / 2.0
@@ -83,10 +100,90 @@ func follow_cell(c: Vector2i, board: BoardState, instant: bool = false) -> void:
 
 
 func _apply_camera_offset() -> void:
-	camera.position = _cam_base_pos + _cam_off
-	camera.look_at(_cam_base_look + _cam_off, Vector3.UP)
+	var look := _cam_base_look + _cam_off
+	camera.position = look + (_cam_base_pos - _cam_base_look) * _zoom
+	camera.look_at(look, Vector3.UP)
 	if dice_view != null:
-		dice_view.position = Vector3(-5.35, 0, 2.2) + _cam_off
+		# кубик держится в левом углу кадра при любом приближении
+		dice_view.position = look + Vector3(-5.35, 0, 1.0) * _zoom
+		dice_view.scale = Vector3.ONE * _zoom
+	var attr := camera.attributes as CameraAttributesPractical
+	if attr != null:
+		attr.dof_blur_far_distance = 19.0 * _zoom
+		attr.dof_blur_near_distance = 11.6 * _zoom
+		attr.dof_blur_far_transition = 4.0 * _zoom
+		attr.dof_blur_near_transition = 2.5 * _zoom
+
+
+## Сдвиг камеры игроком (стрелки): dir — направление на экране, x вправо, y вниз. Выключает слежение.
+func pan(dir: Vector2, delta: float) -> void:
+	if dir == Vector2.ZERO or camera == null:
+		return
+	follow = false
+	var step := dir.normalized() * PAN_SPEED * delta * _zoom
+	_cam_target = _clamp_pan(_cam_target + Vector3(step.x, 0, step.y))
+	_cam_off = _cam_target
+	_apply_camera_offset()
+
+
+## Сдвиг мышью (средняя кнопка): пиксели → метры стола.
+func pan_pixels(rel: Vector2) -> void:
+	if camera == null:
+		return
+	follow = false
+	var k := 0.012 * _zoom
+	_cam_target = _clamp_pan(_cam_target + Vector3(-rel.x * k, 0, -rel.y * k * 1.3))
+	_cam_off = _cam_target
+	_apply_camera_offset()
+
+
+## Колесо мыши: steps > 0 — приблизить, < 0 — отдалить.
+func zoom_by(steps: float) -> void:
+	_zoom_target = clampf(_zoom_target * pow(0.88, steps), ZOOM_MIN, ZOOM_MAX)
+
+
+## Вернуть камеру к ученику и снова следить за ним.
+func recenter(c: Vector2i, board: BoardState) -> void:
+	follow = true
+	follow_cell(c, board)
+
+
+func _clamp_pan(v: Vector3) -> Vector3:
+	var lx := _board_w * BoardView.TILE / 2.0 + 1.0
+	var lz := _board_h * BoardView.TILE / 2.0 + 1.0
+	return Vector3(clampf(v.x, -lx, lx), 0.0, clampf(v.z, -lz, lz))
+
+
+# ---------------------------------------------------------------- выбор цели кликом
+
+var _sel_rings: Array = []
+
+
+## Кольца-маркеры на выбранных клетках: первая — золотая (цель или источник), вторая — фиолетовая.
+func set_selection(cells: Array) -> void:
+	while _sel_rings.size() < 2:
+		var mi := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = BoardView.TILE * 0.36
+		tm.outer_radius = BoardView.TILE * 0.47
+		tm.rings = 32
+		tm.ring_segments = 8
+		mi.mesh = tm
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.8, 0.3) if _sel_rings.is_empty() else Color(0.75, 0.5, 1.0)
+		m.no_depth_test = true
+		m.render_priority = 6
+		mi.material_override = m
+		mi.scale = Vector3(1, 0.25, 1)
+		mi.visible = false
+		add_child(mi)
+		_sel_rings.append(mi)
+	for i in _sel_rings.size():
+		var r: MeshInstance3D = _sel_rings[i]
+		r.visible = i < cells.size() and board_view != null
+		if r.visible:
+			r.position = board_view.cell_pos(cells[i]) + Vector3(0, BoardView.TILE_H + 0.03, 0)
 
 
 func show_reachable(cells: Array) -> void:
@@ -444,9 +541,15 @@ func _process(delta: float) -> void:
 		_storm_node.rotation.y += delta * 0.18
 	if not _links.is_empty():
 		_update_links()
-	if camera != null and _cam_off.distance_to(_cam_target) > 0.002:
+	if camera != null and (_cam_off.distance_to(_cam_target) > 0.002 or absf(_zoom - _zoom_target) > 0.001):
 		_cam_off = _cam_off.lerp(_cam_target, minf(1.0, delta * 3.0))
+		_zoom = lerpf(_zoom, _zoom_target, minf(1.0, delta * 9.0))
 		_apply_camera_offset()
+	for i in _sel_rings.size():
+		var r: MeshInstance3D = _sel_rings[i]
+		if r.visible:
+			var k := 1.0 + 0.07 * sin(_time * 5.0 + i)
+			r.scale = Vector3(k, 0.25, k)
 	_candle_k = lerpf(_candle_k, _candle_k_target, minf(1.0, delta * 2.0))
 	for c in _candles:
 		var l: OmniLight3D = c[0]
