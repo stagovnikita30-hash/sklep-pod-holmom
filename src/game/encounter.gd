@@ -7,6 +7,9 @@ var board: BoardState
 var burn := WordBurn.new()
 var room := {}
 var result := ""  # "" / win / lose
+## Босс комнаты ещё не вышел: {"def", "cell", "line", "retinue": [...]}. Выходит, когда побеждены все обычные враги.
+var boss_pending := {}
+var boss_id := ""
 
 
 ## room: data/rooms/*.json; enemy_defs и prop_defs: data/enemies.json и data/props.json.
@@ -42,6 +45,9 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	board.max_mana = RulesUtil.to_int(room_data.get("player_mana", Balance.PLAYER_MANA), Balance.PLAYER_MANA)
 	board.mana = board.max_mana
 	var counters := {}
+	_counters = counters
+	boss_pending = Dictionary(room_data.get("boss", {})).duplicate(true)
+	boss_id = ""
 	for item in room_data.get("enemies", []):
 		_spawn(item, enemy_defs, "enemy", counters)
 	for item in room_data.get("props", []):
@@ -125,17 +131,21 @@ func move_player(dest: Vector2i) -> Array:
 	board.moves_left -= path.size()
 	ev.append({"type": "move", "target": board.player_id, "path": walk, "kind": "walk"})
 	Effects.enter_cell(board, board.player(), ev)
+	ev.append_array(EnemyAI.notice_all(board))  # вышел из-за угла — враги видят
 	return ev
 
 
-func _spawn(item: Dictionary, defs: Dictionary, kind: String, counters: Dictionary) -> void:
+var _counters := {}
+
+
+func _spawn(item: Dictionary, defs: Dictionary, kind: String, counters: Dictionary) -> EntityState:
 	var def_id := str(item.get("def", ""))
 	if not defs.has(def_id):
 		push_warning("Нет записи '%s' в данных" % def_id)
-		return
+		return null
 	var c := _cell(item.get("cell", ""), RulesUtil.INVALID)
 	if c == RulesUtil.INVALID:
-		return
+		return null
 	counters[def_id] = int(counters.get(def_id, 0)) + 1
 	var id := str(item.get("id", "%s_%d" % [def_id, counters[def_id]]))
 	var e := EntityState.from_def(id, def_id, defs[def_id], kind, c)
@@ -153,7 +163,10 @@ func _spawn(item: Dictionary, defs: Dictionary, kind: String, counters: Dictiona
 		e.name = str(item["name"])
 	if item.has("lifetime"):
 		e.lifetime = RulesUtil.to_int(item["lifetime"], e.lifetime)
+	# враги сначала не знают об ученике; «alerted»: true у врага или комнаты — уже настороже
+	e.alerted = RulesUtil.to_bool(item.get("alerted", room.get("alerted", false)), false)
 	board.add_entity(e)
+	return e
 
 
 func _cell(v, d: Vector2i) -> Vector2i:
@@ -179,10 +192,12 @@ func cast(intent: Dictionary, card: Dictionary, forced_roll: int = 0) -> Diction
 				if amount > 0:
 					e.hp += amount
 					res["events"].append({"type": "heal", "target": e.id, "amount": amount, "hp": e.hp})
+	# шум заклинания и всё, что задело врагов, будит их
+	res["events"].append_array(EnemyAI.hear_noise(board))
 	var pl := board.player()
 	if pl.is_active():
 		res["events"].append_array(Effects.end_of_turn(board, pl))
-	_check()
+	res["events"].append_array(_check())
 	return res
 
 
@@ -195,7 +210,7 @@ func enemy_phase() -> Array:
 		if not board.player().is_active():
 			break
 		ev.append_array(EnemyAI.take_turn(board, e))
-	_check()
+	ev.append_array(_check())
 	return ev
 
 
@@ -210,7 +225,7 @@ func ally_phase() -> Array:
 		ev.append_array(EnemyAI.take_ally_turn(board, a))
 		if board.hostile_count() == 0:
 			break
-	_check()
+	ev.append_array(_check())
 	return ev
 
 
@@ -227,7 +242,7 @@ func next_turn() -> Array:
 		ev.append({"type": "mana", "amount": gain, "mana": board.mana, "reason": "regen"})
 	ev.append_array(Effects.start_of_turn(board, board.player()))
 	reset_moves()
-	_check()
+	ev.append_array(_check())
 	return ev
 
 
@@ -238,10 +253,53 @@ func intents() -> Dictionary:
 	return out
 
 
-func _check() -> void:
+## Итог комнаты. Когда обычные враги побеждены, а босс ещё не вышел — он выходит со свитой (события для сцены).
+func _check() -> Array:
+	var ev: Array = []
 	if result != "":
-		return
+		return ev
 	if not board.player().is_active():
 		result = "lose"
+	elif board.hostile_count() == 0 and not boss_pending.is_empty():
+		ev = boss_entrance()
 	elif board.hostile_count() == 0:
 		result = "win"
+	return ev
+
+
+## Выход босса: тряска и свет (boss_intro), босс и свита на столе, его реплика. Все сразу настороже.
+func boss_entrance() -> Array:
+	var ev: Array = []
+	var b := boss_pending
+	boss_pending = {}
+	var defs: Dictionary = board.defs.get("enemies", {})
+	var want := _cell(b.get("cell", ""), RulesUtil.INVALID)
+	if want == RulesUtil.INVALID or not defs.has(str(b.get("def", ""))):
+		result = "win" if board.hostile_count() == 0 else result
+		return ev
+	var item := b.duplicate(true)
+	item["cell"] = RulesUtil.cell_to_str(board.nearest_free(want))
+	item["alerted"] = true
+	var boss := _spawn(item, defs, "enemy", _counters)
+	if boss == null:
+		result = "win"
+		return ev
+	boss_id = boss.id
+	ev.append({"type": "boss_intro", "target": boss.id, "name": boss.name, "cell": boss.cell, "text": str(b.get("line", ""))})
+	ev.append({"type": "spawn", "target": boss.id, "cell": boss.cell, "name": boss.name, "kind": "boss"})
+	for r in b.get("retinue", []):
+		var ri: Dictionary = Dictionary(r).duplicate()
+		var rc := _cell(ri.get("cell", ""), RulesUtil.INVALID)
+		if rc == RulesUtil.INVALID:
+			continue
+		ri["cell"] = RulesUtil.cell_to_str(board.nearest_free(rc))
+		ri["alerted"] = true
+		var m := _spawn(ri, defs, "enemy", _counters)
+		if m != null:
+			ev.append({"type": "spawn", "target": m.id, "cell": m.cell, "name": m.name, "kind": "enemy"})
+	var line := str(b.get("line", ""))
+	if line == "":
+		line = str(RulesUtil.pick(boss.lines.get("boss", []), boss.id))  # записанная реплика выхода из данных врага
+	if line != "" and Speech.can_speak(boss):
+		ev.append({"type": "say", "target": boss.id, "kind": "boss", "text": line})
+	return ev

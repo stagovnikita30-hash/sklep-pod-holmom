@@ -242,9 +242,19 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 			if o != null and o.is_active():
 				living.append(o)
 		if not living.is_empty():
-			# связанный босс не получает урона: его делят те, с кем он связан
-			ev.append({"type": "link_absorb", "target": e.id, "amount": amount})
-			var share := ceili(float(amount) / float(living.size()))
+			# связанный босс не получает урона: его поровну делят те, с кем он связан (округление вверх — остаток не теряется)
+			var share := share_of(amount, living.size())
+			var ids: Array = []
+			for o in living:
+				ids.append(o.id)
+			ev.append({"type": "link_absorb", "target": e.id, "amount": amount, "share": share, "targets": ids})
+			if e.kind == "enemy" and not e.alerted:
+				alert(board, e, ev)
+			if amount > 0 and int(e.cooldowns.get("absorb_line", 0)) <= 0 and e.lines.has("absorb"):
+				# весь урон ушёл по связи: босс раскидывает руки и глумится (не чаще раза в несколько ходов)
+				e.cooldowns["absorb_line"] = Balance.ABSORB_LINE_COOLDOWN
+				ev.append({"type": "tpose", "target": e.id})
+				say(e, "absorb", ev)
 			for o2 in living:
 				deal_damage(board, o2, share, school, ev)
 			return
@@ -287,6 +297,8 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 	dmg -= absorbed
 	e.hp -= dmg
 	ev.append({"type": "damage", "target": e.id, "amount": dmg, "absorbed": absorbed, "school": school, "hp": e.hp, "notes": notes})
+	if e.kind == "enemy" and not e.alerted and e.hp > 0:
+		alert(board, e, ev)  # удар будит и разворачивает врага
 	if dmg > 0 and e.has_status("asleep"):
 		remove_status(e, "asleep", "wake", ev)
 	if e.hp <= 0:
@@ -297,10 +309,28 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 		_unlink(board, e, ev)
 		if e.kind == "enemy":
 			board.corpses.append({"def_id": e.def_id, "name": e.name, "model": e.model, "color": e.color, "max_hp": e.max_hp,
-				"damage": e.damage, "behavior": e.behavior, "range": e.attack_range, "speed": e.speed, "art": e.art})
+				"damage": e.damage, "behavior": e.behavior, "range": e.attack_range, "speed": e.speed, "art": e.art,
+				"cell": RulesUtil.cell_to_str(e.cell), "mesh": e.mesh, "mesh_h": e.mesh_h, "mesh_yaw": e.mesh_yaw, "walk_amp": e.walk_amp})
 		_on_death(board, e, ev)
 	elif dmg >= 3 and e.kind != "player":
 		say(e, "hurt", ev)
+
+
+## Доля урона каждому связанному: поровну, с округлением вверх (сумма не меньше исходного урона).
+static func share_of(amount: int, n: int) -> int:
+	return ceili(float(amount) / float(maxi(1, n)))
+
+
+## Враг заметил ученика: событие «!» и крик своим поблизости.
+static func alert(board: BoardState, e: EntityState, ev: Array, shout: bool = true) -> void:
+	if e == null or e.alerted or e.kind != "enemy" or not e.is_active():
+		return
+	e.alerted = true
+	ev.append({"type": "alert", "target": e.id})
+	if shout:
+		for o in board.active_enemies():
+			if not o.alerted and RulesUtil.dist(o.cell, e.cell) <= Balance.ALERT_SHOUT:
+				alert(board, o, ev, false)
 
 
 ## Погиб тот, к кому привязан босс: когда не остаётся никого, связь рвётся и босс уязвим.

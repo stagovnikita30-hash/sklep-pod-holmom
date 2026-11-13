@@ -77,11 +77,19 @@ static func board_description(board: BoardState, burn: WordBurn) -> String:
 		for a in allies:
 			lines.append("- %s «%s»: клетка %s, здоровье %d/%d, осталось ходов: %s." % [
 				a.id, a.name, RulesUtil.cell_to_str(a.cell), a.hp, a.max_hp, str(a.lifetime) if a.lifetime > 0 else "∞"])
-	if not board.corpses.is_empty():
+	if board.corpses.is_empty():
+		lines.append("Павших врагов нет: нежить (template risen) поднять не из кого — только обычный скелет (template skeleton).")
+	else:
 		var names := PackedStringArray()
 		for c in board.corpses:
-			names.append(str(c.get("name", "?")))
-		lines.append("Павшие враги (можно поднять нежитью, template risen): " + ", ".join(names) + ".")
+			names.append("%s «%s» (пал на %s)" % [c.get("def_id", "?"), c.get("name", "?"), c.get("cell", "?")])
+		lines.append("Павшие враги (поднять нежитью: template risen, поле corpse — вид или клетка того, кого поднять): " + ", ".join(names) + ".")
+	var unaware := PackedStringArray()
+	for e in board.active_enemies():
+		if not e.alerted:
+			unaware.append(e.id)
+	if not unaware.is_empty():
+		lines.append("Ещё не заметили ученика (стоят на месте): " + ", ".join(unaware) + ".")
 	var props := board.active_props()
 	var walls := PackedStringArray()
 	var listed := false

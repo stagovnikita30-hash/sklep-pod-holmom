@@ -26,11 +26,47 @@ static func take_turn(board: BoardState, e: EntityState) -> Array:
 		_flee(board, e, ev)
 	elif e.has_status("charmed"):
 		_fight_for_player(board, e, ev)
+	elif not e.alerted and not notice(board, e, ev):
+		pass  # не заметил ученика — стоит на месте и не поворачивается
 	else:
 		if not _ability(board, e, ev):
 			_hunt(board, e, board.nearest_friend_to(e.cell), ev)
 	if e.is_active():
 		ev.append_array(Effects.end_of_turn(board, e))
+	return ev
+
+
+## Видит ли враг ученика или его помощника: дистанция SIGHT_RANGE и прямая видимость. Увидел — поднимает тревогу.
+static func notice(board: BoardState, e: EntityState, ev: Array) -> bool:
+	if e.alerted:
+		return true
+	if e.has_status("blinded") or e.is_controlled():
+		return false
+	var friends: Array = [board.player()]
+	friends.append_array(board.active_allies())
+	for f in friends:
+		if f != null and f.is_active() and RulesUtil.dist(e.cell, f.cell) <= Balance.SIGHT_RANGE and board.line_clear(e.cell, f.cell):
+			Effects.alert(board, e, ev)
+			return true
+	return false
+
+
+## Проверить всех незаметивших (после шага ученика).
+static func notice_all(board: BoardState) -> Array:
+	var ev: Array = []
+	for e in board.active_enemies():
+		if not e.alerted:
+			notice(board, e, ev)
+	return ev
+
+
+## Заклинание шумит: его слышат враги в радиусе NOISE_RADIUS от ученика.
+static func hear_noise(board: BoardState) -> Array:
+	var ev: Array = []
+	var pl := board.player()
+	for e in board.active_enemies():
+		if not e.alerted and RulesUtil.dist(e.cell, pl.cell) <= Balance.NOISE_RADIUS:
+			Effects.alert(board, e, ev)
 	return ev
 
 
@@ -80,6 +116,8 @@ static func _ability(board: BoardState, e: EntityState, ev: Array) -> bool:
 			return true
 	if _ready_ability(e, "hand") and RulesUtil.dist(e.cell, pl.cell) <= 8:
 		e.cooldowns["hand"] = 2
+		# сначала предупреждение вслух («Моя рука длинная!»), потом удар — игрок успевает понять, что сейчас будет
+		Effects.say(e, "warn", ev)
 		ev.append({"type": "hand", "source": e.id, "target": pl.id, "cell": pl.cell})
 		Effects.deal_damage(board, pl, 2, "force", ev)
 		if pl.is_active():
@@ -141,6 +179,8 @@ static func intent(board: BoardState, e: EntityState) -> Dictionary:
 		return {"kind": "flee", "text": "Пятится"}
 	if e.has_status("charmed"):
 		return {"kind": "charmed", "text": "За тебя"}
+	if not e.alerted:
+		return {"kind": "idle", "text": "Не заметил"}
 	if e.abilities.has("link") and not e.link_done:
 		return {"kind": "ability", "text": "Связывает!"}
 	for ab in ["telekinesis", "hand", "rocks"]:

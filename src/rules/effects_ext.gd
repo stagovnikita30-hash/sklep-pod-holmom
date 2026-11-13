@@ -45,9 +45,15 @@ static func summon(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Arra
 			if board.corpses.is_empty():
 				ev.append(_reaction("Некого поднимать — павших нет", pl.cell))
 				return
-			var cp: Dictionary = board.corpses.pop_back()
+			# кого поднять: названного (по имени, виду или клетке смерти), иначе последнего павшего
+			var ci := corpse_index(board, str(eff.get("corpse", "")))
+			var cp: Dictionary = board.corpses[ci]
+			board.corpses.remove_at(ci)
 			d["name"] = "Восставший " + str(cp.get("name", "")).to_lower()
 			d["model"] = str(cp.get("model", d.get("model", "skeleton")))
+			for k in ["mesh", "mesh_h", "mesh_yaw", "walk_amp"]:
+				if cp.has(k) and str(cp[k]) != "":
+					d[k] = cp[k]
 			d["hp"] = maxi(3, RulesUtil.to_int(cp.get("max_hp", 6), 6) / 2)
 			d["damage"] = maxi(1, RulesUtil.to_int(cp.get("damage", 2), 2))
 			d["behavior"] = str(cp.get("behavior", "melee"))
@@ -88,6 +94,22 @@ static func summon(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Arra
 		ev.append({"type": "spawn", "target": e.id, "cell": cell, "name": e.name, "kind": "ally", "from": pl.cell})
 		Effects.say(e, "spawn", ev)
 		Effects.enter_cell(board, e, ev)
+
+
+## Номер павшего по ключу: id вида («goblin»), имя («Гоблин», «гоблина»), клетка смерти («F4»). Не нашли — последний павший.
+static func corpse_index(board: BoardState, key: String) -> int:
+	var k := key.strip_edges().to_lower()
+	if k != "":
+		var kc := RulesUtil.str_to_cell(k.to_upper())
+		var ks := RulesUtil.stem(RulesUtil.norm_word(k))
+		for i in range(board.corpses.size() - 1, -1, -1):
+			var c: Dictionary = board.corpses[i]
+			var nm := str(c.get("name", "")).to_lower()
+			if str(c.get("def_id", "")) == k or nm == k or (kc != RulesUtil.INVALID and str(c.get("cell", "")) == RulesUtil.cell_to_str(kc)):
+				return i
+			if ks.length() >= 3 and RulesUtil.stem(RulesUtil.norm_word(nm.split(" ")[0])) == ks:
+				return i
+	return board.corpses.size() - 1
 
 
 ## Туча: прилетает над врагом, бьёт дважды (второй раз по площади) и рассеивается. Помощником не становится.

@@ -233,10 +233,13 @@ func _animate_skeleton(delta: float) -> void:
 	if not _arms_busy:
 		_arm_l.rotation.x = -sw * 0.9 + sin(_t * 2.0 + _phase) * 0.04
 		_arm_r.rotation.x = sw * 0.9 - sin(_t * 2.0 + _phase) * 0.04
-	var al := _arm_l.rotation.x
-	var ar := _arm_r.rotation.x
-	_pose("upperarm_l", Basis(Vector3.RIGHT, al) * (_arm_down.get("upperarm_l", Basis.IDENTITY) as Basis))
-	_pose("upperarm_r", Basis(Vector3.RIGHT, ar) * (_arm_down.get("upperarm_r", Basis.IDENTITY) as Basis))
+	var al := _arm_l.rotation.x * (1.0 - _tpose_k)
+	var ar := _arm_r.rotation.x * (1.0 - _tpose_k)
+	# Т-поза: «руки вниз» плавно снимается, остаётся поза покоя модели — руки в стороны
+	var down_l := (_arm_down.get("upperarm_l", Basis.IDENTITY) as Basis).slerp(Basis.IDENTITY, _tpose_k)
+	var down_r := (_arm_down.get("upperarm_r", Basis.IDENTITY) as Basis).slerp(Basis.IDENTITY, _tpose_k)
+	_pose("upperarm_l", Basis(Vector3.RIGHT, al) * down_l)
+	_pose("upperarm_r", Basis(Vector3.RIGHT, ar) * down_r)
 	_pose("lowerarm_l", Basis(Vector3.RIGHT, minf(al, 0.0) * 0.35))
 	_pose("lowerarm_r", Basis(Vector3.RIGHT, minf(ar, 0.0) * 0.35))
 	_pose("thigh_l", Basis(Vector3.RIGHT, sw))
@@ -736,6 +739,28 @@ func update_from(e: EntityState) -> void:
 
 func set_intent(text: String) -> void:
 	intent_label.text = text
+
+
+## Сила Т-позы 0..1: руки разводятся в стороны (у моделей с костями — к позе покоя, она и есть Т-поза).
+var _tpose_k := 0.0
+
+
+## Раскинуть руки и держать, потом опустить: «Что ты мне сделал?»
+func tpose(hold: float = 2.2) -> void:
+	var tw := create_tween()
+	tw.tween_property(self, "_tpose_k", 1.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(hold)
+	tw.tween_property(self, "_tpose_k", 0.0, 0.5)
+	if not _rigged and _arm_l != null and _arm_r != null:
+		# простая фигурка: руки вверх-в стороны
+		_arms_busy = true
+		var arm := create_tween().set_parallel(true)
+		arm.tween_property(_arm_l, "rotation:z", 1.4, 0.35)
+		arm.tween_property(_arm_r, "rotation:z", -1.4, 0.35)
+		arm.chain().tween_interval(hold)
+		arm.chain().tween_property(_arm_l, "rotation:z", 0.0, 0.5)
+		arm.parallel().tween_property(_arm_r, "rotation:z", 0.0, 0.5)
+		arm.chain().tween_callback(func(): _arms_busy = false)
 
 
 # ---------------------------------------------------------------- анимация

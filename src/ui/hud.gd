@@ -529,6 +529,8 @@ static func entity_tip(e: EntityState, intent: String) -> String:
 		lines.append("[color=#c9a8ff]связан душами: весь урон по нему делится между %d существами — убей их, и он станет уязвим[/color]" % e.link_ids.size())
 	if e.linked_by != "":
 		lines.append("[color=#c9a8ff]принимает на себя урон архиепископа[/color]")
+	if e.kind == "enemy" and not e.alerted:
+		lines.append("[color=#9cc8ff]ещё не заметил тебя: стоит на месте. Заметит, если увидит (до %d клеток по прямой) или услышит заклинание[/color]" % Balance.SIGHT_RANGE)
 	if e.kind == "enemy" or e.kind == "ally":
 		var how := ("стрелок, дальность %d" % e.attack_range) if e.behavior == "ranged" else "ближний бой"
 		lines.append("[color=#d8ccb4]удар %d · %s · шагов за ход: %d[/color]" % [e.damage, how, e.speed])
@@ -779,7 +781,16 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 		"link_break":
 			return "[color=#c9a8ff]✦ связь оборвана: %s уязвим[/color]" % n.call(ev["target"])
 		"link_absorb":
+			var cnt := (ev.get("targets", []) as Array).size()
+			if cnt > 0:
+				return "[color=#c9a8ff]%s: урон %d ушёл по связи — по %d каждому из %d связанных[/color]" % [n.call(ev["target"]), int(ev.get("amount", 0)), int(ev.get("share", 0)), cnt]
 			return "[color=#c9a8ff]%s: урон ушёл по связи[/color]" % n.call(ev["target"])
+		"alert":
+			return "[color=#ff9a5a]! %s замечает тебя[/color]" % n.call(ev["target"])
+		"boss_intro":
+			return "[color=#ffb85a]✦ Появляется %s![/color]" % UiKit.esc(str(ev.get("name", "босс")))
+		"tpose":
+			return ""
 		"hand":
 			return "[color=#8fb8ff]✦ Невидимая рука хватает %s[/color]" % n.call(ev["target"])
 		"storm":

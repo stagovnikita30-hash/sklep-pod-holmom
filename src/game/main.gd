@@ -523,6 +523,9 @@ func _process(_delta: float) -> void:
 	var s := enc.board.surface_at(cell)
 	if s != "":
 		parts.append(Hud.surface_tip(s, int(enc.board.surfaces[cell]["turns"])))
+	for cp in enc.board.corpses:
+		if str(cp.get("cell", "")) == RulesUtil.cell_to_str(cell):
+			parts.append("[color=#9fbf8f]здесь пал %s — можно поднять: щёлкни и скажи «подними его»[/color]" % UiKit.esc(str(cp.get("name", ""))))
 	var head := "[color=#888]клетка %s[/color]" % RulesUtil.cell_to_str(cell)
 	hud.show_tip(head + (("\n" + "\n\n".join(parts)) if parts.size() > 0 else ""), mouse)
 
@@ -679,6 +682,12 @@ func _dev_script() -> void:
 	var cam_args := false
 	for a in OS.get_cmdline_user_args():
 		cam_args = cam_args or a.begins_with("--zoom=") or a.begins_with("--pan=")
+		if a == "--boss" and not enc.boss_pending.is_empty():
+			# служебно: босс комнаты выходит сразу (для кадров сцены выхода и связи)
+			busy = true
+			await table.play_events(enc.boss_entrance(), enc.board)
+			busy = false
+			_refresh()
 		if a.begins_with("--pick="):
 			for c in a.trim_prefix("--pick=").split(",", false):
 				picks = Selection.toggle(picks, RulesUtil.str_to_cell(c.strip_edges()))
@@ -704,7 +713,8 @@ func _dev_script() -> void:
 		hud._on_text_changed(s)
 		_on_cast(s)
 		await get_tree().process_frame
-		if spells.size() > 1 or shot == "":
+		# shot-at отсчитывается от начала последнего заклинания (предыдущие доигрываются целиком перед следующим)
+		if shot == "":
 			while busy:
 				await get_tree().process_frame
 	if restart:

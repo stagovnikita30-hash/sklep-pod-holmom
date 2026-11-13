@@ -5,6 +5,7 @@ extends RefCounted
 
 const DEFAULT_REFUSAL := "Слушающий молчит. Эти слова не имеют силы."
 const EMPTY_REFUSAL := "Слушающий не нашёл, к чему приложить эти слова. Назови цель и действие."
+const NO_CORPSES := "Некого поднимать: в этой комнате ещё никто не пал. Сначала победи врага — или призови обычного скелета."
 ## Эффекты, у которых цель по умолчанию — сам ученик (или не нужна вовсе).
 const TARGETLESS := ["heal", "ward", "teleport", "summon", "wall"]
 
@@ -37,11 +38,22 @@ static func validate(raw, board: BoardState, sel: Dictionary = {}) -> Dictionary
 	out["incantation"] = RulesUtil.clip(Speech.spoken(str(d.get("incantation", ""))), 90)
 	if out["understood"] and (out["effects"] as Array).is_empty():
 		out["understood"] = false
-		if out["refusal"] == "":
+		if _wants_risen(d.get("effects", [])) and board.corpses.is_empty():
+			out["refusal"] = NO_CORPSES
+		elif out["refusal"] == "":
 			out["refusal"] = EMPTY_REFUSAL
 	if not out["understood"] and out["refusal"] == "":
 		out["refusal"] = DEFAULT_REFUSAL
 	return out
+
+
+static func _wants_risen(effects) -> bool:
+	if typeof(effects) != TYPE_ARRAY:
+		return false
+	for it in effects:
+		if typeof(it) == TYPE_DICTIONARY and str(it.get("type", "")) == "summon" and str(it.get("template", it.get("summon", ""))).to_lower() == "risen":
+			return true
+	return false
 
 
 ## Правила здравого смысла поверх ответа ИИ: телепорт не стреляет туда, куда переносит.
@@ -221,12 +233,21 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 			if not defs.has(tid):
 				return {}
 			if tid == "risen" and board.corpses.is_empty():
-				tid = "skeleton"
+				return {}  # нежить — только из реально павших в этой комнате (см. NO_CORPSES)
 			var base: Dictionary = defs[tid]
 			var count := clampi(RulesUtil.to_int(item.get("count", 1), 1), 1, RulesUtil.to_int(base.get("max_count", 1), 1))
 			e["target"] = board.player_id
 			e["template"] = tid
 			e["count"] = count
+			if tid == "risen":
+				# кого поднять: поле corpse (вид, имя, клетка), иначе павший на выбранной кликом клетке, иначе последний
+				var ck := str(item.get("corpse", ""))
+				if ck == "" and sel_cell != "":
+					for c in board.corpses:
+						if str(c.get("cell", "")) == sel_cell:
+							ck = sel_cell
+				e["corpse"] = str(board.corpses[EffectsExt.corpse_index(board, ck)].get("cell", ""))
+				e["count"] = 1
 			var nm := RulesUtil.clip(str(item.get("name", "")), 24)
 			if nm != "":
 				e["name"] = nm
@@ -383,6 +404,7 @@ static func response_schema() -> Dictionary:
 			"mode": {"type": "STRING", "enum": Balance.CONJURE_MODES},
 			"at": s,
 			"icon": s,
+			"corpse": s,
 		},
 		"required": ["type", "target"],
 	}

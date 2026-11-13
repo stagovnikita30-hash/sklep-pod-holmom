@@ -12,6 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage",
 ]
 
 
@@ -49,6 +50,8 @@ func make(room: Dictionary) -> Encounter:
 		r["width"] = 9
 	if not r.has("height"):
 		r["height"] = 7
+	if not r.has("alerted"):
+		r["alerted"] = true  # старые тесты: враги сразу настороже (замечание проверяет test_alert)
 	e.setup(r, Content.enemies, Content.props, 42, {}, Content.summons)
 	return e
 
@@ -592,7 +595,10 @@ func test_traits() -> bool:
 func _custom(room: Dictionary) -> Encounter:
 	var e := Encounter.new()
 	var defs := Content.enemies.duplicate(true)
-	e.setup(room, defs, Content.props, 7, {}, Content.summons)
+	var r := room.duplicate()
+	if not r.has("alerted"):
+		r["alerted"] = true
+	e.setup(r, defs, Content.props, 7, {}, Content.summons)
 	return e
 
 
@@ -767,7 +773,8 @@ func test_guards() -> bool:
 	ok(not s["understood"], "несуществующий помощник отбрасывается")
 	var r := SpellSchema.validate({"understood": true, "title": "Мертвец", "school": "shadow", "keywords": ["поднять"], "creativity": 1,
 		"effects": [{"type": "summon", "template": "risen"}], "fumble": [], "narration": {}}, b)
-	eq(r["effects"][0]["template"], "skeleton", "некого поднимать — вместо этого скелет")
+	ok(not r["understood"] and r["effects"].is_empty(), "некого поднимать — отказ, а не скелет из ниоткуда")
+	eq(r["refusal"], SpellSchema.NO_CORPSES, "подсказка «некого поднимать»")
 	return true
 
 
@@ -1142,4 +1149,148 @@ func test_selection_spells() -> bool:
 	var ai7 := SpellSchema.validate({"title": "Стена", "effects": [{"type": "wall", "material": "stone"}]}, b5, sel5)
 	var w := _first(ai7, "wall")
 	ok(str(w.get("target", "")) != "" and RulesUtil.line_cells(RulesUtil.str_to_cell(str(w["target"])), RulesUtil.str_to_cell(str(w["cell"]))).has(d5), "ИИ: стена через выбранную клетку")
+	return true
+
+
+# ---------------------------------------------------------------- этап C: нежить, боссы, внимание врагов
+
+func test_undead_from_corpses() -> bool:
+	var pack := Content.offline_pack()
+	# без павших: «подними убитого» — отказ, скелет из ниоткуда не появляется
+	var enc := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "F4"}, {"def": "ogre", "cell": "G2"}, {"def": "cultist", "cell": "H6"}]})
+	var b := enc.board
+	var v := SpellSchema.validate(OfflineInterpreter.interpret("подними убитого", b, pack), b)
+	ok(not v["understood"], "офлайн: некого поднимать — отказ")
+	eq(str(v["refusal"]), SpellSchema.NO_CORPSES, "понятная подсказка")
+	var sk := SpellSchema.validate(OfflineInterpreter.interpret("призови скелета", b, pack), b)
+	eq(str(_first(sk, "summon").get("template", "")), "skeleton", "обычный скелет призывается отдельно")
+	# убиваем гоблина и огра: павшие с клетками
+	Effects.deal_damage(b, b.get_entity("goblin_1"), 50, "force", [])
+	Effects.deal_damage(b, b.get_entity("ogre_1"), 50, "force", [])
+	eq(b.corpses.size(), 2, "двое павших")
+	eq(str(b.corpses[0].get("cell", "")), "F4", "павший помнит клетку")
+	# по имени: «подними гоблина» — поднимется гоблин, хотя последним пал огр
+	var g := SpellSchema.validate(OfflineInterpreter.interpret("подними гоблина", b, pack), b)
+	var ge := _first(g, "summon")
+	eq(str(ge.get("template", "")), "risen", "офлайн: нежить из павшего")
+	eq(str(ge.get("corpse", "")), "F4", "выбран павший гоблин")
+	var ev := Effects.apply(b, ge, CTX)
+	var risen: EntityState = null
+	for a in b.active_allies():
+		risen = a
+	ok(risen != null and risen.name.contains("гоблин"), "поднялся «Восставший гоблин»: " + (risen.name if risen != null else "нет"))
+	eq(b.corpses.size(), 1, "павший израсходован")
+	eq(str(b.corpses[0].get("def_id", "")), "ogre", "остался огр")
+	ok(_types(ev).has("spawn"), "событие появления")
+	# кликом по месту смерти
+	var sel := Selection.context(b, [RulesUtil.str_to_cell("G2")])
+	var s2 := SpellSchema.validate({"title": "Подъём", "effects": [{"type": "summon", "template": "risen"}]}, b, sel)
+	eq(str(_first(s2, "summon").get("corpse", "")), "G2", "ИИ: поднять того, кто пал на выбранной клетке")
+	# ИИ назвал вид
+	var s3 := SpellSchema.validate({"title": "Подъём", "effects": [{"type": "summon", "template": "risen", "corpse": "ogre"}]}, b)
+	eq(str(_first(s3, "summon").get("corpse", "")), "G2", "ИИ: corpse=ogre — огр")
+	# в сцене для ИИ павшие с клетками
+	ok(SpellPrompt.board_description(b, WordBurn.new()).contains("ogre «Огр» (пал на G2)"), "описание сцены: кто и где пал")
+	return true
+
+
+func test_alert() -> bool:
+	# враги не заметили ученика: стоят, не идут к нему
+	var enc := Encounter.new()
+	enc.setup({"player": "A4", "width": 16, "height": 7, "enemies": [{"def": "goblin", "cell": "J4"}, {"def": "ogre", "cell": "K2"}]}, Content.enemies, Content.props, 3, {}, Content.summons)
+	var b := enc.board
+	var gob: EntityState = b.get_entity("goblin_1")
+	ok(not gob.alerted, "в начале враг не заметил ученика")
+	eq(str(EnemyAI.intent(b, gob).get("text", "")), "Не заметил", "подсказка над головой")
+	var c0 := gob.cell
+	var ev := enc.enemy_phase()
+	eq(gob.cell, c0, "незаметивший стоит на месте")
+	ok(not _types(ev).has("alert"), "далеко — не видит")
+	# шаг ученика в поле зрения: замечает, кричит соседу
+	b.moves_left = 3
+	var mv := enc.move_player(RulesUtil.str_to_cell("D4"))
+	ok(not mv.is_empty(), "ученик дошёл")
+	ok(gob.alerted and _types(mv).has("alert"), "увидел ученика в 6 клетках — «!»")
+	ok(b.get_entity("ogre_1").alerted, "гоблин крикнул огру рядом")
+	# стена закрывает обзор
+	var enc2 := Encounter.new()
+	enc2.setup({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "E4"}], "blocked": ["C3-C5"]}, Content.enemies, Content.props, 3, {}, Content.summons)
+	var g2: EntityState = enc2.board.get_entity("goblin_1")
+	enc2.enemy_phase()
+	ok(not g2.alerted, "за стеной не видно — не замечает")
+	# удар будит
+	Effects.deal_damage(enc2.board, g2, 1, "fire", [])
+	ok(g2.alerted, "удар — враг заметил")
+	# шум заклинания слышат в радиусе
+	var enc3 := Encounter.new()
+	enc3.setup({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "E4"}], "blocked": ["C3-C5"]}, Content.enemies, Content.props, 3, {}, Content.summons)
+	var g3: EntityState = enc3.board.get_entity("goblin_1")
+	var intent := SpellSchema.validate({"title": "Щит", "effects": [{"type": "ward", "target": "self", "power": 1}]}, enc3.board)
+	var res := enc3.cast(intent, enc3.prepare(intent), 15)
+	ok(g3.alerted and _types(res["events"]).has("alert"), "заклинание слышно — враг настороже")
+	return true
+
+
+func test_boss_stage() -> bool:
+	# босс выходит, когда побеждены обычные враги; со свитой, к которой привязывается
+	var enc := _custom({"player": "A4", "width": 11, "height": 8, "enemies": [{"def": "goblin", "cell": "D4", "hp": 1}],
+		"boss": {"def": "archbishop_mind", "cell": "J5", "hp": 12, "retinue": [{"def": "cultist", "cell": "J7", "hp": 3}, {"def": "goblin", "cell": "J3", "hp": 3}]}})
+	var b := enc.board
+	ok(b.get_entity("archbishop_mind_1") == null, "босса нет на столе в начале")
+	var kill := SpellSchema.validate({"title": "Удар", "school": "force", "effects": [{"type": "damage", "target": "goblin_1", "power": 3, "school": "force"}]}, b)
+	var res := enc.cast(kill, enc.prepare(kill), 15)
+	var t := _types(res["events"])
+	ok(t.has("boss_intro"), "событие выхода босса")
+	eq(enc.result, "", "комната не пройдена, пока жив босс")
+	var boss: EntityState = b.get_entity(enc.boss_id)
+	ok(boss != null and boss.alerted, "босс на столе и сразу настороже")
+	eq(b.active_enemies().size(), 3, "босс и двое свиты")
+	ok(t.has("say"), "босс говорит при выходе")
+	# первым ходом связывает свиту
+	enc.enemy_phase()
+	eq(boss.link_ids.size(), 2, "связан со свитой")
+	# урон делится поровну, босс не теряет здоровья, Т-поза и фраза
+	var hp := boss.hp
+	var ev: Array = []
+	Effects.deal_damage(b, boss, 4, "force", ev)
+	eq(boss.hp, hp, "связанный босс не теряет здоровья")
+	var shares: Array = []
+	var tpose := false
+	var said := ""
+	for e in ev:
+		if str(e.get("type", "")) == "link_absorb":
+			eq(int(e.get("share", 0)), 2, "4 урона на двоих — по 2")
+		if str(e.get("type", "")) == "damage":
+			shares.append(int(e.get("amount", 0)) + int(e.get("absorbed", 0)))
+		if str(e.get("type", "")) == "tpose":
+			tpose = true
+		if str(e.get("type", "")) == "say" and str(e.get("kind", "")) == "absorb":
+			said = str(e.get("text", ""))
+	ok(tpose, "босс раскидывает руки (Т-поза)")
+	ok(said.begins_with("Что ты мне сделал?"), "и говорит «Что ты мне сделал?…»")
+	# фраза не на каждый удар
+	var ev2: Array = []
+	Effects.deal_damage(b, boss, 3, "force", ev2)
+	ok(not _types(ev2).has("tpose"), "Т-поза не на каждый удар (кулдаун)")
+	eq(Effects.share_of(3, 2), 2, "3 урона на двоих — по 2 (с округлением вверх, остаток не теряется)")
+	eq(Effects.share_of(1, 3), 1, "1 урон на троих — по 1")
+	# чёрный архиепископ: предупреждение перед рукой
+	var enc2 := _custom({"player": "B4", "width": 11, "height": 8, "enemies": [{"def": "archbishop_hand", "cell": "H4"}]})
+	var hand: EntityState = enc2.board.get_entity("archbishop_hand_1")
+	hand.cooldowns.erase("telekinesis")
+	hand.abilities = ["hand"]
+	var ev3 := EnemyAI.take_turn(enc2.board, hand)
+	var ti := _types(ev3)
+	var warn_i := -1
+	for i in ev3.size():
+		if str(ev3[i].get("type", "")) == "say" and str(ev3[i].get("kind", "")) == "warn":
+			warn_i = i
+	ok(warn_i >= 0 and warn_i < ti.find("hand"), "реплика-предупреждение звучит до удара рукой")
+	# победа только после босса
+	for e in b.active_enemies():
+		Effects.deal_damage(b, e, 99, "force", [])
+	for e in b.active_enemies():
+		Effects.deal_damage(b, e, 99, "force", [])
+	enc.enemy_phase()
+	eq(enc.result, "win", "все повержены, включая босса, — победа")
 	return true

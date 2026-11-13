@@ -239,7 +239,8 @@ func face_all(board: BoardState, instant: bool = false) -> void:
 		if e == null or not e.is_active():
 			continue
 		if e.kind == "enemy":
-			m.face(board_view.cell_pos(pl.cell), instant)
+			if e.alerted:  # не заметивший ученика смотрит, куда смотрел
+				m.face(board_view.cell_pos(pl.cell), instant)
 		elif e.kind == "player" or e.kind == "ally":
 			var near := board.nearest_enemy_to(e.cell)
 			if near != null:
@@ -574,6 +575,7 @@ func master_glow(on: bool) -> void:
 
 func sync(board: BoardState) -> void:
 	board_view.sync(board)
+	sync_links(board)
 	for id in minis.keys():
 		var e := board.get_entity(id)
 		var m: MiniView = minis[id]
@@ -653,6 +655,29 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				_speech(m, str(ev.get("text", "")))
 				if has_node("/root/Voice"):
 					get_node("/root/Voice").call("say_line", se, str(ev.get("text", "")), str(ev.get("kind", "")))
+				# предупреждение перед ударом и слова босса — с паузой, чтобы успеть прочитать и услышать
+				match str(ev.get("kind", "")):
+					"warn":
+						await _wait(1.2)
+					"boss", "absorb":
+						await _wait(1.5)
+		"alert":
+			# враг заметил ученика: «!» над головой, поворот к нему
+			if m != null:
+				m.set_intent("")
+				float_text(m.position + Vector3(0, m.top + 0.35, 0), "!", Color(1.0, 0.35, 0.2), 1.1)
+				Audio.play("reaction", -6.0, 1.3)
+				var pl := board.player()
+				if pl != null:
+					m.face(board_view.cell_pos(pl.cell))
+				await _wait(0.15)
+		"tpose":
+			if m != null:
+				m.tpose()
+				burst(m.position + Vector3(0, m.top * 0.6, 0), Color(0.85, 0.6, 1.0), 30)
+				await _wait(0.3)
+		"boss_intro":
+			await _boss_intro(ev)
 		"cry":
 			# бессловесные: только звук (тише и чуть выше на «больно», громче на появлении)
 			if m != null:
@@ -672,7 +697,9 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				shake(0.12)
 		"link_absorb":
 			if m != null:
-				float_text(m.position + Vector3(0, m.top + 0.3, 0), "урон делится", Color(0.8, 0.55, 1.0), 1.2)
+				var n := (ev.get("targets", []) as Array).size()
+				var t := "урон делится" if n == 0 else "урон делится: по %d на %d" % [int(ev.get("share", 0)), n]
+				float_text(m.position + Vector3(0, m.top + 0.3, 0), t, Color(0.8, 0.55, 1.0), 1.4)
 				burst(m.position + Vector3(0, m.top * 0.5, 0), Color(0.75, 0.4, 1.0), 14)
 				await _wait(0.2)
 		"hand":
@@ -1254,6 +1281,8 @@ func _make_beam() -> MeshInstance3D:
 	mat.emission_enabled = true
 	mat.emission = Color(0.7, 0.35, 1.0)
 	mat.emission_energy_multiplier = 3.0
+	mat.no_depth_test = true  # луч виден сквозь фигурки и стены, на любом приближении
+	mat.render_priority = 5
 	mi.material_override = mat
 	add_child(mi)
 	return mi
@@ -1274,6 +1303,45 @@ func _link_fx(ev: Dictionary) -> void:
 	Audio.play("levitate")
 	_flash(bm.position + Vector3(0, 1.0, 0) if bm != null else Vector3.ZERO, Color(0.7, 0.4, 1.0), 5.0)
 	await _wait(0.5)
+
+
+## Лучи связи по состоянию правил: пока связь жива, лучи есть всегда (и после перезагрузки комнаты).
+func sync_links(board: BoardState) -> void:
+	var alive := {}
+	for e in board.entities.values():
+		if e.is_active() and not e.link_ids.is_empty():
+			alive[e.id] = true
+			var beams: Dictionary = _links.get(e.id, {})
+			for t in e.link_ids:
+				var o := board.get_entity(str(t))
+				if o != null and o.is_active() and not beams.has(str(t)):
+					beams[str(t)] = _make_beam()
+			for t in beams.keys():
+				var o2 := board.get_entity(str(t))
+				if o2 == null or not o2.is_active() or not e.link_ids.has(t):
+					if is_instance_valid(beams[t]):
+						beams[t].queue_free()
+					beams.erase(t)
+			_links[e.id] = beams
+	for b in _links.keys():
+		if not alive.has(b):
+			_clear_links(b)
+
+
+## Выход босса: тряска, вспышка, имя крупно, тяжёлый звук.
+func _boss_intro(ev: Dictionary) -> void:
+	var c: Vector2i = ev.get("cell", Vector2i.ZERO)
+	var p := pos(c)
+	Audio.play("legend")
+	Audio.play("crash", -4.0, 0.7)
+	Audio.music("battle")
+	shake(0.25)
+	_flash(p + Vector3(0, 1.2, 0), Color(0.8, 0.5, 1.0), 9.0)
+	burst(p + Vector3(0, 0.6, 0), Color(0.75, 0.45, 1.0), 80)
+	float_text(p + Vector3(0, 2.2, 0), str(ev.get("name", "Босс")), Color(1.0, 0.75, 0.4), 2.4)
+	if follow:
+		_cam_target = _clamp_pan(Vector3(p.x, 0, p.z))  # камера смотрит на выход босса
+	await _wait(0.9)
 
 
 func _clear_links(boss: String) -> void:
@@ -1300,10 +1368,11 @@ func _update_links() -> void:
 			var d := b - a
 			if d.length() < 0.05:
 				continue
-			(beam.mesh as BoxMesh).size = Vector3(0.035, 0.035, d.length())
+			var thick := 0.05 * maxf(1.0, _zoom)  # при отдалении луч толще, чтобы не пропадал
+			(beam.mesh as BoxMesh).size = Vector3(thick, thick, d.length())
 			beam.transform = Transform3D(Basis.looking_at(d.normalized(), Vector3.UP), (a + b) / 2.0)
 			var pulse := 0.6 + 0.4 * sin(_time * 6.0)
-			(beam.material_override as StandardMaterial3D).albedo_color.a = 0.45 + 0.4 * pulse
+			(beam.material_override as StandardMaterial3D).albedo_color.a = 0.6 + 0.35 * pulse
 
 
 ## Невидимая рука: синяя полупрозрачная ладонь опускается на цель и смахивает её.

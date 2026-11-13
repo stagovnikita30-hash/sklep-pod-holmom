@@ -209,6 +209,8 @@ static func interpret(text: String, board: BoardState, content: Dictionary, sel:
 				eff["school"] = school
 			elif tid == "cloud":
 				eff["school"] = _cloud_school(tokens)
+			if tid == "risen":
+				eff["corpse"] = _corpse_named(board, tokens, content.get("enemies", {}))
 			if tid == "cloud":
 				eff["cell"] = default_enemy if default_enemy != "" else ""
 				eff["target"] = default_enemy if default_enemy != "" else "self"
@@ -491,10 +493,9 @@ static func _summon_template(tokens: PackedStringArray, has: Dictionary, corpse_
 	if has.has("clone") and summons.has("clone"):
 		return "clone"
 	if has.has("raise") or corpse_words:
-		if not board.corpses.is_empty() and summons.has("risen") and (corpse_words or has.has("raise")):
+		# нежить поднимается только из павших: без трупов проверка откажет с подсказкой «некого поднимать»
+		if summons.has("risen"):
 			return "risen"
-		if summons.has("skeleton"):
-			return "skeleton"
 	# туча называется прямо: «грозовую тучу над скелетом» — это туча, а не скелет
 	if summons.has("cloud") and _any(tokens, ["туч", "облак", "грозов", "ураган", "метел", "ливн"]):
 		return "cloud"
@@ -508,9 +509,18 @@ static func _summon_template(tokens: PackedStringArray, has: Dictionary, corpse_
 				if _match(t, [rs]) and rs.length() > best_len:
 					best = id
 					best_len = rs.length()
-	if best == "risen" and board.corpses.is_empty():
-		best = "skeleton"
 	return best
+
+
+## «Подними гоблина»: вид павшего по корням его имени; "" — не назван (поднимется выбранный кликом или последний).
+static func _corpse_named(board: BoardState, tokens: PackedStringArray, enemies: Dictionary) -> String:
+	for i in range(board.corpses.size() - 1, -1, -1):
+		var did := str(board.corpses[i].get("def_id", ""))
+		var roots: Array = Dictionary(enemies.get(did, {})).get("roots", [])
+		for t in tokens:
+			if _match(t, roots):
+				return did
+	return ""
 
 
 static func _cloud_school(tokens: PackedStringArray) -> String:

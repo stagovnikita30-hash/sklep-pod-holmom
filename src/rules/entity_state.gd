@@ -58,6 +58,8 @@ var cooldowns := {}
 var link_ids: Array = []
 var link_done := false
 var linked_by := ""
+## Враг заметил ученика (увидел, услышал заклинание, получил удар). Пока нет — стоит и не смотрит на него.
+var alerted := false
 ## Статус, который удар существа накладывает на цель: {"status": "slowed", "turns": 1, "chance": 0.5}.
 var hit_status := {}
 ## Объёмная модель из картинки: res://art/models/<имя>.glb, высота в метрах (до масштаба стола), поворот и «пружинка» шара.
@@ -108,7 +110,7 @@ func status_list() -> Array:
 func duplicate_state() -> EntityState:
 	var e := EntityState.new()
 	for p in ["id", "kind", "def_id", "name", "cell", "hp", "max_hp", "ward", "damage", "behavior", "speed",
-			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model", "school", "lifetime", "wall", "mass", "link_done", "linked_by", "mesh", "mesh_h", "mesh_yaw", "squash", "walk_amp"]:
+			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model", "school", "lifetime", "wall", "mass", "link_done", "linked_by", "alerted", "mesh", "mesh_h", "mesh_yaw", "squash", "walk_amp"]:
 		e.set(p, get(p))
 	e.weak = weak.duplicate()
 	e.resist = resist.duplicate()
