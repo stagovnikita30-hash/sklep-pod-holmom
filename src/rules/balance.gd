@@ -43,6 +43,11 @@ const NOISE_RADIUS := 6
 const ALERT_SHOUT := 3
 ## Связующий архиепископ: фраза «Что ты мне сделал?» не чаще раза в столько ходов.
 const ABSORB_LINE_COOLDOWN := 4
+## След чёрной слизи: сколько клеток позади и сколько ходов лежит.
+const TRAIL_CELLS := 3
+const TRAIL_TURNS := 3
+## Материалы предметов: от них зависит, как предмет разваливается и звучит.
+const MATERIALS := ["wood", "stone", "metal", "glass", "ice", "plant", "magic"]
 const WALL_MAX_LEN := 6
 const WALL_BASE_TURNS := 5
 const CONJURE_MAX := 3
@@ -123,11 +128,11 @@ const STATUS_SEVERITY := {
 ## Статусы, при которых существо пропускает ход.
 const CONTROL_STATUSES := ["frozen", "stunned", "asleep"]
 
-const SURFACES := ["fire", "water", "ice", "oil", "fog", "mud", "lava", "vines", "poison"]
-const SURFACE_NAMES := {"fire": "огонь", "water": "вода", "ice": "лёд", "oil": "масло", "fog": "туман", "mud": "грязь", "lava": "лава", "vines": "лианы", "poison": "ядовитый газ"}
-const SURFACE_COLORS := {"fire": "#ff6a1a", "water": "#2f7dff", "ice": "#b8ecff", "oil": "#3a2a10", "fog": "#bfc6cc", "mud": "#5e4128", "lava": "#ff3d00", "vines": "#3f9a3a", "poison": "#a6d63c"}
+const SURFACES := ["fire", "water", "ice", "oil", "fog", "mud", "lava", "vines", "poison", "slime"]
+const SURFACE_NAMES := {"fire": "огонь", "water": "вода", "ice": "лёд", "oil": "масло", "fog": "туман", "mud": "грязь", "lava": "лава", "vines": "лианы", "poison": "ядовитый газ", "slime": "чёрная слизь"}
+const SURFACE_COLORS := {"fire": "#ff6a1a", "water": "#2f7dff", "ice": "#b8ecff", "oil": "#3a2a10", "fog": "#bfc6cc", "mud": "#5e4128", "lava": "#ff3d00", "vines": "#3f9a3a", "poison": "#a6d63c", "slime": "#120a18"}
 ## Какой статус получает существо, стоящее на поверхности.
-const SURFACE_STATUS := {"fire": "burning", "water": "wet", "ice": "slowed", "oil": "oiled", "fog": "blinded", "mud": "slowed", "lava": "burning", "vines": "rooted", "poison": "poisoned"}
+const SURFACE_STATUS := {"fire": "burning", "water": "wet", "ice": "slowed", "oil": "oiled", "fog": "blinded", "mud": "slowed", "lava": "burning", "vines": "rooted", "poison": "poisoned", "slime": "slowed"}
 ## Какой стихией поверхность «бьёт» по клетке при появлении.
 const SURFACE_SCHOOL := {"fire": "fire", "water": "water", "ice": "frost"}
 

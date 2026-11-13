@@ -1,5 +1,5 @@
 {
-  "_comment": "Новый предмет — одна запись. actions.use.effects бьют по клетке предмета. on_hit — стихии, от удара которых предмет срабатывает сам. hanging — висит над клеткой и её не занимает.",
+  "_comment": "Новый предмет — одна запись. actions.use.effects бьют по клетке предмета. on_hit — стихии, от удара которых предмет срабатывает сам. hanging — висит над клеткой и её не занимает. material — wood, stone, metal, glass, ice, plant, magic: как предмет разваливается (щепки, обломки и пыль, осколки) и звучит.",
   "oil_barrel": {
     "name": "Бочка масла",
     "hp": 3,
@@ -33,7 +33,8 @@
         ]
       }
     },
-    "mass": 3
+    "mass": 3,
+    "material": "wood"
   },
   "chandelier": {
     "name": "Люстра",
@@ -62,7 +63,8 @@
           }
         ]
       }
-    }
+    },
+    "material": "metal"
   },
   "font": {
     "name": "Купель",
@@ -95,7 +97,8 @@
         ]
       }
     },
-    "mass": 4
+    "mass": 4,
+    "material": "stone"
   },
   "bookshelf": {
     "name": "Книжный шкаф",
@@ -127,7 +130,8 @@
         ]
       }
     },
-    "mass": 4
+    "mass": 4,
+    "material": "wood"
   },
   "brazier": {
     "name": "Жаровня",
@@ -161,7 +165,8 @@
         ]
       }
     },
-    "mass": 3
+    "mass": 3,
+    "material": "metal"
   },
   "wardrobe": {
     "name": "Шкаф",
@@ -194,7 +199,8 @@
           }
         ]
       }
-    }
+    },
+    "material": "wood"
   },
   "crate": {
     "name": "Ящик",
@@ -229,7 +235,8 @@
           }
         ]
       }
-    }
+    },
+    "material": "wood"
   },
   "statue": {
     "name": "Статуя",
@@ -264,7 +271,8 @@
           }
         ]
       }
-    }
+    },
+    "material": "stone"
   },
   "conjured": {
     "name": "Призванный предмет",
@@ -284,7 +292,8 @@
         "hint": "призванный предмет",
         "effects": []
       }
-    }
+    },
+    "material": "magic"
   },
   "wall_stone": {
     "name": "Каменная стена",
@@ -303,7 +312,8 @@
     ],
     "color": "#85858f",
     "mass": 0,
-    "actions": {}
+    "actions": {},
+    "material": "stone"
   },
   "wall_ice": {
     "name": "Ледяная стена",
@@ -325,7 +335,8 @@
     ],
     "color": "#b8ecff",
     "mass": 0,
-    "actions": {}
+    "actions": {},
+    "material": "ice"
   },
   "wall_thorns": {
     "name": "Стена шипов",
@@ -348,7 +359,8 @@
     ],
     "color": "#4f8f3a",
     "mass": 0,
-    "actions": {}
+    "actions": {},
+    "material": "plant"
   },
   "terrain_wall": {
     "name": "Каменная стена",
@@ -362,6 +374,7 @@
     "roots": [],
     "color": "#2a2630",
     "mass": 0,
-    "actions": {}
+    "actions": {},
+    "material": "stone"
   }
 }

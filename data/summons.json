@@ -41,7 +41,8 @@
     "mesh": "res://art/models/golem.glb",
     "mesh_h": 1.45,
     "mesh_yaw": -90,
-    "walk_amp": 0.25
+    "walk_amp": 0.25,
+    "weapon": "fists"
   },
   "knight": {
     "name": "Призрачный рыцарь",
@@ -89,7 +90,8 @@
       "gemini": "Orus",
       "style": "Произнеси как благородный призрачный рыцарь: твёрдо, глухо, с достоинством, по-русски: ",
       "cry": "poof"
-    }
+    },
+    "weapon": "sword"
   },
   "skeleton": {
     "name": "Костяной воин",
@@ -123,7 +125,8 @@
     "voice": {
       "mute": true,
       "cry": "bones"
-    }
+    },
+    "weapon": "sword"
   },
   "risen": {
     "name": "Восставший",
@@ -157,7 +160,8 @@
     "voice": {
       "mute": true,
       "cry": "bones"
-    }
+    },
+    "weapon": "claws"
   },
   "clone": {
     "name": "Двойник",
@@ -202,7 +206,8 @@
       "gemini": "Puck",
       "style": "Произнеси как молодой ученик мага: бодро и с иронией, по-русски: ",
       "cry": "poof"
-    }
+    },
+    "weapon": "staff"
   },
   "spirit": {
     "name": "Дух стихии",
@@ -234,7 +239,8 @@
     "voice": {
       "mute": true,
       "cry": "poof"
-    }
+    },
+    "weapon": "magic"
   },
   "beast": {
     "name": "Лесной зверь",
@@ -268,7 +274,8 @@
     "voice": {
       "mute": true,
       "cry": "beast"
-    }
+    },
+    "weapon": "claws"
   },
   "imp": {
     "name": "Бес-помощник",
@@ -306,7 +313,8 @@
     "voice": {
       "mute": true,
       "cry": "poof"
-    }
+    },
+    "weapon": "claws"
   },
   "cloud": {
     "name": "Грозовая туча",
@@ -355,7 +363,8 @@
       "mute": true,
       "cry": "poof"
     },
-    "transient": true
+    "transient": true,
+    "weapon": "magic"
   },
   "totem": {
     "name": "Тотем исцеления",
@@ -396,7 +405,8 @@
     "voice": {
       "mute": true,
       "cry": "stone"
-    }
+    },
+    "weapon": "magic"
   },
   "wyrm": {
     "name": "Дракончик",
@@ -425,7 +435,8 @@
     "voice": {
       "mute": true,
       "cry": "beast"
-    }
+    },
+    "weapon": "claws"
   },
   "gnome_pal": {
     "name": "Гном-приятель",
@@ -469,7 +480,8 @@
       "gemini": "Orus",
       "style": "Произнеси как бодрый бородатый гном-приятель: басовито, весело, не пискляво, по-русски: ",
       "cry": "groan"
-    }
+    },
+    "weapon": "axe"
   },
   "altushka": {
     "name": "Альтушка",
@@ -520,6 +532,7 @@
     "mesh": "res://art/models/altushka.glb",
     "mesh_h": 1.0,
     "mesh_yaw": 0.0,
-    "walk_amp": 0.5
+    "walk_amp": 0.5,
+    "weapon": "axe"
   }
 }

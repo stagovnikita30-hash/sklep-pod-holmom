@@ -209,7 +209,14 @@ func _add_surface(c: Vector2i, type: String) -> void:
 		mat.albedo_color = Color(0.2, 0.05, 0.02, 0.95)
 	if type == "vines":
 		mat.albedo_color = Color(0.12, 0.3, 0.1, 0.7)
-	mat.roughness = 0.08 if type in ["water", "ice", "oil", "mud"] else 0.8
+	if type == "slime":
+		# чёрная блестящая лужа слизи
+		mat.albedo_color = Color(0.015, 0.008, 0.025, 0.93)
+		mat.metallic = 0.35
+		mat.clearcoat_enabled = true
+		mat.clearcoat = 1.0
+		mat.clearcoat_roughness = 0.04
+	mat.roughness = 0.04 if type == "slime" else (0.08 if type in ["water", "ice", "oil", "mud"] else 0.8)
 	mat.metallic_specular = 0.9
 	if type in ["fire", "ice", "water", "lava"]:
 		mat.emission_enabled = true

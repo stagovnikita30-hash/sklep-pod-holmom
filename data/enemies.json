@@ -1,5 +1,5 @@
 {
-  "_comment": "Новый враг — одна запись. behavior: melee или ranged. weak/resist — стихии. roots — корни слов для офлайн-разбора. model — объёмная фигурка (goblin, ogre, skeleton, cultist, blot, echo), color её красит. immune — статусы, которые не действуют. on_death — эффект на клетке после гибели. traits: word_eater. lines.warn — предупреждение перед ударом «рукой»; lines.absorb — когда весь урон ушёл по связи; lines.boss — реплика при выходе босса.",
+  "_comment": "Новый враг — одна запись. behavior: melee или ranged. weak/resist — стихии. roots — корни слов для офлайн-разбора. model — объёмная фигурка (goblin, ogre, skeleton, cultist, blot, echo), color её красит. immune — статусы, которые не действуют. on_death — эффект на клетке после гибели. traits: word_eater. lines.warn — предупреждение перед ударом «рукой»; lines.absorb — когда весь урон ушёл по связи; lines.boss — реплика при выходе босса. weapon — чем бьёт (sword, axe, club, fists, claws, bow, staff, magic): анимация удара. traits: trail — оставляет след чёрной слизи.",
   "goblin": {
     "name": "Гоблин",
     "hp": 6,
@@ -51,7 +51,8 @@
     "mesh": "res://art/models/goblin.glb",
     "mesh_h": 0.68,
     "mesh_yaw": 0.0,
-    "walk_amp": 0.6
+    "walk_amp": 0.6,
+    "weapon": "sword"
   },
   "ogre": {
     "name": "Огр",
@@ -107,7 +108,8 @@
     "mesh": "res://art/models/ogre.glb",
     "mesh_h": 1.4,
     "mesh_yaw": -90,
-    "walk_amp": 0.3
+    "walk_amp": 0.3,
+    "weapon": "club"
   },
   "skeleton_archer": {
     "name": "Скелет-лучник",
@@ -151,7 +153,8 @@
     "mesh": "res://art/models/skeleton_archer.glb",
     "mesh_h": 1.0,
     "mesh_yaw": 0.0,
-    "walk_amp": 0.6
+    "walk_amp": 0.6,
+    "weapon": "bow"
   },
   "cultist": {
     "name": "Культист",
@@ -214,7 +217,8 @@
     "traits": [
       "duelist"
     ],
-    "walk_amp": 0.28
+    "walk_amp": 0.18,
+    "weapon": "staff"
   },
   "ink_blot": {
     "name": "Чернильная клякса",
@@ -234,7 +238,8 @@
     "tags": [
       "липкая",
       "чернила горят как масло",
-      "после гибели растекается лужей"
+      "после гибели растекается лужей",
+      "оставляет след чёрной слизи — она замедляет и горит"
     ],
     "coward": false,
     "heavy": false,
@@ -247,7 +252,7 @@
       "ink",
       "slime"
     ],
-    "color": "#16162a",
+    "color": "#0a0710",
     "model": "blot",
     "on_death": {
       "type": "surface",
@@ -260,10 +265,12 @@
       "mute": true,
       "cry": "slime"
     },
-    "mesh": "res://art/models/slime.glb",
-    "mesh_h": 0.62,
     "mesh_yaw": 0.0,
-    "squash": true
+    "squash": true,
+    "weapon": "claws",
+    "traits": [
+      "trail"
+    ]
   },
   "echo": {
     "name": "Эхо Наставника",
@@ -323,7 +330,9 @@
       "gemini": "Gacrux",
       "style": "Произнеси как усталый призрачный наставник: тихо, печально, будто издалека, по-русски: ",
       "cry": "poof"
-    }
+    },
+    "weapon": "magic",
+    "walk_amp": 0.18
   },
   "gnome": {
     "name": "Гном-бородач",
@@ -368,7 +377,8 @@
       "gemini": "Orus",
       "style": "Произнеси как ворчливый бородатый гном: басовито, бодро, грубовато, не пискляво, по-русски: ",
       "cry": "groan"
-    }
+    },
+    "weapon": "axe"
   },
   "bull": {
     "name": "Бык-мужик",
@@ -417,7 +427,8 @@
       "gemini": "Alnilam",
       "style": "Произнеси как могучий мужик-бык: низко, громко, с мычанием, по-русски: ",
       "cry": "beast"
-    }
+    },
+    "weapon": "fists"
   },
   "lava_slug": {
     "name": "Лавовый слизень",
@@ -460,7 +471,8 @@
     "voice": {
       "mute": true,
       "cry": "slime"
-    }
+    },
+    "weapon": "claws"
   },
   "mushroom": {
     "name": "Грибной шаман",
@@ -508,7 +520,9 @@
       "gemini": "Enceladus",
       "style": "Произнеси как древний грибной шаман: скрипучим шёпотом, загадочно, по-русски: ",
       "cry": "poof"
-    }
+    },
+    "weapon": "staff",
+    "walk_amp": 0.18
   },
   "dark_knight": {
     "name": "Тёмный рыцарь",
@@ -561,7 +575,8 @@
     "mesh": "res://art/models/dark_knight.glb",
     "mesh_h": 1.3,
     "mesh_yaw": 0.0,
-    "walk_amp": 0.45
+    "walk_amp": 0.45,
+    "weapon": "sword"
   },
   "archbishop_mind": {
     "name": "Архиепископ Связующий",
@@ -634,7 +649,8 @@
     "mesh": "res://art/models/archbishop_mind.glb",
     "mesh_h": 1.2,
     "mesh_yaw": 0.0,
-    "walk_amp": 0.22
+    "walk_amp": 0.18,
+    "weapon": "magic"
   },
   "archbishop_hand": {
     "name": "Архиепископ Незримой Руки",
@@ -707,7 +723,8 @@
     "mesh": "res://art/models/archbishop_hand.glb",
     "mesh_h": 1.2,
     "mesh_yaw": 0.0,
-    "walk_amp": 0.22
+    "walk_amp": 0.18,
+    "weapon": "magic"
   },
   "ice_mage": {
     "name": "Ледяная чародейка",
@@ -767,7 +784,8 @@
     "mesh": "res://art/models/ice_mage.glb",
     "mesh_h": 1.0,
     "mesh_yaw": 0.0,
-    "walk_amp": 0.28
+    "walk_amp": 0.18,
+    "weapon": "staff"
   },
   "witch": {
     "name": "Чёрная ведьма",
@@ -820,7 +838,8 @@
     "mesh": "res://art/models/witch.glb",
     "mesh_h": 1.0,
     "mesh_yaw": 0.0,
-    "walk_amp": 0.28
+    "walk_amp": 0.18,
+    "weapon": "staff"
   },
   "skeleton_mage": {
     "name": "Скелет-маг",
@@ -867,6 +886,7 @@
     "mesh": "res://art/models/skeleton_mage.glb",
     "mesh_h": 1.05,
     "mesh_yaw": 0.0,
-    "walk_amp": 0.35
+    "walk_amp": 0.18,
+    "weapon": "staff"
   }
 }

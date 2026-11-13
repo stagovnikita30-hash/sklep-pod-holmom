@@ -194,7 +194,7 @@ static func wall_hit(board: BoardState, w: EntityState, amount: int, school: Str
 	ev.append({"type": "damage", "target": w.id, "amount": dmg, "absorbed": 0, "school": school, "hp": w.hp, "notes": []})
 	if w.hp <= 0:
 		w.alive = false
-		ev.append({"type": "death", "target": w.id})
+		ev.append({"type": "death", "target": w.id, "material": w.material})
 		if w.def_id == "wall_ice":
 			board.set_surface(w.cell, "water", 2)
 			ev.append({"type": "surface_add", "cell": w.cell, "surface": "water", "turns": 2})
@@ -274,7 +274,7 @@ static func hurl(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Array)
 			Effects.trigger_prop(board, prop, ev)
 		if prop.is_active():
 			prop.alive = false
-			ev.append({"type": "remove", "target": prop.id})
+			ev.append({"type": "remove", "target": prop.id, "material": prop.material, "break": true})
 
 
 # ---------------------------------------------------------------- зоны (тучи, тотемы)

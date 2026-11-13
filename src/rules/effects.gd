@@ -121,12 +121,12 @@ static func school_hits_cell(board: BoardState, c: Vector2i, school: String, ev:
 		return false
 	match school:
 		"fire":
-			if s == "oil" or s == "vines":
+			if s == "oil" or s == "vines" or s == "slime":
 				var patch := board.connected_surface(c, s)
 				for pc in patch:
 					board.set_surface(pc, "fire", 2)
 					ev.append({"type": "surface_add", "cell": pc, "surface": "fire", "turns": 2})
-				ev.append({"type": "reaction", "text": "Масло вспыхивает — пожар расходится по пятну" if s == "oil" else "Сухие лианы вспыхивают разом", "cell": c})
+				ev.append({"type": "reaction", "text": {"oil": "Масло вспыхивает — пожар расходится по пятну", "slime": "Чёрная слизь горит, как чернила"}.get(s, "Сухие лианы вспыхивают разом"), "cell": c})
 				for e in board.targets_in_cells(patch):
 					if e.is_creature():
 						add_status(board, e, "burning", 2, ev)
@@ -316,6 +316,23 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 		say(e, "hurt", ev)
 
 
+## След за существом с чертой «trail» (чёрная слизь): клетки, с которых оно ушло, покрываются слизью.
+static func leave_trail(board: BoardState, e: EntityState, path: Array, ev: Array) -> void:
+	if not e.traits.has("trail") or path.size() < 2:
+		return
+	var cells: Array = path.slice(0, path.size() - 1)
+	cells = cells.slice(maxi(0, cells.size() - Balance.TRAIL_CELLS))
+	for c in cells:
+		var s := board.surface_at(c)
+		if s in ["fire", "lava", "water", "ice"]:
+			continue
+		if s != "slime":
+			board.set_surface(c, "slime", Balance.TRAIL_TURNS)
+			ev.append({"type": "surface_add", "cell": c, "surface": "slime", "turns": Balance.TRAIL_TURNS})
+		else:
+			board.surfaces[c]["turns"] = Balance.TRAIL_TURNS
+
+
 ## Доля урона каждому связанному: поровну, с округлением вверх (сумма не меньше исходного урона).
 static func share_of(amount: int, n: int) -> int:
 	return ceili(float(amount) / float(maxi(1, n)))
@@ -390,10 +407,10 @@ static func trigger_prop(board: BoardState, prop: EntityState, ev: Array) -> voi
 		return
 	var action: Dictionary = prop.actions.get("use", {})
 	var consume := RulesUtil.to_bool(action.get("consume", true), true)
-	ev.append({"type": "prop_use", "target": prop.id, "text": str(action.get("text", prop.name + " срабатывает"))})
+	ev.append({"type": "prop_use", "target": prop.id, "text": str(action.get("text", prop.name + " срабатывает")), "material": prop.material})
 	if consume:
 		prop.alive = false
-		ev.append({"type": "remove", "target": prop.id})
+		ev.append({"type": "remove", "target": prop.id, "material": prop.material, "break": true})
 	var here := RulesUtil.cell_to_str(prop.cell)
 	for raw in action.get("effects", []):
 		var pe: Dictionary = Dictionary(raw).duplicate()

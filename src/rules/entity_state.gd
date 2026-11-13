@@ -60,6 +60,10 @@ var link_done := false
 var linked_by := ""
 ## Враг заметил ученика (увидел, услышал заклинание, получил удар). Пока нет — стоит и не смотрит на него.
 var alerted := false
+## Материал предмета (Balance.MATERIALS): как он разваливается и звучит.
+var material := ""
+## Чем бьёт существо: sword, axe, club, fists, claws, bow, staff, magic — для анимации удара.
+var weapon := ""
 ## Статус, который удар существа накладывает на цель: {"status": "slowed", "turns": 1, "chance": 0.5}.
 var hit_status := {}
 ## Объёмная модель из картинки: res://art/models/<имя>.glb, высота в метрах (до масштаба стола), поворот и «пружинка» шара.
@@ -110,7 +114,7 @@ func status_list() -> Array:
 func duplicate_state() -> EntityState:
 	var e := EntityState.new()
 	for p in ["id", "kind", "def_id", "name", "cell", "hp", "max_hp", "ward", "damage", "behavior", "speed",
-			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model", "school", "lifetime", "wall", "mass", "link_done", "linked_by", "alerted", "mesh", "mesh_h", "mesh_yaw", "squash", "walk_amp"]:
+			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model", "school", "lifetime", "wall", "mass", "link_done", "linked_by", "alerted", "material", "weapon", "mesh", "mesh_h", "mesh_yaw", "squash", "walk_amp"]:
 		e.set(p, get(p))
 	e.weak = weak.duplicate()
 	e.resist = resist.duplicate()
@@ -174,6 +178,8 @@ static func from_def(new_id: String, def_id_: String, def: Dictionary, kind_: St
 	e.mesh_yaw = float(def.get("mesh_yaw", 0.0))
 	e.squash = RulesUtil.to_bool(def.get("squash", false), false)
 	e.walk_amp = float(def.get("walk_amp", 0.55))
+	e.material = str(def.get("material", ""))
+	e.weapon = str(def.get("weapon", ""))
 	if e.hanging:
 		e.blocks = false
 	return e

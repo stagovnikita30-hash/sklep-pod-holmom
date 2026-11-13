@@ -58,9 +58,14 @@ var _dead := false
 var _h := 1.0
 
 
+## Чем бьёт (меч, топор, дубина, кулаки, когти, лук, посох) — выбирает анимацию удара.
+var weapon := ""
+
+
 func setup(e: EntityState) -> void:
 	entity_id = e.id
 	kind = e.kind
+	weapon = e.weapon
 	unit = BoardView.TILE
 	_phase = randf() * TAU
 	add_child(body)
@@ -238,8 +243,9 @@ func _animate_skeleton(delta: float) -> void:
 	# Т-поза: «руки вниз» плавно снимается, остаётся поза покоя модели — руки в стороны
 	var down_l := (_arm_down.get("upperarm_l", Basis.IDENTITY) as Basis).slerp(Basis.IDENTITY, _tpose_k)
 	var down_r := (_arm_down.get("upperarm_r", Basis.IDENTITY) as Basis).slerp(Basis.IDENTITY, _tpose_k)
-	_pose("upperarm_l", Basis(Vector3.RIGHT, al) * down_l)
-	_pose("upperarm_r", Basis(Vector3.RIGHT, ar) * down_r)
+	# боковой мах (дубина, натяжение лука) — поворот вокруг оси «вперёд»
+	_pose("upperarm_l", Basis(Vector3.BACK, _arm_l.rotation.z) * Basis(Vector3.RIGHT, al) * down_l)
+	_pose("upperarm_r", Basis(Vector3.BACK, _arm_r.rotation.z) * Basis(Vector3.RIGHT, ar) * down_r)
 	_pose("lowerarm_l", Basis(Vector3.RIGHT, minf(al, 0.0) * 0.35))
 	_pose("lowerarm_r", Basis(Vector3.RIGHT, minf(ar, 0.0) * 0.35))
 	_pose("thigh_l", Basis(Vector3.RIGHT, sw))
@@ -248,7 +254,8 @@ func _animate_skeleton(delta: float) -> void:
 	_pose("calf_r", Basis(Vector3.RIGHT, maxf(0.0, -sw) * 0.9))
 	var lean := _hips.rotation.x + (0.08 if walk else 0.0)
 	_pose("spine_01", Basis(Vector3.RIGHT, lean * 0.4))
-	_pose("spine_03", Basis(Vector3.RIGHT, lean * 0.4 + sin(_t * 1.6 + _phase) * 0.012))
+	# поворот корпуса при замахе (меч, дубина, лук)
+	_pose("spine_03", Basis(Vector3.UP, _hips.rotation.y) * Basis(Vector3.RIGHT, lean * 0.4 + sin(_t * 1.6 + _phase) * 0.012))
 	_pose("head", Basis(Vector3.UP, sin(_t * 0.8 + _phase) * 0.18))
 	# фигурка пружинит на ходу и чуть покачивается
 	if walk:
@@ -358,18 +365,49 @@ func _build_model(p: Dictionary, col: Color, k: String) -> void:
 	_build_humanoid(p, skin, cloth, k)
 
 
+## Слизь: целиком процедурная — круглая приплюснутая сфера, равномерно глянцевая со всех сторон,
+## глаза по кругу (у чёрной — фиолетовые), подтёки у основания. Пружинит в _process.
 func _build_blob(skin: Color) -> void:
-	_base("enemy", 0.3)
-	_blob = _pivot(body, Vector3(0, 0.05, 0))
-	var goo := _mat(skin, 0.08, 0.0, 0.35)
-	_part(_blob, _sphere(0.27), goo, Vector3(0, 0.19, 0), Vector3.ZERO, Vector3(1, 0.72, 1))
-	_part(_blob, _sphere(0.12), goo, Vector3(0.2, 0.07, 0.12), Vector3.ZERO, Vector3(1, 0.5, 1))
-	_part(_blob, _sphere(0.1), goo, Vector3(-0.22, 0.06, -0.05), Vector3.ZERO, Vector3(1, 0.5, 1))
-	_part(_blob, _sphere(0.08), goo, Vector3(-0.05, 0.05, 0.25), Vector3.ZERO, Vector3(1, 0.5, 1))
-	var eye := _mat(Color(0.95, 0.95, 1.0), 0.3, 1.6)
-	for sx in [-1.0, 1.0]:
-		_part(_blob, _sphere(0.045), eye, Vector3(sx * 0.1, 0.27, 0.2))
-		_part(_blob, _sphere(0.02), _mat(Color(0.02, 0.02, 0.05)), Vector3(sx * 0.1, 0.27, 0.243))
+	_base("enemy", 0.32)
+	_blob = _pivot(body, Vector3(0, 0.03, 0))
+	var dark := skin.get_luminance() < 0.15
+	var goo := StandardMaterial3D.new()
+	goo.albedo_color = Color(0.015, 0.01, 0.02) if dark else skin
+	goo.roughness = 0.04
+	goo.metallic = 0.15
+	goo.metallic_specular = 1.0
+	goo.clearcoat_enabled = true
+	goo.clearcoat = 1.0
+	goo.clearcoat_roughness = 0.05
+	goo.rim_enabled = true
+	goo.rim = 0.35
+	goo.rim_tint = 0.6
+	if not dark:
+		goo.emission_enabled = true
+		goo.emission = skin
+		goo.emission_energy_multiplier = 0.6
+	var ball := SphereMesh.new()
+	ball.radius = 0.3
+	ball.height = 0.6
+	ball.radial_segments = 48
+	ball.rings = 24
+	_part(_blob, ball, goo, Vector3(0, 0.2, 0), Vector3.ZERO, Vector3(1, 0.7, 1))
+	# подтёки и капли у основания
+	for i in 7:
+		var ang := TAU * i / 7.0 + 0.3
+		var drip := _part(_blob, _sphere(0.06), goo, Vector3(cos(ang) * 0.27, 0.05, sin(ang) * 0.27), Vector3.ZERO, Vector3(1, 0.45, 1))
+		drip.scale *= randf_range(0.7, 1.3)
+	# глаза по кругу: фиолетовые светящиеся с чёрным зрачком
+	var iris := _mat(Color(0.65, 0.3, 1.0) if dark else Color(1.0, 0.9, 0.4), 0.2, 2.4)
+	var pupil := _mat(Color(0.01, 0.0, 0.02), 0.1)
+	for i in 6:
+		var a := TAU * i / 6.0 + (0.5 if i % 2 == 0 else 0.0)
+		var y := 0.22 + (0.07 if i % 2 == 0 else -0.01)
+		var r := 0.29 if i % 2 == 0 else 0.3
+		var p := Vector3(sin(a) * r * 0.97, y, cos(a) * r * 0.97)
+		var es := 0.045 if i % 2 == 0 else 0.035
+		_part(_blob, _sphere(es), iris, p)
+		_part(_blob, _sphere(es * 0.45), pupil, p + Vector3(sin(a), 0, cos(a)) * es * 0.8)
 	_rigged = true
 	top = 0.62
 
@@ -880,34 +918,143 @@ func blink_to(p: Vector3, on_arrive: Callable = Callable()) -> void:
 	await tw2.finished
 
 
-## Удар: поворот к цели, замах рукой и выпад.
+## Последовательность поз: каждый шаг — [длительность, [[узел, "свойство", значение], …]], внутри шага всё одновременно.
+func _anim_steps(steps: Array) -> Tween:
+	var tw := create_tween()
+	for st in steps:
+		var dur: float = st[0]
+		var first := true
+		for t in st[1]:
+			var node: Node3D = t[0]
+			if node == null:
+				continue
+			if first:
+				tw.tween_property(node, str(t[1]), t[2], dur).set_trans(Tween.TRANS_QUAD)
+				first = false
+			else:
+				tw.parallel().tween_property(node, str(t[1]), t[2], dur).set_trans(Tween.TRANS_QUAD)
+		if first:
+			tw.tween_interval(dur)
+	return tw
+
+
+## Удар по оружию: меч — косой рубящий с поворотом корпуса, топор — сверху двумя руками,
+## дубина — широкий боковой мах, кулаки — два тычка, когти — бросок вперёд. Слизь — прыжок-плевок.
 func lunge(toward: Vector3) -> void:
 	face(toward)
 	var start := position
 	var dir := toward - position
 	dir.y = 0
 	dir = dir.normalized()
-	if _arm_r != null and not _lock_r:
+	var reach := 0.3
+	var hit_at := 0.12
+	if _arm_r != null and not _lock_r and _blob == null:
 		_arms_busy = true
-		var arm := create_tween()
-		arm.tween_property(_arm_r, "rotation:x", -2.7, 0.14).set_ease(Tween.EASE_OUT)
-		arm.tween_property(_arm_r, "rotation:x", -0.5, 0.09).set_ease(Tween.EASE_IN)
-		arm.tween_interval(0.12)
+		var R := _arm_r
+		var L := _arm_l
+		var H := _hips
+		var steps: Array = []
+		match weapon:
+			"axe":
+				steps = [[0.2, [[R, "rotation:x", -3.0], [L, "rotation:x", -3.0], [H, "rotation:x", -0.22]]],
+					[0.08, [[R, "rotation:x", 0.25], [L, "rotation:x", 0.25], [H, "rotation:x", 0.4]]],
+					[0.14, []], [0.22, [[R, "rotation:x", 0.0], [L, "rotation:x", 0.0], [H, "rotation:x", 0.0]]]]
+				hit_at = 0.22
+				reach = 0.36
+			"club":
+				steps = [[0.18, [[R, "rotation:x", -1.4], [R, "rotation:z", -1.2], [H, "rotation:y", -0.6]]],
+					[0.1, [[R, "rotation:z", 1.0], [H, "rotation:y", 0.65], [R, "rotation:x", -1.1]]],
+					[0.12, []], [0.22, [[R, "rotation:x", 0.0], [R, "rotation:z", 0.0], [H, "rotation:y", 0.0]]]]
+				hit_at = 0.2
+				reach = 0.34
+			"sword":
+				steps = [[0.14, [[R, "rotation:x", -2.6], [R, "rotation:z", -0.5], [H, "rotation:y", -0.35]]],
+					[0.08, [[R, "rotation:x", -0.2], [R, "rotation:z", 0.45], [H, "rotation:y", 0.35]]],
+					[0.1, []], [0.18, [[R, "rotation:x", 0.0], [R, "rotation:z", 0.0], [H, "rotation:y", 0.0]]]]
+				hit_at = 0.15
+			"fists":
+				steps = [[0.07, [[R, "rotation:x", -1.6]]], [0.07, [[R, "rotation:x", 0.0], [L, "rotation:x", -1.6]]],
+					[0.09, [[L, "rotation:x", 0.0]]]]
+				hit_at = 0.06
+				reach = 0.24
+			"claws":
+				steps = [[0.12, [[R, "rotation:x", -2.0], [L, "rotation:x", -2.0], [H, "rotation:x", -0.2]]],
+					[0.08, [[R, "rotation:x", -0.6], [L, "rotation:x", -0.6], [H, "rotation:x", 0.35]]],
+					[0.18, [[R, "rotation:x", 0.0], [L, "rotation:x", 0.0], [H, "rotation:x", 0.0]]]]
+				reach = 0.45
+			_:
+				steps = [[0.14, [[R, "rotation:x", -2.7]]], [0.09, [[R, "rotation:x", -0.5]]], [0.12, []]]
+		var arm := _anim_steps(steps)
 		arm.tween_callback(func(): _arms_busy = false)
+	elif _blob != null:
+		var sq := create_tween()
+		sq.tween_property(_blob, "scale", Vector3(1.25, 0.7, 1.25), 0.1)
+		sq.tween_property(_blob, "scale", Vector3(0.85, 1.25, 0.85), 0.1)
+		sq.tween_property(_blob, "scale", Vector3.ONE, 0.15)
+		reach = 0.45
 	var tw := create_tween()
-	tw.tween_interval(0.12)
-	tw.tween_property(self, "position", start + dir * 0.3 * unit, 0.09)
+	tw.tween_interval(hit_at)
+	tw.tween_property(self, "position", start + dir * reach * unit, 0.09)
 	tw.tween_property(self, "position", start, 0.16)
 	await tw.finished
 
 
-## Выстрел или бросок заклинания: рука вперёд.
+## Блок щитом: руки скрещиваются перед собой.
+func block() -> void:
+	if _arm_l == null or _arm_r == null:
+		return
+	_arms_busy = true
+	var tw := _anim_steps([[0.08, [[_arm_l, "rotation:x", -1.7], [_arm_r, "rotation:x", -1.7], [_arm_l, "rotation:z", 0.5], [_arm_r, "rotation:z", -0.5]]],
+		[0.25, []], [0.18, [[_arm_l, "rotation:x", 0.0], [_arm_r, "rotation:x", 0.0], [_arm_l, "rotation:z", 0.0], [_arm_r, "rotation:z", 0.0]]]])
+	tw.tween_callback(func(): _arms_busy = false)
+
+
+## Полёт от толчка: дуга с кувырком, приземление с приседанием. on_land — пыль и звук в сцене.
+func fly_to(dest: Vector3, on_land: Callable = Callable()) -> void:
+	var a := position
+	var h := 0.55 + a.distance_to(dest) * 0.12
+	var dur := 0.38 + a.distance_to(dest) * 0.05
+	var flip := -TAU if kind != "prop" else -PI
+	var tw := create_tween()
+	tw.tween_method(_fly_step.bind(a, dest, h, flip), 0.0, 1.0, dur)
+	await tw.finished
+	body.rotation.x = 0.0
+	if on_land.is_valid():
+		on_land.call()
+	var s := body.scale
+	var land := create_tween()
+	land.tween_property(body, "scale", s * Vector3(1.25, 0.7, 1.25), 0.06)
+	land.tween_property(body, "scale", s, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await land.finished
+
+
+func _fly_step(t: float, a: Vector3, b: Vector3, h: float, flip: float) -> void:
+	position = a.lerp(b, t) + Vector3(0, sin(t * PI) * h, 0)
+	body.rotation.x = flip * t
+
+
+## Выстрел: лучник натягивает тетиву, колдун делает пасс руками; остальные — рука вперёд.
 func aim(toward: Vector3) -> void:
 	face(toward)
+	if _arm_l != null and _arm_r != null and _blob == null:
+		_arms_busy = true
+		var tw: Tween
+		if weapon == "bow":
+			tw = _anim_steps([[0.12, [[_arm_l, "rotation:x", -1.55], [_arm_r, "rotation:x", -1.5]]],
+				[0.2, [[_arm_r, "rotation:z", 0.8], [_hips, "rotation:y", -0.25]]],
+				[0.06, [[_arm_r, "rotation:z", -0.2]]],
+				[0.2, [[_arm_l, "rotation:x", 0.0], [_arm_r, "rotation:x", 0.0], [_arm_r, "rotation:z", 0.0], [_hips, "rotation:y", 0.0]]]])
+		else:
+			tw = _anim_steps([[0.14, [[_arm_l, "rotation:x", -2.3], [_arm_r, "rotation:x", -2.0], [_hips, "rotation:x", 0.12]]],
+				[0.1, [[_arm_l, "rotation:x", -1.4], [_arm_r, "rotation:x", -1.5], [_hips, "rotation:x", -0.18]]],
+				[0.22, [[_arm_l, "rotation:x", 0.0], [_arm_r, "rotation:x", -0.55 if _lock_r else 0.0], [_hips, "rotation:x", 0.0]]]])
+		tw.tween_callback(func(): _arms_busy = false)
+		await get_tree().create_timer(0.36 if weapon == "bow" else 0.24).timeout
+		return
 	if _hips != null:
-		var tw := create_tween()
-		tw.tween_property(_hips, "rotation:x", -0.18, 0.12)
-		tw.tween_property(_hips, "rotation:x", 0.0, 0.2)
+		var tw2 := create_tween()
+		tw2.tween_property(_hips, "rotation:x", -0.18, 0.12)
+		tw2.tween_property(_hips, "rotation:x", 0.0, 0.2)
 	await get_tree().create_timer(0.16).timeout
 
 
@@ -954,20 +1101,34 @@ func shake() -> void:
 	await tw.finished
 
 
-func die() -> void:
+## Смерть. mode: flatten — расплющивается (кровь делает сцена), crumble — рассыпается (кости, камни — куски делает сцена),
+## splash — слизь растекается, poof — развеивается, break — предмет разваливается на куски (куски делает сцена).
+func die(mode: String = "") -> void:
 	_dead = true
 	intent_label.text = ""
 	status_label.text = ""
 	hp_label.text = ""
+	if mode == "":
+		mode = "splash" if _blob != null else ("break" if kind == "prop" else "flatten")
 	var tw := create_tween()
-	if _blob != null:
-		tw.tween_property(_blob, "scale", Vector3(1.7, 0.05, 1.7), 0.3)
-	elif kind == "prop":
-		tw.tween_property(body, "scale", body.scale * Vector3(1.2, 0.05, 1.2), 0.2)
-	else:
-		tw.tween_property(body, "rotation:x", -PI / 2.0, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(0.3)
-	tw.tween_property(self, "scale", Vector3(0.01, 0.01, 0.01), 0.25)
+	var s := body.scale
+	match mode:
+		"splash":
+			var node: Node3D = _blob if _blob != null else body
+			tw.tween_property(node, "scale", Vector3(1.9, 0.04, 1.9), 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_interval(0.9)
+		"crumble", "break":
+			# сама фигурка исчезает почти сразу: её место занимают разлетающиеся куски
+			tw.tween_property(body, "scale", s * Vector3(1.1, 0.02, 1.1), 0.1)
+		"poof":
+			tw.tween_property(body, "scale", s * 1.25, 0.1)
+			tw.tween_property(body, "scale", Vector3(0.01, 0.01, 0.01), 0.18)
+		_:
+			# расплющивается: короткий удар вниз, «блин» и долгая пауза — лужа крови успевает растечься
+			tw.tween_property(body, "scale", s * Vector3(1.15, 0.8, 1.15), 0.06)
+			tw.tween_property(body, "scale", s * Vector3(1.45, 0.1, 1.45), 0.16).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+			tw.tween_interval(1.3)
+	tw.tween_property(self, "scale", Vector3(0.01, 0.01, 0.01), 0.3)
 	await tw.finished
 	visible = false
 

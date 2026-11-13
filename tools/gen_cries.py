@@ -120,6 +120,23 @@ def main():
     g.save("cry_poof", g.mix(g.sweep_noise(0.55, 0.5, 0.03, 0.9), g.tone(180, 0.35, 0.5, slide=-120)))
     # осечка заклинания: треск искр и угасающее шипение
     g.save("fizzle", g.mix(clicks(0.6, 14, 2000, 5000, decay=0.006, vol=0.7), g.sweep_noise(0.7, 0.35, 0.02, 0.5), g.tone(330, 0.45, 0.25, slide=-200)))
+    breaks()
+
+
+def breaks():
+    """Разрушения по материалу и приземление после толчка (этап D)."""
+    random.seed(29)
+    # дерево: сухой треск досок — щелчки средней высоты и короткий глухой удар
+    g.save("break_wood", g.mix(clicks(0.7, 22, 500, 1600, decay=0.02, vol=1.0, slow=True), g.tone(140, 0.25, 0.7, slide=-60), g.noise(0.3, 0.3, lp=0.25)))
+    # камень: тяжёлый удар, гул и осыпающийся щебень
+    g.save("break_stone", g.mix(rumble(1.1, 1.0, cutoff=0.06), g.tone(70, 0.4, 0.9, slide=-30), clicks(1.0, 26, 250, 1100, decay=0.03, vol=0.8, slow=True)))
+    # металл: звон и дребезг
+    ring = g.mix(g.tone(620, 0.9, 0.5, decay=0.5, shape="bell"), g.tone(915, 0.7, 0.35, decay=0.35, shape="bell"), g.tone(1430, 0.5, 0.2, decay=0.25))
+    g.save("break_metal", g.mix(ring, clicks(0.5, 8, 1500, 3200, decay=0.015, vol=0.6)))
+    # стекло и лёд: звонкие высокие осколки
+    g.save("break_glass", g.mix(clicks(0.8, 34, 2600, 6500, decay=0.012, vol=0.9, slow=True), g.tone(2100, 0.4, 0.25, decay=0.2, shape="bell")))
+    # приземление после полёта: глухой шлепок и пыль
+    g.save("land", g.mix(g.tone(95, 0.22, 1.0, slide=-40), g.noise(0.25, 0.45, lp=0.1)))
 
 
 if __name__ == "__main__":

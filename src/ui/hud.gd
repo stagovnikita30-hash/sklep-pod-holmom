@@ -409,6 +409,7 @@ const SURFACE_HINTS := {
 	"lava": "жжёт всех, кто встал; вода и холод её гасят",
 	"vines": "лианы опутывают тех, кто в них встал; огонь выжигает всё пятно разом",
 	"poison": "ядовитый газ: травит стоящих; огонь взрывает его, ветер и вода разгоняют",
+	"slime": "чёрная слизь — след кляксы: замедляет; горит, как чернила",
 }
 
 
@@ -556,7 +557,7 @@ static func entity_tip(e: EntityState, intent: String) -> String:
 
 static func surface_tip(type: String, turns: int) -> String:
 	return "[color=%s][b]%s[/b][/color]  [color=#888]ещё %d х.[/color]\n[color=#d8ccb4]%s[/color]" % [
-		Balance.SURFACE_COLORS.get(type, "#ffffff") if type != "oil" else "#c9a05a", Balance.surface_name(type).capitalize(), turns, SURFACE_HINTS.get(type, "")]
+		{"oil": "#c9a05a", "slime": "#b48ad8"}.get(type, Balance.SURFACE_COLORS.get(type, "#ffffff")), Balance.surface_name(type).capitalize(), turns, SURFACE_HINTS.get(type, "")]
 
 
 func add_log(bb: String) -> void:
@@ -754,7 +755,8 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 			var k: String = {"push": "отброшен на", "teleport": "перенесён на"}.get(str(ev.get("kind", "")), "идёт на")
 			return "[color=#aaa]%s %s %s[/color]" % [n.call(ev["target"]), k, RulesUtil.cell_to_str(path[path.size() - 1])]
 		"surface_add":
-			return "[color=%s]%s: %s[/color]" % [Balance.SURFACE_COLORS.get(str(ev["surface"]), "#fff"), RulesUtil.cell_to_str(ev["cell"]), Balance.surface_name(str(ev["surface"]))]
+			var scol: String = "#b48ad8" if str(ev["surface"]) == "slime" else Balance.SURFACE_COLORS.get(str(ev["surface"]), "#fff")  # чёрная слизь на тёмном журнале — светлее
+			return "[color=%s]%s: %s[/color]" % [scol, RulesUtil.cell_to_str(ev["cell"]), Balance.surface_name(str(ev["surface"]))]
 		"surface_remove":
 			return "[color=#888]%s: %s исчез[/color]" % [RulesUtil.cell_to_str(ev["cell"]), Balance.surface_name(str(ev["surface"]))]
 		"reaction":

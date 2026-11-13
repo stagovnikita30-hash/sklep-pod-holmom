@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons",
 ]
 
 
@@ -1293,4 +1293,86 @@ func test_boss_stage() -> bool:
 		Effects.deal_damage(b, e, 99, "force", [])
 	enc.enemy_phase()
 	eq(enc.result, "win", "все повержены, включая босса, — победа")
+	return true
+
+
+# ---------------------------------------------------------------- этап D: слизь, материалы, оружие
+
+func test_slime_trail() -> bool:
+	var enc := _custom({"player": "A4", "width": 11, "height": 7, "enemies": [{"def": "ink_blot", "cell": "I4"}]})
+	var b := enc.board
+	var blot: EntityState = b.get_entity("ink_blot_1")
+	ok(blot.traits.has("trail"), "чёрная слизь оставляет след")
+	var start := blot.cell
+	var ev := EnemyAI.take_turn(b, blot)
+	ok(blot.cell != start, "слизь подползла")
+	eq(b.surface_at(start), "slime", "на клетке, откуда ушла, — слизь")
+	eq(b.surface_at(blot.cell), "", "под самой слизью следа нет")
+	ok(_types(ev).has("surface_add"), "событие для сцены")
+	var count := 0
+	for c in b.surfaces.keys():
+		if b.surface_at(c) == "slime":
+			count += 1
+	ok(count <= Balance.TRAIL_CELLS, "след не длиннее %d клеток" % Balance.TRAIL_CELLS)
+	# след замедляет того, кто в него встал
+	var pl := b.player()
+	pl.cell = start
+	Effects.enter_cell(b, pl, [])
+	ok(pl.has_status("slowed"), "слизь замедляет")
+	# слизь горит, как масло
+	var fev: Array = []
+	Effects.school_hits_cell(b, start, "fire", fev)
+	eq(b.surface_at(start), "fire", "слизь вспыхивает от огня")
+	# на воде след не остаётся
+	var enc2 := _custom({"player": "A4", "width": 11, "height": 7, "enemies": [{"def": "ink_blot", "cell": "I4"}], "surfaces": [{"cell": "I4", "type": "water"}]})
+	var b2 := enc2.board
+	var bl2: EntityState = b2.get_entity("ink_blot_1")
+	var s2 := bl2.cell
+	EnemyAI.take_turn(b2, bl2)
+	eq(b2.surface_at(s2), "water", "по воде слизь не тянется")
+	eq(Balance.surface_name("slime"), "чёрная слизь", "имя поверхности")
+	return true
+
+
+func test_materials_and_weapons() -> bool:
+	for id in Content.props.keys():
+		if str(id).begins_with("_"):
+			continue
+		var m := str(Content.props[id].get("material", ""))
+		ok(Balance.MATERIALS.has(m), "%s: материал «%s» из списка" % [id, m])
+	for src in [Content.enemies, Content.summons]:
+		for id in src.keys():
+			if str(id).begins_with("_"):
+				continue
+			ok(str(src[id].get("weapon", "")) != "", "%s: задано оружие для анимации удара" % id)
+	ok(not Content.enemies["ink_blot"].has("mesh"), "чёрная слизь — процедурная, не из картинки")
+	# ящик разлетается: событие удаления несёт материал
+	var enc := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "H4"}], "props": [{"def": "crate", "cell": "D4"}, {"def": "statue", "cell": "E2"}]})
+	var b := enc.board
+	var crate: EntityState = b.get_entity("crate_1")
+	eq(crate.material, "wood", "ящик деревянный")
+	var ev: Array = []
+	Effects.trigger_prop(b, crate, ev)
+	var rm := {}
+	for e in ev:
+		if str(e.get("type", "")) == "remove":
+			rm = e
+	eq(str(rm.get("material", "")), "wood", "remove несёт материал")
+	ok(bool(rm.get("break", false)), "remove помечен как разлом")
+	var statue: EntityState = b.get_entity("statue_1")
+	eq(statue.material, "stone", "статуя каменная")
+	# стена ломается: событие смерти с материалом
+	var wev := Effects.apply(b, {"type": "wall", "target": "F2", "cell": "F2", "material": "ice"}, CTX)
+	var wall: EntityState = null
+	for e in b.active_props():
+		if e.def_id == "wall_ice":
+			wall = e
+	ok(wall != null, "ледяная стена стоит")
+	var dev: Array = []
+	Effects.deal_damage(b, wall, 99, "fire", dev)
+	var dmat := ""
+	for e in dev:
+		if str(e.get("type", "")) == "death":
+			dmat = str(e.get("material", ""))
+	eq(dmat, "ice", "ледяная стена разлетается осколками льда")
 	return true

@@ -629,19 +629,40 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				_bleed(m, e, amt, school, bool(ev.get("gore", false)))
 				if m.kind == "player":
 					shake(0.1)
+				if amt == 0 and int(ev.get("absorbed", 0)) > 0:
+					m.block()  # щит принял весь удар
 				await m.shake()
 		"death", "remove":
 			if m != null:
+				var de := board.get_entity(m.entity_id)
+				var is_death := str(ev.get("type", "")) == "death"
 				# смерть — без слов: стон, хруст костей, бульк, грохот камня, рык или хлопок
 				var cry := str(ev.get("cry", ""))
 				if cry != "":
 					Audio.play("cry_" + cry, 0.0, randf_range(0.94, 1.04))
 					Audio.play("death", -9.0)
+				var mat := str(ev.get("material", de.material if de != null else ""))
+				if m.kind == "prop" and (is_death or bool(ev.get("break", false))) and mat != "":
+					# предмет разваливается по материалу: щепки, обломки с пылью, осколки, искры
+					_shatter(m, mat)
+					await m.die("break")
+				elif m.kind == "prop" or not is_death:
+					if cry == "":
+						Audio.play("death" if is_death else "summon_small", -4.0)
+					await m.die("poof" if not is_death else "")
 				else:
-					Audio.play("death")
-				if str(ev.get("type", "")) == "death":
-					_death_gore(m, board.get_entity(m.entity_id), bool(ev.get("gore", false)))
-				await m.die()
+					var mode := death_mode(cry)
+					match mode:
+						"crumble":
+							_shatter(m, "stone" if cry == "stone" else "bone")
+						"splash":
+							_death_gore(m, de, bool(ev.get("gore", false)))
+						"flatten":
+							_death_gore(m, de, bool(ev.get("gore", false)))
+							_pool(m.position, _blood_color(de) if de != null else Color(0.6, 0.04, 0.05), 1.5 if bool(ev.get("gore", false)) else 1.1)
+						_:
+							burst(m.position + Vector3(0, m.top * 0.5, 0), Color(0.8, 0.8, 1.0), 30)
+					await m.die(mode)
 		"spawn":
 			await _spawn(ev, board)
 		"conjure":
@@ -734,8 +755,10 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 					pts.append(pos(path[i]))
 				match str(ev.get("kind", "walk")):
 					"push":
+						# толчок: фигурка летит по дуге, кувыркается и падает на другую клетку, поднимая пыль
 						Audio.play("push")
-						await m.slide_path(pts)
+						var land_at: Vector3 = pts[pts.size() - 1]
+						await m.fly_to(land_at, _land_fx.bind(land_at))
 					"teleport":
 						Audio.play("teleport")
 						var tcol := Color(0.72, 0.55, 1.0)
@@ -1590,6 +1613,94 @@ func _gore(m: MiniView, e: EntityState, col: Color, scale_: float) -> void:
 			_splat(Vector3(land.x, 0, land.z), col, 0.22)
 			chunk.queue_free())
 	float_text(chest + Vector3(0, 0.6, 0), "ХРЯСЬ!", Color(0.95, 0.15, 0.12), 1.2)
+
+
+## Как умирает существо — по его невербальному звуку: кости и камень рассыпаются, слизь растекается,
+## духи и тучи развеиваются, остальные расплющиваются с кровью.
+static func death_mode(cry: String) -> String:
+	match cry:
+		"bones", "stone":
+			return "crumble"
+		"slime":
+			return "splash"
+		"poof":
+			return "poof"
+	return "flatten"
+
+
+## Лужа крови, которая растекается после смерти.
+func _pool(at: Vector3, col: Color, size: float) -> void:
+	_splat(at, col, size * 0.45)
+	if _blood_items.is_empty():
+		return
+	var pool: Node3D = _blood_items.back()
+	if not is_instance_valid(pool):
+		return
+	var tw := create_tween()
+	tw.tween_interval(0.2)
+	tw.tween_property(pool, "scale", Vector3(size * 1.6, 1, size * 1.6), 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## Приземление после толчка: пыль и глухой удар.
+func _land_fx(at: Vector3) -> void:
+	burst(at + Vector3(0, 0.12, 0), Color(0.62, 0.55, 0.45), 18)
+	Audio.play("land", -3.0, randf_range(0.9, 1.1))
+	shake(0.05)
+
+
+## Разлёт предмета или тела на куски. Материал задаёт форму, цвет, количество и звук:
+## wood — щепки и доски, stone — обломки и пыль, metal — болты и обручи, glass / ice — осколки, plant — ветки,
+## magic — искры, bone — кости.
+const SHATTER := {
+	"wood": {"n": 12, "size": Vector3(0.03, 0.03, 0.22), "col": Color(0.45, 0.29, 0.14), "sound": "break_wood", "dust": Color(0.5, 0.4, 0.3)},
+	"stone": {"n": 10, "size": Vector3(0.11, 0.09, 0.1), "col": Color(0.46, 0.45, 0.44), "sound": "break_stone", "dust": Color(0.6, 0.58, 0.55)},
+	"metal": {"n": 7, "size": Vector3(0.05, 0.05, 0.12), "col": Color(0.3, 0.3, 0.32), "sound": "break_metal", "dust": Color(1.0, 0.75, 0.4)},
+	"glass": {"n": 16, "size": Vector3(0.09, 0.01, 0.07), "col": Color(0.75, 0.9, 1.0, 0.7), "sound": "break_glass", "dust": Color(0.85, 0.95, 1.0)},
+	"ice": {"n": 16, "size": Vector3(0.1, 0.02, 0.08), "col": Color(0.7, 0.9, 1.0, 0.75), "sound": "break_glass", "dust": Color(0.85, 0.95, 1.0)},
+	"plant": {"n": 10, "size": Vector3(0.02, 0.02, 0.2), "col": Color(0.2, 0.42, 0.14), "sound": "break_wood", "dust": Color(0.35, 0.5, 0.25)},
+	"magic": {"n": 6, "size": Vector3(0.06, 0.06, 0.06), "col": Color(0.85, 0.7, 1.0), "sound": "summon_small", "dust": Color(0.85, 0.7, 1.0)},
+	"bone": {"n": 11, "size": Vector3(0.03, 0.03, 0.16), "col": Color(0.88, 0.85, 0.76), "sound": "", "dust": Color(0.8, 0.78, 0.7)},
+}
+
+
+func _shatter(m: MiniView, material: String) -> void:
+	var spec: Dictionary = SHATTER.get(material, SHATTER["wood"])
+	var center := m.position + Vector3(0, m.top * 0.45, 0)
+	if str(spec["sound"]) != "":
+		Audio.play(str(spec["sound"]), 0.0, randf_range(0.92, 1.06))
+	burst(center, spec["dust"], 34 if material == "stone" else 20)
+	if material == "stone":
+		shake(0.08)
+	var mat := StandardMaterial3D.new()
+	var col: Color = spec["col"]
+	mat.albedo_color = col
+	mat.roughness = 0.12 if material in ["glass", "ice", "metal"] else 0.85
+	mat.metallic = 0.7 if material == "metal" else 0.0
+	if col.a < 1.0:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.emission_enabled = true
+		mat.emission = Color(col.r, col.g, col.b) * 0.4
+	if material == "magic":
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var base: Vector3 = spec["size"]
+	for i in int(spec["n"]):
+		var piece := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = base * randf_range(0.6, 1.4)
+		piece.mesh = bm
+		piece.material_override = mat
+		piece.position = center
+		piece.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+		add_child(piece)
+		var ang := randf() * TAU
+		var r := randf_range(0.25, 0.95)
+		var land := Vector3(m.position.x + cos(ang) * r, BoardView.TILE_H + bm.size.y * 0.5 + 0.01, m.position.z + sin(ang) * r)
+		_arc(piece, center, land, randf_range(0.35, 0.8), randf_range(0.35, 0.6), randf_range(10.0, 26.0))
+		# куски лежат на столе, потом тают
+		var fade := piece.create_tween()
+		fade.tween_interval(4.0 + randf() * 1.5)
+		fade.tween_property(piece, "scale", Vector3(0.01, 0.01, 0.01), 0.6)
+		fade.tween_callback(piece.queue_free)
 
 
 func _death_gore(m: MiniView, e: EntityState, gore: bool) -> void:

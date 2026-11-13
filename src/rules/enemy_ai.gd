@@ -319,6 +319,7 @@ static func _step_away(board: BoardState, e: EntityState, from: Vector2i, steps:
 		path.append(best)
 	if path.size() > 1:
 		ev.append({"type": "move", "target": e.id, "path": path, "kind": "walk"})
+		Effects.leave_trail(board, e, path, ev)
 		Effects.enter_cell(board, e, ev)
 
 
@@ -346,6 +347,7 @@ static func _move_towards(board: BoardState, e: EntityState, goal: Vector2i, goa
 		if stop.size() > 1:
 			e.cell = stop[stop.size() - 1]
 			ev.append({"type": "move", "target": e.id, "path": stop, "kind": "walk"})
+			Effects.leave_trail(board, e, stop, ev)
 			Effects.enter_cell(board, e, ev)
 		_breach(board, e, ev)
 		return true
@@ -354,6 +356,7 @@ static func _move_towards(board: BoardState, e: EntityState, goal: Vector2i, goa
 		walk.append(path[i])
 	e.cell = walk[walk.size() - 1]
 	ev.append({"type": "move", "target": e.id, "path": walk, "kind": "walk"})
+	Effects.leave_trail(board, e, walk, ev)
 	Effects.enter_cell(board, e, ev)
 	return true
 
