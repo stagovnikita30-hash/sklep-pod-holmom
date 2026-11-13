@@ -34,7 +34,10 @@
       }
     },
     "mass": 3,
-    "material": "wood"
+    "material": "wood",
+    "mesh": "res://art/models/oil_barrel.glb",
+    "mesh_h": 0.6,
+    "mesh_yaw": 0.0
   },
   "chandelier": {
     "name": "Люстра",
@@ -64,7 +67,10 @@
         ]
       }
     },
-    "material": "metal"
+    "material": "metal",
+    "mesh": "res://art/models/chandelier.glb",
+    "mesh_h": 0.45,
+    "mesh_yaw": 0.0
   },
   "font": {
     "name": "Купель",
@@ -98,7 +104,10 @@
       }
     },
     "mass": 4,
-    "material": "stone"
+    "material": "stone",
+    "mesh": "res://art/models/font.glb",
+    "mesh_h": 0.6,
+    "mesh_yaw": 0.0
   },
   "bookshelf": {
     "name": "Книжный шкаф",
@@ -131,7 +140,10 @@
       }
     },
     "mass": 4,
-    "material": "wood"
+    "material": "wood",
+    "mesh": "res://art/models/bookshelf.glb",
+    "mesh_h": 1.25,
+    "mesh_yaw": 0.0
   },
   "brazier": {
     "name": "Жаровня",
@@ -166,7 +178,10 @@
       }
     },
     "mass": 3,
-    "material": "metal"
+    "material": "metal",
+    "mesh": "res://art/models/brazier.glb",
+    "mesh_h": 0.6,
+    "mesh_yaw": 0.0
   },
   "wardrobe": {
     "name": "Шкаф",
@@ -200,7 +215,10 @@
         ]
       }
     },
-    "material": "wood"
+    "material": "wood",
+    "mesh": "res://art/models/wardrobe.glb",
+    "mesh_h": 1.25,
+    "mesh_yaw": 0.0
   },
   "crate": {
     "name": "Ящик",
@@ -236,7 +254,10 @@
         ]
       }
     },
-    "material": "wood"
+    "material": "wood",
+    "mesh": "res://art/models/crate.glb",
+    "mesh_h": 0.45,
+    "mesh_yaw": 0.0
   },
   "statue": {
     "name": "Статуя",
@@ -272,7 +293,10 @@
         ]
       }
     },
-    "material": "stone"
+    "material": "stone",
+    "mesh": "res://art/models/dark_knight.glb",
+    "mesh_h": 1.1,
+    "mesh_yaw": 0.0
   },
   "conjured": {
     "name": "Призванный предмет",
@@ -313,7 +337,10 @@
     "color": "#85858f",
     "mass": 0,
     "actions": {},
-    "material": "stone"
+    "material": "stone",
+    "mesh": "res://art/models/wall_stone.glb",
+    "mesh_h": 0.75,
+    "mesh_yaw": 0.0
   },
   "wall_ice": {
     "name": "Ледяная стена",
@@ -336,7 +363,10 @@
     "color": "#b8ecff",
     "mass": 0,
     "actions": {},
-    "material": "ice"
+    "material": "ice",
+    "mesh": "res://art/models/wall_ice.glb",
+    "mesh_h": 0.75,
+    "mesh_yaw": 0.0
   },
   "wall_thorns": {
     "name": "Стена шипов",
@@ -360,7 +390,10 @@
     "color": "#4f8f3a",
     "mass": 0,
     "actions": {},
-    "material": "plant"
+    "material": "plant",
+    "mesh": "res://art/models/wall_thorns.glb",
+    "mesh_h": 0.75,
+    "mesh_yaw": 0.0
   },
   "terrain_wall": {
     "name": "Каменная стена",

@@ -310,7 +310,7 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 		if e.kind == "enemy":
 			board.corpses.append({"def_id": e.def_id, "name": e.name, "model": e.model, "color": e.color, "max_hp": e.max_hp,
 				"damage": e.damage, "behavior": e.behavior, "range": e.attack_range, "speed": e.speed, "art": e.art,
-				"cell": RulesUtil.cell_to_str(e.cell), "mesh": e.mesh, "mesh_h": e.mesh_h, "mesh_yaw": e.mesh_yaw, "walk_amp": e.walk_amp})
+				"cell": RulesUtil.cell_to_str(e.cell), "mesh": e.mesh, "mesh_h": e.mesh_h, "mesh_yaw": e.mesh_yaw, "walk_amp": e.walk_amp, "weapon": e.weapon})
 		_on_death(board, e, ev)
 	elif dmg >= 3 and e.kind != "player":
 		say(e, "hurt", ev)

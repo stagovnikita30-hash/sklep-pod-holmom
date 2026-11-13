@@ -72,7 +72,9 @@ func setup(e: EntityState) -> void:
 	body.scale = Vector3.ONE * unit * 1.28
 	var col := Color(e.color)
 	if e.kind == "prop":
-		_build_prop(e, col)
+		# предмет с моделью (статуя — каменная копия персонажа, бочки, ящики) стоит неподвижно
+		if not _try_mesh(e, e.def_id == "statue"):
+			_build_prop(e, col)
 	elif _try_mesh(e):
 		pass
 	elif MODELS.has(e.model):
@@ -230,6 +232,9 @@ func _setup_skeleton(skel: Skeleton3D) -> void:
 			_pelvis_rest = skel.get_bone_rest(_pelvis_i).origin
 			var pp := skel.get_bone_parent(_pelvis_i)
 			_pelvis_up = (skel.get_bone_global_rest(pp).basis.inverse() if pp >= 0 else Basis.IDENTITY) * Vector3.UP
+		var wi := skel.find_bone("weapon_" + str(_rt.get("prop", "")))
+		if wi >= 0:
+			_wep_dir = skel.get_bone_global_rest(wi).basis.y.normalized()
 		play_clip(_idle_clip())
 
 
@@ -263,6 +268,32 @@ func _idle_clip() -> String:
 ## посох стоит на земле сбоку — рука как на листе (посох часто сросся с подолом, двигать его — рвать юбку).
 func _holds_forward() -> bool:
 	return _prop_side() != "" and not (weapon in ["sword", "axe", "club", "fists", "claws"]) and not _planted()
+
+
+func _melee() -> bool:
+	return _prop_side() != "" and weapon in ["sword", "axe", "club"]
+
+
+const WEAPON_UP := Vector3(0.0, 0.86, 0.51)   # клинок вверх и чуть вперёд (пространство скелета: Y вверх, Z вперёд)
+var _wep_dir := Vector3.DOWN   # куда смотрит предмет от кисти в позе покоя
+var _wep_rel := Quaternion.IDENTITY
+
+
+## Рука не уходит за спину: если плечо в клипе смотрит назад, вся рука поворачивается вокруг плеча чуть вперёд.
+func _arm_forward(w: Dictionary, sd: String) -> void:
+	var ua := "upperarm_" + sd
+	var la := "lowerarm_" + sd
+	if not w.has(ua) or not _gpos.has(ua) or not _gpos.has(la):
+		return
+	var d0: Vector3 = ((_gpos[la] as Vector3) - (_gpos[ua] as Vector3)).normalized()
+	var d: Vector3 = (w[ua] as Quaternion) * d0
+	if d.z >= 0.12:
+		return
+	var tgt := Vector3(d.x, d.y, 0.12).normalized()
+	var q := Quaternion(d.normalized(), tgt)
+	for nm in ["upperarm_", "lowerarm_", "hand_"]:
+		if w.has(nm + sd):
+			w[nm + sd] = q * (w[nm + sd] as Quaternion)
 
 
 func _planted() -> bool:
@@ -344,9 +375,28 @@ func _animate_clip(delta: float) -> void:
 	if _planted() and not (_clip in SWING_CLIPS):
 		for nm in ARM_BONES:
 			w[nm + "_" + _prop_side()] = Quaternion.IDENTITY
-	# посох, лук, меч в покое и на ходу стоят ровно (как на листе), за кистью идут только в ударе
-	if _prop_side() != "" and not (_clip in SWING_CLIPS):
-		w["weapon_" + _prop_side()] = Quaternion.IDENTITY
+	# мечник в покое и на ходу — в стойке: рука с оружием как в «Sword_Idle», клинок вверх-вперёд
+	if _melee() and not (_clip in SWING_CLIPS) and not _clip.begins_with("Death"):
+		var guard := lib.world_deltas(_rt, "Sword_Idle", fposmod(_clip_t, lib.lengths.get("Sword_Idle", 1.0)), _prop_side() == "l")
+		for nm in ARM_BONES:
+			var b: String = nm + "_" + _prop_side()
+			if guard.has(b):
+				w[b] = guard[b]
+	# руки в клипах «Idle»/«Walk» уходят назад — у фигурок это выглядит вывернутым: держим их чуть впереди тела
+	for sd in ["l", "r"]:
+		if sd != _prop_side():
+			_arm_forward(w, sd)
+	# посох и лук стоят ровно (как на листе); оружие мечника — клинком вверх; в ударе оружие идёт за кистью
+	var ws := "weapon_" + _prop_side()
+	if _prop_side() != "" and w.has(ws):
+		if _clip in SWING_CLIPS:
+			if _melee() and _wep_rel != Quaternion.IDENTITY:
+				w[ws] = (w["hand_" + _prop_side()] as Quaternion) * _wep_rel
+		elif _melee():
+			w[ws] = Quaternion(_wep_dir, WEAPON_UP)
+			_wep_rel = (w["hand_" + _prop_side()] as Quaternion).inverse() * (w[ws] as Quaternion)
+		else:
+			w[ws] = Quaternion.IDENTITY
 	var lk: float = LEG_K.get(_clip, 1.0)
 	if lk < 1.0:
 		var al: Dictionary = _rt["align"]
@@ -467,7 +517,7 @@ static func _paint_vertex_colors(n: Node, mat: Material) -> void:
 
 
 ## Модель из картинки (Hunyuan3D): масштаб по высоте, центр по ногам, цвета вершин. false — файла нет.
-func _try_mesh(e: EntityState) -> bool:
+func _try_mesh(e: EntityState, stone: bool = false) -> bool:
 	if e.mesh == "" or not ResourceLoader.exists(e.mesh):
 		return false
 	var scene := load(e.mesh) as PackedScene
@@ -488,7 +538,9 @@ func _try_mesh(e: EntityState) -> bool:
 	model.add_child(inst)
 	var c := box.get_center()
 	model.scale = Vector3.ONE * s
-	model.position = Vector3(-c.x * s, 0.06 - box.position.y * s, -c.z * s)
+	# люстра висит, туча парит: модель поднята над клеткой
+	var lift := 1.45 if e.hanging else (1.15 if e.model == "cloud" else 0.0)
+	model.position = Vector3(-c.x * s, 0.06 - box.position.y * s + lift, -c.z * s)
 	holder.add_child(model)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = _find_texture(inst)
@@ -499,9 +551,17 @@ func _try_mesh(e: EntityState) -> bool:
 	mat.emission_enabled = true
 	mat.emission_texture = mat.albedo_texture
 	mat.emission_energy_multiplier = 0.45
+	if stone:
+		# камень: серый, шершавый, без подсветки текстуры — форма читается светом
+		mat.albedo_texture = null
+		mat.albedo_color = Color(0.66, 0.65, 0.62)
+		mat.roughness = 1.0
+		mat.emission_enabled = true   # в полумраке пещеры камень всё равно читается
+		mat.emission_texture = null
+		mat.emission = Color(0.16, 0.16, 0.15)
 	_paint_vertex_colors(inst, mat)
 	_mesh_pivot = holder
-	var sk := _find_skeleton(inst)
+	var sk := _find_skeleton(inst) if e.kind != "prop" else null
 	_walk_amp = e.walk_amp
 	if sk != null:
 		_setup_skeleton(sk)
@@ -518,10 +578,11 @@ func _try_mesh(e: EntityState) -> bool:
 			var pc: Vector3 = xf * sk.get_bone_global_rest(_pelvis_i).origin
 			model.position.x = -pc.x * s
 			model.position.z = -pc.z * s
-	_base(e.kind, clampf(maxf(box.size.x, box.size.z) * s * 0.42, 0.26, 0.5))
-	top = e.mesh_h * 1.2 + 0.12
+	if e.kind != "prop":   # у предметов нет подставки фишки
+		_base(e.kind, clampf(maxf(box.size.x, box.size.z) * s * 0.42, 0.26, 0.5))
+	top = e.mesh_h * 1.2 + 0.12 + lift
 	_h = e.mesh_h
-	_rigged = true
+	_rigged = e.kind != "prop"   # предметы не дышат и не покачиваются
 	if sk != null and weapon == "bow" and _prop_side() != "":
 		_make_bow()
 	return true

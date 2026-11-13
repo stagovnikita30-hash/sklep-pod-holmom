@@ -167,7 +167,10 @@
       "mute": true,
       "cry": "bones"
     },
-    "weapon": "claws"
+    "weapon": "sword",
+    "mesh": "res://art/models/skeleton.glb",
+    "mesh_h": 1.0,
+    "mesh_yaw": 0.0
   },
   "clone": {
     "name": "Двойник",
@@ -379,7 +382,10 @@
       "cry": "poof"
     },
     "transient": true,
-    "weapon": "magic"
+    "weapon": "magic",
+    "mesh": "res://art/models/cloud.glb",
+    "mesh_h": 0.6,
+    "mesh_yaw": 0.0
   },
   "totem": {
     "name": "Тотем исцеления",
@@ -421,7 +427,10 @@
       "mute": true,
       "cry": "stone"
     },
-    "weapon": "magic"
+    "weapon": "magic",
+    "mesh": "res://art/models/totem.glb",
+    "mesh_h": 0.7,
+    "mesh_yaw": 0.0
   },
   "wyrm": {
     "name": "Дракончик",

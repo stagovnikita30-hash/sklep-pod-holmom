@@ -1357,7 +1357,10 @@ func test_materials_and_weapons() -> bool:
 			if str(id).begins_with("_"):
 				continue
 			ok(str(src[id].get("weapon", "")) != "", "%s: задано оружие для анимации удара" % id)
-	ok(not Content.enemies["ink_blot"].has("mesh"), "чёрная слизь — процедурная, не из картинки")
+	# 14.11: капитан попросил заменить мультяшных слизней — теперь у всех существ и предметов объёмные модели
+	for id in ["ink_blot", "lava_slug"]:
+		ok(ResourceLoader.exists(str(Content.enemies[id].get("mesh", ""))), "%s: объёмная модель вместо мультяшной" % id)
+	ok(ResourceLoader.exists(str(Content.props["statue"].get("mesh", ""))), "статуя — каменная копия модели персонажа")
 	# ящик разлетается: событие удаления несёт материал
 	var enc := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "H4"}], "props": [{"def": "crate", "cell": "D4"}, {"def": "statue", "cell": "E2"}]})
 	var b := enc.board

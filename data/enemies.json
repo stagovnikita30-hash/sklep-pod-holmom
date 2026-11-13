@@ -270,7 +270,9 @@
     "weapon": "claws",
     "traits": [
       "trail"
-    ]
+    ],
+    "mesh": "res://art/models/ink_blot.glb",
+    "mesh_h": 0.55
   },
   "echo": {
     "name": "Эхо Наставника",
@@ -481,7 +483,10 @@
       "mute": true,
       "cry": "slime"
     },
-    "weapon": "claws"
+    "weapon": "claws",
+    "mesh": "res://art/models/lava_slug.glb",
+    "mesh_h": 0.45,
+    "mesh_yaw": 0.0
   },
   "mushroom": {
     "name": "Грибной шаман",

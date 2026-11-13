@@ -30,7 +30,7 @@
 | Картинки персонажей (`art/concepts`) | нарисованы ИИ по заданию капитана | свои |
 | Модели `art/models/*.glb` | Tencent Hunyuan3D-2 (форма) по этим картинкам, локально; скелет и веса — Blender 4.5 | лицензия Hunyuan3D-2 (Tencent Community License) допускает такое использование вне ЕС, Великобритании и Южной Кореи |
 | Листы «со всех сторон» (`art/views/*.jpg`) | Google Gemini (генерация картинок) по картинкам капитана из `art/refs/`: четыре вида в одном ряду — спереди, сбоку, сзади, сбоку | сгенерировано ИИ по заданию капитана; Google не заявляет прав на созданные картинки |
-| Листы `art/views/{skeleton,knight,gnome,bull,mushroom,imp,echo,beast,wyrm}.jpg` | ChatGPT (генерация картинок OpenAI) по текстовым описаниям | сгенерировано ИИ по заданию капитана; по условиям OpenAI права на результат у пользователя |
+| Листы `art/views/{skeleton,knight,gnome,bull,mushroom,imp,echo,beast,wyrm,ink_blot,lava_slug,cloud,totem,crate,oil_barrel,wardrobe,bookshelf,brazier,font,chandelier,wall_stone,wall_ice,wall_thorns}.jpg` | ChatGPT (генерация картинок OpenAI) по текстовым описаниям | сгенерировано ИИ по заданию капитана; по условиям OpenAI права на результат у пользователя |
 | Модели этапа E: ученик, Альтушка, голем, культист, скелет-лучник, ледяной маг, тёмный рыцарь, ведьма, скелет-маг, гоблин, огр, оба архиепископа | Hunyuan3D-2 (форма по виду спереди) + раскраска проекцией всех четырёх видов листа (`views_to_glb.py`), скелет и веса — Blender 4.5 (`rig_character_glb.py`) | как выше |
 
 ## Анимации
