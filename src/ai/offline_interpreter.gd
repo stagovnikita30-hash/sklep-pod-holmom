@@ -360,15 +360,17 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 	var first: Dictionary = effects[0]
 	var target_name := _target_name(board, str(first.get("at", first.get("target", ""))) if first.get("type", "") == "hurl" else str(first.get("target", "")))
 	var fill := func(list_key: String, salt: int) -> String:
-		var line := str(RulesUtil.pick(narr.get(list_key, ["{title}."]), text, salt))
+		var line := Speech.pick_fresh(narr.get(list_key, ["{title}."]), "narr_" + list_key, text, salt)
 		return line.replace("{title}", title).replace("{target}", target_name).replace("{school}", Balance.school_name(school))
+	# реакция цели: только у говорящих (скелеты, слизь, звери молчат); прозвучит лишь если заклинание её реально задело
 	var reaction := {"speaker": "", "line": ""}
-	var tgt := board.get_entity(str(effects[0].get("target", "")))
-	if tgt != null and tgt.kind == "enemy":
-		var lines: Dictionary = narr.get("enemy_lines", {})
+	var tgt := board.get_entity(str(effects[0].get("at", "")) if first.get("type", "") == "hurl" else str(effects[0].get("target", "")))
+	if tgt != null and tgt.kind == "enemy" and Speech.can_speak(tgt):
+		var lines: Dictionary = narr.get("reactions", {})
 		var l: Array = lines.get(tgt.def_id, [])
 		if not l.is_empty():
-			reaction = {"speaker": tgt.id, "line": str(RulesUtil.pick(l, text, 3))}
+			reaction = {"speaker": tgt.id, "line": Speech.pick_fresh(l, "react_" + tgt.def_id, text, 3)}
+	var incantation := Speech.pick_fresh(narr.get("incantations", ["{title}!"]), "incantation", text).replace("{title}", title)
 	return {
 		"understood": true,
 		"refusal": "",
@@ -381,6 +383,7 @@ static func interpret(text: String, board: BoardState, content: Dictionary) -> D
 		"fumble": [{"type": "damage", "target": "self", "power": mini(power, 3), "radius": 0, "school": school}],
 		"narration": {"crit": fill.call("crit", 1), "success": fill.call("success", 2), "fail": fill.call("fail", 3), "fumble": fill.call("fumble", 4)},
 		"reaction": reaction,
+		"incantation": incantation,
 	}
 
 

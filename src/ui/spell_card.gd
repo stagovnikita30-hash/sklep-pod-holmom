@@ -86,9 +86,13 @@ func show_card(card: Dictionary, board: BoardState) -> void:
 	Audio.play("card")
 
 
-func show_outcome(outcome: String, natural: int, dc: int) -> void:
+## note — почему ушли мана или здоровье («Дикая магия: −2 здоровья»), см. SpellResolver.outcome_note.
+func show_outcome(outcome: String, natural: int, dc: int, note: String = "") -> void:
 	var col: String = Balance.OUTCOME_COLORS.get(outcome, "#ffffff")
 	_outcome.text = UiKit.colored("%s  [font_size=20](%d + %d против %d)[/font_size]" % [Balance.OUTCOME_NAMES.get(outcome, outcome), natural, Balance.ROLL_BONUS, dc], col)
+	if note != "":
+		_outcome.text += "
+" + UiKit.colored("[font_size=19]%s[/font_size]" % UiKit.esc(note), "#ff9a8a")
 
 
 func hide_card() -> void:

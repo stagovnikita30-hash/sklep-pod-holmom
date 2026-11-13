@@ -19,7 +19,7 @@
 | Cloudflare Workers AI (Llama 3.3 70B) | второй запасной разбор | токены команды, бесплатный уровень |
 | Gemini TTS (gemini-2.5-flash-preview-tts) | голос колдуна, произносящего заклинание | ключ команды; без квоты игра берёт голос Windows или молчит |
 | Groq Whisper (whisper-large-v3-turbo), Cloudflare Whisper | голосовой ввод: распознавание речи игрока | те же ключи; запись микрофона уходит на распознавание только по нажатию кнопки «Голос» |
-| Голос Windows (System.Speech, Microsoft Irina ru-RU) | запись реплик врагов в `audio/voice/*` (один раз, инструментом `tools/gen_voices.py`) и запасной голос колдуна на ПК с русским голосом | системный компонент Windows |
+| Голоса Windows (OneCore через WinRT: Microsoft Pavel и Irina ru-RU; System.Speech: Irina) | запись реплик героев в `audio/voice/*` (инструмент `tools/gen_voices.py` + `tools/winrt_say.ps1`) и голос колдуна и реакций на лету на ПК с русскими голосами | системный компонент Windows |
 
 Текст заклинания игрока уходит на эти серверы. Личных данных игра не собирает и не сохраняет; без сети работает офлайн-словарь.
 

@@ -11,6 +11,7 @@ const TESTS := [
 	"test_surface_reactions", "test_push", "test_props", "test_schema", "test_offline",
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
+	"test_speech_rules", "test_speech_reaction", "test_speech_data",
 ]
 
 
@@ -886,4 +887,155 @@ func test_movement() -> bool:
 	var wall: EntityState = b.get_entity("terrain_1")
 	Effects.deal_damage(b, wall, 999, "force", [])
 	ok(wall.is_active(), "стена карты неразрушима")
+	return true
+
+
+# ---------------------------------------------------------------- речь (этап A)
+
+func test_speech_rules() -> bool:
+	# коды клеток не произносятся вслух
+	var t := Speech.strip_cells("телепортируй меня на H7")
+	ok(not t.contains("H7") and not t.ends_with(" на"), "«на H7» вырезано: " + t)
+	eq(Speech.strip_cells("огонь на клетку Е5, а потом в А8!"), "огонь, а потом!", "кириллические коды клеток вырезаны")
+	eq(Speech.strip_cells("ударь гоблина"), "ударь гоблина", "обычный текст не трогается")
+	ok(Speech.strip_cells("в 3 раза сильнее").contains("3"), "предлог с числом через пробел — не клетка")
+	# «хозяин» заменяется на «ученик» в нужном падеже
+	eq(Speech.polite("Слушаю, хозяин!"), "Слушаю, ученик!", "хозяин → ученик")
+	eq(Speech.polite("Верни хозяину"), "Верни ученику", "хозяину → ученику")
+	eq(Speech.polite("Хозяина нет"), "Ученика нет", "заглавная буква сохраняется")
+	# формула колдуна
+	var b := sandbox().board
+	var pack := Content.offline_pack()
+	var tp := SpellSchema.validate(OfflineInterpreter.interpret("телепортируй меня на H7", b, pack), b)
+	var spoken := Speech.incantation(tp, Content.narration.get("incantations", []))
+	ok(spoken != "" and not spoken.contains("H7") and not spoken.contains("h7"), "озвучка телепорта без «H7»: " + spoken)
+	ok(not str(tp.get("incantation", "")).contains("H7"), "поле incantation без кода клетки")
+	var ai := SpellSchema.validate({"title": "Прыжок", "effects": [{"type": "teleport", "target": "self", "cell": "C3"}],
+		"incantation": "Перенеси меня в C3, о Слушающий"}, b)
+	ok(not str(ai["incantation"]).contains("C3"), "ответ ИИ: код клетки вырезан из incantation")
+	var long := Speech.spoken("раз два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать")
+	ok(long.split(" ", false).size() <= Speech.MAX_SPOKEN_WORDS, "озвучка не длиннее десяти слов")
+	var none := Speech.incantation({"title": "Грозовая заводь", "incantation": ""}, ["Свершись, {title}!"])
+	eq(none, "Свершись, Грозовая заводь!", "без incantation — формула из названия")
+	# шаблоны не повторяются подряд
+	var list := ["а", "б", "в"]
+	var prev := ""
+	var repeats := 0
+	for i in 12:
+		var x := Speech.pick_fresh(list, "тест", "одно и то же")
+		if x == prev:
+			repeats += 1
+		prev = x
+	eq(repeats, 0, "одна и та же строка не выпадает дважды подряд")
+	# пояснения цены провала и дикой магии
+	var note := SpellResolver.outcome_note("fumble", [{"type": "pay", "mana": 3, "hp": 0}, {"type": "wild", "hp": 2, "statuses": ["burning"]}])
+	ok(note.contains("Дикая магия: −2 здоровья") and note.contains("3 маны"), "карточка объясняет дикую магию: " + note)
+	ok(SpellResolver.outcome_note("fail", [{"type": "pay", "mana": 2, "hp": 0}]).contains("Провал"), "карточка объясняет провал")
+	eq(SpellResolver.outcome_note("success", [{"type": "pay", "mana": 2, "hp": 0}]), "", "при успехе пояснения нет")
+	return true
+
+
+func test_speech_reaction() -> bool:
+	var pack := Content.offline_pack()
+	# дикая магия (1) и провал: никаких реакций, даже если ИИ её написал
+	for roll in [1, 2]:
+		var enc := _custom({"player": "B4", "width": 9, "height": 7, "enemies": [{"def": "ogre", "cell": "E4"}]})
+		var b := enc.board
+		var intent := SpellSchema.validate(OfflineInterpreter.interpret("ударь огра огнём", b, pack), b)
+		intent["reaction"] = {"speaker": "ogre_1", "line": "Огр не понял."}
+		var card := enc.prepare(intent)
+		card["dc"] = 15
+		var res := enc.cast(intent, card, roll)
+		var oc := str(res["outcome"])
+		ok(oc == "fumble" or oc == "fail", "бросок %d — неудача (%s)" % [roll, oc])
+		ok(Speech.reaction(b, intent, oc, res["events"]).is_empty(), "бросок %d: реакции нет" % roll)
+		eq(_types(res["events"]).has("wild"), oc == "fumble", "итог дикой магии в журнале только при fumble")
+	# успех: реакция задетой живой цели — есть; цели, которую не задело, — нет
+	var enc2 := _custom({"player": "B4", "width": 9, "height": 7, "enemies": [{"def": "ogre", "cell": "E4"}, {"def": "goblin", "cell": "G6"}]})
+	var b2 := enc2.board
+	var hit := SpellSchema.validate({"title": "Искра", "school": "fire", "effects": [{"type": "damage", "target": "ogre_1", "power": 1, "school": "fire"}],
+		"reaction": {"speaker": "ogre_1", "line": "Огру горячо!"}}, b2)
+	var card2 := enc2.prepare(hit)
+	var res2 := enc2.cast(hit, card2, 19)
+	var oc2 := str(res2["outcome"])
+	ok(oc2 == "success" or oc2 == "crit", "бросок 19 — успех")
+	eq(str(Speech.reaction(b2, hit, oc2, res2["events"]).get("line", "")), "Огру горячо!", "задетая живая цель реагирует")
+	var other := hit.duplicate(true)
+	other["reaction"] = {"speaker": "goblin_1", "line": "Злой взгляд!"}
+	ok(Speech.reaction(b2, other, "success", res2["events"]).is_empty(), "незадетый враг не реагирует")
+	# мёртвый не говорит: убитая цель реакции не даёт, предсмертных слов нет, есть звук смерти
+	var enc3 := _custom({"player": "B4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "E4"}]})
+	var b3 := enc3.board
+	var kill := SpellSchema.validate({"title": "Гром", "school": "force", "effects": [{"type": "damage", "target": "goblin_1", "power": 5, "school": "force"}],
+		"reaction": {"speaker": "goblin_1", "line": "Не задело!"}}, b3)
+	var res3 := enc3.cast(kill, enc3.prepare(kill), 20)
+	ok(not b3.get_entity("goblin_1").is_active(), "гоблин убит")
+	ok(Speech.reaction(b3, kill, "crit", res3["events"]).is_empty(), "погибший не говорит «не задело»")
+	var said := false
+	var cry := ""
+	for e in res3["events"]:
+		if str(e.get("type", "")) == "say" and str(e.get("target", "")) == "goblin_1":
+			said = true
+		if str(e.get("type", "")) == "death":
+			cry = str(e.get("cry", ""))
+	ok(not said, "у погибшего нет реплик")
+	eq(cry, "groan", "смерть гоблина — стон, а не слова")
+	# бессловесный скелет: на удар — звук, не слова; ИИ не может сделать его автором реакции
+	var enc4 := _custom({"player": "B4", "width": 9, "height": 7, "enemies": [{"def": "skeleton_archer", "cell": "E4"}]})
+	var b4 := enc4.board
+	var sk: EntityState = b4.get_entity("skeleton_archer_1")
+	ok(Speech.is_mute(sk) and not Speech.can_speak(sk), "скелет-лучник немой")
+	var ev4 := Effects.apply(b4, {"type": "damage", "target": sk.id, "power": 3, "school": "force"}, CTX)
+	var t4 := _types(ev4)
+	ok(not t4.has("say"), "скелет не говорит")
+	ok(t4.has("cry") or t4.has("death"), "скелет издаёт звук")
+	var v4 := SpellSchema.validate({"effects": [{"type": "damage", "target": sk.id, "power": 1}], "reaction": {"speaker": sk.id, "line": "Щёлк!"}}, b4)
+	eq(str(v4["reaction"]["speaker"]), "", "немой не может быть автором реакции")
+	var ev5: Array = []
+	Effects.say(sk, "taunt", ev5)
+	ok(not _types(ev5).has("say"), "немой не дразнит словами")
+	return true
+
+
+func test_speech_data() -> bool:
+	var reactions: Dictionary = Content.narration.get("reactions", {})
+	for src in [Content.enemies, Content.summons]:
+		for id in src.keys():
+			if str(id).begins_with("_"):
+				continue
+			var d: Dictionary = src[id]
+			var lines: Dictionary = d.get("lines", {})
+			var v: Dictionary = d.get("voice", {})
+			ok(not lines.has("death"), "%s: мёртвые не говорят — реплик death нет" % id)
+			ok(float(v.get("pitch", 0)) <= 0.0, "%s: тон не выше обычного (без писка)" % id)
+			ok(float(v.get("pitch", 0)) == floorf(float(v.get("pitch", 0))), "%s: pitch в процентах, не множитель" % id)
+			ok(Speech.CRIES.has(str(v.get("cry", ""))), "%s: есть невербальный звук" % id)
+			ok(ResourceLoader.exists("res://audio/sfx/cry_%s.wav" % str(v.get("cry", ""))), "%s: файл звука есть" % id)
+			if RulesUtil.to_bool(v.get("mute", false), false):
+				ok(lines.is_empty(), "%s: у немого нет реплик" % id)
+				ok(not reactions.has(id), "%s: у немого нет реакций" % id)
+			else:
+				ok(str(v.get("speaker", "")) == "pavel" or str(v.get("speaker", "")) == "irina", "%s: задан голос" % id)
+	for id in ["skeleton_archer", "skeleton_mage", "ink_blot", "lava_slug"]:
+		ok(RulesUtil.to_bool(Content.enemies[id]["voice"].get("mute", false), false), id + " — бессловесный")
+	for id in ["golem", "skeleton", "risen", "beast", "imp", "cloud", "totem", "wyrm", "spirit"]:
+		ok(RulesUtil.to_bool(Content.summons[id]["voice"].get("mute", false), false), id + " — бессловесный")
+	for id in ["ice_mage", "witch"]:
+		eq(str(Content.enemies[id]["voice"].get("speaker", "")), "irina", id + " — женский голос")
+	eq(str(Content.summons["altushka"]["voice"].get("speaker", "")), "irina", "Альтушка — женский голос")
+	for id in ["cultist", "archbishop_hand"]:
+		ok(RulesUtil.to_bool(Content.enemies[id]["voice"].get("mad", false), false), id + " — безумная манера")
+	# офлайн-реакции: не меньше шести на каждого говорящего врага
+	for id in Content.enemies.keys():
+		if str(id).begins_with("_"):
+			continue
+		if not RulesUtil.to_bool(Content.enemies[id].get("voice", {}).get("mute", false), false):
+			ok((reactions.get(id, []) as Array).size() >= 6, "%s: не меньше 6 офлайн-реакций" % id)
+	ok((Content.narration.get("incantations", []) as Array).size() >= 6, "не меньше 6 формул колдуна")
+	for k in ["crit", "success", "fail", "fumble"]:
+		ok((Content.narration.get(k, []) as Array).size() >= 6, "рассказ «%s»: не меньше 6 вариантов" % k)
+	# враги не называют ученика «хозяином» (ни в данных, ни в промптах ИИ)
+	for path in ["res://data/narration.json", "res://data/enemies.json", "res://data/summons.json",
+			"res://data/prompts/system.txt", "res://data/prompts/server_hints.txt", "res://data/prompts/world.txt"]:
+		ok(not Content.read_text(path).to_lower().contains("хозя"), path + " без «хозяина»")
 	return true

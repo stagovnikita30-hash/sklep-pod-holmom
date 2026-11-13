@@ -69,6 +69,8 @@ static func board_description(board: BoardState, burn: WordBurn) -> String:
 			lines.append("  на %s не действуют статусы: %s." % [e.id, _list_names(e.immune, Balance.STATUS_NAMES)])
 		if e.traits.has("word_eater"):
 			lines.append("  %s пожирает тлеющие слова: повтор тлеющего слова лечит его." % e.id)
+		if Speech.is_mute(e):
+			lines.append("  %s немой: не говорит, реплик (reaction) от него не бывает." % e.id)
 	var allies := board.active_allies()
 	if not allies.is_empty():
 		lines.append("Помощники ученика (на его стороне):")

@@ -292,8 +292,8 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 	if e.hp <= 0:
 		e.hp = 0
 		e.alive = false
-		ev.append({"type": "death", "target": e.id, "gore": dmg >= 4 or school in ["force", "physical", "earth"] and dmg >= 3})
-		say(e, "death", ev)
+		# мёртвые не говорят: вместо слов — невербальный звук по типу существа (cry)
+		ev.append({"type": "death", "target": e.id, "gore": dmg >= 4 or school in ["force", "physical", "earth"] and dmg >= 3, "cry": Speech.cry(e)})
 		_unlink(board, e, ev)
 		if e.kind == "enemy":
 			board.corpses.append({"def_id": e.def_id, "name": e.name, "model": e.model, "color": e.color, "max_hp": e.max_hp,
@@ -319,8 +319,14 @@ static func _unlink(board: BoardState, dead: EntityState, ev: Array) -> void:
 				ev.append({"type": "reaction", "text": "Связь оборвана — %s уязвим!" % b.name, "cell": b.cell})
 
 
-## Реплика существа (озвучка и пузырёк над фишкой): kind = death / hurt / spawn / taunt.
+## Реплика существа (озвучка и пузырёк над фишкой): kind = hurt / spawn / taunt.
+## Мёртвые и сбежавшие молчат; бессловесные (voice.mute) вместо слов издают звук (событие cry).
 static func say(e: EntityState, kind: String, ev: Array) -> void:
+	if e == null or not e.is_active() or kind == "death":
+		return
+	if Speech.is_mute(e):
+		ev.append({"type": "cry", "target": e.id, "cry": Speech.cry(e), "kind": kind})
+		return
 	var list: Array = e.lines.get(kind, [])
 	if list.is_empty():
 		return

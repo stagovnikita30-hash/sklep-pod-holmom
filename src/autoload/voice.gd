@@ -1,27 +1,41 @@
 extends Node
-## Озвучка. Три источника голоса:
+## Озвучка. Источники голоса, по порядку:
 ##  1) записанные реплики героев (audio/voice/*.wav, их делает tools/gen_voices.py) — играют мгновенно;
-##  2) «на лету»: Gemini TTS (если есть ключ и квота), иначе голос Windows через PowerShell (если стоит русский);
-##  3) нет ни того ни другого — игра молчит, реплика остаётся текстом.
-## Заклинание ученика произносит «мудрый колдун»: тот же голос, пропущенный через шину с понижением тона и эхом.
+##  2) «на лету»: Gemini TTS (если есть ключ и квота), иначе голоса Windows OneCore через WinRT
+##     (Pavel — мужской, Irina — женский; тон понижается SSML-разметкой без ускорения),
+##     иначе старый голос Windows SAPI (Irina) — для мужчин он идёт через шину с понижением тона;
+##  3) нет ничего — игра молчит, реплика остаётся текстом.
+## Голос существа задаётся полем voice в data/enemies.json и data/summons.json:
+##   {"speaker": "pavel"|"irina", "pitch": -20, "rate": -10, "mad": true, "gemini": "Fenrir", "style": "…", "mute": true, "cry": "bones"}
+## pitch и rate — проценты для SSML (только вниз или около нуля: писклявых голосов нет).
+## Мёртвые и бессловесные (mute) не говорят никогда — это проверяет Speech.can_speak.
+## Заклинание произносит «мудрый колдун»: низкий Pavel (или Charon у Gemini) через шину с эхом.
 
 const CACHE_DIR := "user://tts/"
 const GEMINI_TTS_MODEL := "gemini-2.5-flash-preview-tts"
-const WIZARD_VOICE := "Charon"
-const WIZARD_STYLE := "Произнеси это как древний мудрый волшебник: низким, неторопливым, глубоким голосом, торжественно, по-русски: "
+const WIZARD := {
+	"speaker": "pavel", "pitch": -22, "rate": -18, "gemini": "Charon",
+	"style": "Произнеси это как древний мудрый волшебник: низким, неторопливым, глубоким голосом, торжественно, по-русски: ",
+}
+const DEFAULT_STYLE := "Произнеси реплику персонажа фэнтези-игры, живо и в характере, по-русски: "
 
 var _line: AudioStreamPlayer
 var _wizard: AudioStreamPlayer
-var _cache := {}     # ключ -> AudioStream
-var _pending := {}   # ключ -> true, пока идёт запрос
+var _cache := {}       # ключ -> AudioStream
+var _pending := {}     # ключ -> true, пока идёт запрос
+var _sapi_keys := {}   # ключи, озвученные запасным женским голосом SAPI
 var _sapi_state := -1  # -1 не проверяли, 0 недоступен, 1 работает
+var _winrt_missing := {}  # голос -> true, если его нет в системе
 var _gem_off_until := 0
 
 
 func _ready() -> void:
 	_add_bus("Voice", [_reverb(0.35, 0.12)])
+	var low := AudioEffectPitchShift.new()
+	low.pitch_scale = 0.8
+	_add_bus("VoiceLow", [low, _reverb(0.35, 0.12)])
 	var pitch := AudioEffectPitchShift.new()
-	pitch.pitch_scale = 0.84
+	pitch.pitch_scale = 0.93
 	_add_bus("Wizard", [pitch, _reverb(0.75, 0.3)])
 	_line = AudioStreamPlayer.new()
 	_line.bus = "Voice"
@@ -58,61 +72,91 @@ func is_on() -> bool:
 
 # ---------------------------------------------------------------- реплики героев
 
-## Реплика фишки (из события say). Есть запись — играет она; иначе голос «на лету».
-func say_line(e: EntityState, text: String, kind: String) -> void:
-	if not is_on() or text == "":
-		return
-	var list: Array = e.lines.get(kind, [])
+## Записанный файл для реплики, если он есть: audio/voice/<id>_<вид>_<номер>.wav (реакции — <id>_react_<номер>).
+static func baked_path(e: EntityState, text: String, kind: String, reactions: Dictionary = {}) -> String:
+	var list: Array = reactions.get(e.def_id, []) if kind == "reaction" else e.lines.get(kind, [])
 	var idx := list.find(text)
-	if idx >= 0:
-		var path := "res://audio/voice/%s_%s_%d.wav" % [e.def_id, kind, idx]
-		if ResourceLoader.exists(path):
-			_play(_line, load(path), kind == "death")
-			return
-	var st: AudioStream = await get_audio(text)
-	if st != null:
-		_line.pitch_scale = clampf(float(e.voice.get("pitch", 1.0)), 0.6, 1.8)
-		_play(_line, st, kind == "death")
+	if idx < 0:
+		return ""
+	return "res://audio/voice/%s_%s_%d.wav" % [e.def_id, "react" if kind == "reaction" else kind, idx]
 
 
-func _play(p: AudioStreamPlayer, st: AudioStream, force: bool) -> void:
-	if p.playing and not force:
+## Реплика фишки (из события say). Есть запись — играет она; иначе голос «на лету» в профиле существа.
+func say_line(e: EntityState, text: String, kind: String) -> void:
+	if not is_on() or text == "" or kind == "death" or not Speech.can_speak(e):
 		return
-	p.stream = st
-	p.play()
+	var path := baked_path(e, text, kind, Content.narration.get("reactions", {}))
+	if path != "" and ResourceLoader.exists(path):
+		_play_line(load(path), "Voice", kind == "reaction")
+		return
+	var prof := profile(e)
+	var key := _key(Speech.spoken(text), prof)
+	var st: AudioStream = await get_audio(Speech.spoken(text), prof)
+	if st != null:
+		var male := str(prof.get("speaker", "pavel")) != "irina"
+		_play_line(st, "VoiceLow" if male and _sapi_keys.has(key) else "Voice", kind == "reaction")
+
+
+## Подготовить озвучку реплики заранее (пока крутится кубик).
+func prefetch_line(e: EntityState, text: String, kind: String) -> void:
+	if not is_on() or text == "" or not Speech.can_speak(e):
+		return
+	var path := baked_path(e, text, kind, Content.narration.get("reactions", {}))
+	if path != "" and ResourceLoader.exists(path):
+		return
+	get_audio(Speech.spoken(text), profile(e))
+
+
+func _play_line(st: AudioStream, bus: String, force: bool) -> void:
+	if _line.playing and not force:
+		return
+	_line.bus = bus
+	_line.pitch_scale = 1.0  # скорость не трогаем никогда
+	_line.stream = st
+	_line.play()
+
+
+## Профиль голоса существа из данных; по умолчанию — мужской голос без изменений.
+static func profile(e: EntityState) -> Dictionary:
+	var p: Dictionary = e.voice.duplicate()
+	if not p.has("speaker"):
+		p["speaker"] = "pavel"
+	return p
 
 
 # ---------------------------------------------------------------- заклинание голосом колдуна
 
-## Запросить озвучку заранее (когда игрок нажал Enter), чтобы к броску она была готова.
+## Запросить озвучку формулы заранее, чтобы к концу броска она была готова.
 func prefetch_spell(text: String) -> void:
 	if is_on() and text.strip_edges() != "":
-		get_audio(_wizard_text(text))
+		get_audio(text, WIZARD)
 
 
-## Произнести заклинание. Не ждёт дольше wait_sec: если запись не успела — молчит.
+## Произнести формулу (вызывается только при успехе или крите). Не ждёт дольше wait_sec.
 func speak_spell(text: String, wait_sec: float = 3.0) -> void:
 	if not is_on() or text.strip_edges() == "":
 		return
-	var key := _wizard_text(text)
+	var key := _key(text, WIZARD)
 	var t0 := Time.get_ticks_msec()
-	while not _cache.has(key.md5_text()) and _pending.has(key.md5_text()) and Time.get_ticks_msec() - t0 < wait_sec * 1000.0:
+	while not _cache.has(key) and _pending.has(key) and Time.get_ticks_msec() - t0 < wait_sec * 1000.0:
 		await get_tree().process_frame
-	var st: AudioStream = _cache.get(key.md5_text())
+	var st: AudioStream = _cache.get(key)
 	if st != null:
 		_wizard.pitch_scale = 1.0
 		_wizard.stream = st
 		_wizard.play()
 
 
-func _wizard_text(text: String) -> String:
-	return RulesUtil.clip(text.replace("\n", " "), 200)
-
-
 # ---------------------------------------------------------------- получение звука
 
-func get_audio(text: String) -> AudioStream:
-	var key := text.md5_text()
+static func _key(text: String, prof: Dictionary) -> String:
+	return ("%s|%s|%d|%d|%s|%s" % [text, prof.get("speaker", ""), int(prof.get("pitch", 0)), int(prof.get("rate", 0)),
+		str(prof.get("mad", false)), prof.get("gemini", "")]).md5_text()
+
+
+func get_audio(text: String, prof: Dictionary = WIZARD) -> AudioStream:
+	text = RulesUtil.clip(text.replace("\n", " "), 200)
+	var key := _key(text, prof)
 	if _cache.has(key):
 		return _cache[key]
 	var path := ProjectSettings.globalize_path(CACHE_DIR) + key + ".wav"
@@ -126,26 +170,32 @@ func get_audio(text: String) -> AudioStream:
 			await get_tree().process_frame
 		return _cache.get(key)
 	_pending[key] = true
-	var out: AudioStream = await _gemini_tts(text)
+	var out: AudioStream = await _gemini_tts(text, prof)
+	if out == null:
+		out = await _winrt_tts(text, prof)
 	if out == null:
 		out = await _sapi_tts(text)
+		if out != null:
+			_sapi_keys[key] = true
 	if out != null:
 		_cache[key] = out
-		(out as AudioStreamWAV).save_to_wav(path)
+		if not _sapi_keys.has(key):
+			(out as AudioStreamWAV).save_to_wav(path)
 	_pending.erase(key)
 	return out
 
 
-## Gemini TTS: PCM 24 кГц, голос Charon, «как мудрый колдун».
-func _gemini_tts(text: String) -> AudioStream:
+## Gemini TTS: PCM 24 кГц; голос и манера — из профиля.
+func _gemini_tts(text: String, prof: Dictionary) -> AudioStream:
 	if not Config.cloud_enabled() or AiService.force_offline or Time.get_ticks_msec() < _gem_off_until:
 		return null
 	var url := "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % GEMINI_TTS_MODEL
+	var style := str(prof.get("style", DEFAULT_STYLE))
 	var body := {
-		"contents": [{"parts": [{"text": WIZARD_STYLE + text}]}],
+		"contents": [{"parts": [{"text": style + text}]}],
 		"generationConfig": {
 			"responseModalities": ["AUDIO"],
-			"speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": WIZARD_VOICE}}},
+			"speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": str(prof.get("gemini", "Charon"))}}},
 		},
 	}
 	var r: Dictionary = await AiProvider.post_json(self, url, PackedStringArray(["x-goog-api-key: " + Config.gemini_key()]), body, 14.0)
@@ -172,7 +222,69 @@ func _gemini_tts(text: String) -> AudioStream:
 	return null
 
 
-## Голос Windows (Microsoft Irina и т. п.): текст — через файл, не через командную строку.
+## SSML для голосов Windows: тон и темп без ускорения; у безумных — перепады шёпот ↔ крик по фразам.
+static func ssml(text: String, prof: Dictionary) -> String:
+	var t := text.replace("&", " и ").replace("<", " ").replace(">", " ")
+	var pitch := int(prof.get("pitch", 0))
+	var rate := int(prof.get("rate", 0))
+	var body := ""
+	if RulesUtil.to_bool(prof.get("mad", false), false):
+		var parts := PackedStringArray()
+		var cur := ""
+		for ch in t:
+			cur += ch
+			if ch in [",", ".", "!", "?", "…", "—"]:
+				parts.append(cur)
+				cur = ""
+		if cur.strip_edges() != "":
+			parts.append(cur)
+		for i in parts.size():
+			if i % 2 == 0:
+				body += '<prosody pitch="%d%%" rate="%d%%" volume="x-soft">%s</prosody><break time="120ms"/>' % [pitch - 6, rate + 22, parts[i]]
+			else:
+				body += '<prosody pitch="%d%%" rate="%d%%" volume="x-loud">%s</prosody><break time="80ms"/>' % [pitch + 10, rate - 8, parts[i]]
+	else:
+		body = '<prosody pitch="%d%%" rate="%d%%">%s</prosody>' % [pitch, rate, t]
+	return '<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="ru-RU">%s</speak>' % body
+
+
+## Голоса Windows OneCore (Pavel, Irina) через WinRT — с SSML-разметкой тона.
+func _winrt_tts(text: String, prof: Dictionary) -> AudioStream:
+	var who := "Irina" if str(prof.get("speaker", "pavel")) == "irina" else "Pavel"
+	if OS.get_name() != "Windows" or _winrt_missing.has(who):
+		return null
+	var dir := ProjectSettings.globalize_path(CACHE_DIR)
+	var script := dir + "winrt_say.ps1"
+	if not FileAccess.file_exists(script):
+		var f := FileAccess.open(script, FileAccess.WRITE)
+		f.store_string("﻿" + WINRT_SCRIPT)
+		f.close()
+	var stamp := "%d_%d" % [Time.get_ticks_msec(), randi() % 100000]
+	var jobs := dir + "jobs_%s.json" % stamp
+	var out_path := dir + "w_%s.wav" % stamp
+	var fj := FileAccess.open(jobs, FileAccess.WRITE)
+	fj.store_string(JSON.stringify([{"out": out_path, "voice": who, "ssml": ssml(text, prof)}]))
+	fj.close()
+	var res := {"code": -1}
+	var th := Thread.new()
+	th.start(func():
+		var o: Array = []
+		res["code"] = OS.execute("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, jobs], o, true))
+	while th.is_alive():
+		await get_tree().process_frame
+	th.wait_to_finish()
+	DirAccess.remove_absolute(jobs)
+	if int(res["code"]) == 3:
+		_winrt_missing[who] = true
+		return null
+	if not FileAccess.file_exists(out_path):
+		return null
+	var st := wav_from_bytes(FileAccess.get_file_as_bytes(out_path))
+	DirAccess.remove_absolute(out_path)
+	return st
+
+
+## Старый голос Windows (SAPI, обычно только женская Irina): текст — через файл, не через командную строку.
 func _sapi_tts(text: String) -> AudioStream:
 	if OS.get_name() != "Windows" or _sapi_state == 0:
 		return null
@@ -218,6 +330,39 @@ $s.Rate = -2
 $s.SetOutputToWaveFile($Out)
 $s.Speak((Get-Content -Raw -Encoding UTF8 $In))
 $s.Dispose()
+"""
+
+## Тот же сценарий, что tools/winrt_say.ps1 (его использует tools/gen_voices.py).
+const WINRT_SCRIPT := """param([string]$Jobs)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null = [Windows.Media.SpeechSynthesis.SpeechSynthesizer, Windows.Media.SpeechSynthesis, ContentType = WindowsRuntime]
+$null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
+$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
+function Await($op, [Type]$t) {
+    $task = $asTaskGeneric.MakeGenericMethod($t).Invoke($null, @($op))
+    $task.Wait(-1) | Out-Null
+    $task.Result
+}
+$all = [Windows.Media.SpeechSynthesis.SpeechSynthesizer]::AllVoices
+$synth = New-Object Windows.Media.SpeechSynthesis.SpeechSynthesizer
+$list = Get-Content -Raw -Encoding UTF8 $Jobs | ConvertFrom-Json
+foreach ($j in $list) {
+    $v = $all | Where-Object { $_.DisplayName -like ('*' + $j.voice + '*') -and $_.Language -like 'ru*' } | Select-Object -First 1
+    if ($v -eq $null) { exit 3 }
+    $synth.Voice = $v
+    $st = Await ($synth.SynthesizeSsmlToStreamAsync([string]$j.ssml)) ([Windows.Media.SpeechSynthesis.SpeechSynthesisStream])
+    $size = [uint32]$st.Size
+    $rd = New-Object Windows.Storage.Streams.DataReader($st.GetInputStreamAt(0))
+    $null = Await ($rd.LoadAsync($size)) ([UInt32])
+    $bytes = New-Object byte[] $size
+    $rd.ReadBytes($bytes)
+    [IO.File]::WriteAllBytes([string]$j.out, $bytes)
+    $rd.Dispose()
+    $st.Dispose()
+}
+$synth.Dispose()
 """
 
 

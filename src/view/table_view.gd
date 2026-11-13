@@ -527,7 +527,13 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				await m.shake()
 		"death", "remove":
 			if m != null:
-				Audio.play("death")
+				# смерть — без слов: стон, хруст костей, бульк, грохот камня, рык или хлопок
+				var cry := str(ev.get("cry", ""))
+				if cry != "":
+					Audio.play("cry_" + cry, 0.0, randf_range(0.94, 1.04))
+					Audio.play("death", -9.0)
+				else:
+					Audio.play("death")
 				if str(ev.get("type", "")) == "death":
 					_death_gore(m, board.get_entity(m.entity_id), bool(ev.get("gore", false)))
 				await m.die()
@@ -539,11 +545,16 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 			if m != null:
 				await _fx_hurl(m, ev)
 		"say":
-			if m != null:
+			var se := board.get_entity(str(ev.get("target", "")))
+			if m != null and Speech.can_speak(se):
 				_speech(m, str(ev.get("text", "")))
-				var se := board.get_entity(m.entity_id)
-				if se != null and has_node("/root/Voice"):
+				if has_node("/root/Voice"):
 					get_node("/root/Voice").call("say_line", se, str(ev.get("text", "")), str(ev.get("kind", "")))
+		"cry":
+			# бессловесные: только звук (тише и чуть выше на «больно», громче на появлении)
+			if m != null:
+				var k := str(ev.get("kind", ""))
+				Audio.play("cry_" + str(ev.get("cry", "groan")), -6.0 if k == "hurt" else -2.0, randf_range(1.02, 1.12) if k == "hurt" else randf_range(0.92, 1.0))
 		"zone_fx":
 			await _fx_zone(m, ev)
 		"storm":

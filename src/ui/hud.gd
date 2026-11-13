@@ -658,10 +658,19 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 				rtxt = "d20 ×2: %d и %d" % [int(rolls[0]), int(rolls[1])]
 			return "[color=%s]%s + %d = %d против %d — %s[/color]" % [Balance.OUTCOME_COLORS[oc], rtxt, Balance.ROLL_BONUS, int(ev["total"]), int(ev["dc"]), Balance.OUTCOME_NAMES[oc]]
 		"pay":
-			var s := "[color=#8fb8ff]−%d маны[/color]" % int(ev["mana"])
+			var why: String = {"fail": "Провал, сгорела половина цены: ", "fumble": "Дикая магия, цена: "}.get(str(ev.get("outcome", "")), "")
+			var s := "[color=#8fb8ff]%s−%d маны[/color]" % [why, int(ev["mana"])]
 			if int(ev["hp"]) > 0:
-				s += " [color=#ff6060]и %d здоровья кровью[/color]" % int(ev["hp"])
+				s += " [color=#ff6060]и %d здоровья кровью (маны не хватило)[/color]" % int(ev["hp"])
 			return s
+		"wild":
+			var w := "[color=#ff6060]Дикая магия: −%d здоровья[/color]" % int(ev.get("hp", 0))
+			var sts: Array = ev.get("statuses", [])
+			for st in sts:
+				w += "[color=#ff9a8a], %s[/color]" % Balance.status_name(str(st))
+			return w
+		"cry":
+			return ""
 		"mana":
 			return "[color=#8fb8ff]+%d маны[/color]" % int(ev["amount"])
 		"damage":

@@ -99,7 +99,7 @@ static func execute(board: BoardState, intent: Dictionary, card: Dictionary, bur
 	var cost := int(card["cost"])
 	if outcome == "fail":
 		cost = ceili(cost / 2.0)
-	pay(board, cost, ev)
+	pay(board, cost, ev, outcome)
 
 	var school := str(card.get("school", "force"))
 	var ctx := {"caster": board.player_id, "mult": 1.0, "extra_turns": 0, "school": school}
@@ -115,7 +115,10 @@ static func execute(board: BoardState, intent: Dictionary, card: Dictionary, bur
 		"success":
 			_apply_all(board, card.get("effects", []), ctx, ev)
 		"fumble":
+			var hp_before := board.player().hp
+			var start := ev.size()
 			_apply_all(board, fumble_effects(board, intent), ctx, ev)
+			ev.append(wild_summary(ev.slice(start), board.player_id, hp_before - board.player().hp))
 
 	burn.commit(intent.get("keywords", []))
 	var narration: Dictionary = intent.get("narration", {})
@@ -155,8 +158,48 @@ static func fumble_effects(board: BoardState, intent: Dictionary) -> Array:
 	return out
 
 
+## Итог дикой магии для журнала и карточки: сколько здоровья и какие статусы она стоила ученику.
+static func wild_summary(events: Array, player_id: String, hp_lost: int) -> Dictionary:
+	var st: Array = []
+	for e in events:
+		if str(e.get("type", "")) == "status_add" and str(e.get("target", "")) == player_id:
+			st.append(str(e.get("status", "")))
+	return {"type": "wild", "hp": maxi(0, hp_lost), "statuses": st}
+
+
+## Пояснение под исходом на карточке: почему ученик потерял ману или здоровье.
+static func outcome_note(outcome: String, events: Array) -> String:
+	var mana := 0
+	var blood := 0
+	var wild := {}
+	for e in events:
+		match str(e.get("type", "")):
+			"pay":
+				mana += int(e.get("mana", 0))
+				blood += int(e.get("hp", 0))
+			"wild":
+				wild = e
+	var parts := PackedStringArray()
+	match outcome:
+		"fail":
+			parts.append("Провал: сгорела половина цены (−%d маны)" % mana)
+		"fumble":
+			var w := "Дикая магия: −%d здоровья" % int(wild.get("hp", 0))
+			var st: Array = wild.get("statuses", [])
+			if not st.is_empty():
+				var names := PackedStringArray()
+				for s in st:
+					names.append(Balance.status_name(str(s)))
+				w += ", " + ", ".join(names)
+			parts.append(w)
+			parts.append("цена −%d маны" % mana)
+	if blood > 0:
+		parts.append("маны не хватило: −%d здоровья кровью" % blood)
+	return "; ".join(parts)
+
+
 ## Оплата маной; нехватка оплачивается здоровьем 1 к 1.
-static func pay(board: BoardState, cost: int, ev: Array) -> void:
+static func pay(board: BoardState, cost: int, ev: Array, outcome: String = "") -> void:
 	if cost <= 0:
 		return
 	var from_mana := mini(cost, board.mana)
@@ -165,8 +208,8 @@ static func pay(board: BoardState, cost: int, ev: Array) -> void:
 	var pl := board.player()
 	if from_hp > 0:
 		pl.hp -= from_hp
-	ev.append({"type": "pay", "mana": from_mana, "hp": from_hp, "mana_left": board.mana, "hp_left": pl.hp})
+	ev.append({"type": "pay", "mana": from_mana, "hp": from_hp, "mana_left": board.mana, "hp_left": pl.hp, "outcome": outcome})
 	if pl.hp <= 0:
 		pl.hp = 0
 		pl.alive = false
-		ev.append({"type": "death", "target": pl.id})
+		ev.append({"type": "death", "target": pl.id, "cry": "groan"})

@@ -239,7 +239,6 @@ func _on_cast(text: String) -> void:
 	busy = true
 	hud.set_input_enabled(false)
 	hud.hide_tip()
-	Voice.prefetch_spell(text)
 	hud.add_log("[color=#d8ccb4]» %s[/color]" % UiKit.esc(text))
 	table.master_glow(true)
 	hud.start_weaving()
@@ -262,7 +261,11 @@ func _on_cast(text: String) -> void:
 	hud.echo.text = ""
 	var card := enc.prepare(intent)
 	hud.card.show_card(card, enc.board)
-	Voice.speak_spell(text)
+	# колдун произносит формулу заклинания (без кодов клеток), и только если оно сработает — см. после броска
+	var spoken := Speech.incantation(intent, Content.narration.get("incantations", []))
+	print("[колдун] «%s»" % spoken)
+	Voice.prefetch_spell(spoken)
+	_prefetch_reaction(intent)
 	hud.show_splash(str(card.get("title", "")), str(card.get("school", "force")), int(card.get("creativity", 0)))
 	await get_tree().create_timer(1.2).timeout
 
@@ -273,7 +276,11 @@ func _on_cast(text: String) -> void:
 	var outcome := str(result["outcome"])
 	_count(text, intent, outcome)
 	await table.dice_view.roll(roll_ev["rolls"], int(roll_ev["natural"]), outcome)
-	hud.card.show_outcome(outcome, int(roll_ev["natural"]), int(roll_ev["dc"]))
+	hud.card.show_outcome(outcome, int(roll_ev["natural"]), int(roll_ev["dc"]), SpellResolver.outcome_note(outcome, events))
+	if outcome == "success" or outcome == "crit":
+		Voice.speak_spell(spoken)
+	else:
+		Audio.play("fizzle", -2.0)
 	if bool(result.get("legend", false)):
 		hud.show_splash(str(card.get("title", "")), str(card.get("school", "force")), 3, true)
 		table.shake(0.2)
@@ -281,7 +288,7 @@ func _on_cast(text: String) -> void:
 	await get_tree().create_timer(0.45).timeout
 
 	table.clear_intents()
-	hud.master_say(_narration(result, intent, outcome), _reaction_line(intent, outcome))
+	hud.master_say(_narration(result, intent, outcome))
 	if outcome != "fail":
 		var effects: Array = card.get("effects", [])
 		var at := enc.board.player().cell
@@ -294,6 +301,11 @@ func _on_cast(text: String) -> void:
 			orb = false
 		await table.cast_fx(enc.board.player_id, table.pos(at), str(card.get("school", "force")), orb)
 	await table.play_events(events.slice(1), enc.board)
+	# реакция цели — только на то, что реально произошло (успех, цель жива, говорит и задета)
+	var react := Speech.reaction(enc.board, intent, outcome, events)
+	if not react.is_empty():
+		await table.play_events([{"type": "say", "target": react["speaker"], "kind": "reaction", "text": react["line"]}], enc.board)
+		await get_tree().create_timer(0.8).timeout
 	hud.card.hide_card()
 	_refresh()
 	if await _check_end():
@@ -381,17 +393,12 @@ func _narration(result: Dictionary, intent: Dictionary, outcome: String) -> Stri
 		.replace("{school}", Balance.school_name(str(intent.get("school", ""))))
 
 
-func _reaction_line(intent: Dictionary, outcome: String) -> String:
+## Озвучку реакции готовим заранее, пока крутится кубик; прозвучит она, только если заклинание сработает.
+func _prefetch_reaction(intent: Dictionary) -> void:
 	var r: Dictionary = intent.get("reaction", {})
-	var line := str(r.get("line", ""))
-	if line == "" or outcome == "fail":
-		return ""
 	var e := enc.board.get_entity(str(r.get("speaker", "")))
-	# мёртвый или убежавший не может «не почувствовать» заклинание: его слово — предсмертная реплика из данных
-	if e == null or not e.is_active():
-		return ""
-	Voice.say_line(e, line, "reaction")
-	return "%s: «%s»" % [e.name, line]
+	if Speech.can_speak(e) and str(r.get("line", "")) != "":
+		Voice.prefetch_line(e, str(r["line"]), "reaction")
 
 
 func _check_end() -> bool:

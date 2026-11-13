@@ -30,21 +30,23 @@
     "art_prompt": "a scrawny greedy goblin with big ears, patched leather vest, clutching a rusty dagger and a small coin pouch, nervous grin",
     "model": "goblin",
     "lines": {
-      "death": [
-        "Ай! Мои золотые!",
-        "Ты победил, но монетка моя!",
-        "Я ещё вернусь! Наверное."
-      ],
       "hurt": [
         "Больно же!",
-        "Ай-ай-ай!"
+        "Ай-ай-ай!",
+        "Мой шлем! Мои уши!"
       ],
       "taunt": [
-        "Моё! Всё моё!"
+        "Моё! Всё моё!",
+        "Карманы выворачивай, малец!"
       ]
     },
     "voice": {
-      "pitch": 1.35
+      "speaker": "pavel",
+      "pitch": -12,
+      "rate": 4,
+      "gemini": "Algenib",
+      "style": "Произнеси как злой жадный гоблин: грубо, хрипло, с рычанием, не пискляво, по-русски: ",
+      "cry": "groan"
     },
     "mesh": "res://art/models/goblin.glb",
     "mesh_h": 0.68,
@@ -85,21 +87,22 @@
     "art_prompt": "a huge dim-witted ogre with a wooden club, round belly, tiny hat, slow and clumsy",
     "model": "ogre",
     "lines": {
-      "death": [
-        "Огр устал…",
-        "А-а! Дубинка не помогла!",
-        "Ты меня победил, малявка."
-      ],
       "hurt": [
         "Гр-р, больно!",
         "Ай, мой живот!"
       ],
       "taunt": [
-        "Огр хочет кушать."
+        "Огр хочет кушать.",
+        "Огр раздавит малявку."
       ]
     },
     "voice": {
-      "pitch": 0.72
+      "speaker": "pavel",
+      "pitch": -30,
+      "rate": -18,
+      "gemini": "Algenib",
+      "style": "Произнеси как огромный тупой огр: очень низко, медленно, глухо, угрожающе, по-русски: ",
+      "cry": "beast"
     },
     "mesh": "res://art/models/ogre.glb",
     "mesh_h": 1.4,
@@ -141,19 +144,9 @@
     "art": "res://art/standees/skeleton_archer.png",
     "art_prompt": "a skeleton archer with a cracked bow, empty eye sockets glowing faint blue, tattered hood",
     "model": "skeleton",
-    "lines": {
-      "death": [
-        "Рассыпаюсь… опять.",
-        "Кости мои, кости!",
-        "Передай, что я бы попал."
-      ],
-      "hurt": [
-        "Щёлк!",
-        "Это был мой любимый позвонок."
-      ]
-    },
     "voice": {
-      "pitch": 0.9
+      "mute": true,
+      "cry": "bones"
     },
     "mesh": "res://art/models/skeleton_archer.glb",
     "mesh_h": 1.0,
@@ -196,18 +189,23 @@
     "art_prompt": "a hooded cultist in a purple robe holding a staff with a small flame, fanatical eyes",
     "model": "cultist",
     "lines": {
-      "death": [
-        "Великий Слушающий, услышь!",
-        "Культ отомстит!",
-        "Мой балахон…"
-      ],
       "hurt": [
         "Огонь! Я боюсь огня!",
         "Ай, святотатство!"
+      ],
+      "taunt": [
+        "Слушающий голоден! Ха-ха!",
+        "Шестой палец укажет путь!"
       ]
     },
     "voice": {
-      "pitch": 0.95
+      "speaker": "pavel",
+      "pitch": -8,
+      "rate": 6,
+      "mad": true,
+      "gemini": "Fenrir",
+      "style": "Произнеси как безумный фанатик-культист: бормочет молитву, срывается на хохот и крик, по-русски: ",
+      "cry": "groan"
     },
     "mesh": "res://art/models/cultist.glb",
     "mesh_h": 1.05,
@@ -258,18 +256,9 @@
       "turns": 4,
       "text": "Клякса растекается чернильной лужей"
     },
-    "lines": {
-      "death": [
-        "Бульк.",
-        "Чернила кончились.",
-        "Пятно в моей жизни…"
-      ],
-      "hurt": [
-        "Бульк!"
-      ]
-    },
     "voice": {
-      "pitch": 1.5
+      "mute": true,
+      "cry": "slime"
     },
     "mesh": "res://art/models/slime.glb",
     "mesh_h": 0.62,
@@ -319,18 +308,18 @@
     "color": "#1c1a2e",
     "model": "echo",
     "lines": {
-      "death": [
-        "Ты сказал то, чего я не слышал.",
-        "Теперь я могу замолчать.",
-        "Спасибо, ученик."
-      ],
       "hurt": [
         "Ты повторяешься…",
         "Эхо… эхо… эхо…"
       ]
     },
     "voice": {
-      "pitch": 0.78
+      "speaker": "pavel",
+      "pitch": -18,
+      "rate": -12,
+      "gemini": "Gacrux",
+      "style": "Произнеси как усталый призрачный наставник: тихо, печально, будто издалека, по-русски: ",
+      "cry": "poof"
     }
   },
   "gnome": {
@@ -360,21 +349,22 @@
     "color": "#c0392b",
     "model": "gnome",
     "lines": {
-      "death": [
-        "Борода моя!",
-        "Мы не построили великана!",
-        "Ой-ой-ой, всё!"
-      ],
       "hurt": [
         "Ай, борода!",
         "Не дёргай бороду!"
       ],
       "taunt": [
-        "Мы построим великана!"
+        "Мы построим великана!",
+        "Бригада, за мной!"
       ]
     },
     "voice": {
-      "pitch": 1.5
+      "speaker": "pavel",
+      "pitch": -6,
+      "rate": 6,
+      "gemini": "Orus",
+      "style": "Произнеси как ворчливый бородатый гном: басовито, бодро, грубовато, не пискляво, по-русски: ",
+      "cry": "groan"
     }
   },
   "bull": {
@@ -408,20 +398,22 @@
     "color": "#9a4a3a",
     "model": "ogre",
     "lines": {
-      "death": [
-        "Му-у-ужик… побеждён!",
-        "Ты сильный, как трактор!"
-      ],
       "hurt": [
         "Мууу!",
         "Рога мои!"
       ],
       "taunt": [
-        "Бык идёт!"
+        "Бык идёт!",
+        "Сейчас забодаю!"
       ]
     },
     "voice": {
-      "pitch": 0.8
+      "speaker": "pavel",
+      "pitch": -28,
+      "rate": -6,
+      "gemini": "Alnilam",
+      "style": "Произнеси как могучий мужик-бык: низко, громко, с мычанием, по-русски: ",
+      "cry": "beast"
     }
   },
   "lava_slug": {
@@ -462,17 +454,9 @@
       "turns": 4,
       "text": "Слизень растекается лавой"
     },
-    "lines": {
-      "death": [
-        "Пшшш…",
-        "Остываю…"
-      ],
-      "hurt": [
-        "Пш-ш!"
-      ]
-    },
     "voice": {
-      "pitch": 0.9
+      "mute": true,
+      "cry": "slime"
     }
   },
   "mushroom": {
@@ -510,16 +494,17 @@
       "text": "Шаман лопается облаком ядовитых спор"
     },
     "lines": {
-      "death": [
-        "Споры… разлетятся…",
-        "Я был съедобный!"
-      ],
       "hurt": [
         "Не топчи грибницу!"
       ]
     },
     "voice": {
-      "pitch": 1.1
+      "speaker": "pavel",
+      "pitch": -14,
+      "rate": -12,
+      "gemini": "Enceladus",
+      "style": "Произнеси как древний грибной шаман: скрипучим шёпотом, загадочно, по-русски: ",
+      "cry": "poof"
     }
   },
   "dark_knight": {
@@ -554,19 +539,21 @@
     "color": "#3a3a52",
     "model": "knight",
     "lines": {
-      "death": [
-        "Честь дороже жизни…",
-        "Тьма примет меня."
-      ],
       "hurt": [
         "Лат не пробить!"
       ],
       "taunt": [
-        "На колени."
+        "На колени.",
+        "Тьма не торопится."
       ]
     },
     "voice": {
-      "pitch": 0.7
+      "speaker": "pavel",
+      "pitch": -26,
+      "rate": -12,
+      "gemini": "Orus",
+      "style": "Произнеси как тёмный рыцарь: низко, глухо, холодно, из-под шлема, по-русски: ",
+      "cry": "groan"
     },
     "mesh": "res://art/models/dark_knight.glb",
     "mesh_h": 1.3,
@@ -622,18 +609,18 @@
         "Ваши души — моя броня.",
         "Пока вы живы — я бессмертен."
       ],
-      "death": [
-        "Связь… оборвалась…",
-        "Вы разорвали мои цепи.",
-        "Свет… слишком яркий."
-      ],
       "hurt": [
         "Не меня! Их!",
         "Больно… им."
       ]
     },
     "voice": {
-      "pitch": 0.82
+      "speaker": "pavel",
+      "pitch": -4,
+      "rate": -14,
+      "gemini": "Algieba",
+      "style": "Произнеси как прекрасный архиепископ в белом: мелодично, спокойно, красиво и властно, по-русски: ",
+      "cry": "groan"
     },
     "mesh": "res://art/models/archbishop_mind.glb",
     "mesh_h": 1.2,
@@ -685,17 +672,19 @@
         "Хи-хи! Держись за воздух!",
         "Моя рука длинная!"
       ],
-      "death": [
-        "Хи… хи… рука устала.",
-        "Невидимая рука… разжалась."
-      ],
       "hurt": [
         "Хе-хе, щекотно!",
         "Ай! Ну зачем так грубо!"
       ]
     },
     "voice": {
-      "pitch": 1.25
+      "speaker": "pavel",
+      "pitch": -6,
+      "rate": 4,
+      "mad": true,
+      "gemini": "Fenrir",
+      "style": "Произнеси как безумный шут-архиепископ: хохочет, срывается с шёпота на крик, по-русски: ",
+      "cry": "groan"
     },
     "mesh": "res://art/models/archbishop_hand.glb",
     "mesh_h": 1.2,
@@ -745,17 +734,17 @@
       "taunt": [
         "Замёрзни!"
       ],
-      "death": [
-        "Лёд… тает…",
-        "Я не думала, что растаю.",
-        "Слишком горячо…"
-      ],
       "hurt": [
         "Ай! Мои снежинки!"
       ]
     },
     "voice": {
-      "pitch": 1.1
+      "speaker": "irina",
+      "pitch": -6,
+      "rate": -6,
+      "gemini": "Erinome",
+      "style": "Произнеси как ледяная чародейка: холодно, чисто, ровно, отстранённо, по-русски: ",
+      "cry": "groan_f"
     },
     "mesh": "res://art/models/ice_mage.glb",
     "mesh_h": 1.0,
@@ -798,16 +787,17 @@
       "taunt": [
         "Тьма слышит меня."
       ],
-      "death": [
-        "Тьма… забирает… назад.",
-        "Мой посох…"
-      ],
       "hurt": [
         "Как ты смеешь!"
       ]
     },
     "voice": {
-      "pitch": 1.0
+      "speaker": "irina",
+      "pitch": -16,
+      "rate": -14,
+      "gemini": "Enceladus",
+      "style": "Произнеси как чёрная ведьма: низким хриплым шёпотом, зловеще, по-русски: ",
+      "cry": "groan_f"
     },
     "mesh": "res://art/models/witch.glb",
     "mesh_h": 1.0,
@@ -852,20 +842,9 @@
     ],
     "color": "#9a8aa8",
     "model": "skeleton",
-    "lines": {
-      "taunt": [
-        "Ещё одна душа для коллекции."
-      ],
-      "death": [
-        "Заклинание… рассыпалось.",
-        "Кости… кости мои."
-      ],
-      "hurt": [
-        "Щёлк!"
-      ]
-    },
     "voice": {
-      "pitch": 0.88
+      "mute": true,
+      "cry": "bones"
     },
     "mesh": "res://art/models/skeleton_mage.glb",
     "mesh_h": 1.05,

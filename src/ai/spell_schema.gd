@@ -32,6 +32,8 @@ static func validate(raw, board: BoardState) -> Dictionary:
 	out["effects_epic"] = _post(_effects(d.get("effects", []), board, school, false, true), board) if out["epic_requested"] else []
 	out["narration"] = _narration(d.get("narration", {}))
 	out["reaction"] = _reaction(d.get("reaction", {}), board)
+	# формула, которую произносит колдун: без кодов клеток, не длиннее десяти слов
+	out["incantation"] = RulesUtil.clip(Speech.spoken(str(d.get("incantation", ""))), 90)
 	if out["understood"] and (out["effects"] as Array).is_empty():
 		out["understood"] = false
 		if out["refusal"] == "":
@@ -91,7 +93,7 @@ static func _narration(v) -> Dictionary:
 	var out := {"crit": "", "success": "", "fail": "", "fumble": ""}
 	if typeof(v) == TYPE_DICTIONARY:
 		for k in out.keys():
-			out[k] = RulesUtil.clip(str(v.get(k, "")), 300)
+			out[k] = Speech.polite(RulesUtil.clip(str(v.get(k, "")), 300))
 	return out
 
 
@@ -101,9 +103,10 @@ static func _reaction(v, board: BoardState) -> Dictionary:
 		return out
 	var sp := board.resolve_target(v.get("speaker", ""))
 	var e := board.get_entity(sp)
-	if e != null and e.kind == "enemy":
+	# говорить может только живой враг со словами: скелеты, слизь, звери и мёртвые молчат
+	if e != null and e.kind == "enemy" and Speech.can_speak(e):
 		out["speaker"] = sp
-		out["line"] = RulesUtil.clip(str(v.get("line", "")), 120)
+		out["line"] = Speech.polite(Speech.strip_cells(RulesUtil.clip(str(v.get("line", "")), 120)))
 	return out
 
 
@@ -360,7 +363,8 @@ static func response_schema() -> Dictionary:
 				"required": ["crit", "success", "fail", "fumble"],
 			},
 			"reaction": {"type": "OBJECT", "properties": {"speaker": s, "line": s}},
+			"incantation": s,
 		},
-		"required": ["understood", "refusal", "title", "school", "keywords", "creativity", "effects", "fumble", "narration"],
-		"propertyOrdering": ["understood", "refusal", "title", "school", "keywords", "creativity", "epic", "effects", "fumble", "narration", "reaction"],
+		"required": ["understood", "refusal", "title", "school", "keywords", "creativity", "effects", "fumble", "narration", "incantation"],
+		"propertyOrdering": ["understood", "refusal", "title", "school", "keywords", "creativity", "epic", "effects", "fumble", "narration", "reaction", "incantation"],
 	}
