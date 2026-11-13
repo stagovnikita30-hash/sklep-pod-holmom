@@ -254,9 +254,19 @@ const BLEND_SEC := 0.18
 
 ## Стойка: спокойная у всех; у кого в руке посох или лук — рука с предметом вперёд (предмет стоит ровно).
 func _idle_clip() -> String:
-	if _prop_side() != "":
+	if _holds_forward():
 		return HOLD_CLIP
 	return "Idle"
+
+
+## Лук держат перед собой; меч, топор, дубина висят в опущенной руке клинком вниз;
+## посох стоит на земле сбоку — рука как на листе (посох часто сросся с подолом, двигать его — рвать юбку).
+func _holds_forward() -> bool:
+	return _prop_side() != "" and not (weapon in ["sword", "axe", "club", "fists", "claws"]) and not _planted()
+
+
+func _planted() -> bool:
+	return _prop_side() != "" and weapon in ["staff", "magic"]
 
 
 const HOLD_CLIP := "Spell_Simple_Idle"   # в клипе вперёд вытянута левая рука
@@ -277,6 +287,8 @@ func _mirror_for(clip: String) -> bool:
 	var side := _prop_side()
 	if side == "":
 		return false
+	if _planted():
+		return (clip in LEFT_HAND_CLIPS) == (side == "l")   # посох стоит — колдует свободная рука
 	return (clip in LEFT_HAND_CLIPS) != (side == "l")
 
 
@@ -322,12 +334,16 @@ func _animate_clip(delta: float) -> void:
 			t = 0.0
 	var w := lib.world_deltas(_rt, _clip, t, _mirror_for(_clip))
 	# в покое и на ходу рука с посохом/луком держит предмет перед собой, остальное тело — по клипу
-	if _prop_side() != "" and (_clip == "Walk" or _clip == "Idle"):
+	if _holds_forward() and (_clip == "Walk" or _clip == "Idle"):
 		var hold := lib.world_deltas(_rt, HOLD_CLIP, fposmod(_clip_t, lib.lengths.get(HOLD_CLIP, 1.0)), _mirror_for(HOLD_CLIP))
 		for nm in ARM_BONES:
 			var b: String = nm + "_" + _prop_side()
 			if hold.has(b):
 				w[b] = hold[b]
+	# посох на земле: рука с ним в покое, на ходу и при попадании остаётся как на листе
+	if _planted() and not (_clip in SWING_CLIPS):
+		for nm in ARM_BONES:
+			w[nm + "_" + _prop_side()] = Quaternion.IDENTITY
 	# посох, лук, меч в покое и на ходу стоят ровно (как на листе), за кистью идут только в ударе
 	if _prop_side() != "" and not (_clip in SWING_CLIPS):
 		w["weapon_" + _prop_side()] = Quaternion.IDENTITY
@@ -367,6 +383,7 @@ func _animate_clip(delta: float) -> void:
 		var wp: Quaternion = w.get(p, Quaternion.IDENTITY)
 		_pose(b, Basis(wp.inverse() * (w[b] as Quaternion)))
 	_mesh_pivot.position.y = lerpf(_mesh_pivot.position.y, 0.0, delta * 8.0)
+	_update_bow()
 
 
 ## Повернуть кость на world-поворот r (оси модели: X вправо, Y вверх, Z вперёд), не трогая остальных.
@@ -505,7 +522,40 @@ func _try_mesh(e: EntityState) -> bool:
 	top = e.mesh_h * 1.2 + 0.12
 	_h = e.mesh_h
 	_rigged = true
+	if sk != null and weapon == "bow" and _prop_side() != "":
+		_make_bow()
 	return true
+
+
+var _bow: Node3D
+var _bow_hand := -1
+
+
+## Тонкий лук из картинки восстанавливается плохо (белый зигзаг): прячем его (кость предмета сжимаем в точку)
+## и даём в руку аккуратный лук — дуга из двух плеч и тетива. Лук стоит ровно и смотрит туда же, куда фигурка.
+func _make_bow() -> void:
+	var side := _prop_side()
+	var wi := _skel.find_bone("weapon_" + side)
+	_bow_hand = _skel.find_bone("hand_" + side)
+	if wi < 0 or _bow_hand < 0:
+		return
+	_skel.set_bone_pose_scale(wi, Vector3.ONE * 0.001)
+	var h := _h * 1.2
+	_bow = Node3D.new()
+	add_child(_bow)
+	var wood := _mat(Color(0.24, 0.15, 0.09), 0.75)
+	for sg in [1.0, -1.0]:
+		_part(_bow, _cone(h * 0.011, h * 0.018, h * 0.2), wood, Vector3(0, sg * h * 0.1, -h * 0.012), Vector3(-sg * 0.12, 0, 0))
+		_part(_bow, _cone(h * 0.006, h * 0.011, h * 0.1), wood, Vector3(0, sg * h * 0.235, -h * 0.045), Vector3(-sg * 0.55, 0, 0))
+	_part(_bow, _cone(h * 0.02, h * 0.02, h * 0.07), _mat(Color(0.12, 0.08, 0.06), 0.9), Vector3.ZERO)
+	_part(_bow, _cone(h * 0.0025, h * 0.0025, h * 0.56), _mat(Color(0.85, 0.82, 0.72), 0.6), Vector3(0, 0, -h * 0.07))
+
+
+func _update_bow() -> void:
+	if _bow == null or _bow_hand < 0:
+		return
+	_bow.global_position = _skel.global_transform * _skel.get_bone_global_pose(_bow_hand).origin
+	_bow.global_basis = Basis(body.global_basis.get_rotation_quaternion())
 
 
 # ---------------------------------------------------------------- модели существ

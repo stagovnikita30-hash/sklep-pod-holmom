@@ -75,3 +75,4 @@
 | `art/views/*.jpg`, `art/refs/*` | листы с четырёх сторон от Gemini по картинкам капитана | 2026-11-13 | Gemini по заданию; отбор — Claude Code |
 | `art/models/{student,altushka,golem,cultist,skeleton_archer,ice_mage}.glb` | новые модели из листов: форма Hunyuan3D-2, раскраска со всех сторон, скелет с костью предмета в руке | 2026-11-13 | Claude Code по пайплайну капитана |
 | `tools/gen_maps.py`, `data/rooms/*.json` (перерисовка) | 11 уровней длиннее (до 24×24) и с развилками: кольцевые обходы, боковые пещеры | 2026-11-13 | Claude Code |
+| `art/models/{dark_knight,witch,skeleton_mage,goblin,ogre,archbishop_mind,archbishop_hand}.glb`, `art/views/*` | ещё семь моделей из листов Gemini; риггер: предмет по срезам в двух осях, подол за тазом; посох на земле, лук из примитивов у лучника | 2026-11-13 | Claude Code по пайплайну капитана, листы — Gemini |
