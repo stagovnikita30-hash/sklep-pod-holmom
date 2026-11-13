@@ -51,7 +51,8 @@
     },
     "mesh": "res://art/models/golem.glb",
     "mesh_h": 1.45,
-    "mesh_yaw": 0.0
+    "mesh_yaw": -90,
+    "walk_amp": 0.25
   },
   "knight": {
     "name": "Призрачный рыцарь",
@@ -605,6 +606,7 @@
     ],
     "mesh": "res://art/models/altushka.glb",
     "mesh_h": 1.0,
-    "mesh_yaw": 0.0
+    "mesh_yaw": 0.0,
+    "walk_amp": 0.5
   }
 }

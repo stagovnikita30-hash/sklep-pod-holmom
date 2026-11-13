@@ -48,7 +48,8 @@
     },
     "mesh": "res://art/models/goblin.glb",
     "mesh_h": 0.68,
-    "mesh_yaw": 0.0
+    "mesh_yaw": 0.0,
+    "walk_amp": 0.6
   },
   "ogre": {
     "name": "Огр",
@@ -102,7 +103,8 @@
     },
     "mesh": "res://art/models/ogre.glb",
     "mesh_h": 1.4,
-    "mesh_yaw": 0.0
+    "mesh_yaw": -90,
+    "walk_amp": 0.3
   },
   "skeleton_archer": {
     "name": "Скелет-лучник",
@@ -155,7 +157,8 @@
     },
     "mesh": "res://art/models/skeleton_archer.glb",
     "mesh_h": 1.0,
-    "mesh_yaw": 0.0
+    "mesh_yaw": 0.0,
+    "walk_amp": 0.6
   },
   "cultist": {
     "name": "Культист",
@@ -212,7 +215,8 @@
     "school": "fire",
     "traits": [
       "duelist"
-    ]
+    ],
+    "walk_amp": 0.28
   },
   "ink_blot": {
     "name": "Чернильная клякса",
@@ -566,7 +570,8 @@
     },
     "mesh": "res://art/models/dark_knight.glb",
     "mesh_h": 1.3,
-    "mesh_yaw": 0.0
+    "mesh_yaw": 0.0,
+    "walk_amp": 0.45
   },
   "archbishop_mind": {
     "name": "Архиепископ Связующий",
@@ -632,7 +637,8 @@
     },
     "mesh": "res://art/models/archbishop_mind.glb",
     "mesh_h": 1.2,
-    "mesh_yaw": 0.0
+    "mesh_yaw": 0.0,
+    "walk_amp": 0.22
   },
   "archbishop_hand": {
     "name": "Архиепископ Незримой Руки",
@@ -693,7 +699,8 @@
     },
     "mesh": "res://art/models/archbishop_hand.glb",
     "mesh_h": 1.2,
-    "mesh_yaw": 0.0
+    "mesh_yaw": 0.0,
+    "walk_amp": 0.22
   },
   "ice_mage": {
     "name": "Ледяная чародейка",
@@ -752,7 +759,8 @@
     },
     "mesh": "res://art/models/ice_mage.glb",
     "mesh_h": 1.0,
-    "mesh_yaw": 0.0
+    "mesh_yaw": 0.0,
+    "walk_amp": 0.28
   },
   "witch": {
     "name": "Чёрная ведьма",
@@ -803,7 +811,8 @@
     },
     "mesh": "res://art/models/witch.glb",
     "mesh_h": 1.0,
-    "mesh_yaw": 0.0
+    "mesh_yaw": 0.0,
+    "walk_amp": 0.28
   },
   "skeleton_mage": {
     "name": "Скелет-маг",
@@ -860,6 +869,7 @@
     },
     "mesh": "res://art/models/skeleton_mage.glb",
     "mesh_h": 1.05,
-    "mesh_yaw": 0.0
+    "mesh_yaw": 0.0,
+    "walk_amp": 0.35
   }
 }

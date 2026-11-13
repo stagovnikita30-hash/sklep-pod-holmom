@@ -181,6 +181,78 @@ func _base(k: String, r: float = 0.34) -> void:
 # ---------------------------------------------------------------- объёмные модели из картинок
 
 var _mesh_pivot: Node3D
+var _skel: Skeleton3D
+var _walk_amp := 0.55
+var _bones := {}      # имя кости -> {"i", "P" (глобальный базис родителя в покое), "rest" (локальный базис покоя)}
+var _arm_down := {}   # имя плеча -> поворот, опускающий руку вдоль тела
+
+
+static func _find_skeleton(n: Node) -> Skeleton3D:
+	if n is Skeleton3D:
+		return n
+	for c in n.get_children():
+		var r := _find_skeleton(c)
+		if r != null:
+			return r
+	return null
+
+
+## Скелет из Blender (имена костей как у манекена UE): готовим повороты и «руки вниз» для моделей в Т-позе.
+func _setup_skeleton(skel: Skeleton3D) -> void:
+	_skel = skel
+	for i in skel.get_bone_count():
+		var par := skel.get_bone_parent(i)
+		_bones[skel.get_bone_name(i)] = {"i": i, "P": skel.get_bone_global_rest(par).basis if par >= 0 else Basis.IDENTITY, "rest": skel.get_bone_rest(i).basis}
+	for side in ["_l", "_r"]:
+		var ua := skel.find_bone("upperarm" + side)
+		var la := skel.find_bone("lowerarm" + side)
+		if ua >= 0 and la >= 0:
+			var dir := (skel.get_bone_global_rest(la).origin - skel.get_bone_global_rest(ua).origin).normalized()
+			var axis := dir.cross(Vector3.DOWN)
+			var ang := dir.angle_to(Vector3.DOWN)
+			_arm_down["upperarm" + side] = Basis(axis.normalized(), ang * 0.8) if axis.length() > 0.001 and ang > 0.05 else Basis.IDENTITY
+	# прокси-узлы: готовые анимации выпада, плетения и отдачи крутят их, а мы читаем углы
+	_arm_l = Node3D.new()
+	_arm_r = Node3D.new()
+	_hips = Node3D.new()
+
+
+## Повернуть кость на world-поворот r (оси модели: X вправо, Y вверх, Z вперёд), не трогая остальных.
+func _pose(bone: String, r: Basis) -> void:
+	var b: Dictionary = _bones.get(bone, {})
+	if b.is_empty():
+		return
+	var p: Basis = b["P"]
+	var local := p.inverse() * r * p * (b["rest"] as Basis)
+	_skel.set_bone_pose_rotation(int(b["i"]), local.get_rotation_quaternion())
+
+
+func _animate_skeleton(delta: float) -> void:
+	var walk := _anim == "walk"
+	var sw := sin(_t * 11.0) * (_walk_amp if walk else 0.0)
+	if not _arms_busy:
+		_arm_l.rotation.x = -sw * 0.9 + sin(_t * 2.0 + _phase) * 0.04
+		_arm_r.rotation.x = sw * 0.9 - sin(_t * 2.0 + _phase) * 0.04
+	var al := _arm_l.rotation.x
+	var ar := _arm_r.rotation.x
+	_pose("upperarm_l", Basis(Vector3.RIGHT, al) * (_arm_down.get("upperarm_l", Basis.IDENTITY) as Basis))
+	_pose("upperarm_r", Basis(Vector3.RIGHT, ar) * (_arm_down.get("upperarm_r", Basis.IDENTITY) as Basis))
+	_pose("lowerarm_l", Basis(Vector3.RIGHT, minf(al, 0.0) * 0.35))
+	_pose("lowerarm_r", Basis(Vector3.RIGHT, minf(ar, 0.0) * 0.35))
+	_pose("thigh_l", Basis(Vector3.RIGHT, sw))
+	_pose("thigh_r", Basis(Vector3.RIGHT, -sw))
+	_pose("calf_l", Basis(Vector3.RIGHT, maxf(0.0, sw) * 0.9))
+	_pose("calf_r", Basis(Vector3.RIGHT, maxf(0.0, -sw) * 0.9))
+	var lean := _hips.rotation.x + (0.08 if walk else 0.0)
+	_pose("spine_01", Basis(Vector3.RIGHT, lean * 0.4))
+	_pose("spine_03", Basis(Vector3.RIGHT, lean * 0.4 + sin(_t * 1.6 + _phase) * 0.012))
+	_pose("head", Basis(Vector3.UP, sin(_t * 0.8 + _phase) * 0.18))
+	# фигурка пружинит на ходу и чуть покачивается
+	if walk:
+		_mesh_pivot.position.y = absf(sin(_t * 11.0)) * 0.035
+	else:
+		_mesh_pivot.position.y = lerpf(_mesh_pivot.position.y, 0.0, delta * 8.0)
+
 
 
 static func _collect_aabb(n: Node, xf: Transform3D, acc: Array) -> void:
@@ -252,6 +324,10 @@ func _try_mesh(e: EntityState) -> bool:
 	mat.emission_energy_multiplier = 0.45
 	_paint_vertex_colors(inst, mat)
 	_mesh_pivot = holder
+	var sk := _find_skeleton(inst)
+	_walk_amp = e.walk_amp
+	if sk != null:
+		_setup_skeleton(sk)
 	_base(e.kind, clampf(maxf(box.size.x, box.size.z) * s * 0.42, 0.26, 0.5))
 	top = e.mesh_h * 1.2 + 0.12
 	_h = e.mesh_h
@@ -669,6 +745,9 @@ func _process(delta: float) -> void:
 	if _orb_light != null:
 		_orb_light.light_energy = lerpf(_orb_light.light_energy, 0.8, delta * 3.0) + sin(_t * 9.0 + _phase) * 0.02
 	if not _rigged or _dead:
+		return
+	if _skel != null:
+		_animate_skeleton(delta)
 		return
 	if _mesh_pivot != null:
 		if _anim == "walk":
