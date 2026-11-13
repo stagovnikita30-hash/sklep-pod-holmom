@@ -93,12 +93,12 @@ func _block(spec: String, prop_defs: Dictionary, n: int) -> int:
 	return n
 
 
-## Шаги ученика на этот ход: замедление режет, путы и оглушение отнимают.
+## Шаги ученика на этот ход: замедление режет (но шаг в одну клетку остаётся — иначе из грязи и со льда не выйти), путы и оглушение отнимают.
 func reset_moves() -> void:
 	var pl := board.player()
 	var n := Balance.MOVE_POINTS
 	if pl.has_status("slowed"):
-		n = n / 2
+		n = maxi(1, n / 2)
 	if pl.has_status("rooted") or pl.is_controlled():
 		n = 0
 	board.moves_left = n

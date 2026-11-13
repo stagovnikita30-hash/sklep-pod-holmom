@@ -40,7 +40,7 @@
     },
     "mesh": "res://art/models/golem.glb",
     "mesh_h": 1.45,
-    "mesh_yaw": -90,
+    "mesh_yaw": 0.0,
     "walk_amp": 0.25,
     "weapon": "fists"
   },

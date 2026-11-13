@@ -28,6 +28,9 @@ func _ready() -> void:
 		if a.begins_with("--strike="):
 			strike = a.trim_prefix("--strike=").to_float()
 	var names := who.split(",")
+	if OS.get_cmdline_user_args().has("--angles"):
+		await _angles(names, out)
+		return
 	if strike >= 0.0:
 		await _strikes(names, strike, out, e)
 		return
@@ -63,6 +66,44 @@ func _ready() -> void:
 					m._arm_l.rotation.x = -2.5
 					m._arm_r.rotation.x = -2.5
 		row += 1
+	await get_tree().create_timer(0.8).timeout
+	get_viewport().get_texture().get_image().save_png(out)
+	get_tree().quit()
+
+
+## Восемь углов вокруг каждого персонажа (через 45°): проверка «красив со всех сторон». --angles
+func _angles(names: PackedStringArray, out: String) -> void:
+	var cols := 8
+	var clip := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--cols="):
+			cols = a.trim_prefix("--cols=").to_int()
+		elif a.begins_with("--clip="):
+			clip = a.trim_prefix("--clip=")
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 0.6 + names.size() * 0.75, 6.4 * cols / 8.0 + 0.6 + names.size() * 0.9)
+	cam.fov = 40
+	add_child(cam)
+	cam.look_at(Vector3(0, 0.5 + (names.size() - 1) * 0.0, 0), Vector3.UP)
+	for r in names.size():
+		var nm := names[r]
+		var def: Dictionary = Content.summons.get(nm, Content.enemies.get(nm, {}))
+		for k in cols:
+			var ent := EntityState.from_def("a%d_%d" % [r, k], nm, def, "enemy", Vector2i.ZERO)
+			if nm == "student":
+				ent.mesh = Balance.PLAYER_MESH
+				ent.mesh_h = 1.0
+				ent.kind = "player"
+			var m := MiniView.new()
+			add_child(m)
+			m.setup(ent)
+			m.position = Vector3((k - (cols - 1) / 2.0) * 1.05, 0, -r * 1.9)
+			m.body.rotation.y = deg_to_rad(360.0 / cols * k)
+			m.hp_label.text = "%d°" % int(360.0 / cols * k)
+			if clip == "walk":
+				m._anim = "walk"
+			elif clip != "":
+				m.play_clip(clip, true)
 	await get_tree().create_timer(0.8).timeout
 	get_viewport().get_texture().get_image().save_png(out)
 	get_tree().quit()

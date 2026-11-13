@@ -876,20 +876,32 @@ func test_movement() -> bool:
 	ok(not b.is_free(Vector2i(3, 0)), "стена карты занимает клетки")
 	ok(b.is_free(Vector2i(3, 3)), "проход в стене свободен")
 	ok(not b.line_clear(Vector2i(0, 1), Vector2i(8, 1)), "стена карты не пропускает стрелы")
-	eq(b.moves_left, Balance.MOVE_POINTS, "в начале хода три шага")
-	var ev := enc.move_player(Vector2i(3, 3))
-	ok(not ev.is_empty(), "до прохода идти три клетки")
-	eq(b.moves_left, 0, "шаги потрачены")
-	eq(b.player().cell, Vector2i(3, 3), "ученик стоит в проходе")
-	ok(enc.move_player(Vector2i(5, 3)).is_empty(), "без шагов дальше не пойти")
+	eq(Balance.MOVE_POINTS, 1, "за ход — одна клетка")
+	eq(b.moves_left, Balance.MOVE_POINTS, "в начале хода один шаг")
+	ok(enc.move_player(Vector2i(2, 3)).is_empty(), "на две клетки за ход не уйти")
+	var ev := enc.move_player(Vector2i(1, 3))
+	ok(not ev.is_empty(), "на соседнюю клетку — можно")
+	eq(b.moves_left, 0, "шаг потрачен")
+	eq(b.player().cell, Vector2i(1, 3), "ученик сделал шаг")
+	ok(enc.move_player(Vector2i(2, 3)).is_empty(), "без шагов дальше не пойти")
 	enc.next_turn()
-	eq(b.moves_left, Balance.MOVE_POINTS, "новый ход — новые шаги")
-	ok(enc.move_player(Vector2i(12, 3)).is_empty(), "слишком далеко за один ход")
-	ok(not enc.reachable().has(Vector2i(3, 0)), "в стену не дойти")
-	ok(enc.reachable().has(Vector2i(5, 3)), "вперёд за проход дойти можно")
+	eq(b.moves_left, Balance.MOVE_POINTS, "новый ход — новый шаг")
+	ok(enc.reachable().has(Vector2i(2, 3)), "соседняя клетка доступна")
+	ok(not enc.reachable().has(Vector2i(3, 3)), "через клетку — нет")
+	enc.move_player(Vector2i(2, 3))
+	enc.next_turn()
+	enc.move_player(Vector2i(3, 3))
+	eq(b.player().cell, Vector2i(3, 3), "за три хода — в проходе")
+	enc.next_turn()
+	ok(not enc.reachable().has(Vector2i(3, 2)), "в стену не дойти")
 	Effects.add_status(b, b.player(), "rooted", 1, [])
 	enc.reset_moves()
 	eq(b.moves_left, 0, "опутанный стоит на месте")
+	b.player().statuses.clear()
+	Effects.add_status(b, b.player(), "slowed", 2, [])
+	enc.reset_moves()
+	eq(b.moves_left, 1, "замедленный (грязь, лёд, слизь) всё равно делает шаг — иначе из грязи не выйти")
+	b.player().statuses.clear()
 	# стену карты нельзя разрушить
 	var wall: EntityState = b.get_entity("terrain_1")
 	Effects.deal_damage(b, wall, 999, "force", [])
@@ -1381,7 +1393,8 @@ func test_materials_and_weapons() -> bool:
 # ---------------------------------------------------------------- этап F: пещеры и музыка
 
 func test_cave_maps() -> bool:
-	eq(RulesUtil.str_to_cell("X18"), Vector2i(23, 17), "клетка X18 — край карты 24×18")
+	eq(RulesUtil.str_to_cell("X24"), Vector2i(23, 23), "клетка X24 — край карты 24×24")
+	eq(RulesUtil.str_to_cell("A25"), RulesUtil.INVALID, "строки 25 нет")
 	eq(RulesUtil.str_to_cell("Y1"), RulesUtil.INVALID, "столбца Y нет")
 	eq(Speech.strip_cells("телепортируй меня на W17"), "телепортируй меня", "коды дальних клеток тоже не озвучиваются")
 	for id in Content.room_order:
@@ -1391,7 +1404,7 @@ func test_cave_maps() -> bool:
 		enc.setup(room, Content.enemies, Content.props, 1, {}, Content.summons)
 		var b := enc.board
 		ok(room.has("map"), "%s: карта пещеры" % id)
-		ok(b.width >= 16 and b.width <= 24 and b.height >= 10 and b.height <= 18, "%s: %d×%d — больше экрана, не больше 24×18" % [id, b.width, b.height])
+		ok(b.width >= 18 and b.width <= 24 and b.height >= 12 and b.height <= 24, "%s: %d×%d — больше экрана, не больше 24×24" % [id, b.width, b.height])
 		ok(b.terrain.size() > 0, "%s: есть скалы" % id)
 		var biome := str(room.get("theme", {}).get("biome", ""))
 		ok(Content.biomes.has(biome), "%s: биом «%s» описан" % [id, biome])
@@ -1403,9 +1416,30 @@ func test_cave_maps() -> bool:
 			ok(not b.terrain.has(e.cell), "%s: %s не в скале" % [id, e.name])
 			ok(not EnemyAI.find_path(b, pl.cell, e.cell, 1, false).is_empty() or RulesUtil.dist(pl.cell, e.cell) <= 1, "%s: до %s можно дойти" % [id, e.name])
 		var bp: Dictionary = room.get("boss", {})
+		var targets: Array = []
+		for e in b.movers():
+			if e != pl and not e.hanging:
+				targets.append(e.cell)
 		if not bp.is_empty():
 			var bc := RulesUtil.str_to_cell(str(bp.get("cell", "")))
 			ok(b.inside(bc) and not b.terrain.has(bc), "%s: клетка босса — пол" % id)
+			targets.append(bc)
+		# уровень длинный и не линейный: до дальней цели не меньше 14 шагов, середину пути можно обойти
+		var walk := _cave_bfs(b, pl.cell, {})
+		var far: Vector2i = pl.cell
+		for c in targets:
+			if walk["dist"].has(c) and int(walk["dist"][c]) > int(walk["dist"].get(far, 0)):
+				far = c
+		ok(int(walk["dist"].get(far, 0)) >= 14, "%s: до дальней цели %d шагов (нужно ≥ 14)" % [id, int(walk["dist"].get(far, 0))])
+		var path: Array = []
+		var cur: Vector2i = far
+		while cur != pl.cell:
+			path.append(cur)
+			cur = walk["par"][cur]
+		var block := {}
+		for i in range(path.size() / 3, path.size() * 2 / 3):
+			block[path[i]] = true
+		ok(_cave_bfs(b, pl.cell, block)["dist"].has(far), "%s: середину пути к %s можно обойти" % [id, RulesUtil.cell_to_str(far)])
 		# ход врагов на большой карте не тормозит
 		for e in b.active_enemies():
 			e.alerted = true
@@ -1414,6 +1448,26 @@ func test_cave_maps() -> bool:
 	ok(ResourceLoader.exists("res://audio/music/boss.wav"), "тема босса есть")
 	ok(ResourceLoader.exists("res://audio/music/ambient.wav"), "фон пещеры есть")
 	return true
+
+
+## Поиск в ширину по полу (8 направлений): {"dist": клетка → шаги, "par": клетка → откуда пришли}; block — закрытые клетки.
+func _cave_bfs(b: BoardState, start: Vector2i, block: Dictionary) -> Dictionary:
+	var dist := {start: 0}
+	var par := {}
+	var q: Array = [start]
+	var i := 0
+	while i < q.size():
+		var c: Vector2i = q[i]
+		i += 1
+		for dy in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				var n := c + Vector2i(dx, dy)
+				if dist.has(n) or block.has(n) or not b.inside(n) or b.terrain.has(n):
+					continue
+				dist[n] = int(dist[c]) + 1
+				par[n] = c
+				q.append(n)
+	return {"dist": dist, "par": par}
 
 
 func test_spell_range() -> bool:

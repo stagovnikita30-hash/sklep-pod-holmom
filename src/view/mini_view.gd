@@ -220,6 +220,153 @@ func _setup_skeleton(skel: Skeleton3D) -> void:
 	_arm_l = Node3D.new()
 	_arm_r = Node3D.new()
 	_hips = Node3D.new()
+	# клипы движений (Quaternius UAL, CC0): если скелет подходит — дальше двигают они
+	_rt = AnimLib.get_lib().bind(skel)
+	if not _rt.is_empty():
+		for i in skel.get_bone_count():
+			_gpos[skel.get_bone_name(i)] = skel.get_bone_global_rest(i).origin
+		_pelvis_i = skel.find_bone("pelvis")
+		if _pelvis_i >= 0:
+			_pelvis_rest = skel.get_bone_rest(_pelvis_i).origin
+			var pp := skel.get_bone_parent(_pelvis_i)
+			_pelvis_up = (skel.get_bone_global_rest(pp).basis.inverse() if pp >= 0 else Basis.IDENTITY) * Vector3.UP
+		play_clip(_idle_clip())
+
+
+# ---------------------------------------------------------------- клипы движений (перенос с библиотеки)
+
+var _rt := {}            # привязка к AnimLib (пусто — двигаем кости из кода, как раньше)
+var _gpos := {}          # кость → позиция в позе покоя (пространство скелета)
+var _pelvis_i := -1
+var _pelvis_rest := Vector3.ZERO
+var _pelvis_up := Vector3.UP
+const FOOT_CHAINS := [["pelvis", "thigh_l", "calf_l", "foot_l", "ball_l"], ["pelvis", "thigh_r", "calf_r", "foot_r", "ball_r"]]
+var _clip := ""
+var _clip_t := 0.0
+var _clip_speed := 1.0
+var _clip_loop := true
+var _clip_hold := false
+var _prev_w := {}        # позы для плавного перехода между клипами
+var _last_w := {}
+var _blend := 1.0
+const BLEND_SEC := 0.18
+
+
+## Стойка: спокойная у всех; у кого в руке посох или лук — рука с предметом вперёд (предмет стоит ровно).
+func _idle_clip() -> String:
+	if _prop_side() != "":
+		return HOLD_CLIP
+	return "Idle"
+
+
+const HOLD_CLIP := "Spell_Simple_Idle"   # в клипе вперёд вытянута левая рука
+## В каких клипах работает левая рука (остальные — правая); если предмет в другой руке — клип зеркалим.
+const LEFT_HAND_CLIPS := ["Spell_Simple_Idle", "Spell_Simple_Enter", "Spell_Simple_Exit", "Spell_Simple_Shoot"]
+const ARM_BONES := ["clavicle", "upperarm", "lowerarm", "hand", "weapon"]
+const SWING_CLIPS := ["Sword_Attack", "Punch_Jab", "Punch_Cross"]
+## Сколько движения ног и таза брать из клипа: у фигурок длинные юбки и плащи, широкая стойка их рвёт.
+const LEG_K := {"Idle": 0.2, "Spell_Simple_Idle": 0.35, "Walk": 0.7, "Sword_Attack": 0.45, "Punch_Jab": 0.5, "Punch_Cross": 0.5, "Pistol_Shoot": 0.4, "Spell_Simple_Shoot": 0.4, "Hit_Chest": 0.5, "Hit_Head": 0.5}
+const LEG_BONES := ["pelvis", "thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r"]
+
+
+func _prop_side() -> String:
+	return str(_rt.get("prop", ""))
+
+
+func _mirror_for(clip: String) -> bool:
+	var side := _prop_side()
+	if side == "":
+		return false
+	return (clip in LEFT_HAND_CLIPS) != (side == "l")
+
+
+## Включить клип: loop — по кругу, иначе один раз; hold — застыть на последнем кадре (смерть).
+func play_clip(name_: String, loop: bool = true, speed: float = 1.0, hold: bool = false) -> void:
+	var lib := AnimLib.get_lib()
+	if _rt.is_empty() or not lib.anims.has(name_):
+		return
+	if name_ == _clip and loop and _clip_loop:
+		return
+	_prev_w = _last_w.duplicate()
+	_blend = 0.0 if not _prev_w.is_empty() else 1.0
+	_clip = name_
+	_clip_t = 0.0
+	_clip_speed = speed
+	_clip_loop = loop
+	_clip_hold = hold
+
+
+func _base_clip() -> String:
+	if _tpose_k > 0.5:
+		return AnimLib.TPOSE
+	if _anim == "walk":
+		return "Walk"
+	return _idle_clip()
+
+
+## Кадр клипа на наш скелет: мировые повороты костей → локальные позы (родитель раньше ребёнка).
+func _animate_clip(delta: float) -> void:
+	var lib := AnimLib.get_lib()
+	if _clip_loop and _clip != _base_clip() and not _dead:
+		play_clip(_base_clip())
+	_clip_t += delta * _clip_speed
+	var length: float = lib.lengths.get(_clip, 1.0)
+	var t := _clip_t
+	if _clip_loop:
+		t = fposmod(_clip_t, maxf(0.01, length))
+	elif _clip_t >= length:
+		if _clip_hold:
+			t = length
+		else:
+			play_clip(_base_clip())
+			t = 0.0
+	var w := lib.world_deltas(_rt, _clip, t, _mirror_for(_clip))
+	# в покое и на ходу рука с посохом/луком держит предмет перед собой, остальное тело — по клипу
+	if _prop_side() != "" and (_clip == "Walk" or _clip == "Idle"):
+		var hold := lib.world_deltas(_rt, HOLD_CLIP, fposmod(_clip_t, lib.lengths.get(HOLD_CLIP, 1.0)), _mirror_for(HOLD_CLIP))
+		for nm in ARM_BONES:
+			var b: String = nm + "_" + _prop_side()
+			if hold.has(b):
+				w[b] = hold[b]
+	# посох, лук, меч в покое и на ходу стоят ровно (как на листе), за кистью идут только в ударе
+	if _prop_side() != "" and not (_clip in SWING_CLIPS):
+		w["weapon_" + _prop_side()] = Quaternion.IDENTITY
+	var lk: float = LEG_K.get(_clip, 1.0)
+	if lk < 1.0:
+		var al: Dictionary = _rt["align"]
+		for b in LEG_BONES:
+			if w.has(b):
+				var still: Quaternion = al.get(b, Quaternion.IDENTITY)
+				w[b] = still.slerp(w[b], lk)
+	if _blend < 1.0:
+		_blend = minf(1.0, _blend + delta / BLEND_SEC)
+		for b in w.keys():
+			if _prev_w.has(b):
+				w[b] = (_prev_w[b] as Quaternion).slerp(w[b], _blend)
+	_last_w = w
+	# стопы на пол: клип сгибает колени, а таз мы не опускаем — считаем, на сколько поднялась нижняя стопа
+	if _pelvis_i >= 0:
+		var lo_rest := INF
+		var lo_pose := INF
+		for chain in FOOT_CHAINS:
+			var pos: Vector3 = _gpos.get(chain[0], Vector3.ZERO)
+			for k in range(1, chain.size()):
+				var b: String = chain[k]
+				var pb: String = chain[k - 1]
+				if not _gpos.has(b) or not _gpos.has(pb):
+					break
+				pos += (w.get(pb, Quaternion.IDENTITY) as Quaternion) * ((_gpos[b] as Vector3) - (_gpos[pb] as Vector3))
+				if k >= 3:
+					lo_rest = minf(lo_rest, (_gpos[b] as Vector3).y)
+					lo_pose = minf(lo_pose, pos.y)
+		var drop := lo_pose - lo_rest if lo_pose < INF and lo_rest < INF else 0.0
+		_skel.set_bone_pose_position(_pelvis_i, _pelvis_rest - _pelvis_up * drop)
+	var par: Dictionary = _rt["parent"]
+	for b in _rt["order"]:
+		var p: String = par.get(b, "")
+		var wp: Quaternion = w.get(p, Quaternion.IDENTITY)
+		_pose(b, Basis(wp.inverse() * (w[b] as Quaternion)))
+	_mesh_pivot.position.y = lerpf(_mesh_pivot.position.y, 0.0, delta * 8.0)
 
 
 ## Повернуть кость на world-поворот r (оси модели: X вправо, Y вверх, Z вперёд), не трогая остальных.
@@ -233,6 +380,9 @@ func _pose(bone: String, r: Basis) -> void:
 
 
 func _animate_skeleton(delta: float) -> void:
+	if not _rt.is_empty():
+		_animate_clip(delta)
+		return
 	var walk := _anim == "walk"
 	var sw := sin(_t * 11.0) * (_walk_amp if walk else 0.0)
 	if not _arms_busy:
@@ -338,6 +488,19 @@ func _try_mesh(e: EntityState) -> bool:
 	_walk_amp = e.walk_amp
 	if sk != null:
 		_setup_skeleton(sk)
+		# на подставке по центру стоит тело (таз), а не рамка вместе с посохом в вытянутой руке
+		if _pelvis_i >= 0:
+			var xf := Transform3D.IDENTITY
+			var cur: Node = sk
+			while cur != null:
+				if cur is Node3D:
+					xf = (cur as Node3D).transform * xf
+				if cur == inst:
+					break
+				cur = cur.get_parent()
+			var pc: Vector3 = xf * sk.get_bone_global_rest(_pelvis_i).origin
+			model.position.x = -pc.x * s
+			model.position.z = -pc.z * s
 	_base(e.kind, clampf(maxf(box.size.x, box.size.z) * s * 0.42, 0.26, 0.5))
 	top = e.mesh_h * 1.2 + 0.12
 	_h = e.mesh_h
@@ -807,7 +970,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	if _orb_light != null:
 		_orb_light.light_energy = lerpf(_orb_light.light_energy, 0.8, delta * 3.0) + sin(_t * 9.0 + _phase) * 0.02
-	if not _rigged or _dead:
+	if not _rigged or (_dead and _rt.is_empty()):
 		return
 	if _skel != null:
 		_animate_skeleton(delta)
@@ -948,7 +1111,18 @@ func lunge(toward: Vector3) -> void:
 	dir = dir.normalized()
 	var reach := 0.3
 	var hit_at := 0.12
-	if _arm_r != null and not _lock_r and _blob == null:
+	if not _rt.is_empty():
+		match weapon:
+			"sword", "axe", "club", "staff":
+				play_clip("Sword_Attack", false, 1.35)
+				hit_at = 0.32
+			"claws":
+				play_clip("Punch_Cross", false, 1.2)
+				hit_at = 0.2
+			_:
+				play_clip("Punch_Jab" if randf() < 0.5 else "Punch_Cross", false, 1.2)
+				hit_at = 0.18
+	elif _arm_r != null and not _lock_r and _blob == null:
 		_arms_busy = true
 		var R := _arm_r
 		var L := _arm_l
@@ -1015,9 +1189,11 @@ func fly_to(dest: Vector3, on_land: Callable = Callable()) -> void:
 	var h := 0.55 + a.distance_to(dest) * 0.12
 	var dur := 0.38 + a.distance_to(dest) * 0.05
 	var flip := -TAU if kind != "prop" else -PI
+	play_clip("Jump", true)
 	var tw := create_tween()
 	tw.tween_method(_fly_step.bind(a, dest, h, flip), 0.0, 1.0, dur)
 	await tw.finished
+	play_clip("Jump_Land", false, 1.4)
 	body.rotation.x = 0.0
 	if on_land.is_valid():
 		on_land.call()
@@ -1036,6 +1212,10 @@ func _fly_step(t: float, a: Vector3, b: Vector3, h: float, flip: float) -> void:
 ## Выстрел: лучник натягивает тетиву, колдун делает пасс руками; остальные — рука вперёд.
 func aim(toward: Vector3) -> void:
 	face(toward)
+	if not _rt.is_empty():
+		play_clip("Pistol_Shoot" if weapon == "bow" else "Spell_Simple_Shoot", false, 1.3)
+		await get_tree().create_timer(0.35).timeout
+		return
 	if _arm_l != null and _arm_r != null and _blob == null:
 		_arms_busy = true
 		var tw: Tween
@@ -1061,6 +1241,7 @@ func aim(toward: Vector3) -> void:
 ## Плетение заклинания: руки вверх, посох вспыхивает.
 func cast(toward: Vector3) -> void:
 	face(toward)
+	play_clip("Spell_Simple_Shoot", false, 1.1)
 	if _mesh_pivot != null:
 		var hop := create_tween()
 		hop.tween_property(_mesh_pivot, "position:y", 0.18, 0.15).set_ease(Tween.EASE_OUT)
@@ -1085,6 +1266,7 @@ func cast(toward: Vector3) -> void:
 
 ## Отдача от удара.
 func shake() -> void:
+	play_clip("Hit_Chest" if randf() < 0.6 else "Hit_Head", false, 1.3)
 	var s := body.scale
 	var tw := create_tween()
 	tw.tween_property(body, "scale", s * Vector3(1.18, 0.86, 1.18), 0.05)
@@ -1110,6 +1292,9 @@ func die(mode: String = "") -> void:
 	hp_label.text = ""
 	if mode == "":
 		mode = "splash" if _blob != null else ("break" if kind == "prop" else "flatten")
+	if not _rt.is_empty() and mode == "flatten":
+		play_clip("Death01", false, 1.4, true)  # сначала падает, потом расплющивается
+		await get_tree().create_timer(0.75).timeout
 	var tw := create_tween()
 	var s := body.scale
 	match mode:

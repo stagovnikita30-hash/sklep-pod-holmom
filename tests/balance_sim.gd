@@ -8,12 +8,18 @@ var games := 300
 var skill := "plain"
 ## --isolated: каждая комната с полным здоровьем, поражение не обрывает забег (чтобы мерить трудность каждой комнаты отдельно).
 var isolated := false
+var only := ""     # --only=r_mines: только эта комната
+var trace := false  # --trace: печатать каждый ход (клетки и здоровье)
 
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--games="):
 			games = a.trim_prefix("--games=").to_int()
+		elif a.begins_with("--only="):
+			only = a.trim_prefix("--only=")
+		elif a == "--trace":
+			trace = true
 		elif a == "--isolated":
 			isolated = true
 		elif a.begins_with("--skill="):
@@ -37,6 +43,8 @@ func _ready() -> void:
 		var word := 0
 		var alive := true
 		for i in order.size():
+			if only != "" and str(order[i]) != only:
+				continue
 			reached[i] += 1
 			if isolated:
 				hp = Balance.PLAYER_HP
@@ -51,6 +59,11 @@ func _ready() -> void:
 				enc.cast(intent, enc.prepare(intent))
 				enc.enemy_phase()
 				enc.next_turn()
+				if trace:
+					var line := "ход %d: ученик %s ♥%d |" % [t, RulesUtil.cell_to_str(enc.board.player().cell), enc.board.player().hp]
+					for e in enc.board.active_enemies():
+						line += " %s %s ♥%d%s" % [e.def_id, RulesUtil.cell_to_str(e.cell), e.hp, "!" if e.alerted else ""]
+					print(line)
 			if enc.result != "win":
 				alive = false
 				if isolated:
