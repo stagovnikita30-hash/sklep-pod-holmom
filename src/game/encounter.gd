@@ -42,6 +42,7 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	pl.color = "#5b7cfa"
 	pl.model = "wizard"
 	pl.mesh = Balance.PLAYER_MESH
+	pl.weapon = "staff"   # посох в руке модели: стоит на земле, колдует свободная рука
 	pl.walk_amp = 0.3
 	pl.mesh_h = 1.0
 	if carry.has("hp"):

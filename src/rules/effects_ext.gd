@@ -51,7 +51,7 @@ static func summon(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Arra
 			board.corpses.remove_at(ci)
 			d["name"] = "Восставший " + str(cp.get("name", "")).to_lower()
 			d["model"] = str(cp.get("model", d.get("model", "skeleton")))
-			for k in ["mesh", "mesh_h", "mesh_yaw", "walk_amp", "weapon"]:
+			for k in ["mesh", "mesh_h", "mesh_yaw", "mesh_pose", "walk_amp", "weapon"]:
 				if cp.has(k) and str(cp[k]) != "":
 					d[k] = cp[k]
 			d["hp"] = maxi(3, RulesUtil.to_int(cp.get("max_hp", 6), 6) / 2)

@@ -70,6 +70,7 @@ var hit_status := {}
 var mesh := ""
 var mesh_h := 1.0
 var mesh_yaw := 0.0
+var mesh_pose := ""   # "drawn" — руки и оружие в покое ровно как на листе (широкий раскрытый плащ рвётся от любого поворота рук)
 var squash := false
 ## Размах ног при ходьбе: у длиннополых мантий мал, у гоблинов велик.
 var walk_amp := 0.55
@@ -114,7 +115,7 @@ func status_list() -> Array:
 func duplicate_state() -> EntityState:
 	var e := EntityState.new()
 	for p in ["id", "kind", "def_id", "name", "cell", "hp", "max_hp", "ward", "damage", "behavior", "speed",
-			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model", "school", "lifetime", "wall", "mass", "link_done", "linked_by", "alerted", "material", "weapon", "mesh", "mesh_h", "mesh_yaw", "squash", "walk_amp"]:
+			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model", "school", "lifetime", "wall", "mass", "link_done", "linked_by", "alerted", "material", "weapon", "mesh", "mesh_h", "mesh_yaw", "mesh_pose", "squash", "walk_amp"]:
 		e.set(p, get(p))
 	e.weak = weak.duplicate()
 	e.resist = resist.duplicate()
@@ -176,6 +177,7 @@ static func from_def(new_id: String, def_id_: String, def: Dictionary, kind_: St
 	e.mesh = str(def.get("mesh", ""))
 	e.mesh_h = float(def.get("mesh_h", 1.0))
 	e.mesh_yaw = float(def.get("mesh_yaw", 0.0))
+	e.mesh_pose = str(def.get("mesh_pose", ""))
 	e.squash = RulesUtil.to_bool(def.get("squash", false), false)
 	e.walk_amp = float(def.get("walk_amp", 0.55))
 	e.material = str(def.get("material", ""))

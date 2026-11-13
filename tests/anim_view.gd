@@ -49,6 +49,7 @@ func _ready() -> void:
 				ent.mesh = Balance.PLAYER_MESH
 				ent.mesh_h = 1.0
 				ent.kind = "player"
+				ent.weapon = "staff"
 			var m := MiniView.new()
 			add_child(m)
 			m.setup(ent)
@@ -94,6 +95,7 @@ func _angles(names: PackedStringArray, out: String) -> void:
 				ent.mesh = Balance.PLAYER_MESH
 				ent.mesh_h = 1.0
 				ent.kind = "player"
+				ent.weapon = "staff"
 			var m := MiniView.new()
 			add_child(m)
 			m.setup(ent)

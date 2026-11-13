@@ -234,7 +234,12 @@ func _setup_skeleton(skel: Skeleton3D) -> void:
 			_pelvis_up = (skel.get_bone_global_rest(pp).basis.inverse() if pp >= 0 else Basis.IDENTITY) * Vector3.UP
 		var wi := skel.find_bone("weapon_" + str(_rt.get("prop", "")))
 		if wi >= 0:
-			_wep_dir = skel.get_bone_global_rest(wi).basis.y.normalized()
+			_wep_dir = _weapon_dir_from_skin(skel, "weapon_" + str(_rt.get("prop", "")))
+		# ширина бёдер → насколько руки отведены от тела (коренастым — шире)
+		if _gpos.has("thigh_l") and _gpos.has("thigh_r") and _gpos.has("head") and _gpos.has("foot_l"):
+			var hh: float = maxf(0.1, (_gpos["head"] as Vector3).y - (_gpos["foot_l"] as Vector3).y)
+			var hip: float = absf((_gpos["thigh_l"] as Vector3).x - (_gpos["thigh_r"] as Vector3).x) / hh
+			_arm_spread = clampf(0.22 + (hip - 0.11) * 3.0, 0.2, 0.45)
 		play_clip(_idle_clip())
 
 
@@ -280,6 +285,41 @@ var _wep_rel := Quaternion.IDENTITY
 
 ## Спокойная рука: плечо вниз, чуть в сторону и вперёд, локоть слегка согнут; swing — мах вперёд-назад (радианы).
 var _arm_drawn := {}   # сторона -> рука на листе уже опущена (её не трогаем)
+var _arm_spread := 0.22
+var _pose_drawn := false   # из данных: mesh_pose = "drawn"
+
+
+## Куда от кисти лежит оружие: центр вершин, целиком привязанных к кости оружия, относительно её начала (в кисти).
+func _weapon_dir_from_skin(skel: Skeleton3D, bone: String) -> Vector3:
+	for mi in skel.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.skin == null or m.mesh == null:
+			continue
+		var bind := -1
+		for b in m.skin.get_bind_count():
+			if m.skin.get_bind_name(b) == bone:
+				bind = b
+		if bind < 0:
+			continue
+		var head: Vector3 = m.skin.get_bind_pose(bind).affine_inverse().origin
+		var acc := Vector3.ZERO
+		var n := 0
+		for si in m.mesh.get_surface_count():
+			var arr := m.mesh.surface_get_arrays(si)
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var bs: PackedInt32Array = arr[Mesh.ARRAY_BONES]
+			var ws: PackedFloat32Array = arr[Mesh.ARRAY_WEIGHTS]
+			var k := bs.size() / maxi(1, vs.size())
+			for vi in range(0, vs.size(), 3):
+				for j in k:
+					if bs[vi * k + j] == bind and ws[vi * k + j] > 0.9:
+						acc += vs[vi]
+						n += 1
+		if n > 20:
+			var d := acc / n - head
+			if d.length() > 0.001:
+				return d.normalized()
+	return Vector3.DOWN
 
 
 func _arm_calm(w: Dictionary, sd: String, swing: float) -> void:
@@ -290,13 +330,13 @@ func _arm_calm(w: Dictionary, sd: String, swing: float) -> void:
 		return
 	var side := 1.0 if sd == "l" else -1.0
 	var rot := Basis(Vector3.RIGHT, -swing)
-	var tu: Vector3 = rot * Vector3(side * 0.22, -1.0, 0.05).normalized()
-	var tl: Vector3 = rot * Vector3(side * 0.12, -1.0, 0.32).normalized()
+	var tu: Vector3 = rot * Vector3(side * _arm_spread, -1.0, 0.05).normalized()
+	var tl: Vector3 = rot * Vector3(side * _arm_spread * 0.55, -1.0, 0.32).normalized()
 	var du: Vector3 = ((_gpos[la] as Vector3) - (_gpos[ua] as Vector3)).normalized()
 	var dl: Vector3 = ((_gpos[hd] as Vector3) - (_gpos[la] as Vector3)).normalized()
 	var qu := Quaternion(du, tu)
 	var ql := Quaternion(dl, tl)
-	_arm_drawn[sd] = du.dot(Vector3.DOWN) > 0.6
+	_arm_drawn[sd] = du.dot(Vector3.DOWN) > 0.9 or _pose_drawn   # на листе рука почти вертикально — не трогаем
 	if _arm_drawn[sd]:
 		# на листе руки уже опущены: оставляем как нарисовано (никаких растяжек), только лёгкий мах на ходу
 		qu = Quaternion(Vector3.RIGHT, -swing)
@@ -401,6 +441,11 @@ func _animate_clip(delta: float) -> void:
 		if _clip == "Walk":
 			swing = sin(TAU * t / maxf(0.01, length)) * 0.3
 		for sd in ["l", "r"]:
+			if _planted() and sd == _prop_side():
+				# посох стоит на земле: рука держит его как на листе (опустить руку — посох уйдёт сквозь пол)
+				for nm in ARM_BONES:
+					w[nm + "_" + sd] = Quaternion.IDENTITY
+				continue
 			_arm_calm(w, sd, (swing if sd == "l" else -swing) + sin(_t * 1.3 + _phase) * 0.02)
 		# корпус и голова прямо: наклоны клипа у фигурок в шлемах и плащах выглядят как сутулость
 		for b in SPINE_BONES:
@@ -426,7 +471,7 @@ func _animate_clip(delta: float) -> void:
 		if _clip in SWING_CLIPS:
 			if _melee() and _wep_rel != Quaternion.IDENTITY:
 				w[ws] = (w["hand_" + _prop_side()] as Quaternion) * _wep_rel
-		elif _melee() and not _arm_drawn.get(_prop_side(), false):
+		elif _melee() and weapon != "club" and not _arm_drawn.get(_prop_side(), false):
 			w[ws] = Quaternion(_wep_dir, WEAPON_UP)
 			_wep_rel = (w["hand_" + _prop_side()] as Quaternion).inverse() * (w[ws] as Quaternion)
 		else:
@@ -599,6 +644,7 @@ func _try_mesh(e: EntityState, stone: bool = false) -> bool:
 	_mesh_pivot = holder
 	var sk := _find_skeleton(inst) if e.kind != "prop" else null
 	_walk_amp = e.walk_amp
+	_pose_drawn = e.mesh_pose == "drawn"
 	if sk != null:
 		_setup_skeleton(sk)
 		# на подставке по центру стоит тело (таз), а не рамка вместе с посохом в вытянутой руке
