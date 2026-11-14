@@ -24,6 +24,8 @@ var _next_id := 1
 var terrain := {}
 ## Уступы: клетки пола на ступень выше (только вид и высота фигурок; ходить можно).
 var heights := {}
+## Тупики и пещерки уровня: там лежат останки прежних искателей (только вид).
+var nooks: Array = []
 ## Все остальные фишки по порядку добавления (порядок хода).
 var _dyn: Array = []
 
@@ -125,6 +127,29 @@ func line_clear(a: Vector2i, b: Vector2i) -> bool:
 			if e.kind == "prop" and e.wall:
 				return false
 	return true
+
+
+## Что видит ученик: клетки в радиусе SIGHT_RADIUS по прямой видимости (скалы заслоняют), плюс стены этих коридоров.
+func visible_cells(from: Vector2i, radius: int = Balance.SIGHT_RADIUS) -> Dictionary:
+	var out := {}
+	for y in range(from.y - radius, from.y + radius + 1):
+		for x in range(from.x - radius, from.x + radius + 1):
+			var c := Vector2i(x, y)
+			if not inside(c) or Vector2(c - from).length() > radius + 0.5:
+				continue
+			if terrain.has(c):
+				continue
+			if line_clear(from, c):
+				out[c] = true
+	# стены у видимого пола тоже видны
+	var walls := {}
+	for c in out.keys():
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			var n: Vector2i = c + d
+			if not out.has(n) and (terrain.has(n) or not inside(n)):
+				walls[n] = true
+	out.merge(walls)
+	return out
 
 
 func active_props() -> Array:
@@ -261,6 +286,7 @@ func duplicate_state() -> BoardState:
 		b.add_entity((entities[id] as EntityState).duplicate_state())
 	b.surfaces = surfaces.duplicate(true)
 	b.heights = heights.duplicate()
+	b.nooks = nooks.duplicate()
 	b.corpses = corpses.duplicate(true)
 	b.defs = defs
 	b._next_id = _next_id

@@ -113,6 +113,7 @@ func _setup_encounter(carry: Dictionary) -> void:
 		push_error("Комната не найдена: " + room_id)
 	enc = Encounter.new()
 	enc.setup(room, Content.enemies, Content.props, -1, carry, Content.summons)
+	table.fog_on = not bool(room.get("no_fog", false))   # галерея моделей — без тьмы
 	table.set_board(enc.board, room.get("theme", {}))
 	table.board_view.set_exit(enc.exit_cell, false)
 	table.dice_view.idle()
@@ -146,6 +147,12 @@ func start_room() -> void:
 	_update_guide()
 	_refresh()
 	Audio.music(str(room.get("music", "calm")))
+	# жуткие звуки пещеры: чем глубже этаж, тем чаще и страшнее (в галерее — тишина)
+	var depth := -1.0
+	if not bool(room.get("no_fog", false)):
+		var idx := Content.room_order.find(room_id) if not in_run else run_index
+		depth = clampf(float(maxi(idx, 0)) / maxf(1.0, float(Content.room_order.size() - 1)), 0.0, 1.0)
+	Audio.set_depth(depth)
 	busy = false
 	hud.set_input_enabled(true)
 

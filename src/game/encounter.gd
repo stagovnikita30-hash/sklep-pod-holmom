@@ -59,6 +59,11 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	exit_cell = _cell(room_data.get("exit", ""), RulesUtil.INVALID)
 	exit_open = false
 	board.heights.clear()
+	board.nooks.clear()
+	for nc in room_data.get("nooks", []):
+		var ncc := _cell(nc, RulesUtil.INVALID)
+		if ncc != RulesUtil.INVALID:
+			board.nooks.append(ncc)
 	for hc in room_data.get("heights", []):
 		var cc := _cell(hc, RulesUtil.INVALID)
 		if cc != RulesUtil.INVALID:

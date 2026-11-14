@@ -454,6 +454,24 @@ func sync(board: BoardState) -> void:
 		m.position = board_view.cell_pos(e.cell)
 		m.position.y -= _bog_depth(m, e, board)
 		m.update_from(e)
+	update_fog(board)
+
+
+## Тьма: пересчитать, что видит ученик, спрятать фигурки за пределами взгляда (свои — всегда видны).
+func update_fog(board: BoardState) -> void:
+	var pl := board.player()
+	if pl == null or not fog_on:
+		return
+	board_view.set_fog(board.visible_cells(pl.cell), pl.cell)
+	for id in minis.keys():
+		var e := board.get_entity(id)
+		var m: MiniView = minis[id]
+		if e == null or not e.is_active() or e.kind in ["player", "ally"]:
+			continue
+		m.visible = board_view.is_visible_cell(e.cell) or (e.kind == "prop" and board_view.is_seen_cell(e.cell))
+
+
+var fog_on := true
 
 
 ## Увязший в трясине стоит по колено в болоте: насколько опустить фигурку.
@@ -652,6 +670,8 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 						await m.slide_path(pts, 0.4)
 					_:
 						await m.walk_path(pts)
+				if m.kind == "player":
+					update_fog(board)
 		"exit_open":
 			table_exit_open(ev.get("cell", Vector2i(0, 0)))
 			await _wait(0.4)

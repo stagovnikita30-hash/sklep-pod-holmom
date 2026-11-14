@@ -27,7 +27,17 @@ var torches: Array = []
 var _wall_h := {}
 const STEP := 0.2   # высота уступа
 var _heights := {}
-var _exit_node: Node3D = null  # клетка стены → высота скалы (в долях TILE), чтобы факел и паутина не висели над низкой скалой
+var _nooks: Array = []
+var _torch_nodes: Array = []
+## Узлы декора с клеткой (meta "cell"): в непроглядной тьме прячутся вместе с полом.
+var _fog_nodes: Array = []
+var _decor_root: Node3D = null
+var _exit_node: Node3D = null
+## Туман: клетки, которые ученик когда-либо видел (помнит), и покрывала тьмы над остальными.
+var _seen := {}
+var _vis := {}
+var _fog_dark: MultiMeshInstance3D
+var _fog_dim: MultiMeshInstance3D  # клетка стены → высота скалы (в долях TILE), чтобы факел и паутина не висели над низкой скалой
 
 
 ## Пересобрать поле под другой размер комнаты или другой биом.
@@ -52,6 +62,11 @@ func build(board: BoardState, theme: Dictionary = {}) -> void:
 	floor_sig = signature(board, theme)
 	_biome = Content.biome(theme) if has_node("/root/Content") else {}
 	_heights = board.heights.duplicate()
+	_nooks = board.nooks.duplicate()
+	_seen.clear()
+	_vis.clear()
+	_fog_dark = null
+	_fog_dim = null
 	_build_floor()
 	_build_ledges()
 	_build_grid()
@@ -221,6 +236,8 @@ func set_terrain(cells: Array) -> void:
 	_terrain = Node3D.new()
 	add_child(_terrain)
 	_wall_h.clear()
+	_torch_nodes.clear()
+	_fog_nodes.clear()
 	var rock := {}
 	for c in cells:
 		rock[c] = true
@@ -291,6 +308,18 @@ func set_terrain(cells: Array) -> void:
 	for c in pillars:
 		_pillar(c, rcols, rng)
 	_torches_and_decor(rock, all_walls, rng)
+	# останки прежних искателей: в каждом тупике и ещё у стен по пути — чем глубже, тем больше
+	var spots: Array = _nooks.duplicate()
+	var floor_cells: Array = []
+	for y in h:
+		for x in w:
+			var fc := Vector2i(x, y)
+			if not rock.has(fc) and (rock.has(fc + Vector2i(1, 0)) or rock.has(fc + Vector2i(-1, 0))):
+				floor_cells.append(fc)
+	for i in mini(floor_cells.size(), 2 + h / 10):
+		spots.append(floor_cells[rng.randi() % floor_cells.size()])
+	for c in spots:
+		_remains(c, rng)
 
 
 func _floor(rock: Dictionary, c: Vector2i) -> bool:
@@ -392,7 +421,9 @@ func _torches_and_decor(rock: Dictionary, walls: Dictionary, rng: RandomNumberGe
 		var f2: Array = faces[k]
 		if placed.has(f2[0]) or rng.randf() > 0.42:
 			continue
+		_decor_root = _fog_node(f2[0] + f2[1])
 		_decor(str(kinds[rng.randi() % kinds.size()]), f2[0], f2[1], rng)
+		_decor_root = null
 	if bool(_biome.get("drips", false)):
 		_drips(faces, rng)
 
@@ -406,9 +437,111 @@ func _face_point(c: Vector2i, d: Vector2i, inset: float) -> Vector3:
 	return cell_pos(c) + Vector3(d.x, 0, d.y) * TILE * inset
 
 
+var _flame_tex: GradientTexture2D
+
+
+## Живое пламя факела: язычки-частицы снизу вверх (жёлто-белое ядро, оранжевое тело, красный дымный край),
+## складываются светом (аддитивно), плюс редкие искры. Узел колеблется по высоте вместе со светом.
+func _torch_flame(col: Color) -> Node3D:
+	if _flame_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.add_point(0.45, Color(1, 1, 1, 0.55))
+		g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
+		_flame_tex = GradientTexture2D.new()
+		_flame_tex.gradient = g
+		_flame_tex.fill = GradientTexture2D.FILL_RADIAL
+		_flame_tex.fill_from = Vector2(0.5, 0.5)
+		_flame_tex.fill_to = Vector2(1.0, 0.5)
+		_flame_tex.width = 64
+		_flame_tex.height = 64
+	var holder := Node3D.new()
+	var fire := CPUParticles3D.new()
+	fire.amount = 26
+	fire.lifetime = 0.55
+	fire.local_coords = false
+	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	fire.emission_sphere_radius = 0.025
+	fire.direction = Vector3.UP
+	fire.spread = 8.0
+	fire.gravity = Vector3(0, 0.9, 0)
+	fire.initial_velocity_min = 0.25
+	fire.initial_velocity_max = 0.45
+	fire.damping_min = 0.4
+	fire.damping_max = 0.8
+	fire.scale_amount_min = 0.7
+	fire.scale_amount_max = 1.2
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.55))
+	sc.add_point(Vector2(0.25, 1.0))
+	sc.add_point(Vector2(1, 0.1))
+	fire.scale_amount_curve = sc
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.95, 0.75, 1.0))
+	ramp.add_point(0.25, Color(1.0, 0.72, 0.25, 0.95).lerp(col, 0.4))
+	ramp.add_point(0.6, Color(0.95, 0.32, 0.06, 0.7).lerp(col, 0.25))
+	ramp.set_color(ramp.get_point_count() - 1, Color(0.25, 0.08, 0.04, 0.0))
+	fire.color_ramp = ramp
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.13, 0.17)
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	fm.vertex_color_use_as_albedo = true
+	fm.albedo_texture = _flame_tex
+	fm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	qm.material = fm
+	fire.mesh = qm
+	holder.add_child(fire)
+	# яркое ядро у фитиля
+	var core := MeshInstance3D.new()
+	var cm := SphereMesh.new()
+	cm.radius = 0.028
+	cm.height = 0.07
+	core.mesh = cm
+	var corem := StandardMaterial3D.new()
+	corem.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	corem.albedo_color = Color(1.0, 0.93, 0.7)
+	corem.emission_enabled = true
+	corem.emission = Color(1.0, 0.75, 0.35)
+	corem.emission_energy_multiplier = 5.0
+	core.material_override = corem
+	core.position.y = 0.02
+	holder.add_child(core)
+	# искры
+	var sparks := CPUParticles3D.new()
+	sparks.amount = 5
+	sparks.lifetime = 1.1
+	sparks.local_coords = false
+	sparks.direction = Vector3.UP
+	sparks.spread = 25.0
+	sparks.initial_velocity_min = 0.3
+	sparks.initial_velocity_max = 0.7
+	sparks.gravity = Vector3(0, 0.3, 0)
+	var spm := SphereMesh.new()
+	spm.radius = 0.008
+	spm.height = 0.016
+	var spmat := StandardMaterial3D.new()
+	spmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spmat.albedo_color = Color(1.0, 0.7, 0.3)
+	spmat.emission_enabled = true
+	spmat.emission = Color(1.0, 0.6, 0.2)
+	spmat.emission_energy_multiplier = 4.0
+	spm.material = spmat
+	sparks.mesh = spm
+	sparks.position.y = 0.12
+	holder.add_child(sparks)
+	return holder
+
+
 ## Факел: древко из стены, пламя, искры и живой свет (у первых трёх — тени).
 func _torch(c: Vector2i, d: Vector2i, shadow: bool) -> void:
 	var col := Color(str(_biome.get("torch", "#ffa04a")))
+	var holder := Node3D.new()   # весь факел одним узлом: в непроглядной тьме его прячет туман
+	holder.set_meta("wall", c)
+	_terrain.add_child(holder)
 	var base := _face_point(c, d, 0.56) + Vector3(0, 0.62, 0)
 	# железный кронштейн: от глубины скалы до факела — факел всегда держится за камень
 	var iron := StandardMaterial3D.new()
@@ -423,7 +556,7 @@ func _torch(c: Vector2i, d: Vector2i, shadow: bool) -> void:
 	arm.mesh = am
 	arm.material_override = iron
 	arm.transform = Transform3D(Basis.looking_at((arm_to - arm_from).normalized(), Vector3.UP), (arm_from + arm_to) / 2.0)
-	_terrain.add_child(arm)
+	holder.add_child(arm)
 	var cup := MeshInstance3D.new()
 	var cupm := CylinderMesh.new()
 	cupm.top_radius = 0.05
@@ -432,7 +565,7 @@ func _torch(c: Vector2i, d: Vector2i, shadow: bool) -> void:
 	cup.mesh = cupm
 	cup.material_override = iron
 	cup.position = arm_to + Vector3(0, 0.02, 0)
-	_terrain.add_child(cup)
+	holder.add_child(cup)
 	var stick := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.035
@@ -444,45 +577,11 @@ func _torch(c: Vector2i, d: Vector2i, shadow: bool) -> void:
 	stick.material_override = wood
 	stick.position = base
 	stick.rotation = Vector3(d.y * 0.5, 0, -d.x * 0.5)
-	_terrain.add_child(stick)
+	holder.add_child(stick)
 	var tip := base + Vector3(d.x * 0.1, 0.2, d.y * 0.1)
-	var flame := MeshInstance3D.new()
-	var fm := SphereMesh.new()
-	fm.radius = 0.06
-	fm.height = 0.18
-	flame.mesh = fm
-	var fmat := StandardMaterial3D.new()
-	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fmat.albedo_color = col.lightened(0.3)
-	fmat.emission_enabled = true
-	fmat.emission = col
-	fmat.emission_energy_multiplier = 6.0
-	flame.material_override = fmat
+	var flame := _torch_flame(col)
 	flame.position = tip
-	_terrain.add_child(flame)
-	var sparks := CPUParticles3D.new()
-	sparks.amount = 8
-	sparks.lifetime = 0.8
-	sparks.position = tip
-	sparks.direction = Vector3.UP
-	sparks.spread = 18.0
-	sparks.initial_velocity_min = 0.2
-	sparks.initial_velocity_max = 0.5
-	sparks.gravity = Vector3(0, 0.6, 0)
-	sparks.scale_amount_min = 0.4
-	sparks.scale_amount_max = 1.0
-	var sm := SphereMesh.new()
-	sm.radius = 0.025
-	sm.height = 0.05
-	var smat := StandardMaterial3D.new()
-	smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	smat.albedo_color = col
-	smat.emission_enabled = true
-	smat.emission = col
-	smat.emission_energy_multiplier = 4.0
-	sm.material = smat
-	sparks.mesh = sm
-	_terrain.add_child(sparks)
+	holder.add_child(flame)
 	var light := OmniLight3D.new()
 	light.light_color = col
 	light.light_energy = 1.7
@@ -490,7 +589,8 @@ func _torch(c: Vector2i, d: Vector2i, shadow: bool) -> void:
 	light.omni_attenuation = 1.3
 	light.shadow_enabled = shadow
 	light.position = tip + Vector3(d.x * 0.25, 0.1, d.y * 0.25)
-	_terrain.add_child(light)
+	holder.add_child(light)
+	_torch_nodes.append(holder)
 	torches.append([light, 1.7, randf() * 10.0, flame])
 
 
@@ -505,13 +605,22 @@ func _m(col: Color, rough: float = 0.8, glow: float = 0.0) -> StandardMaterial3D
 	return m
 
 
+## Узел для декора одной клетки: прячется туманом, пока ученик её не видел.
+func _fog_node(c: Vector2i) -> Node3D:
+	var n := Node3D.new()
+	n.set_meta("cell", c)
+	_terrain.add_child(n)
+	_fog_nodes.append(n)
+	return n
+
+
 func _piece(mesh: Mesh, mat: Material, pos: Vector3, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation = rot
-	_terrain.add_child(mi)
+	(_decor_root if _decor_root != null else _terrain).add_child(mi)
 	return mi
 
 
@@ -643,6 +752,57 @@ func _decor(kind: String, c: Vector2i, d: Vector2i, rng: RandomNumberGenerator) 
 			_cobweb(c, d)
 
 
+## Останки искателя: череп, рёбра, кости, ржавый меч или топор, щит, шлем, дорожный мешок — лежат на полу.
+func _remains(c: Vector2i, rng: RandomNumberGenerator) -> void:
+	var p := cell_pos(c) + Vector3(rng.randf_range(-0.15, 0.15), 0.0, rng.randf_range(-0.15, 0.15))
+	var bone := _m(Color(0.78, 0.74, 0.62), 0.75)
+	var rust := _m(Color(0.36, 0.24, 0.16), 0.6)
+	rust.metallic = 0.5
+	var cloth := _m(Color(0.25, 0.2, 0.15), 0.95)
+	var yaw := rng.randf() * TAU
+	var root := Node3D.new()
+	root.position = p
+	root.rotation.y = yaw
+	_terrain.add_child(root)
+	root.set_meta("cell", c)
+	_fog_nodes.append(root)
+	var put := func(mesh: Mesh, mat: Material, at: Vector3, rot: Vector3 = Vector3.ZERO) -> void:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = mat
+		mi.position = at
+		mi.rotation = rot
+		root.add_child(mi)
+	# скелет лежит на боку: череп, позвоночник, рёбра, кости рук и ног
+	put.call(_ball(0.065), bone, Vector3(0.22, 0.06, 0.0))
+	put.call(_ball(0.03), _m(Color(0.05, 0.04, 0.03)), Vector3(0.27, 0.075, 0.035))
+	put.call(_cyl(0.015, 0.015, 0.3, 5), bone, Vector3(0.03, 0.03, 0.0), Vector3(0, 0, PI / 2.0))
+	for i in 4:
+		put.call(_box(0.012, 0.012, 0.13), bone, Vector3(0.12 - i * 0.045, 0.045, 0.0), Vector3(0.25, 0, 0))
+	for s in [-1.0, 1.0]:
+		put.call(_cyl(0.012, 0.01, 0.22, 5), bone, Vector3(-0.2, 0.015, s * 0.06), Vector3(0, rng.randf_range(-0.4, 0.4), PI / 2.0))
+		put.call(_cyl(0.01, 0.009, 0.17, 5), bone, Vector3(0.12, 0.015, s * 0.14), Vector3(PI / 2.0, rng.randf_range(-0.8, 0.8), 0))
+	match rng.randi() % 3:
+		0:   # ржавый меч
+			put.call(_box(0.04, 0.01, 0.42), rust, Vector3(0.0, 0.012, 0.22), Vector3(0, 0.7, 0))
+			put.call(_box(0.13, 0.02, 0.02), rust, Vector3(-0.12, 0.015, 0.08), Vector3(0, 0.7, 0))
+		1:   # топор
+			put.call(_cyl(0.012, 0.012, 0.42, 5), _m(Color(0.3, 0.2, 0.11)), Vector3(-0.05, 0.014, 0.2), Vector3(PI / 2.0, 0.4, 0))
+			put.call(_box(0.12, 0.015, 0.09), rust, Vector3(0.03, 0.018, 0.37), Vector3(0, 0.4, 0))
+		_:   # круглый щит
+			put.call(_cyl(0.15, 0.15, 0.025, 12), _m(Color(0.33, 0.22, 0.12)), Vector3(-0.05, 0.015, -0.2))
+			put.call(_ball(0.03), rust, Vector3(-0.05, 0.03, -0.2))
+	if rng.randf() < 0.6:   # шлем откатился
+		var hm := SphereMesh.new()
+		hm.radius = 0.08
+		hm.height = 0.08
+		hm.is_hemisphere = true
+		put.call(hm, rust, Vector3(0.33, 0.0, -0.15), Vector3(0.3, 0, 0.4))
+	if rng.randf() < 0.5:   # дорожный мешок
+		put.call(_ball(0.1), cloth, Vector3(-0.3, 0.07, -0.12))
+		put.call(_box(0.12, 0.02, 0.03), cloth, Vector3(-0.3, 0.15, -0.12))
+
+
 ## Паутина — только в углу между двумя высокими скалами, натянута наискось от одной к другой.
 func _corner_web(c: Vector2i, d: Vector2i) -> bool:
 	for side in [Vector2i(d.y, d.x), Vector2i(-d.y, -d.x)]:
@@ -677,6 +837,8 @@ func _cobweb(c: Vector2i, d: Vector2i) -> void:
 	web.position = corner + Vector3(0, 0.8, 0) + out * 0.2
 	web.basis = Basis.looking_at(out, Vector3.UP)
 	_terrain.add_child(web)
+	web.set_meta("cell", c + d)
+	_fog_nodes.append(web)
 
 
 var _web: ImageTexture
@@ -729,8 +891,91 @@ func _drips(faces: Array, rng: RandomNumberGenerator) -> void:
 
 # ---------------------------------------------------------------- ходьба, курсор, клетки
 
+## Тьма пещеры: видно то, что видит ученик; где он уже был — в полутьме; остальное — чёрное.
+## Покрывало — чёрный ящик высотой со скалу (над полом — тонкий), чтобы не заслонять видимое спереди.
+func set_fog(visible: Dictionary, from: Vector2i = Vector2i(-99, -99)) -> void:
+	_vis = visible
+	for c in visible.keys():
+		_seen[c] = true
+	if _fog_dark == null:
+		_fog_dark = _fog_layer(Color(0.0, 0.0, 0.0, 1.0), false)
+		_fog_dim = _fog_layer(Color(0.0, 0.0, 0.01, 0.62), true)
+	var dark: Array = []
+	var dim: Array = []
+	for y in range(-2, h + 2):
+		for x in range(-2, w + 2):
+			var c := Vector2i(x, y)
+			if visible.has(c):
+				continue
+			if _wall_h.has(c) and Vector2(c - from).length() <= Balance.SIGHT_RADIUS + 1.5:
+				continue   # скалы рядом видны силуэтом: чёрные столбы посреди освещённого зала смотрятся хуже
+			var hh := 0.03
+			if _wall_h.has(c):
+				hh = float(_wall_h[c]) * TILE * 1.55 + 0.12
+			elif x < 0 or y < 0 or x >= w or y >= h:
+				hh = 2.6
+			if y > from.y:
+				hh = minf(hh, 0.3)   # ближе к камере, чем ученик: низкое покрывало, иначе заслонит видимое
+			var t := Transform3D(Basis.IDENTITY.scaled(Vector3(TILE * 1.02, hh, TILE * 1.02)), Vector3(cx(x), FLOOR_Y - 0.03 + hh / 2.0 + (STEP if _heights.has(c) else 0.0), cz(y)))
+			if _seen.has(c) or Vector2(c - from).length() <= Balance.SIGHT_RADIUS:
+				dim.append(t)   # за колонной рядом — тень, а не чёрная дыра
+			else:
+				dark.append(t)
+	_fill_fog(_fog_dark, dark)
+	_fill_fog(_fog_dim, dim)
+	# факел виден, только если ученик видел его стену или клетку перед ней (иначе пламя висит в чёрной пустоте)
+	for t in _torch_nodes:
+		if is_instance_valid(t):
+			var wc: Vector2i = t.get_meta("wall")
+			var near := false
+			for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				if _seen.has(wc + d):
+					near = true
+			(t as Node3D).visible = near
+	for f in _fog_nodes:
+		if is_instance_valid(f):
+			(f as Node3D).visible = _seen.has(f.get_meta("cell")) or visible.has(f.get_meta("cell"))
+
+
+func is_visible_cell(c: Vector2i) -> bool:
+	return _vis.is_empty() or _vis.has(c)
+
+
+func is_seen_cell(c: Vector2i) -> bool:
+	return _seen.is_empty() or _seen.has(c)
+
+
+func _fog_layer(col: Color, translucent: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var bm := BoxMesh.new()
+	bm.size = Vector3.ONE
+	mm.mesh = bm
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = col
+	if translucent:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.render_priority = 1
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+func _fill_fog(mi: MultiMeshInstance3D, xs: Array) -> void:
+	var mm := mi.multimesh
+	mm.instance_count = xs.size()
+	for i in xs.size():
+		mm.set_instance_transform(i, xs[i])
+
+
 ## Подсветка клеток, куда ученик дойдёт в этом ходу.
 func show_reachable(cells: Array) -> void:
+	if not _seen.is_empty():
+		cells = cells.filter(func(c): return _seen.has(c))   # в непроглядную тьму подсветка не выдаёт карту
 	while _reach.size() < cells.size():
 		var mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()

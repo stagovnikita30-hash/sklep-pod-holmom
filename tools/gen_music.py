@@ -99,6 +99,40 @@ def drone(f, vol=0.2):
     return g.tone(f, LOOP, vol, attack=0.01, decay=500.0, vib=0.25, vib_rate=0.2)
 
 
+# Глубина этажа (0 — притвор, 10 — самый низ): чем глубже, тем страшнее слой «жути» под темой.
+DEPTH = {"gate": 0, "pantry": 1, "archive": 2, "mine": 3, "library": 4, "ritual": 5, "fungal": 6, "forge": 7,
+         "crypt": 8, "void": 9, "listener": 10}
+
+
+def dread(k):
+    """Слой жути: низкий гул растёт с глубиной; глубже — диссонансные наплывы (малая секунда), далёкий стук сердца,
+    шёпот-шум. k от 0 до 1."""
+    random.seed(int(k * 100) + 7)
+    parts = [lowpass(gc.rumble(LOOP, 0.25 + 0.6 * k, cutoff=0.008 + 0.01 * k), 0.15)]
+    if k >= 0.25:
+        sw = blank()
+        for i in range(int(2 + 5 * k)):
+            f = random.choice([55.0, 58.27, 65.4, 69.3, 82.4, 87.3]) * random.choice([1, 2])
+            t0 = random.uniform(0.5, LOOP - 7.0)
+            put(sw, g.tone(f, 6.0, 0.09 * k, attack=3.5, decay=40.0, vib=2.0, vib_rate=0.3), t0)
+            put(sw, g.tone(f * 1.0595, 6.0, 0.07 * k, attack=3.5, decay=40.0, vib=2.0, vib_rate=0.27), t0 + 0.4)
+        parts.append(echo(sw, 0.7, 0.35))
+    if k >= 0.5:
+        beat = g.mix(g.tone(48, 0.25, 0.9, decay=0.15, slide=-12), g.noise(0.04, 0.2, lp=0.05))
+        times = []
+        t = 0.8
+        while t < LOOP - 1.0:
+            times += [t, t + 0.32]
+            t += random.uniform(1.35, 1.6) - 0.25 * (k - 0.5)
+        parts.append(hits(times, beat, 0.35 * k))
+    if k >= 0.6:
+        wh = blank()
+        for i in range(int(3 + 4 * k)):
+            put(wh, g.noise(random.uniform(0.6, 1.4), 0.05 * k, attack=0.4, decay=0.6, lp=0.35, hp=0.25), random.uniform(1.0, LOOP - 2.0))
+        parts.append(echo(wh, 0.45, 0.4))
+    return parts
+
+
 def theme(name):
     random.seed(hash(name) % 1000)
     if name == "gate":
@@ -200,7 +234,11 @@ def theme(name):
         parts = [wind, echo(drips, 0.33, 0.45), lowpass(gc.rumble(LOOP, 0.3, cutoff=0.01), 0.2)]
     else:
         raise SystemExit("нет такой темы: " + name)
+    if name in DEPTH:
+        parts += dread(DEPTH[name] / 10.0)
     track = g.mix(*[p[:g.n(LOOP)] for p in parts])
+    if name in DEPTH and DEPTH[name] >= 6:
+        track = lowpass(track, 0.55 - 0.03 * DEPTH[name])   # глубоко внизу звук глуше, темнее
     # мягкие края петли
     fade = g.n(0.05)
     for i in range(fade):
