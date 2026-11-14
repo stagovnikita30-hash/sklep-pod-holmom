@@ -283,6 +283,63 @@ var _wep_dir := Vector3.DOWN   # куда смотрит предмет от к�
 var _wep_rel := Quaternion.IDENTITY
 
 
+## Посох стоит на месте (как на листе, нижним концом на полу), а рука опускается вдоль него, насколько
+## хватает длины руки: двухзвенная IK плеча и локтя к точке на посохе; локоть уходит наружу и назад.
+func _staff_ik(w: Dictionary, drop: float) -> void:
+	if not _planted():
+		return
+	var sd := _prop_side()
+	var ua := "upperarm_" + sd
+	var la := "lowerarm_" + sd
+	var hd := "hand_" + sd
+	var wb := "weapon_" + sd
+	if not (_bones.has(wb) and _gpos.has(ua) and _gpos.has(la) and _gpos.has(hd)):
+		return
+	var rs: Vector3 = _gpos[ua]
+	var re: Vector3 = _gpos[la]
+	var rh: Vector3 = _gpos[hd]
+	var l1 := rs.distance_to(re)
+	var l2 := re.distance_to(rh)
+	var s := _fk_pos(w, ua) - Vector3(0.0, drop, 0.0)
+	var reach := (l1 + l2) * 0.97
+	var hv := Vector2(rh.x - s.x, rh.z - s.z).length()
+	var t := rh
+	if hv < reach:
+		t.y = minf(rh.y, maxf(s.y - reach * 0.85, s.y - sqrt(reach * reach - hv * hv)))
+	var d := maxf(0.001, s.distance_to(t))
+	var dir := (t - s) / d
+	var ca := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0)
+	var pole := Vector3(signf(rh.x - rs.x), -0.3, -0.6)
+	var perp := (pole - dir * pole.dot(dir)).normalized()
+	var e := s + l1 * (dir * ca + perp * sqrt(1.0 - ca * ca))
+	var h := e + l2 * (t - e).normalized()
+	w[ua] = Quaternion((re - rs).normalized(), (e - s).normalized())
+	w[la] = Quaternion((rh - re).normalized(), (h - e).normalized())
+	w[hd] = w[la]
+	w[wb] = Quaternion.IDENTITY
+	# посох остаётся там же, где на листе: кисть «перехватила» его ниже
+	var hb: Basis = Basis(w[hd] as Quaternion) * (_bones[wb]["P"] as Basis)
+	var i := int(_bones[wb]["i"])
+	_skel.set_bone_pose_position(i, _skel.get_bone_rest(i).origin + hb.inverse() * (rh - h))
+
+
+## Положение кости в позе (в осях модели) по цепочке от корня: прямая кинематика по мировым поворотам w.
+func _fk_pos(w: Dictionary, bone: String) -> Vector3:
+	var par: Dictionary = _rt["parent"]
+	var chain: Array = []
+	var cur := bone
+	while cur != "":
+		chain.push_front(cur)
+		cur = str(par.get(cur, ""))
+	var pos: Vector3 = _gpos.get(chain[0], Vector3.ZERO)
+	for k in range(1, chain.size()):
+		var pb: String = chain[k - 1]
+		if not _gpos.has(chain[k]) or not _gpos.has(pb):
+			break
+		pos += (w.get(pb, Quaternion.IDENTITY) as Quaternion) * ((_gpos[chain[k]] as Vector3) - (_gpos[pb] as Vector3))
+	return pos
+
+
 ## Спокойная рука: плечо вниз, чуть в сторону и вперёд, локоть слегка согнут; swing — мах вперёд-назад (радианы).
 var _arm_drawn := {}   # сторона -> рука на листе уже опущена (её не трогаем)
 var _arm_spread := 0.22
@@ -441,11 +498,6 @@ func _animate_clip(delta: float) -> void:
 		if _clip == "Walk":
 			swing = sin(TAU * t / maxf(0.01, length)) * 0.3
 		for sd in ["l", "r"]:
-			if _planted() and sd == _prop_side():
-				# посох стоит на земле: рука держит его как на листе (опустить руку — посох уйдёт сквозь пол)
-				for nm in ARM_BONES:
-					w[nm + "_" + sd] = Quaternion.IDENTITY
-				continue
 			_arm_calm(w, sd, (swing if sd == "l" else -swing) + sin(_t * 1.3 + _phase) * 0.02)
 		# корпус и голова прямо: наклоны клипа у фигурок в шлемах и плащах выглядят как сутулость
 		for b in SPINE_BONES:
@@ -508,6 +560,7 @@ func _animate_clip(delta: float) -> void:
 					lo_pose = minf(lo_pose, pos.y)
 		var drop := lo_pose - lo_rest if lo_pose < INF and lo_rest < INF else 0.0
 		_skel.set_bone_pose_position(_pelvis_i, _pelvis_rest - _pelvis_up * drop)
+		_staff_ik(w, drop)
 	var par: Dictionary = _rt["parent"]
 	for b in _rt["order"]:
 		var p: String = par.get(b, "")
