@@ -24,6 +24,18 @@
       "def": "skeleton_mage",
       "cell": "S15",
       "hp": 5
+    },
+    {
+      "def": "witch",
+      "cell": "T24",
+      "patrol": true,
+      "hp": 3
+    },
+    {
+      "def": "skeleton_mage",
+      "cell": "L28",
+      "patrol": true,
+      "hp": 3
     }
   ],
   "props": [

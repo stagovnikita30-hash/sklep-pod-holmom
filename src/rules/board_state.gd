@@ -129,7 +129,7 @@ func line_clear(a: Vector2i, b: Vector2i) -> bool:
 	return true
 
 
-## Что видит ученик: клетки в радиусе SIGHT_RADIUS по прямой видимости (скалы заслоняют), плюс стены этих коридоров.
+## Что видит ученик: круг радиуса SIGHT_RADIUS вокруг него — сквозь стены (как туман войны в стратегиях).
 func visible_cells(from: Vector2i, radius: int = Balance.SIGHT_RADIUS) -> Dictionary:
 	var out := {}
 	for y in range(from.y - radius, from.y + radius + 1):
@@ -137,18 +137,7 @@ func visible_cells(from: Vector2i, radius: int = Balance.SIGHT_RADIUS) -> Dictio
 			var c := Vector2i(x, y)
 			if not inside(c) or Vector2(c - from).length() > radius + 0.5:
 				continue
-			if terrain.has(c):
-				continue
-			if line_clear(from, c):
-				out[c] = true
-	# стены у видимого пола тоже видны
-	var walls := {}
-	for c in out.keys():
-		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
-			var n: Vector2i = c + d
-			if not out.has(n) and (terrain.has(n) or not inside(n)):
-				walls[n] = true
-	out.merge(walls)
+			out[c] = true
 	return out
 
 

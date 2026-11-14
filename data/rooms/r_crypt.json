@@ -39,6 +39,18 @@
     {
       "def": "skeleton_archer",
       "cell": "J17"
+    },
+    {
+      "def": "skeleton_archer",
+      "cell": "B26",
+      "patrol": true,
+      "hp": 2
+    },
+    {
+      "def": "skeleton_mage",
+      "cell": "R26",
+      "patrol": true,
+      "hp": 3
     }
   ],
   "props": [

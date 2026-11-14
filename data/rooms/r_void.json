@@ -39,6 +39,18 @@
       "cell": "Q14",
       "hp": 8,
       "damage": 2
+    },
+    {
+      "def": "ink_blot",
+      "cell": "V30",
+      "patrol": true,
+      "hp": 2
+    },
+    {
+      "def": "ink_blot",
+      "cell": "T34",
+      "patrol": true,
+      "hp": 2
     }
   ],
   "props": [

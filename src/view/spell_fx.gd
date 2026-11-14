@@ -482,8 +482,13 @@ static var _circle_cache := {}
 
 ## Узор круга: кольца (их число — сила заклинания), между кольцами — руны-засечки, внутри — звезда (гексаграмма
 ## у сильных, пентаграмма у слабых). Белый по прозрачному: цвет даёт материал.
-static func _circle_tex(rings: int) -> ImageTexture:
+static func _circle_tex(rings: int) -> Texture2D:
 	if _circle_cache.has(rings):
+		return _circle_cache[rings]
+	# узоры нарисованы заранее (tools/gen_fx_textures.py): рисовать их здесь по пикселю — заметная заминка
+	var baked := "res://art/fx/circle_%d.png" % rings
+	if ResourceLoader.exists(baked):
+		_circle_cache[rings] = load(baked)
 		return _circle_cache[rings]
 	var n := 384
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)

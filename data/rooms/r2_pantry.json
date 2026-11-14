@@ -36,6 +36,27 @@
     {
       "def": "goblin",
       "cell": "T11"
+    },
+    {
+      "def": "goblin",
+      "cell": "F18",
+      "patrol": true,
+      "hp": 2,
+      "damage": 1
+    },
+    {
+      "def": "goblin",
+      "cell": "N23",
+      "patrol": true,
+      "hp": 2,
+      "damage": 1
+    },
+    {
+      "def": "goblin",
+      "cell": "I15",
+      "patrol": true,
+      "hp": 4,
+      "damage": 1
     }
   ],
   "props": [

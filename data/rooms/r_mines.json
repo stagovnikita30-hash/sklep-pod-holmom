@@ -43,6 +43,24 @@
     {
       "def": "gnome",
       "cell": "T14"
+    },
+    {
+      "def": "gnome",
+      "cell": "C21",
+      "patrol": true,
+      "hp": 2
+    },
+    {
+      "def": "gnome",
+      "cell": "F28",
+      "patrol": true,
+      "hp": 2
+    },
+    {
+      "def": "gnome",
+      "cell": "C26",
+      "patrol": true,
+      "hp": 2
     }
   ],
   "props": [

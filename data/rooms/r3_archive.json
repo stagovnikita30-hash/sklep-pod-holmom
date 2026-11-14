@@ -40,6 +40,27 @@
     {
       "def": "skeleton_archer",
       "cell": "P13"
+    },
+    {
+      "def": "skeleton_archer",
+      "cell": "M21",
+      "patrol": true,
+      "hp": 2,
+      "damage": 1
+    },
+    {
+      "def": "skeleton_archer",
+      "cell": "H26",
+      "patrol": true,
+      "hp": 2,
+      "damage": 1
+    },
+    {
+      "def": "ink_blot",
+      "cell": "I22",
+      "patrol": true,
+      "hp": 2,
+      "damage": 1
     }
   ],
   "props": [

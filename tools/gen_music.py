@@ -125,11 +125,6 @@ def dread(k):
             times += [t, t + 0.32]
             t += random.uniform(1.35, 1.6) - 0.25 * (k - 0.5)
         parts.append(hits(times, beat, 0.35 * k))
-    if k >= 0.6:
-        wh = blank()
-        for i in range(int(3 + 4 * k)):
-            put(wh, g.noise(random.uniform(0.6, 1.4), 0.05 * k, attack=0.4, decay=0.6, lp=0.35, hp=0.25), random.uniform(1.0, LOOP - 2.0))
-        parts.append(echo(wh, 0.45, 0.4))
     return parts
 
 
@@ -226,12 +221,12 @@ def theme(name):
         parts = [lowpass(arp, 0.3), bass, hits([k * beat for k in range(int(LOOP / beat)) if k % 2 == 0], kick, 0.8),
                  hits([k * beat + beat / 2 for k in range(int(LOOP / beat)) if k % 4 == 3], g.noise(0.05, 0.4, hp=0.8), 0.5)]
     elif name == "ambient":
-        wind = g.sweep_noise(LOOP, 0.02, 0.02, 1.0)
-        wind = [v * (0.6 + 0.4 * math.sin(2 * math.pi * i / len(wind) * 3)) for i, v in enumerate(lowpass(wind, 0.05))]
+        # тихий «воздух» большой пещеры: ровный глухой шум без качаний и редкие далёкие капли с эхом
+        air = lowpass(lowpass(g.sweep_noise(LOOP, 0.01, 0.01, 0.35), 0.04), 0.08)
         drips = blank()
-        for k in range(9):
-            put(drips, gc.bubble(0.07, random.uniform(800, 1400), random.uniform(1600, 2400), 0.35), random.uniform(1.0, 30.0))
-        parts = [wind, echo(drips, 0.33, 0.45), lowpass(gc.rumble(LOOP, 0.3, cutoff=0.01), 0.2)]
+        for k in range(6):
+            put(drips, gc.bubble(0.06, random.uniform(900, 1300), random.uniform(1500, 2000), 0.18), random.uniform(1.0, 30.0))
+        parts = [air, echo(echo(drips, 0.29, 0.45), 0.53, 0.35), lowpass(gc.rumble(LOOP, 0.15, cutoff=0.008), 0.15)]
     else:
         raise SystemExit("нет такой темы: " + name)
     if name in DEPTH:

@@ -403,6 +403,9 @@ func _master_screen() -> void:
 
 
 func _process(delta: float) -> void:
+	# круг обзора тумана плывёт вместе с фигуркой ученика
+	if fog_on and _player_mini != null and is_instance_valid(_player_mini):
+		board_view.set_fog_center(_player_mini.global_position)
 	_time += delta
 	if _storm_node != null and is_instance_valid(_storm_node):
 		_storm_node.rotation.y += delta * 0.18
@@ -463,6 +466,7 @@ func update_fog(board: BoardState) -> void:
 	if pl == null or not fog_on:
 		return
 	board_view.set_fog(board.visible_cells(pl.cell), pl.cell)
+	_player_mini = minis.get(pl.id)
 	for id in minis.keys():
 		var e := board.get_entity(id)
 		var m: MiniView = minis[id]
@@ -472,6 +476,7 @@ func update_fog(board: BoardState) -> void:
 
 
 var fog_on := true
+var _player_mini: MiniView = null
 
 
 ## Увязший в трясине стоит по колено в болоте: насколько опустить фигурку.
@@ -501,11 +506,14 @@ func clear_intents() -> void:
 			m.set_intent("")
 
 
-func play_events(events: Array, board: BoardState) -> void:
+## final_sync = false — часть заклинания: фигурки ещё не ставятся в конечное состояние (иначе брошенная бочка
+## исчезнет до полёта, а павший — до удара).
+func play_events(events: Array, board: BoardState, final_sync: bool = true) -> void:
 	for ev in events:
 		await _play(ev, board)
 		event_shown.emit(ev)
-	sync(board)
+	if final_sync:
+		sync(board)
 
 
 func _play(ev: Dictionary, board: BoardState) -> void:

@@ -36,8 +36,9 @@ var _exit_node: Node3D = null
 ## Туман: клетки, которые ученик когда-либо видел (помнит), и покрывала тьмы над остальными.
 var _seen := {}
 var _vis := {}
-var _fog_dark: MultiMeshInstance3D
-var _fog_dim: MultiMeshInstance3D  # клетка стены → высота скалы (в долях TILE), чтобы факел и паутина не висели над низкой скалой
+var _fog_box: MeshInstance3D
+var _seen_img: Image
+var _seen_tex: ImageTexture  # клетка стены → высота скалы (в долях TILE), чтобы факел и паутина не висели над низкой скалой
 
 
 ## Пересобрать поле под другой размер комнаты или другой биом.
@@ -65,8 +66,7 @@ func build(board: BoardState, theme: Dictionary = {}) -> void:
 	_nooks = board.nooks.duplicate()
 	_seen.clear()
 	_vis.clear()
-	_fog_dark = null
-	_fog_dim = null
+	_fog_box = null
 	_build_floor()
 	_build_ledges()
 	_build_grid()
@@ -893,35 +893,53 @@ func _drips(faces: Array, rng: RandomNumberGenerator) -> void:
 
 ## Тьма пещеры: видно то, что видит ученик; где он уже был — в полутьме; остальное — чёрное.
 ## Покрывало — чёрный ящик высотой со скалу (над полом — тонкий), чтобы не заслонять видимое спереди.
+## Туман войны как в стратегиях: вокруг ученика мягкий круг обзора (сквозь стены), снаружи — серая пелена
+## (цвета блёклые и темнее); где ученик уже был — пелена светлее. Одна «коробка» над всем полем со шейдером:
+## по глубине кадра шейдер находит, где на столе этот пиксель, и сереет его по расстоянию до ученика.
 func set_fog(visible: Dictionary, from: Vector2i = Vector2i(-99, -99)) -> void:
 	_vis = visible
 	for c in visible.keys():
 		_seen[c] = true
-	if _fog_dark == null:
-		# туман войны: не чернота, а серая пелена — цвета под ней видны, но блёклые и темнее
-		_fog_dark = _fog_layer(0.82, 0.55)   # ещё не видел
-		_fog_dim = _fog_layer(0.65, 0.72)    # уже был здесь
-	var dark: Array = []
-	var dim: Array = []
-	for y in range(-2, h + 2):
-		for x in range(-2, w + 2):
-			var c := Vector2i(x, y)
-			if visible.has(c):
-				continue
-			var hh := 1.3   # пелена над полом выше фигурок: всё, что там стоит, тоже сереет
-			if _wall_h.has(c):
-				hh = float(_wall_h[c]) * TILE * 1.55 + 0.12
-			elif x < 0 or y < 0 or x >= w or y >= h:
-				hh = 2.6
-			if y > from.y:
-				hh = minf(hh, 0.3)   # ближе к камере, чем ученик: низкая пелена, иначе заслонит видимое
-			var t := Transform3D(Basis.IDENTITY.scaled(Vector3(TILE * 1.0, hh, TILE * 1.0)), Vector3(cx(x), FLOOR_Y - 0.03 + hh / 2.0 + (STEP if _heights.has(c) else 0.0), cz(y)))
-			if _seen.has(c):
-				dim.append(t)
-			else:
-				dark.append(t)
-	_fill_fog(_fog_dark, dark)
-	_fill_fog(_fog_dim, dim)
+	if _fog_box == null:
+		_build_fog_box()
+	# маска «где был»: клетка поля — пиксель; линейная выборка размывает края
+	for c in _seen.keys():
+		var cc: Vector2i = c
+		if cc.x >= 0 and cc.y >= 0 and cc.x < w and cc.y < h:
+			_seen_img.set_pixel(cc.x, cc.y, Color(1, 1, 1, 1))
+	_seen_tex.update(_seen_img)
+	if from.x > -50:
+		set_fog_center(to_global(cell_pos(from)))
+
+
+## Центр круга обзора (в мире): стол двигает его вслед за фигуркой ученика плавно.
+func set_fog_center(p: Vector3) -> void:
+	if _fog_box != null:
+		(_fog_box.material_override as ShaderMaterial).set_shader_parameter("center", p)
+
+
+func _build_fog_box() -> void:
+	_seen_img = Image.create(maxi(1, w), maxi(1, h), false, Image.FORMAT_L8)
+	_seen_img.fill(Color(0, 0, 0, 1))
+	_seen_tex = ImageTexture.create_from_image(_seen_img)
+	var sh := Shader.new()
+	sh.code = FOG_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.render_priority = -10   # раньше подписей и огня: они остаются яркими поверх пелены
+	var corner := to_global(Vector3(cx(0) - TILE * 0.5, 0.0, cz(0) - TILE * 0.5))
+	m.set_shader_parameter("rect", Vector4(corner.x, corner.z, w * TILE, h * TILE))
+	m.set_shader_parameter("radius", (Balance.SIGHT_RADIUS + 0.5) * TILE)
+	m.set_shader_parameter("soft", 1.3 * TILE)
+	m.set_shader_parameter("seen_tex", _seen_tex)
+	var bm := BoxMesh.new()
+	bm.size = Vector3((w + 8) * TILE, 6.0, (h + 8) * TILE)
+	_fog_box = MeshInstance3D.new()
+	_fog_box.mesh = bm
+	_fog_box.material_override = m
+	_fog_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fog_box.position = Vector3(0, 3.0 - 0.2, 0)
+	add_child(_fog_box)
 
 
 func is_visible_cell(c: Vector2i) -> bool:
@@ -934,48 +952,29 @@ func is_seen_cell(c: Vector2i) -> bool:
 
 const FOG_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_back, depth_draw_never, shadows_disabled;
+render_mode unshaded, cull_back, depth_draw_never, depth_test_disabled, shadows_disabled;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
-uniform float desat = 0.8;
-uniform float bright = 0.6;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
+uniform sampler2D seen_tex : filter_linear;
+uniform vec3 center = vec3(0.0);
+uniform float radius = 6.0;
+uniform float soft = 1.0;
+uniform vec4 rect = vec4(0.0, 0.0, 1.0, 1.0);
 void fragment() {
+	float depth = textureLod(depth_tex, SCREEN_UV, 0.0).r;
+	vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+	view.xyz /= view.w;
+	vec3 world = (INV_VIEW_MATRIX * vec4(view.xyz, 1.0)).xyz;
+	float f = smoothstep(radius - soft, radius + soft, length(world.xz - center.xz));
+	vec2 uv = clamp((world.xz - rect.xy) / rect.zw, vec2(0.0), vec2(1.0));
+	float seen = texture(seen_tex, uv).r;
 	vec3 c = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;
 	float g = dot(c, vec3(0.299, 0.587, 0.114));
-	vec3 o = mix(c, vec3(g), desat) * bright;
-	ALBEDO = mix(o, vec3(0.42, 0.45, 0.5) * g, 0.12);
+	vec3 grey = mix(c, vec3(g), mix(0.85, 0.65, seen)) * mix(0.5, 0.72, seen);
+	ALBEDO = mix(c, grey, f);
 	ALPHA = 1.0;
 }
 """
-static var _fog_shader: Shader
-
-
-## Пелена тумана: шейдер берёт картинку за ящиком и делает её серее (desat) и темнее (bright).
-func _fog_layer(desat: float, bright: float) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	var bm := BoxMesh.new()
-	bm.size = Vector3.ONE
-	mm.mesh = bm
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	if _fog_shader == null:
-		_fog_shader = Shader.new()
-		_fog_shader.code = FOG_SHADER
-	var m := ShaderMaterial.new()
-	m.shader = _fog_shader
-	m.set_shader_parameter("desat", desat)
-	m.set_shader_parameter("bright", bright)
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	return mi
-
-
-func _fill_fog(mi: MultiMeshInstance3D, xs: Array) -> void:
-	var mm := mi.multimesh
-	mm.instance_count = xs.size()
-	for i in xs.size():
-		mm.set_instance_transform(i, xs[i])
 
 
 ## Подсветка клеток, куда ученик дойдёт в этом ходу.

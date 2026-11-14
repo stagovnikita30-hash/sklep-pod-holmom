@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bvntaoow2h44k"
-path="res://.godot/imported/amb_whisper.wav-f3f0662322b84c0cdd3c9093b8b48d91.sample"
+uid="uid://ccus5ol8cgar"
+path="res://.godot/imported/amb_trickle.wav-d2fabd0122ea628cafae349a676d838b.sample"
 
 [deps]
 
-source_file="res://audio/sfx/amb_whisper.wav"
-dest_files=["res://.godot/imported/amb_whisper.wav-f3f0662322b84c0cdd3c9093b8b48d91.sample"]
+source_file="res://audio/sfx/amb_trickle.wav"
+dest_files=["res://.godot/imported/amb_trickle.wav-d2fabd0122ea628cafae349a676d838b.sample"]
 
 [params]
 

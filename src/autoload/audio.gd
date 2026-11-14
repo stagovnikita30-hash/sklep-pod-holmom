@@ -73,8 +73,8 @@ func play(event: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 ## Тема уровня (audio/music/<имя>.wav): у каждого биома своя, у босса своя. Нет файла — остаётся «calm».
 ## Страшные звуки пещеры: редкие, тихие, со случайной высотой. depth 0..1 — глубина этажа: глубже чаще и страшнее
 ## (стон, шёпот, рык — только ниже середины). depth < 0 — выключено (меню, галерея).
-const DREAD_MILD := ["amb_drip", "amb_rocks", "amb_sigh", "amb_scrape"]
-const DREAD_DEEP := ["amb_moan", "amb_whisper", "amb_growl"]
+const DREAD_MILD := ["amb_drip", "amb_drip2", "amb_drip", "amb_trickle", "amb_draught"]
+const DREAD_DEEP := ["amb_rocks"]   # глубже — ещё и осыпь камешков где-то в темноте
 var _depth := -1.0
 var _dread_t := 0.0
 var _dread_player: AudioStreamPlayer
@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 	_dread_t -= delta
 	if _dread_t > 0.0:
 		return
-	_dread_t = randf_range(14.0, 26.0) / (1.0 + 1.5 * _depth)
+	_dread_t = randf_range(9.0, 18.0) / (1.0 + 0.6 * _depth)
 	var pool: Array = DREAD_MILD.duplicate()
 	if _depth >= 0.35:
 		pool.append_array(DREAD_DEEP)
@@ -102,7 +102,7 @@ func _process(delta: float) -> void:
 	if s == null:
 		return
 	_dread_player.stream = s
-	_dread_player.volume_db = -20.0 + 6.0 * _depth + randf_range(-3.0, 1.0)
+	_dread_player.volume_db = -22.0 + 3.0 * _depth + randf_range(-3.0, 1.0)
 	_dread_player.pitch_scale = randf_range(0.8, 1.1)
 	_dread_player.play()
 

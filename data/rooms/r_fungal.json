@@ -43,6 +43,18 @@
     {
       "def": "mushroom",
       "cell": "J18"
+    },
+    {
+      "def": "gnome",
+      "cell": "C27",
+      "patrol": true,
+      "hp": 2
+    },
+    {
+      "def": "gnome",
+      "cell": "N23",
+      "patrol": true,
+      "hp": 2
     }
   ],
   "props": [

@@ -19,6 +19,27 @@
       "cell": "R6",
       "hp": 4,
       "damage": 1
+    },
+    {
+      "def": "goblin",
+      "cell": "G13",
+      "patrol": true,
+      "hp": 3,
+      "damage": 1
+    },
+    {
+      "def": "goblin",
+      "cell": "J19",
+      "patrol": true,
+      "hp": 2,
+      "damage": 1
+    },
+    {
+      "def": "goblin",
+      "cell": "Q18",
+      "patrol": true,
+      "hp": 3,
+      "damage": 1
     }
   ],
   "props": [

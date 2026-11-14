@@ -262,11 +262,7 @@ func _on_cast(text: String) -> void:
 	table.master_glow(true)
 	hud.start_weaving()
 	var sel := Selection.context(enc.board, picks)
-	# пока ИИ думает, стол рисуется реже: видеокарта нужна своему ИИ внутри игры
-	var fps_was := Engine.max_fps
-	Engine.max_fps = 15
 	var res: Dictionary = await AiService.interpret(text, enc.board, enc.burn, sel)
-	Engine.max_fps = fps_was
 	hud.stop_weaving()
 	table.master_glow(false)
 	hud.set_ai_indicator(str(res["source"]), str(res["detail"]), int(res["ms"]), str(res.get("error", "")))
@@ -355,13 +351,12 @@ func _play_spell(card: Dictionary, legend: bool, rest: Array) -> void:
 		var i := int(ev.get("eff_i", -1))
 		if i >= 0 and i < effs.size() and not shown.has(i):
 			if not batch.is_empty():
-				await table.play_events(batch, enc.board)
+				await table.play_events(batch, enc.board, false)
 				batch = []
 			shown[i] = true
 			await _shoot_effect(effs[i], school, card.get("visual", {}))
 		batch.append(ev)
-	if not batch.is_empty():
-		await table.play_events(batch, enc.board)
+	await table.play_events(batch, enc.board)   # в конце — фигурки в конечное состояние
 
 
 ## Выстрел одного эффекта: снаряд стихии в цель; трясина расползается; призыв, перенос, стены и лечение — без снаряда.

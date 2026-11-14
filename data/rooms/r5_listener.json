@@ -26,6 +26,20 @@
       "cell": "N12",
       "hp": 2,
       "damage": 1
+    },
+    {
+      "def": "ink_blot",
+      "cell": "N29",
+      "patrol": true,
+      "hp": 2,
+      "damage": 1
+    },
+    {
+      "def": "ink_blot",
+      "cell": "N23",
+      "patrol": true,
+      "hp": 2,
+      "damage": 1
     }
   ],
   "props": [

@@ -28,6 +28,18 @@
     {
       "def": "cultist",
       "cell": "G16"
+    },
+    {
+      "def": "cultist",
+      "cell": "R22",
+      "patrol": true,
+      "hp": 2,
+      "damage": 1
+    },
+    {
+      "def": "cultist",
+      "cell": "J19",
+      "patrol": true
     }
   ],
   "props": [

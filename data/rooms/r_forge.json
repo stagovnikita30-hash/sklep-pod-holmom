@@ -41,6 +41,20 @@
     {
       "def": "lava_slug",
       "cell": "Q16"
+    },
+    {
+      "def": "lava_slug",
+      "cell": "U30",
+      "patrol": true,
+      "hp": 3,
+      "damage": 1
+    },
+    {
+      "def": "lava_slug",
+      "cell": "V25",
+      "patrol": true,
+      "hp": 3,
+      "damage": 1
     }
   ],
   "props": [

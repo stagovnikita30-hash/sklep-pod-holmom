@@ -216,6 +216,39 @@ def build(rid, d):
             # предметы под потолком (люстры) могут висеть над скалой — проверяем только живых и проход
             if c == cell(ex, 0) or any(e["cell"] == c for e in d.get("enemies", [])):
                 raise SystemExit("%s: %s недостижима" % (rid, c))
+    # дозоры на подходе: того же вида, что враги зала, чуть слабее; в тупиках и на поворотах, не у входа,
+    # не ближе 5 клеток друг к другу. Первые этажи — по три, дальше — по два. При перестройке старые убираются.
+    d["enemies"] = [e for e in d.get("enemies", []) if not e.get("patrol")]
+    kinds = [e for e in d["enemies"] if e.get("def") not in ("bull", "ogre", "dark_knight")] or d["enemies"]
+    order = json.load(io.open(os.path.join(ROOT, "index.json"), encoding="utf-8"))["order"]
+    want = 3 if order.index(rid) < 4 else 2
+    dist0 = bfs(g, entrance)
+    taken = {parse(e["cell"]) for e in d["enemies"] + d.get("props", []) + d.get("allies", [])}
+    spots = [c for c in nooks] + sorted([c for c in dist0 if c[1] >= h and dist0[c] >= 8], key=lambda c: (c[0] * 31 + c[1] * 17) % 97)
+    placed = []
+    for c in spots:
+        if len(placed) >= want:
+            break
+        if c in taken or c not in dist0 or dist0[c] < 8 or c[1] < h:
+            continue
+        if any(abs(c[0] - q[0]) + abs(c[1] - q[1]) < 5 for q in placed):
+            continue
+        # дозор не должен перегораживать единственный проход: без этой клетки всё нужное по-прежнему достижимо
+        g2 = [row[:] for row in g]
+        for q in placed + [c]:
+            g2[q[1]][q[0]] = "#"
+        reach = bfs(g2, entrance)
+        must = [(ex, 0)] + [parse(e["cell"]) for e in d["enemies"] if not e.get("patrol")]
+        if any(m not in reach for m in must if g[m[1]][m[0]] == "."):
+            continue
+        base_e = kinds[len(placed) % len(kinds)]
+        e = {"def": base_e["def"], "cell": cell(*c), "patrol": True}
+        if base_e.get("hp") is not None:
+            e["hp"] = max(2, int(base_e["hp"] * 0.7))
+        if base_e.get("damage") is not None:
+            e["damage"] = base_e["damage"]
+        d["enemies"].append(e)
+        placed.append(c)
     d["arena_map"] = base
     d["arena_player"] = arena_player
     d["map"] = rows
