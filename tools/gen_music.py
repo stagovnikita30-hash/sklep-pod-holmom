@@ -139,10 +139,9 @@ def theme(name):
                  melody(["D4", "E4", "F4", "A4", "C5", "A4", "F4", "E4"], [1.5, 1.5, 1.0, 2.0], shape="sin", vol=0.18, seed=3),
                  hits([1.0 + 2.0 * k + (0.5 if k % 3 == 0 else 0.0) for k in range(15)], knock, 0.5), drone(73.42, 0.15)]
     elif name == "archive":
-        drip = gc.bubble(0.08, 900, 1600, 0.5)
         parts = [chords([["E2", "B3", "E3", "G3"], ["C3", "G3", "C4", "E4"], ["A2", "E3", "A3", "C4"], ["B2", "F3", "B3", "D4"]], 0.11),
                  echo(melody(["E5", "G5", "B4", "D5", "C5", "B4", "A4", "G4"], [3.0, 2.0, 4.0], vol=0.16, seed=4), 0.45, 0.4),
-                 echo(hits([random.uniform(0.5, 31.0) for _ in range(14)], drip, 0.6), 0.3, 0.45), drone(41.2, 0.2)]
+                 drone(41.2, 0.2)]
     elif name == "mine":
         pick = g.mix(g.tone(1400, 0.08, 0.5, decay=0.05, shape="bell"), g.noise(0.03, 0.4, hp=0.8))
         times = []
@@ -175,12 +174,8 @@ def theme(name):
         drum = g.mix(g.tone(60, 0.6, 1.0, decay=0.35, slide=-25), g.noise(0.1, 0.3, lp=0.1))
         parts = [chant, hits([k * 4.0 + 0.1 for k in range(8)] + [k * 4.0 + 2.6 for k in range(8)], drum, 0.55), drone(36.7, 0.18)]
     elif name == "fungal":
-        bubbles = blank()
-        for k in range(26):
-            f = N[random.choice(["C4", "D4", "F4", "G4", "A4", "C5"])]
-            put(bubbles, gc.bubble(0.12, f, f * 1.6, 0.35), random.uniform(0.3, 31.5))
         parts = [chords([["C3", "G3", "C4", "D4"], ["F2", "C3", "F3", "G3"], ["A2", "E3", "A3", "C4"], ["G2", "D3", "G3", "A3"]], 0.12),
-                 echo(bubbles, 0.27, 0.35), melody(["G4", "A4", "C5", "D5", "F5", "D5"], [3.0, 2.5, 4.0], shape="sin", vol=0.14, seed=7), drone(65.4, 0.14)]
+                 melody(["G4", "A4", "C5", "D5", "F5", "D5"], [3.0, 2.5, 4.0], shape="sin", vol=0.14, seed=7), drone(65.4, 0.14)]
     elif name == "forge":
         anvil = g.mix(g.tone(880, 1.2, 0.5, decay=0.6, shape="bell"), g.tone(1320, 0.8, 0.3, decay=0.4, shape="bell"), g.noise(0.04, 0.6, hp=0.7))
         times = [k * 2.0 + 0.25 for k in range(16)]
@@ -223,10 +218,7 @@ def theme(name):
     elif name == "ambient":
         # тихий «воздух» большой пещеры: ровный глухой шум без качаний и редкие далёкие капли с эхом
         air = lowpass(lowpass(g.sweep_noise(LOOP, 0.01, 0.01, 0.35), 0.04), 0.08)
-        drips = blank()
-        for k in range(6):
-            put(drips, gc.bubble(0.06, random.uniform(900, 1300), random.uniform(1500, 2000), 0.18), random.uniform(1.0, 30.0))
-        parts = [air, echo(echo(drips, 0.29, 0.45), 0.53, 0.35), lowpass(gc.rumble(LOOP, 0.15, cutoff=0.008), 0.15)]
+        parts = [air, lowpass(gc.rumble(LOOP, 0.2, cutoff=0.008), 0.15)]   # без капель: они пищали
     else:
         raise SystemExit("нет такой темы: " + name)
     if name in DEPTH:

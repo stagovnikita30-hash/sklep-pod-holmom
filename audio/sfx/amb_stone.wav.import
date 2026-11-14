@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cr6qfidekatrf"
-path="res://.godot/imported/amb_drip2.wav-ee64eb7d053d9091f135fc13bb452a0c.sample"
+uid="uid://io5v1jykypdw"
+path="res://.godot/imported/amb_stone.wav-c280c639a90b0f742fd17dff75d65ca9.sample"
 
 [deps]
 
-source_file="res://audio/sfx/amb_drip2.wav"
-dest_files=["res://.godot/imported/amb_drip2.wav-ee64eb7d053d9091f135fc13bb452a0c.sample"]
+source_file="res://audio/sfx/amb_stone.wav"
+dest_files=["res://.godot/imported/amb_stone.wav-c280c639a90b0f742fd17dff75d65ca9.sample"]
 
 [params]
 

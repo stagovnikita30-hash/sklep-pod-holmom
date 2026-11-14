@@ -18,7 +18,31 @@ var _cache := {}
 var _next := 0
 
 
+## Пещерное эхо: отдельная шина с реверберацией — шаги, удары, магия и разрушения звучат как под сводами.
+const CAVE_BUS := "Cave"
+
+
+func _make_cave_bus() -> void:
+	if AudioServer.get_bus_index(CAVE_BUS) >= 0:
+		return
+	var idx := AudioServer.bus_count
+	AudioServer.add_bus(idx)
+	AudioServer.set_bus_name(idx, CAVE_BUS)
+	AudioServer.set_bus_send(idx, "Master")
+	var rv := AudioEffectReverb.new()
+	rv.room_size = 0.78
+	rv.damping = 0.55
+	rv.spread = 0.85
+	rv.predelay_msec = 55.0
+	rv.predelay_feedback = 0.25
+	rv.hipass = 0.1
+	rv.dry = 0.85
+	rv.wet = 0.3
+	AudioServer.add_bus_effect(idx, rv)
+
+
 func _ready() -> void:
+	_make_cave_bus()
 	for i in POOL:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -64,6 +88,8 @@ func play(event: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 		return
 	var p: AudioStreamPlayer = _players[_next]
 	_next = (_next + 1) % POOL
+	# щелчки интерфейса и кубик — сухо; всё, что звучит в пещере, — с эхом
+	p.bus = "Master" if event.begins_with("ui_") or event.begins_with("dice") or event in ["card", "win", "lose", "legend", "refusal"] else CAVE_BUS
 	p.stream = s
 	p.volume_db = volume_db
 	p.pitch_scale = pitch
@@ -73,8 +99,8 @@ func play(event: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 ## Тема уровня (audio/music/<имя>.wav): у каждого биома своя, у босса своя. Нет файла — остаётся «calm».
 ## Страшные звуки пещеры: редкие, тихие, со случайной высотой. depth 0..1 — глубина этажа: глубже чаще и страшнее
 ## (стон, шёпот, рык — только ниже середины). depth < 0 — выключено (меню, галерея).
-const DREAD_MILD := ["amb_drip", "amb_drip2", "amb_drip", "amb_trickle", "amb_draught"]
-const DREAD_DEEP := ["amb_rocks"]   # глубже — ещё и осыпь камешков где-то в темноте
+const DREAD_MILD := ["amb_draught", "amb_rumble", "amb_stone"]   # только низкие звуки — без писка
+const DREAD_DEEP := ["amb_rocks"]   # глубже — ещё и глухая осыпь где-то в темноте
 var _depth := -1.0
 var _dread_t := 0.0
 var _dread_player: AudioStreamPlayer
@@ -85,6 +111,7 @@ func set_depth(k: float) -> void:
 	_dread_t = randf_range(6.0, 12.0)
 	if _dread_player == null:
 		_dread_player = AudioStreamPlayer.new()
+		_dread_player.bus = CAVE_BUS
 		add_child(_dread_player)
 
 
