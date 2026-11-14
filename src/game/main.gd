@@ -342,7 +342,7 @@ func _play_spell(card: Dictionary, legend: bool, rest: Array) -> void:
 		var c0 := enc.board.target_cell(str(effs[0].get("target", "")))
 		if enc.board.inside(c0):
 			first_at = c0
-	await table.cast_fx(enc.board.player_id, table.pos(first_at), school, false, int(card.get("points", 1)) + int(card.get("boost", 0)))
+	await table.cast_fx(enc.board.player_id, table.pos(first_at), school, false, int(card.get("points", 1)) + int(card.get("boost", 0)), str(card.get("visual", {}).get("color", "")))
 	var shown := {}
 	var batch: Array = []
 	for ev in rest:
@@ -352,14 +352,14 @@ func _play_spell(card: Dictionary, legend: bool, rest: Array) -> void:
 				await table.play_events(batch, enc.board)
 				batch = []
 			shown[i] = true
-			await _shoot_effect(effs[i], school)
+			await _shoot_effect(effs[i], school, card.get("visual", {}))
 		batch.append(ev)
 	if not batch.is_empty():
 		await table.play_events(batch, enc.board)
 
 
 ## Выстрел одного эффекта: снаряд стихии в цель; трясина расползается; призыв, перенос, стены и лечение — без снаряда.
-func _shoot_effect(eff: Dictionary, card_school: String) -> void:
+func _shoot_effect(eff: Dictionary, card_school: String, vis: Dictionary = {}) -> void:
 	var t := str(eff.get("type", ""))
 	if t in ["teleport", "conjure", "hurl", "summon", "wall", "heal", "ward", "use"]:
 		return
@@ -370,7 +370,7 @@ func _shoot_effect(eff: Dictionary, card_school: String) -> void:
 	if t == "surface" and str(eff.get("surface", "")) == "bog":
 		await SpellFx.quagmire(table, table.pos(c), int(eff.get("radius", 1)))
 		return
-	await table.bolt(enc.board.player_id, table.pos(c), sch)
+	await table.bolt(enc.board.player_id, table.pos(c), sch, vis)
 
 
 func _finish_turn() -> void:

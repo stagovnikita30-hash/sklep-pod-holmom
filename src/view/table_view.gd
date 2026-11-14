@@ -1685,7 +1685,7 @@ func _projectile(from: Vector3, to: Vector3, col: Color = Color(0.9, 0.9, 0.8), 
 
 ## Заклинание в сцене: фигурка плетёт, сгусток стихии летит к цели, вспышка и искры.
 ## Один выстрел стихии от колдуна в точку (без новой позы колдовства): снаряд, вспышка, искры.
-func bolt(caster_id: String, at: Vector3, school: String) -> void:
+func bolt(caster_id: String, at: Vector3, school: String, vis: Dictionary = {}) -> void:
 	var col := Color(Balance.SCHOOL_COLORS.get(school, "#ffffff"))
 	var caster: MiniView = minis.get(caster_id)
 	var from := at + Vector3(0, 2.2, 0)
@@ -1695,14 +1695,17 @@ func bolt(caster_id: String, at: Vector3, school: String) -> void:
 	Audio.play("magic_" + school, -3.0)
 	var target := at + Vector3(0, 0.45, 0)
 	if from.distance_to(target) > 0.6:
-		await SpellFx.missile(self, from, target, school, col)
-	burst(target, col, 26)
+		await SpellFx.missile(self, from, target, school, col, vis)
+	if not vis.has("shape"):
+		burst(target, col, 26)
+		_flash(at + Vector3(0, 1.0, 0), col, 5.0)
 	shake(0.06)
-	_flash(at + Vector3(0, 1.0, 0), col, 5.0)
 
 
-func cast_fx(caster_id: String, at: Vector3, school: String, orb_on: bool = true, might: int = 2) -> void:
+func cast_fx(caster_id: String, at: Vector3, school: String, orb_on: bool = true, might: int = 2, tint: String = "") -> void:
 	var col := Color(Balance.SCHOOL_COLORS.get(school, "#ffffff"))
+	if tint != "":
+		col = Color(tint)   # цвет, который придумал ИИ (или игрок словами), — и у магического круга
 	var caster: MiniView = minis.get(caster_id)
 	var from := at + Vector3(0, 2.2, 0)
 	if caster != null and caster.visible:

@@ -36,6 +36,10 @@ const MAX_EFFECTS := 5
 ## выстрел (сила × (1 − 0,15·(N−1)), не меньше 1). Вложенная мана добавляет силу каждому выстрелу, но стоит N за единицу.
 const VOLLEY_CUT := 0.15
 const VOLLEY_MAX := 4
+## Вид заклинания, который описывает ИИ (поле visual): движок собирает снаряд из этих деталей.
+const VIS_SHAPES := ["orb", "lance", "spike", "rod", "ring", "beam", "swarm", "blade", "star", "skull"]
+const VIS_TRAILS := ["none", "sparks", "smoke", "rings", "flame", "frost", "petals"]
+const VIS_IMPACTS := ["burst", "explosion", "shatter", "splash", "vortex", "pillar"]
 ## Легендарное заклинание: больше эффектов и сильнее числа, но полностью срабатывает только на 20.
 const EPIC_MAX_EFFECTS := 6
 const EPIC_POWER_MAX := 9

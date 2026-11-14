@@ -6,7 +6,10 @@ extends RefCounted
 ## молния — ломаный разряд, остальное — светящийся шарик.
 
 
-static func missile(tv: TableView, from: Vector3, to: Vector3, school: String, col: Color) -> void:
+static func missile(tv: TableView, from: Vector3, to: Vector3, school: String, col: Color, vis: Dictionary = {}) -> void:
+	if vis.has("shape"):
+		await custom(tv, from, to, vis, col)
+		return
 	match school:
 		"earth":
 			await _stone_cannon(tv, from, to)
@@ -612,3 +615,224 @@ static func magic_circle(tv: TableView, feet: Vector3, toward: Vector3, col: Col
 		ground.queue_free()
 		front.queue_free()
 		light.queue_free())
+
+
+# ---------------------------------------------------------------- вид от ИИ: снаряд из деталей
+
+const VIS_SPEED := {"slow": 8.0, "normal": 15.0, "fast": 24.0}
+
+
+## Снаряд по описанию ИИ (visual): форма, два цвета, размер, сколько штук, след, вращение, скорость, удар.
+static func custom(tv: TableView, from: Vector3, to: Vector3, vis: Dictionary, col: Color) -> void:
+	var shape := str(vis.get("shape", "orb"))
+	var c1: Color = Color(str(vis["color"])) if vis.has("color") else col
+	var c2: Color = Color(str(vis["color2"])) if vis.has("color2") else c1.lerp(Color.WHITE, 0.45)
+	var size := float(vis.get("size", 1.0))
+	var count := int(vis.get("count", 1))
+	if shape == "swarm":
+		count = maxi(count, 5)
+	var dir := (to - from).normalized()
+	var side := dir.cross(Vector3.UP).normalized()
+	if side.length() < 0.1:
+		side = Vector3.RIGHT
+	Audio.play("conjure", -6.0, randf_range(0.9, 1.2))
+	if shape == "beam":
+		# луч — сразу, без полёта: толстый столб света и тонкая сердцевина
+		_streak(tv, from, to, c1, 0.09 * size, 0.45)
+		_streak(tv, from, to, c2, 0.035 * size, 0.3)
+		_flash(tv, (from + to) / 2.0, c1, 5.0, 4.0)
+		await tv.get_tree().create_timer(0.12).timeout
+	else:
+		var dur := clampf(from.distance_to(to) / float(VIS_SPEED.get(str(vis.get("speed", "normal")), 15.0)), 0.1, 0.7)
+		for k in count:
+			var off := Vector3.ZERO
+			if count > 1:
+				off = side * randf_range(-0.3, 0.3) + Vector3(0, randf_range(-0.15, 0.2), 0)
+			if k == count - 1:
+				await _fly_one(tv, from + off, to + off * 0.25, shape, c1, c2, size, dur, vis)
+			else:
+				_fly_one(tv, from + off, to + off * 0.25, shape, c1, c2, size, dur, vis)
+				await tv.get_tree().create_timer(0.07 if shape == "swarm" else 0.12).timeout
+	_impact(tv, to, dir, str(vis.get("impact", "burst")), c1, c2, size)
+
+
+static func _fly_one(tv: TableView, from: Vector3, to: Vector3, shape: String, c1: Color, c2: Color, size: float, dur: float, vis: Dictionary) -> void:
+	var dir := (to - from).normalized()
+	var rig := _rig(tv, from, dir)
+	var root: Node3D = rig[0]
+	var tilt: Node3D = rig[1]
+	var spin: Node3D = rig[2]
+	_vis_body(spin, shape, c1, c2, size)
+	var gl := OmniLight3D.new()
+	gl.light_color = c1
+	gl.light_energy = 1.6
+	gl.omni_range = 2.0
+	root.add_child(gl)
+	var trail := str(vis.get("trail", "none"))
+	match trail:
+		"sparks":
+			root.add_child(_trail(c2, 24, 0.025, 0.35))
+		"flame":
+			root.add_child(_trail(Color(1.0, 0.5, 0.15), 40, 0.06, 0.35))
+		"frost":
+			root.add_child(_trail(Color(0.85, 0.95, 1.0), 30, 0.03, 0.5))
+		"petals":
+			root.add_child(_trail(c2, 20, 0.04, 0.8))
+		"smoke":
+			root.add_child(_trail(Color(0.3, 0.29, 0.28), 30, 0.08, 0.9))
+	var spinning := bool(vis.get("spin", shape in ["rod", "blade", "star", "ring"]))
+	var ring_basis := root.basis * tilt.basis
+	var t := 0.0
+	var last := from
+	while t < dur:
+		var dt := tv.get_process_delta_time()
+		t = minf(dur, t + dt)
+		root.position = from.lerp(to, t / dur)
+		if shape == "swarm":
+			root.position += Vector3(sin(t * 40.0 + from.x * 9.0), cos(t * 33.0 + from.z * 7.0), 0) * 0.04
+		if spinning:
+			spin.rotation.y += dt * (14.0 if shape == "ring" else 30.0)
+		if trail == "rings" and root.position.distance_to(last) > 0.3:
+			_ring(tv, root.position - dir * 0.2, ring_basis, c2, 0.13 * size, 2.8, 0.45, 0.7)
+			last = root.position
+		await tv.get_tree().process_frame
+	for c in root.get_children():
+		if c is CPUParticles3D:
+			(c as CPUParticles3D).emitting = false
+	for c in spin.get_children():
+		c.queue_free()
+	gl.queue_free()
+	tv.get_tree().create_timer(1.0).timeout.connect(root.queue_free)
+
+
+static func _vis_add(spin: Node3D, mesh: Mesh, mat: Material, size: float, pos: Vector3 = Vector3.ZERO, rot: Vector3 = Vector3.ZERO) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos * size
+	mi.rotation = rot
+	mi.scale = Vector3.ONE * size
+	spin.add_child(mi)
+
+
+static func _cone_mesh(r: float, h: float, segs: int = 10) -> CylinderMesh:
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.0
+	cm.bottom_radius = r
+	cm.height = h
+	cm.radial_segments = segs
+	cm.rings = 1
+	return cm
+
+
+## Тело снаряда по форме (ось Y узла spin смотрит по полёту).
+static func _vis_body(spin: Node3D, shape: String, c1: Color, c2: Color, size: float) -> void:
+	var glow := _mat(c1, 3.5, 1.0, true)
+	var soft := _mat(c2, 2.5, 0.55, true)
+	match shape:
+		"lance":
+			_vis_add(spin, _cone_mesh(0.06, 0.55), glow, size, Vector3(0, 0.05, 0))
+			_vis_add(spin, _cone_mesh(0.12, 0.66, 12), soft, size, Vector3(0, -0.02, 0))
+		"spike":
+			_vis_add(spin, _cone_mesh(0.035, 0.5, 6), glow, size, Vector3(0, 0.1, 0))
+			_vis_add(spin, _cone_mesh(0.035, 0.12, 6), glow, size, Vector3(0, -0.2, 0), Vector3(PI, 0, 0))
+		"rod":
+			_vis_add(spin, _cone_mesh(0.07, 0.36, 8), glow, size, Vector3(0, 0.18, 0))
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.07
+			cm.bottom_radius = 0.06
+			cm.height = 0.26
+			cm.radial_segments = 8
+			_vis_add(spin, cm, glow, size, Vector3(0, -0.13, 0))
+			_vis_add(spin, _cone_mesh(0.2, 0.46, 16), _mat(c2, 1.5, 0.12, true), size, Vector3(0, 0.06, 0))
+		"ring":
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.13
+			tm.outer_radius = 0.18
+			tm.rings = 24
+			tm.ring_segments = 8
+			_vis_add(spin, tm, glow, size, Vector3.ZERO, Vector3(0, 0, PI / 2.0))
+		"blade":
+			_vis_add(spin, _box_mesh(0.5, 0.025, 0.11), glow, size, Vector3.ZERO, Vector3(0, 0, PI / 2.0))
+			_vis_add(spin, _box_mesh(0.62, 0.012, 0.18), soft, size, Vector3.ZERO, Vector3(0, 0, PI / 2.0))
+		"star":
+			_vis_add(spin, _sphere_mesh(0.07), glow, size)
+			for i in 5:
+				var a := TAU * i / 5.0
+				_vis_add(spin, _cone_mesh(0.04, 0.18, 5), glow, size, Vector3(cos(a), 0, sin(a)) * 0.12, Vector3(0, -a, -PI / 2.0))
+		"skull":
+			_vis_add(spin, _sphere_mesh(0.12), glow, size, Vector3(0, 0.02, 0))
+			var dark := _mat(Color(0.02, 0.0, 0.03))
+			_vis_add(spin, _sphere_mesh(0.03), dark, size, Vector3(0.045, 0.1, -0.09))
+			_vis_add(spin, _sphere_mesh(0.03), dark, size, Vector3(-0.045, 0.1, -0.09))
+			_vis_add(spin, _box_mesh(0.12, 0.05, 0.06), glow, size, Vector3(0, 0.1, 0.07))
+			_vis_add(spin, _sphere_mesh(0.2), soft, size)
+		"swarm":
+			_vis_add(spin, _sphere_mesh(0.045), glow, size)
+		_:   # orb
+			_vis_add(spin, _sphere_mesh(0.1), glow, size)
+			_vis_add(spin, _sphere_mesh(0.17), soft, size)
+
+
+static func _sphere_mesh(r: float) -> SphereMesh:
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r * 2.0
+	sm.radial_segments = 12
+	sm.rings = 6
+	return sm
+
+
+static func _box_mesh(x: float, y: float, z: float) -> BoxMesh:
+	var bm := BoxMesh.new()
+	bm.size = Vector3(x, y, z)
+	return bm
+
+
+## Удар по описанию: вспышка, взрыв, осколки, брызги, воронка, столб света.
+static func _impact(tv: TableView, at: Vector3, dir: Vector3, kind: String, c1: Color, c2: Color, size: float) -> void:
+	match kind:
+		"explosion":
+			var ball := MeshInstance3D.new()
+			ball.mesh = _sphere_mesh(0.25 * size)
+			var bm := _mat(c1, 5.0, 0.8, true)
+			ball.material_override = bm
+			ball.position = at
+			tv.add_child(ball)
+			var tw := ball.create_tween().set_parallel(true)
+			tw.tween_property(ball, "scale", Vector3.ONE * 3.0, 0.35).set_ease(Tween.EASE_OUT)
+			tw.tween_property(bm, "albedo_color:a", 0.0, 0.35)
+			tw.chain().tween_callback(ball.queue_free)
+			_debris(tv, at, dir, c2.darkened(0.3), 18, 0.05, 3.5)
+			_flash(tv, at, c1, 8.0, 4.5)
+			tv.shake(0.15)
+			Audio.play("crash", -4.0)
+		"shatter":
+			_debris(tv, at, dir, c1, 26, 0.045, 3.6)
+			_flash(tv, at, c1, 4.0)
+			Audio.play("break_glass", -6.0, 1.2)
+		"splash":
+			_debris(tv, at, Vector3.UP, c1.lerp(c2, 0.4), 22, 0.035, 2.6)
+			_ring(tv, at - Vector3(0, 0.4, 0), Basis.IDENTITY, c2, 0.15, 4.0, 0.5, 0.7)
+		"vortex":
+			for i in 4:
+				_ring(tv, at + Vector3(0, -0.3 + i * 0.25, 0), Basis(Vector3.UP, i * 0.7), c1 if i % 2 == 0 else c2, 0.5 - i * 0.07, 0.15, 0.6 + i * 0.1, 0.8)
+			_flash(tv, at, c1, 5.0)
+		"pillar":
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.22 * size
+			cm.bottom_radius = 0.3 * size
+			cm.height = 3.0
+			var pil := MeshInstance3D.new()
+			pil.mesh = cm
+			var pm := _mat(c1, 4.0, 0.6, true)
+			pil.material_override = pm
+			pil.position = at + Vector3(0, 1.0, 0)
+			tv.add_child(pil)
+			var tw2 := pil.create_tween()
+			tw2.tween_property(pm, "albedo_color:a", 0.0, 0.6).from(0.7)
+			tw2.tween_callback(pil.queue_free)
+			_flash(tv, at + Vector3(0, 1.0, 0), c1, 7.0, 4.0)
+		_:
+			tv.burst(at, c1, 26)
+			_flash(tv, at, c1, 4.0)

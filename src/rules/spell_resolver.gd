@@ -119,6 +119,7 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 		"effects": effects,
 		"keywords": keywords,
 		"shots": shots(effects),
+		"visual": intent.get("visual", {}),
 	}
 
 

@@ -19,7 +19,76 @@ const STOP_WORDS := ["в", "во", "на", "по", "над", "к", "ко", "с",
 ## sel — выбор игрока кликом (Selection.context): подставляется, когда слова не называют цель или место.
 static func interpret(text: String, board: BoardState, content: Dictionary, sel: Dictionary = {}) -> Dictionary:
 	var res := _interpret_one(text, board, content, sel)
-	return _volley(text, board, content, sel, res)
+	res = _volley(text, board, content, sel, res)
+	if bool(res.get("understood", false)):
+		var vis := visual_words(text)
+		if not vis.is_empty():
+			res["visual"] = vis
+	return res
+
+
+## Вид заклинания по словам игрока (без ИИ): «рой фиолетовых игл», «огромное золотое копьё», «вращающийся стержень».
+const VIS_SHAPE_WORDS := {"копь": "lance", "шар": "orb", "сфер": "orb", "игл": "spike", "игол": "spike", "шип": "spike",
+	"стерж": "rod", "пушк": "rod", "пул": "rod", "снаряд": "rod", "кольц": "ring", "обруч": "ring", "луч": "beam",
+	"клин": "blade", "лезв": "blade", "серп": "blade", "звезд": "star", "череп": "skull"}
+const VIS_COLOR_WORDS := {"красн": "#ff3a30", "алый": "#ff2a40", "оранж": "#ff8a20", "жёлт": "#ffe040", "желт": "#ffe040",
+	"зелён": "#40e070", "зелен": "#40e070", "изумруд": "#20d080", "голуб": "#70c8ff", "син": "#3a6bff", "фиолет": "#a050ff",
+	"лилов": "#b070ff", "пурпур": "#c030c0", "розов": "#ff70c0", "золот": "#ffc840", "бел": "#f2f2ff", "чёрн": "#2a2030",
+	"черн": "#2a2030", "серебр": "#d0d8e8", "кровав": "#c01020", "радуж": "#ff60ff"}
+const VIS_TRAIL_WORDS := {"искр": "sparks", "дым": "smoke", "пламен": "flame", "огнен": "flame", "иней": "frost", "мороз": "frost",
+	"лепест": "petals", "цвет": "petals", "волн": "rings"}
+const VIS_IMPACT_WORDS := {"взрыв": "explosion", "взорв": "explosion", "осколк": "shatter", "вдребезг": "shatter", "брызг": "splash",
+	"воронк": "vortex", "вихр": "vortex", "смерч": "vortex", "столб": "pillar", "колонн": "pillar"}
+const VIS_COUNT_WORDS := {"два": 2, "две": 2, "двумя": 2, "три": 3, "тремя": 3, "четыре": 4, "пять": 5, "шесть": 6, "дюжин": 6, "град": 6}
+
+
+static func visual_words(text: String) -> Dictionary:
+	var out := {}
+	var colors: Array = []
+	var swarm := false
+	for t in RulesUtil.tokenize(text):
+		var w := str(t).to_lower()
+		if w == "рой" or w == "роем" or w.begins_with("град"):
+			swarm = true
+		for k in VIS_SHAPE_WORDS.keys():
+			if w.begins_with(k) and not out.has("shape"):
+				out["shape"] = VIS_SHAPE_WORDS[k]
+		for k in VIS_COLOR_WORDS.keys():
+			if w.begins_with(k) and colors.size() < 2 and not colors.has(VIS_COLOR_WORDS[k]):
+				colors.append(VIS_COLOR_WORDS[k])
+		for k in VIS_TRAIL_WORDS.keys():
+			if w.begins_with(k) and not out.has("trail"):
+				out["trail"] = VIS_TRAIL_WORDS[k]
+		for k in VIS_IMPACT_WORDS.keys():
+			if w.begins_with(k) and not out.has("impact"):
+				out["impact"] = VIS_IMPACT_WORDS[k]
+		for k in VIS_COUNT_WORDS.keys():
+			if w == k or (k.length() >= 4 and w.begins_with(k)):
+				out["count"] = VIS_COUNT_WORDS[k]
+		if w.begins_with("огромн") or w.begins_with("гигант") or w.begins_with("исполин"):
+			out["size"] = 2.0
+		elif w.begins_with("мелк") or w.begins_with("маленьк") or w.begins_with("крошеч"):
+			out["size"] = 0.7
+		if w.begins_with("враща") or w.begins_with("крутящ") or w.begins_with("вертящ"):
+			out["spin"] = true
+		if w.begins_with("быстр") or w.begins_with("стремит"):
+			out["speed"] = "fast"
+		elif w.begins_with("медлен"):
+			out["speed"] = "slow"
+	if swarm:
+		if out.has("shape"):
+			out["count"] = maxi(int(out.get("count", 1)), 5)   # рой игл — пять игл подряд
+		else:
+			out["shape"] = "swarm"
+	if colors.is_empty() and out.is_empty():
+		return {}
+	if not colors.is_empty():
+		out["color"] = colors[0]
+		if colors.size() > 1:
+			out["color2"] = colors[1]
+	if not out.has("shape") and (out.has("color") or out.has("count")):
+		out["shape"] = "orb"
+	return out
 
 
 ## Залп по словам: «огнём в гоблина, молнией в огра» — каждая часть фразы со своим ударом в свою цель.

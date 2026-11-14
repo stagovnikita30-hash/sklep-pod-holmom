@@ -37,6 +37,7 @@ static func validate(raw, board: BoardState, sel: Dictionary = {}) -> Dictionary
 	out["reaction"] = _reaction(d.get("reaction", {}), board)
 	# формула, которую произносит колдун: без кодов клеток, не длиннее десяти слов
 	out["incantation"] = RulesUtil.clip(Speech.spoken(str(d.get("incantation", ""))), 90)
+	out["visual"] = visual(d.get("visual", {}))
 	# дальность: эффекты дальше 8 клеток отбрасываются; если не осталось ничего — понятный отказ
 	var before := (out["effects"] as Array).size()
 	out["effects"] = SpellResolver.reachable_effects(board, out["effects"])
@@ -390,6 +391,36 @@ static func default_wall(board: BoardState) -> Array:
 
 
 ## Схема структурированного ответа для Gemini (generationConfig.responseSchema).
+## Вид заклинания от ИИ: только известные детали и числа в пределах; всё остальное — по умолчанию стихии.
+static func visual(v) -> Dictionary:
+	if typeof(v) != TYPE_DICTIONARY:
+		return {}
+	var out := {}
+	var shape := str(v.get("shape", "")).to_lower()
+	if Balance.VIS_SHAPES.has(shape):
+		out["shape"] = shape
+	for k in ["color", "color2"]:
+		var c := str(v.get(k, "")).strip_edges()
+		if c.begins_with("#") and (c.length() == 7 or c.length() == 4) and Color.html_is_valid(c):
+			out[k] = c
+	if v.has("size"):
+		out["size"] = clampf(float(v.get("size", 1.0)), 0.5, 2.5)
+	if v.has("count"):
+		out["count"] = clampi(RulesUtil.to_int(v.get("count", 1), 1), 1, 6)
+	var tr := str(v.get("trail", "")).to_lower()
+	if Balance.VIS_TRAILS.has(tr):
+		out["trail"] = tr
+	var im := str(v.get("impact", "")).to_lower()
+	if Balance.VIS_IMPACTS.has(im):
+		out["impact"] = im
+	if v.has("spin"):
+		out["spin"] = RulesUtil.to_bool(v.get("spin", false), false)
+	var sp := str(v.get("speed", "")).to_lower()
+	if sp in ["slow", "normal", "fast"]:
+		out["speed"] = sp
+	return out
+
+
 static func response_schema() -> Dictionary:
 	var s := {"type": "STRING"}
 	var i := {"type": "INTEGER"}
@@ -437,7 +468,21 @@ static func response_schema() -> Dictionary:
 			},
 			"reaction": {"type": "OBJECT", "properties": {"speaker": s, "line": s}},
 			"incantation": s,
+			"visual": {
+				"type": "OBJECT",
+				"properties": {
+					"shape": {"type": "STRING", "enum": Balance.VIS_SHAPES},
+					"color": s,
+					"color2": s,
+					"size": {"type": "NUMBER"},
+					"count": i,
+					"trail": {"type": "STRING", "enum": Balance.VIS_TRAILS},
+					"impact": {"type": "STRING", "enum": Balance.VIS_IMPACTS},
+					"spin": {"type": "BOOLEAN"},
+					"speed": {"type": "STRING", "enum": ["slow", "normal", "fast"]},
+				},
+			},
 		},
 		"required": ["understood", "refusal", "title", "school", "keywords", "creativity", "effects", "fumble", "narration", "incantation"],
-		"propertyOrdering": ["understood", "refusal", "title", "school", "keywords", "creativity", "epic", "effects", "fumble", "narration", "reaction", "incantation"],
+		"propertyOrdering": ["understood", "refusal", "title", "school", "keywords", "creativity", "epic", "effects", "fumble", "narration", "reaction", "incantation", "visual"],
 	}

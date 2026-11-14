@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual",
 ]
 
 
@@ -1642,5 +1642,24 @@ func test_volley() -> bool:
 		if e.get("type", "") == "damage" and e.has("eff_i"):
 			idx.append(int(e["eff_i"]))
 	ok(idx.has(0) and idx.has(1) and idx.has(2), "у каждого удара свой номер — сцена стреляет по очереди")
+	return true
+
+
+## Вид заклинания: из ответа ИИ — только известные детали; без ИИ — по словам игрока.
+func test_visual() -> bool:
+	var v := SpellSchema.visual({"shape": "spike", "color": "#a050ff", "count": 99, "size": 9, "trail": "lava", "impact": "explosion", "spin": true})
+	eq(v.get("shape", ""), "spike", "форма из списка")
+	eq(int(v.get("count", 0)), 6, "снарядов не больше шести")
+	eq(float(v.get("size", 0)), 2.5, "размер обрезан")
+	ok(not v.has("trail"), "неизвестный след отброшен")
+	ok(SpellSchema.visual({"color": "not a color"}).is_empty(), "мусор вместо цвета отброшен")
+	var w := OfflineInterpreter.visual_words("рой фиолетовых игл с искрами в гоблина")
+	eq(w.get("shape", ""), "spike", "иглы")
+	eq(w.get("color", ""), "#a050ff", "фиолетовые")
+	eq(w.get("trail", ""), "sparks", "с искрами")
+	var enc := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "C4", "hp": 9}]})
+	var r := SpellSchema.validate(OfflineInterpreter.interpret("огромное золотое копьё в гоблина", enc.board, Content.offline_pack()), enc.board)
+	eq(r.get("visual", {}).get("shape", ""), "lance", "копьё дошло до карточки заклинания")
+	eq(enc.prepare(r).get("visual", {}).get("color", ""), "#ffc840", "золотое — на карточке")
 	return true
 
