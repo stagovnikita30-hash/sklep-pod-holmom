@@ -109,13 +109,63 @@ var _dread_player: AudioStreamPlayer
 func set_depth(k: float) -> void:
 	_depth = k
 	_dread_t = randf_range(6.0, 12.0)
+	_idle_t = 0.0
 	if _dread_player == null:
 		_dread_player = AudioStreamPlayer.new()
 		_dread_player.bus = CAVE_BUS
 		add_child(_dread_player)
+		_idle_player = AudioStreamPlayer.new()
+		_idle_player.bus = CAVE_BUS
+		add_child(_idle_player)
+	# фон пещеры: записанные звуки (CC0, OpenGameArt): выше — низкий ветер и капли, глубже — тёмная пещера
+	var bed := "" if k < 0.0 else ("amb_cave_dark" if k >= 0.5 else "amb_cave_wind")
+	var s: AudioStream = _find(MUSIC_DIR, bed) if bed != "" else _find(MUSIC_DIR, "ambient")
+	if s != null and _ambient.stream != s:
+		var ogg := s as AudioStreamOggVorbis
+		if ogg != null:
+			ogg.loop = true
+		_ambient.stream = s
+		_ambient.volume_db = -14.0 if bed != "" else -16.0
+		_ambient.play()
+
+
+## Ученик что-то сделал (ход, шаг, заклинание): тишина «бездействия» начинается заново.
+func poke() -> void:
+	_idle_t = 0.0
+
+
+## Долгая тишина пугает: если ученик бездействует, изредка из темноты доносится протяжный звук пещеры.
+const IDLE_AFTER := 14.0
+const IDLE_SOUNDS := ["idle_cavern", "idle_dungeon"]
+var _idle_t := 0.0
+var _idle_cd := 0.0
+var _idle_player: AudioStreamPlayer
+
+
+func _idle_tick(delta: float) -> void:
+	if _idle_player == null:
+		return
+	_idle_t += delta
+	_idle_cd -= delta
+	if _idle_t < IDLE_AFTER or _idle_cd > 0.0 or _idle_player.playing:
+		return
+	_idle_cd = randf_range(35.0, 60.0)
+	var s := _find(SFX_DIR, str(IDLE_SOUNDS[randi() % IDLE_SOUNDS.size()]))
+	if s == null:
+		return
+	_idle_player.stream = s
+	_idle_player.volume_db = -40.0
+	_idle_player.play(randf_range(0.0, maxf(0.0, s.get_length() - 25.0)))
+	var tw := create_tween()
+	tw.tween_property(_idle_player, "volume_db", -13.0 + 3.0 * maxf(_depth, 0.0), 4.0)
+	tw.tween_interval(14.0)
+	tw.tween_property(_idle_player, "volume_db", -45.0, 5.0)
+	tw.tween_callback(_idle_player.stop)
 
 
 func _process(delta: float) -> void:
+	if _depth >= 0.0:
+		_idle_tick(delta)
 	if _depth < 0.0 or _dread_player == null:
 		return
 	_dread_t -= delta

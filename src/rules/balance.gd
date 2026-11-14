@@ -15,6 +15,8 @@ const MOVE_POINTS := 1
 const EXPLORE_STEPS := 12
 ## Как далеко видит ученик в темноте пещеры (клеток).
 const SIGHT_RADIUS := 7
+## Блуждающий факел рядом — обзор шире на столько клеток.
+const TORCH_SIGHT := 3
 ## Объёмная модель ученика, собранная из картинки (если файла нет, фигурка собирается кодом).
 const PLAYER_MESH := "res://art/models/student.glb"
 const MANA_REGEN := 3

@@ -22,6 +22,7 @@ const MODELS := {
 	"altushka": {"h": 0.98, "bulk": 0.85, "robe": true, "skin": "#f3d9cd", "cloth": "#1e1b26", "trim": "#ff5fa8", "head": "alt", "weapon": "none"},
 	"beast": {"special": "beast"},
 	"wisp": {"special": "wisp"},
+	"torchwisp": {"special": "torchwisp"},
 	"cloud": {"special": "cloud"},
 	"totem": {"special": "totem"},
 	"dragon": {"special": "dragon"},

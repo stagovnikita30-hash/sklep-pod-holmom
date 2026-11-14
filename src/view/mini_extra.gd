@@ -144,6 +144,8 @@ static func build_special(mv: MiniView, which: String, col: Color) -> void:
 			_beast(mv, col)
 		"wisp":
 			_wisp(mv, col)
+		"torchwisp":
+			_torchwisp(mv, col)
 		"cloud":
 			_cloud(mv, col)
 		"totem":
@@ -181,6 +183,51 @@ static func _wisp(mv: MiniView, col: Color) -> void:
 	_light(mv, col, 0.9, 2.6, 0.6)
 	mv._rigged = true
 	mv.top = 0.95
+
+
+## Блуждающий факел: парящее древко с живым пламенем и тёплый свет вокруг.
+static func _torchwisp(mv: MiniView, col: Color) -> void:
+	mv._blob = mv._pivot(mv.body, Vector3(0, 0.75, 0))
+	var b := mv._blob
+	_add(b, _cone(0.035, 0.025, 0.42), _mat(Color(0.3, 0.18, 0.09), 0.8), Vector3(0, -0.12, 0))
+	_add(b, _cone(0.05, 0.035, 0.08), _mat(Color(0.15, 0.12, 0.1), 0.4), Vector3(0, 0.1, 0))
+	var fire := CPUParticles3D.new()
+	fire.amount = 24
+	fire.lifetime = 0.5
+	fire.local_coords = false
+	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	fire.emission_sphere_radius = 0.03
+	fire.direction = Vector3.UP
+	fire.spread = 10.0
+	fire.gravity = Vector3(0, 1.0, 0)
+	fire.initial_velocity_min = 0.25
+	fire.initial_velocity_max = 0.45
+	var sc := Curve.new()
+	sc.add_point(Vector2(0, 0.6))
+	sc.add_point(Vector2(0.3, 1.0))
+	sc.add_point(Vector2(1, 0.1))
+	fire.scale_amount_curve = sc
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.95, 0.75, 1.0))
+	ramp.add_point(0.3, Color(1.0, 0.65, 0.2, 0.9))
+	ramp.set_color(ramp.get_point_count() - 1, Color(0.4, 0.1, 0.03, 0.0))
+	fire.color_ramp = ramp
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.15, 0.2)
+	var fm := StandardMaterial3D.new()
+	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	fm.vertex_color_use_as_albedo = true
+	qm.material = fm
+	fire.mesh = qm
+	fire.position = Vector3(0, 0.16, 0)
+	b.add_child(fire)
+	_add(b, _sphere(0.04), _mat(Color(1.0, 0.9, 0.6), 0.2, 5.0), Vector3(0, 0.17, 0))
+	_light(mv, Color(1.0, 0.72, 0.4), 3.2, 6.5, 1.0)
+	mv._rigged = true
+	mv.top = 1.15
 
 
 static func _cloud(mv: MiniView, col: Color) -> void:

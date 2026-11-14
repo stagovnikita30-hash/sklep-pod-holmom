@@ -46,3 +46,6 @@
 | | | |
 | Свой ИИ: Ollama v0.40.16 (переносной, Vulkan; внутри — llama.cpp) | ollama/ollama, github.com/ollama/ollama | MIT |
 | Свой ИИ: модель Qwen3.5-4B, квантование Q4_K_M (GGUF) | Qwen (Alibaba), GGUF — unsloth/Qwen3.5-4B-GGUF на Hugging Face | Apache 2.0 |
+| Звук пещеры: «Loopable dungeon ambience» (`audio/music/amb_cave_wind.ogg`) | JaggedStone, opengameart.org/content/loopable-dungeon-ambience | CC0 |
+| Звук пещеры: «Dark Cavern Ambient» 1 и 2 (`audio/sfx/idle_cavern.ogg`, `audio/music/amb_cave_dark.ogg`) | Paul Wortmann, opengameart.org/content/dark-cavern-ambient | CC0 |
+| Звук пещеры: «Dungeon Ambience» (`audio/sfx/idle_dungeon.ogg`) | yd, opengameart.org/content/dungeon-ambience | CC0 |

@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch",
 ]
 
 
@@ -1788,5 +1788,26 @@ func test_magic_melee() -> bool:
 	var rc := enc.cast(cb, enc.prepare(cb), 15)
 	eq(rc["events"].filter(func(e): return e.get("type", "") == "damage" and e.get("target", "") == "goblin_1").size(), 2, "два удара")
 	ok(g.hp < hp, "урон")
+	return true
+
+
+## Магия факела: блуждающий факел летит рядом с учеником, не дерётся и расширяет обзор.
+func test_torch() -> bool:
+	var enc := _custom({"player": "B4", "width": 14, "height": 7, "enemies": [{"def": "goblin", "cell": "M4", "hp": 9}]})
+	var b := enc.board
+	var r0 := b.sight_radius()
+	var v := SpellSchema.validate(OfflineInterpreter.interpret("магия факела", b, Content.offline_pack()), b)
+	ok(v["understood"] and v["effects"][0]["type"] == "summon" and v["effects"][0]["template"] == "torch", "«магия факела» — блуждающий факел")
+	enc.cast(v, enc.prepare(v), 15)
+	var t: EntityState = null
+	for a in b.active_allies():
+		if a.def_id == "torch":
+			t = a
+	ok(t != null, "факел появился")
+	eq(b.sight_radius(), r0 + Balance.TORCH_SIGHT, "обзор шире")
+	b.player().cell = Vector2i(5, 3)
+	enc.ally_phase()
+	ok(RulesUtil.dist(t.cell, b.player().cell) <= 1, "факел летит за учеником")
+	eq(b.get_entity("goblin_1").hp, 9, "факел не дерётся")
 	return true
 

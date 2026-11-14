@@ -93,7 +93,12 @@ func _cols(key: String, fallback: Array) -> Array:
 	var raw: Array = _biome.get(key, fallback)
 	var out: Array = []
 	for c in raw:
-		out.append(Color(str(c)))
+		var col := Color(str(c))
+		# тёмные этажи: пол и скалы не чернее порога — издалека их должно быть видно (оттенок биома сохраняется)
+		var lum := col.get_luminance()
+		if lum < 0.16:
+			col = col.lightened(clampf((0.16 - lum) / 0.16, 0.0, 1.0) * 0.32)
+		out.append(col)
 	if out.size() < 2:
 		out = [Color(str(fallback[0])), Color(str(fallback[1]))]
 	return out
@@ -912,6 +917,17 @@ func set_fog(visible: Dictionary, from: Vector2i = Vector2i(-99, -99)) -> void:
 		set_fog_center(to_global(cell_pos(from)))
 
 
+## Радиус круга обзора в клетках (блуждающий факел расширяет): плавно растёт и сжимается.
+func set_fog_radius(cells: int) -> void:
+	if _fog_box == null:
+		return
+	var m := _fog_box.material_override as ShaderMaterial
+	var want := (float(cells) + 0.5) * TILE
+	var cur := float(m.get_shader_parameter("radius"))
+	if absf(cur - want) > 0.01:
+		create_tween().tween_method(func(v: float): m.set_shader_parameter("radius", v), cur, want, 0.8)
+
+
 ## Центр круга обзора (в мире): стол двигает его вслед за фигуркой ученика плавно.
 func set_fog_center(p: Vector3) -> void:
 	if _fog_box != null:
@@ -970,7 +986,7 @@ void fragment() {
 	float seen = texture(seen_tex, uv).r;
 	vec3 c = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;
 	float g = dot(c, vec3(0.299, 0.587, 0.114));
-	vec3 grey = mix(c, vec3(g), mix(0.85, 0.65, seen)) * mix(0.5, 0.72, seen);
+	vec3 grey = mix(c, vec3(g), mix(0.8, 0.6, seen)) * mix(0.66, 0.82, seen);
 	ALBEDO = mix(c, grey, f);
 	ALPHA = 1.0;
 }

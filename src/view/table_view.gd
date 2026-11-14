@@ -9,6 +9,7 @@ var board_view: BoardView
 var dice_view: DiceView
 var minis := {}  # id -> MiniView
 var camera: Camera3D
+var _key: SpotLight3D
 var _candles: Array = []  # [OmniLight3D, base_energy, phase]
 var _eyes: Array = []
 ## Ширма Мастера и его глаза: стоят за дальней стеной пещеры.
@@ -100,6 +101,10 @@ func _apply_camera_offset() -> void:
 	var look := _cam_base_look + _cam_off
 	camera.position = look + (_cam_base_pos - _cam_base_look) * _zoom
 	camera.look_at(look, Vector3.UP)
+	if _key != null:
+		# лампа Мастера светит туда, куда смотрит камера: длинные уровни не тонут в темноте вдали от центра
+		_key.position = look + Vector3(0.5, 8.0 * maxf(1.0, _zoom), 0.3)
+		_key.look_at(look, Vector3.FORWARD)
 	if dice_view != null:
 		# кубик держится в левом углу кадра при любом приближении
 		dice_view.position = look + Vector3(-5.35, 0, 1.0) * _zoom
@@ -259,10 +264,10 @@ func _environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.025, 0.02, 0.03)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.45, 0.36, 0.3)
-	env.ambient_light_energy = 0.35
+	env.ambient_light_color = Color(0.5, 0.44, 0.42)
+	env.ambient_light_energy = 1.0   # игра смотрится издалека: пол и фигурки должны читаться и на тёмных этажах
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.1
+	env.tonemap_exposure = 1.25
 	env.glow_enabled = true
 	env.glow_intensity = 0.7
 	env.glow_bloom = 0.08
@@ -307,15 +312,16 @@ func _camera() -> void:
 func _lights() -> void:
 	var moon := DirectionalLight3D.new()
 	moon.light_color = Color(0.55, 0.62, 0.85)
-	moon.light_energy = 0.22
+	moon.light_energy = 0.45
 	moon.rotation_degrees = Vector3(-55, -30, 0)
 	moon.shadow_enabled = true
 	add_child(moon)
 	var key := SpotLight3D.new()
+	_key = key
 	key.light_color = Color(1.0, 0.82, 0.6)
-	key.light_energy = 2.4
-	key.spot_range = 14.0
-	key.spot_angle = 34.0
+	key.light_energy = 2.6
+	key.spot_range = 20.0
+	key.spot_angle = 50.0
 	key.spot_attenuation = 0.6
 	key.shadow_enabled = true
 	key.position = Vector3(0.5, 8.0, 1.5)
@@ -466,6 +472,7 @@ func update_fog(board: BoardState) -> void:
 	if pl == null or not fog_on:
 		return
 	board_view.set_fog(board.visible_cells(pl.cell), pl.cell)
+	board_view.set_fog_radius(board.sight_radius())
 	_player_mini = minis.get(pl.id)
 	for id in minis.keys():
 		var e := board.get_entity(id)

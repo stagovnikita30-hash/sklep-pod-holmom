@@ -21,6 +21,14 @@ static func interpret(text: String, board: BoardState, content: Dictionary, sel:
 	var ord := order_words(text, board, content, sel)
 	if not ord.is_empty():
 		return ord   # «Альтушка, бей гоблина» — приказ помощнику, а не своё заклинание
+	var tw := RulesUtil.tokenize(text)
+	if content.get("summons", {}).has("torch") and (_any(tw, ["факел", "фонар", "светоч", "светильник", "лампад", "лучин"]) or text.to_lower().contains("освети путь") or text.to_lower().contains("освети дорогу")) \
+			and not _any(tw, ["брос", "кин", "метн", "швыр", "подожг", "поджечь", "сожг"]):
+		return {"understood": true, "refusal": "", "title": "Блуждающий факел", "school": "fire", "keywords": ["факел"], "creativity": 1,
+			"effects": [{"type": "summon", "template": "torch", "count": 1, "target": "self"}],
+			"narration": {"success": "Над плечом вспыхивает факел и летит рядом с тобой.", "crit": "Факел горит ярко — темнота отступает далеко.",
+				"fail": "Искра гаснет, не разгоревшись.", "fumble": "Факел вспыхнул прямо у лица."},
+			"incantation": "Свет, иди со мной!"}
 	var res := _interpret_one(text, board, content, sel)
 	res = _volley(text, board, content, sel, res)
 	if bool(res.get("understood", false)):

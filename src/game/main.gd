@@ -155,6 +155,7 @@ func start_room() -> void:
 		var idx := Content.room_order.find(room_id) if not in_run else run_index
 		depth = clampf(float(maxi(idx, 0)) / maxf(1.0, float(Content.room_order.size() - 1)), 0.0, 1.0)
 	Audio.set_depth(depth)
+	hud.set_dread(depth)
 	busy = false
 	hud.set_input_enabled(true)
 
@@ -167,6 +168,7 @@ func _update_guide() -> void:
 
 ## Конец хода без заклинания.
 func _on_pass() -> void:
+	Audio.poke()
 	if busy or enc.result != "" or state != State.PLAY or Stt.recording:
 		return
 	busy = true
@@ -179,6 +181,7 @@ func _on_pass() -> void:
 
 ## Шаг по карте правой кнопкой мыши.
 func _on_move(cell: Vector2i) -> void:
+	Audio.poke()
 	if busy or state != State.PLAY or enc.result != "" or screens.is_open() or cell == RulesUtil.INVALID:
 		return
 	var ev := enc.move_player(cell)
@@ -253,6 +256,7 @@ func _next_room() -> void:
 # ---------------------------------------------------------------- ход
 
 func _on_cast(text: String) -> void:
+	Audio.poke()
 	if busy or enc.result != "" or state != State.PLAY:
 		return
 	busy = true

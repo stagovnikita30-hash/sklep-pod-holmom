@@ -564,5 +564,35 @@
     "mesh_yaw": 0.0,
     "walk_amp": 0.5,
     "weapon": "axe"
+  },
+  "torch": {
+    "name": "Блуждающий факел",
+    "desc": "летит рядом с учеником и освещает путь: обзор шире на 3 клетки; не дерётся",
+    "hp": 3,
+    "damage": 0,
+    "behavior": "follow",
+    "speed": 4,
+    "range": 0,
+    "school": "fire",
+    "model": "torchwisp",
+    "color": "#ffb050",
+    "cost": 2,
+    "max_count": 1,
+    "lifetime": 12,
+    "float": true,
+    "roots": [
+      "факел",
+      "фонар",
+      "светоч",
+      "светильник",
+      "лампад",
+      "фонарик",
+      "лучин"
+    ],
+    "voice": {
+      "mute": true,
+      "cry": "poof"
+    },
+    "weapon": "magic"
   }
 }

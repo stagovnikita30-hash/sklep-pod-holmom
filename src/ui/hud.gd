@@ -57,6 +57,7 @@ func _ready() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+	_build_vignette()
 	_build_player_panel()
 	_build_burn_panel()
 	_build_log_panel()
@@ -65,6 +66,36 @@ func _ready() -> void:
 
 
 # ---------------------------------------------------------------- построение
+
+## Тёмная виньетка по краям кадра: чем глубже этаж, тем плотнее тьма подступает; в тишине медленно «дышит».
+var _vignette: ColorRect
+
+
+func _build_vignette() -> void:
+	_vignette = ColorRect.new()
+	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = """
+shader_type canvas_item;
+uniform float strength = 0.4;
+void fragment() {
+	vec2 p = (UV - 0.5) * vec2(1.6, 1.0);
+	float breathe = 0.04 * sin(TIME * 0.7);
+	float v = smoothstep(0.42 - breathe, 1.0, length(p) * 1.05);
+	COLOR = vec4(0.0, 0.0, 0.01, v * strength);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	_vignette.material = m
+	root.add_child(_vignette)
+
+
+func set_dread(depth: float) -> void:
+	if _vignette != null:
+		(_vignette.material as ShaderMaterial).set_shader_parameter("strength", 0.0 if depth < 0.0 else 0.35 + 0.35 * depth)
+
 
 func _anchored_panel(left: float, top: float, right: float, bottom: float, offsets: Array) -> PanelContainer:
 	var p := PanelContainer.new()

@@ -150,6 +150,11 @@ static func take_ally_turn(board: BoardState, a: EntityState) -> Array:
 				why = s
 				break
 		ev.append({"type": "skip", "target": a.id, "status": why})
+	elif a.behavior == "follow":
+		# блуждающий факел: держится рядом с учеником, не дерётся
+		var pl := board.player()
+		if RulesUtil.dist(a.cell, pl.cell) > 1:
+			_move_towards(board, a, pl.cell, 1, maxi(1, a.speed), ev)
 	elif not a.order.is_empty() and _follow_order(board, a, ev):
 		pass
 	else:

@@ -10,7 +10,7 @@
 - heal {target, power 1–5}; ward {target, power 1–5} — щит.
 - teleport {target, cell} — перенос существа на клетку вида "C3".
 - use {target} — действие предмета из сцены.
-- summon {template, count, name, school, target, corpse} — помощник ученика, template из списка ниже.
+- summon {template, count, name, school, target, corpse} — помощник ученика, template из списка ниже. «Магия факела», «освети путь» — summon torch.
 - wall {target, cell, material stone|ice|thorns|fire} — стена по прямой от target до cell.
 - conjure {name, icon, shape, mode throw|place, target, count, power} — любой предмет из воздуха; icon — один эмодзи.
 - hurl {target, at} — поднять предмет из сцены и швырнуть в at.

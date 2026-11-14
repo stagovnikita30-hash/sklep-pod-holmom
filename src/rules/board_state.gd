@@ -130,7 +130,17 @@ func line_clear(a: Vector2i, b: Vector2i) -> bool:
 
 
 ## Что видит ученик: круг радиуса SIGHT_RADIUS вокруг него — сквозь стены (как туман войны в стратегиях).
-func visible_cells(from: Vector2i, radius: int = Balance.SIGHT_RADIUS) -> Dictionary:
+## Радиус обзора ученика: блуждающий факел рядом расширяет его.
+func sight_radius() -> int:
+	for e in active_allies():
+		if e.def_id == "torch":
+			return Balance.SIGHT_RADIUS + Balance.TORCH_SIGHT
+	return Balance.SIGHT_RADIUS
+
+
+func visible_cells(from: Vector2i, radius: int = -1) -> Dictionary:
+	if radius < 0:
+		radius = sight_radius()
 	var out := {}
 	for y in range(from.y - radius, from.y + radius + 1):
 		for x in range(from.x - radius, from.x + radius + 1):
