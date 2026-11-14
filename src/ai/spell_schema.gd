@@ -6,6 +6,7 @@ extends RefCounted
 const DEFAULT_REFUSAL := "Слушающий молчит. Эти слова не имеют силы."
 const EMPTY_REFUSAL := "Слушающий не нашёл, к чему приложить эти слова. Назови цель и действие."
 const TOO_FAR := "Слишком далеко: слова слышны только на 8 клеток. Подойди ближе — правая кнопка мыши, шаг по пещере."
+const TOO_FAR_MELEE := "Не дотянуться: враг не вплотную. Подойди к нему (правая кнопка мыши — шаг) или ударь магией."
 const NO_CORPSES := "Некого поднимать: в этой комнате ещё никто не пал. Сначала победи врага — или призови обычного скелета."
 ## Эффекты, у которых цель по умолчанию — сам ученик (или не нужна вовсе).
 const TARGETLESS := ["heal", "ward", "teleport", "summon", "wall"]
@@ -47,6 +48,8 @@ static func validate(raw, board: BoardState, sel: Dictionary = {}) -> Dictionary
 		out["understood"] = false
 		if too_far:
 			out["refusal"] = TOO_FAR
+		elif _wants_type(d.get("effects", []), "melee"):
+			out["refusal"] = TOO_FAR_MELEE
 		elif _wants_risen(d.get("effects", [])) and board.corpses.is_empty():
 			out["refusal"] = NO_CORPSES
 		elif out["refusal"] == "":
@@ -54,6 +57,15 @@ static func validate(raw, board: BoardState, sel: Dictionary = {}) -> Dictionary
 	if not out["understood"] and out["refusal"] == "":
 		out["refusal"] = DEFAULT_REFUSAL
 	return out
+
+
+static func _wants_type(effects, t: String) -> bool:
+	if typeof(effects) != TYPE_ARRAY:
+		return false
+	for it in effects:
+		if typeof(it) == TYPE_DICTIONARY and str(it.get("type", "")) == t:
+			return true
+	return false
 
 
 static func _wants_risen(effects) -> bool:
@@ -161,7 +173,7 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 	var t := str(item.get("type", "")).to_lower()
 	if not Balance.EFFECT_TYPES.has(t):
 		return {}
-	if is_fumble and t in ["summon", "wall", "conjure", "hurl", "order"]:
+	if is_fumble and t in ["summon", "wall", "conjure", "hurl", "order", "melee"]:
 		return {}
 	var sel_target := board.resolve_target(sel.get("target", "")) if not is_fumble else ""
 	var sel_cell := str(sel.get("target_cell", "")) if not is_fumble else ""
@@ -307,6 +319,13 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 			e["target"] = a
 			e["cell"] = b
 			e["pts"] = cells.size() + (1 if mat == "fire" else 2)
+		"melee":
+			# только враг вплотную к ученику
+			if ent == null or ent.kind != "enemy" or RulesUtil.dist(board.player().cell, ent.cell) > 1:
+				return {}
+			var mm := str(item.get("mode", "punch")).to_lower()
+			e["mode"] = mm if Balance.MELEE_MODES.has(mm) else "punch"
+			e["power"] = clampi(RulesUtil.to_int(item.get("power", Balance.MELEE_POWER[e["mode"]]), 2), 1, 3)
 		"order":
 			# кому приказ — помощнику; если ИИ перепутал местами (target — враг, at — помощник), меняем
 			var at_id := board.resolve_target(item.get("at", ""))
@@ -470,7 +489,7 @@ static func response_schema() -> Dictionary:
 			"count": i,
 			"material": {"type": "STRING", "enum": Balance.WALL_MATERIALS},
 			"shape": {"type": "STRING", "enum": Balance.OBJECT_SHAPES},
-			"mode": {"type": "STRING", "enum": Balance.CONJURE_MODES + Balance.ORDER_MODES},
+			"mode": {"type": "STRING", "enum": Balance.CONJURE_MODES + Balance.ORDER_MODES + Balance.MELEE_MODES},
 			"at": s,
 			"icon": s,
 			"corpse": s,

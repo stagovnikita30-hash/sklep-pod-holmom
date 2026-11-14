@@ -678,6 +678,13 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 						await m.walk_path(pts)
 				if m.kind == "player":
 					update_fog(board)
+		"melee":
+			# ученик бьёт сам: пинок ногой, кулак или посох — с выпадом к врагу
+			var src: MiniView = minis.get(str(ev.get("source", "")))
+			if src != null and m != null:
+				await src.melee(m.position, str(ev.get("mode", "punch")))
+				Audio.play("attack", -2.0, 0.9 if str(ev.get("mode", "")) == "kick" else 1.1)
+				shake(0.08)
 		"order":
 			# приказ: помощник откликается и поворачивается к цели
 			if m != null:

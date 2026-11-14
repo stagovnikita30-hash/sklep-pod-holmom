@@ -325,3 +325,24 @@ static func order(board: BoardState, eff: Dictionary, ev: Array) -> void:
 	a.order = {"mode": mode, "at": at, "turns": Balance.ORDER_TURNS}
 	ev.append({"type": "order", "target": a.id, "mode": mode, "at": at})
 
+
+# ---------------------------------------------------------------- ближний бой ученика
+
+## Пинок, кулак или посох по врагу вплотную: физический урон; пинок ещё и отбрасывает на клетку (не тяжёлых).
+static func melee(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Array) -> void:
+	var src: EntityState = board.get_entity(str(ctx.get("caster", board.player_id)))
+	var t: EntityState = board.get_entity(str(eff.get("target", "")))
+	if src == null or t == null or not t.is_active() or RulesUtil.dist(src.cell, t.cell) > 1:
+		return
+	var mode := str(eff.get("mode", "punch"))
+	if not Balance.MELEE_MODES.has(mode):
+		mode = "punch"
+	ev.append({"type": "melee", "source": src.id, "target": t.id, "mode": mode})
+	var power := int(eff.get("power", Balance.MELEE_POWER.get(mode, 2)))
+	power = maxi(1, ceili(float(power) * float(ctx.get("mult", 1.0))))
+	Effects.deal_damage(board, t, power, "physical", ev)
+	if mode == "kick" and t.is_active() and not t.heavy:
+		var dir := RulesUtil.sign_dir(src.cell, t.cell)
+		if dir != Vector2i.ZERO:
+			Effects.push(board, t, dir, 1, ev)
+

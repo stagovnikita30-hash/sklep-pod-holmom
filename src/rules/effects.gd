@@ -35,6 +35,8 @@ static func apply(board: BoardState, eff: Dictionary, ctx: Dictionary) -> Array:
 			EffectsExt.hurl(board, eff, ctx, ev)
 		"order":
 			EffectsExt.order(board, eff, ev)
+		"melee":
+			EffectsExt.melee(board, eff, ctx, ev)
 	return ev
 
 

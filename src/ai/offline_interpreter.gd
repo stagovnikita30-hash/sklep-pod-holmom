@@ -461,7 +461,17 @@ static func _interpret_one(text: String, board: BoardState, content: Dictionary,
 
 	# ---------- пинок и затрещина
 	var primary_hurt_mode := false
-	if has.has("kick") and default_enemy != "" and board.get_entity(default_enemy) != null:
+	var close_foe := default_enemy != "" and board.get_entity(default_enemy) != null and board.get_entity(default_enemy).kind == "enemy" \
+		and RulesUtil.dist(board.player().cell, board.get_entity(default_enemy).cell) <= 1
+	var staff_words := _any(tokens, ["посох", "палк", "дубин", "огрей", "огреть"])
+	var hit_words := _any(tokens, ["ударь", "стукни", "тресни", "двинь", "огрей", "огреть", "бей", "врежь", "вмажь"])
+	if close_foe and (has.has("kick") or has.has("punch") or staff_words or (hit_words and school_hits.is_empty())):
+		# враг вплотную — бьём сами: пинок, кулак или посох, без магии и маны
+		var mm := "kick" if has.has("kick") else ("staff" if staff_words else "punch")
+		effects.append({"type": "melee", "target": default_enemy, "mode": mm})
+		mode = "melee_" + mm
+		primary_hurt_mode = true
+	elif has.has("kick") and default_enemy != "" and board.get_entity(default_enemy) != null:
 		effects.append({"type": "push", "target": default_enemy, "distance": 2})
 		effects.append({"type": "damage", "target": default_enemy, "power": 1, "radius": 0, "school": "force"})
 		mode = "kick" if mode == "" else mode
@@ -614,6 +624,12 @@ static func _title_for(mode: String, name_: String, has: Dictionary, base: Strin
 			return str(RulesUtil.pick(["Летучая мебель", "Телекинетический довод", "Тяжёлый аргумент"], text))
 		"kick":
 			return str(RulesUtil.pick(["Пинок Слушающего", "Невидимый башмак", "Вселенский пинок"], text))
+		"melee_kick":
+			return str(RulesUtil.pick(["Пинок", "Получай!", "Сапогом по делу"], text))
+		"melee_punch":
+			return str(RulesUtil.pick(["Кулаком!", "Затрещина", "Хук ученика"], text))
+		"melee_staff":
+			return str(RulesUtil.pick(["Посохом по лбу", "Удар посохом", "Тяжёлый посох"], text))
 		"punch":
 			return str(RulesUtil.pick(["Кулак из воздуха", "Затрещина слов", "Воздушный хук"], text))
 	if has.has("heal") and not has.has("damage"):

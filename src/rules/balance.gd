@@ -156,7 +156,10 @@ const BOG_MIN_RADIUS := 1
 ## Какой стихией поверхность «бьёт» по клетке при появлении.
 const SURFACE_SCHOOL := {"fire": "fire", "water": "water", "ice": "frost"}
 
-const EFFECT_TYPES := ["damage", "status", "push", "surface", "heal", "ward", "teleport", "use", "summon", "wall", "conjure", "hurl", "order"]
+const EFFECT_TYPES := ["damage", "status", "push", "surface", "heal", "ward", "teleport", "use", "summon", "wall", "conjure", "hurl", "order", "melee"]
+## Ближний бой ученика (враг вплотную, без маны): kick — пинок (отбрасывает на клетку), punch — кулаком, staff — посохом.
+const MELEE_MODES := ["kick", "punch", "staff"]
+const MELEE_POWER := {"kick": 1, "punch": 2, "staff": 2}
 ## Приказ помощнику: attack — бить названного врага, guard — держаться у ученика и бить подошедших, move — идти на клетку.
 const ORDER_MODES := ["attack", "guard", "move"]
 const ORDER_TURNS := 3
@@ -166,7 +169,7 @@ const CLONE_ECHO := 0.5
 const EFFECT_NAMES := {
 	"damage": "урон", "status": "статус", "push": "толчок", "surface": "поверхность",
 	"heal": "лечение", "ward": "щит", "teleport": "перенос", "use": "предмет",
-	"summon": "призыв", "wall": "стена", "conjure": "предмет из воздуха", "hurl": "бросок предмета", "order": "приказ",
+	"summon": "призыв", "wall": "стена", "conjure": "предмет из воздуха", "hurl": "бросок предмета", "order": "приказ", "melee": "ближний бой",
 }
 ## Материалы стены и формы призванных предметов.
 const WALL_MATERIALS := ["stone", "ice", "thorns", "fire"]

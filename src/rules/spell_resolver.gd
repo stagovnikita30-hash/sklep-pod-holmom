@@ -61,6 +61,8 @@ static func effect_points(eff: Dictionary, player_id: String = BoardState.PLAYER
 			return 2 if str(eff.get("target", "")) == player_id else 3
 		"use", "order":
 			return 1
+		"melee":
+			return 0
 		"summon", "wall", "conjure", "hurl":
 			return maxi(1, int(eff.get("pts", 3)))
 	return 0
@@ -101,6 +103,12 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 	var dc := Balance.DC_BASE + p + burn_pen + st_pen - int(Balance.CREATIVITY_DC[creativity]) - (Balance.FRESH_BONUS if fresh else 0)
 	dc = clampi(dc, Balance.DC_MIN, Balance.DC_MAX)
 	var cost := cost_for(p)
+	var all_melee := not effects.is_empty()
+	for e in effects:
+		if str(e.get("type", "")) != "melee":
+			all_melee = false
+	if all_melee:
+		cost = 0   # пинок и кулак — без маны
 	if epic:
 		# Легендарное плетение выпивает почти всю ману, даже если не выйдет на полную силу.
 		cost = clampi(maxi(cost_for(points(epic_effects, board.player_id)), ceili(board.max_mana * Balance.EPIC_MANA_SHARE)), Balance.COST_MIN, board.max_mana)
@@ -288,7 +296,7 @@ static func fumble_effects(board: BoardState, intent: Dictionary) -> Array:
 		var e: Dictionary = Dictionary(raw).duplicate()
 		var t := str(e.get("type", ""))
 		# Дикая магия только вредит: лечение и щит наизнанку не превращаются в пользу.
-		if t in ["push", "use", "heal", "ward", "summon", "wall", "conjure", "hurl", "order"]:
+		if t in ["push", "use", "heal", "ward", "summon", "wall", "conjure", "hurl", "order", "melee"]:
 			continue
 		if t == "surface":
 			e["target"] = RulesUtil.cell_to_str(board.player().cell)

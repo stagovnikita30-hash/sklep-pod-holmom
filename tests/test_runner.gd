@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee",
 ]
 
 
@@ -1721,5 +1721,31 @@ func test_clone() -> bool:
 	eq(v["effects"][0]["type"], "teleport", "двойник переносится")
 	enc.cast(v, enc.prepare(v), 15)
 	ok(RulesUtil.dist(cl.cell, b.player().cell) <= 1, "двойник рядом с учеником")
+	return true
+
+
+## Ближний бой: враг вплотную — пинок, кулак или посох без маны; дальний — не дотянуться.
+func test_melee() -> bool:
+	var enc := _custom({"player": "C4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "D4", "hp": 9}, {"def": "goblin", "cell": "H1", "hp": 9}]})
+	var b := enc.board
+	var pack := Content.offline_pack()
+	var v := SpellSchema.validate(OfflineInterpreter.interpret("пни гоблина", b, pack), b)
+	eq(v["effects"][0]["type"], "melee", "соседний гоблин — пинок ногой")
+	eq(v["effects"][0]["mode"], "kick", "это пинок")
+	var card := enc.prepare(v)
+	eq(int(card["cost"]), 0, "без маны")
+	var g: EntityState = b.get_entity(str(v["effects"][0]["target"]))
+	var hp := g.hp
+	var c0 := g.cell
+	var res := enc.cast(v, card, 15)
+	ok(res["events"].any(func(e): return e.get("type", "") == "melee"), "событие удара")
+	ok(g.hp < hp, "урон")
+	ok(g.cell != c0, "пинок отбрасывает")
+	g.cell = Vector2i(3, 3)
+	var s2 := SpellSchema.validate(OfflineInterpreter.interpret("огрей гоблина посохом", b, pack), b)
+	eq(s2["effects"][0]["type"], "melee", "посохом — тоже ближний бой")
+	eq(s2["effects"][0]["mode"], "staff", "удар посохом")
+	var far := SpellSchema.validate({"school": "force", "effects": [{"type": "melee", "target": "goblin_2", "mode": "punch"}]}, b)
+	ok(not far["understood"] and str(far["refusal"]).contains("Не дотянуться"), "дальний враг — не дотянуться")
 	return true
 

@@ -14,6 +14,7 @@
 - wall {target, cell, material stone|ice|thorns|fire} — стена по прямой от target до cell.
 - conjure {name, icon, shape, mode throw|place, target, count, power} — любой предмет из воздуха; icon — один эмодзи.
 - hurl {target, at} — поднять предмет из сцены и швырнуть в at.
+- melee {target, mode kick|punch|staff} — ученик бьёт сам (пинок, кулак, посох), без магии; только соседний враг.
 - order {target, mode attack|guard|move, at} — приказ помощнику (target — его id): «Альтушка, бей гоблина» → order attack at goblin_1; «голем, защищай меня» → guard. Это НЕ урон от ученика. Двойник сам повторяет удары ученика — урон за него не добавляй. «Двойник, телепортируйся ко мне» → teleport, target = id двойника, cell рядом с учеником.
 target — id существа или предмета из сцены, "self" для ученика, или клетка "C3". Цели дальше 8 клеток (помечены «далеко») недоступны.
 school: {SCHOOLS}. status: {STATUSES}. surface: {SURFACES}.

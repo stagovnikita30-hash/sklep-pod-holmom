@@ -344,7 +344,9 @@ func _play_spell(card: Dictionary, legend: bool, rest: Array) -> void:
 		var c0 := enc.board.target_cell(str(effs[0].get("target", "")))
 		if enc.board.inside(c0):
 			first_at = c0
-	await table.cast_fx(enc.board.player_id, table.pos(first_at), school, false, int(card.get("points", 1)) + int(card.get("boost", 0)), str(card.get("visual", {}).get("color", "")))
+	var only_melee := not effs.is_empty() and effs.all(func(e): return str(e.get("type", "")) == "melee")
+	if not only_melee:   # пинок и кулак — без магического круга
+		await table.cast_fx(enc.board.player_id, table.pos(first_at), school, false, int(card.get("points", 1)) + int(card.get("boost", 0)), str(card.get("visual", {}).get("color", "")))
 	var shown := {}
 	var batch: Array = []
 	for ev in rest:
@@ -369,7 +371,7 @@ func _play_spell(card: Dictionary, legend: bool, rest: Array) -> void:
 ## Выстрел одного эффекта: снаряд стихии в цель; трясина расползается; призыв, перенос, стены и лечение — без снаряда.
 func _shoot_effect(eff: Dictionary, card_school: String, vis: Dictionary = {}) -> void:
 	var t := str(eff.get("type", ""))
-	if t in ["teleport", "conjure", "hurl", "summon", "wall", "heal", "ward", "use", "order"]:
+	if t in ["teleport", "conjure", "hurl", "summon", "wall", "heal", "ward", "use", "order", "melee"]:
 		return
 	var c := enc.board.target_cell(str(eff.get("target", "")))
 	if not enc.board.inside(c) or c == enc.board.player().cell:

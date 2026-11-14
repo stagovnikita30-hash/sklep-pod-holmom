@@ -537,6 +537,7 @@ func _animate_clip(delta: float) -> void:
 			if w.has(b):
 				var still: Quaternion = al.get(b, Quaternion.IDENTITY)
 				w[b] = still.slerp(w[b], lk)
+	_apply_kick(w, delta)
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + delta / BLEND_SEC)
 		for b in w.keys():
@@ -1417,6 +1418,49 @@ func lunge(toward: Vector3) -> void:
 	tw.tween_property(self, "position", start + dir * reach * unit, 0.09)
 	tw.tween_property(self, "position", start, 0.16)
 	await tw.finished
+
+
+## Ближний бой: пинок (нога вперёд, корпус чуть назад), удар кулаком или посохом — с выпадом к цели.
+func melee(toward: Vector3, mode: String) -> void:
+	face(toward)
+	var start := position
+	var dir := toward - position
+	dir.y = 0
+	dir = dir.normalized()
+	var hit_at := 0.18
+	if mode == "kick":
+		_kick_t = KICK_SEC
+		hit_at = KICK_SEC * 0.45
+	elif not _rt.is_empty():
+		if mode == "staff":
+			play_clip("Sword_Attack", false, 1.4)
+			hit_at = 0.3
+		else:
+			play_clip("Punch_Cross", false, 1.25)
+	var tw := create_tween()
+	tw.tween_interval(hit_at)
+	tw.tween_property(self, "position", start + dir * 0.28 * unit, 0.08)
+	tw.tween_property(self, "position", start, 0.18)
+	await tw.finished
+
+
+const KICK_SEC := 0.5
+var _kick_t := 0.0
+
+
+## Пинок поверх клипа: правое бедро и голень уходят вперёд-вверх и возвращаются (синус по времени пинка).
+func _apply_kick(w: Dictionary, delta: float) -> void:
+	if _kick_t <= 0.0:
+		return
+	_kick_t = maxf(0.0, _kick_t - delta)
+	var k := sin(PI * (1.0 - _kick_t / KICK_SEC))
+	var lift := Quaternion(Vector3.RIGHT, -1.35 * k)
+	for b in ["thigh_r", "calf_r", "foot_r"]:
+		if w.has(b):
+			w[b] = lift * (w[b] as Quaternion)
+	for b in ["spine_01", "spine_02"]:
+		if w.has(b):
+			w[b] = Quaternion(Vector3.RIGHT, 0.18 * k) * (w[b] as Quaternion)
 
 
 ## Блок щитом: руки скрещиваются перед собой.
