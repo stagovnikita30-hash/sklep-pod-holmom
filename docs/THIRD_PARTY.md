@@ -44,3 +44,5 @@
 | Файл | Инструмент | Промпт / заметка |
 |---|---|---|
 | | | |
+| Свой ИИ: llama.cpp (llama-server, сборка b12377, Vulkan) | ggml-org/llama.cpp, github.com/ggml-org/llama.cpp | MIT |
+| Свой ИИ: модель Qwen3.5-4B, квантование Q4_K_M (GGUF) | Qwen (Alibaba), GGUF — unsloth/Qwen3.5-4B-GGUF на Hugging Face | Apache 2.0 |

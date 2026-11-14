@@ -14,3 +14,7 @@ build/
 *.log
 Thumbs.db
 .DS_Store
+
+# Свой ИИ: модель и бинарники llama.cpp большие — не в git (кладутся в сборку из ai/, см. docs/LOCAL_AI.md)
+ai/models/*.gguf
+ai/llama/

@@ -6,7 +6,7 @@ signal source_changed(source: String, detail: String, ms: int)
 
 var _gemini := ProviderGemini.new()
 ## Запасные серверы по порядку: разделы [server], [server2], [server3] в настройках.
-const SERVER_SECTIONS := ["server", "server2", "server3"]
+const SERVER_SECTIONS := ["server", "server2", "server3", "local"]
 ## Сколько максимум ждать Gemini, имея отказ от запасного сервера.
 const SOFT_WAIT_MS := 5000
 var _servers: Array = []  # [{"section", "provider"}]
@@ -35,6 +35,8 @@ func _apply_config() -> void:
 	for sec in SERVER_SECTIONS:
 		var sp := ProviderOpenAI.new()
 		sp.base_url = str(Config.value(sec, "base_url", sp.base_url))
+		if sec == "local":
+			sp.base_url = LocalAi.base_url()   # свой ИИ внутри игры (ai/ рядом с игрой)
 		sp.model = str(Config.value(sec, "model", ""))
 		sp.api_key = str(Config.value(sec, "api_key", ""))
 		sp.timeout = float(Config.value(sec, "timeout_sec", 8.0))
@@ -75,13 +77,20 @@ func interpret(spell: String, board: BoardState, burn: WordBurn, sel: Dictionary
 	# спрашивается запасной сервер (Groq и т. п.): побеждает первый осмысленный ответ.
 	var race := AiProvider.Race.new()
 	var state := {"server_started": false}
-	var gem_on := not force_offline and Config.cloud_enabled() and Time.get_ticks_msec() >= _cloud_off_until
+	# служебно: --local-ai — только свой ИИ на этом компьютере (Ollama), без облака
+	var local_only := OS.get_cmdline_user_args().has("--local-ai")
+	var gem_on := not force_offline and not local_only and Config.cloud_enabled() and Time.get_ticks_msec() >= _cloud_off_until
 	var srv_on := false
 	var active: Array = []
 	if not force_offline:
 		for sv in _servers:
-			if Config.server_enabled(str(sv["section"])):
-				active.append(sv["provider"])
+			var sp: ProviderOpenAI = sv["provider"]
+			var sec := str(sv["section"])
+			var is_local := sec == "local"
+			if is_local and not (LocalAi.is_ready() and RulesUtil.to_bool(Config.value("local", "enabled", true), true)):
+				continue   # свой ИИ ещё грузится или его нет в сборке
+			if (is_local or Config.server_enabled(sec)) and (is_local or not local_only):
+				active.append(sp)
 	srv_on = not active.is_empty()
 	state["started"] = []
 	for i in active.size():

@@ -31,6 +31,8 @@ var picks: Array = []
 func _ready() -> void:
 	for e in Content.errors:
 		push_error(e)
+	# свой ИИ грузится в фоне: подпись в углу обновляется, когда он готов
+	LocalAi.state_changed.connect(func(_s): if state == State.PLAY and not busy: hud.set_ai_idle())
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--room="):
 			room_id = a.trim_prefix("--room=")

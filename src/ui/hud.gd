@@ -396,6 +396,9 @@ func update_burn(burn: WordBurn) -> void:
 func set_ai_indicator(source: String, detail: String, ms: int, error: String = "") -> void:
 	var col: String = {"cloud": "#7be07b", "server": "#8fb8ff", "offline": "#e0c070"}.get(source, "#cccccc")
 	var name: String = {"cloud": "облако", "server": "сервер", "offline": "офлайн"}.get(source, source)
+	if source == "server" and detail.ends_with("local"):
+		name = "свой ИИ"
+		col = "#c8a0ff"
 	var t := "ИИ: [color=%s]● %s[/color] · %s · %d мс" % [col, name, UiKit.esc(detail), ms]
 	if error != "":
 		t += "\n[color=#a77][font_size=14]%s[/font_size][/color]" % UiKit.esc(RulesUtil.clip(error, 90))
@@ -405,7 +408,11 @@ func set_ai_indicator(source: String, detail: String, ms: int, error: String = "
 func set_ai_idle() -> void:
 	var state := AiService.cloud_state()
 	var col := "#7be07b" if state == "готово" else "#e0c070"
-	ai_label.text = "ИИ: облако [color=%s]%s[/color] · офлайн готов" % [col, state]
+	var local := ""
+	if LocalAi.status != "нет":
+		var lc := "#7be07b" if LocalAi.is_ready() else ("#e0c070" if LocalAi.status == "запуск" else "#ff7060")
+		local = " · свой ИИ [color=%s]%s[/color]" % [lc, "готов" if LocalAi.is_ready() else LocalAi.status]
+	ai_label.text = "ИИ: облако [color=%s]%s[/color]%s · офлайн готов" % [col, state, local]
 
 
 ## Слова Мастера с эффектом печати. speaker_line — реплика существа.
