@@ -465,11 +465,26 @@ static func _interpret_one(text: String, board: BoardState, content: Dictionary,
 		and RulesUtil.dist(board.player().cell, board.get_entity(default_enemy).cell) <= 1
 	var staff_words := _any(tokens, ["посох", "палк", "дубин", "огрей", "огреть"])
 	var hit_words := _any(tokens, ["ударь", "стукни", "тресни", "двинь", "огрей", "огреть", "бей", "врежь", "вмажь"])
-	if close_foe and (has.has("kick") or has.has("punch") or staff_words or (hit_words and school_hits.is_empty())):
-		# враг вплотную — бьём сами: пинок, кулак или посох, без магии и маны
-		var mm := "kick" if has.has("kick") else ("staff" if staff_words else "punch")
-		effects.append({"type": "melee", "target": default_enemy, "mode": mm})
+	var combo_words := _any(tokens, ["двоечк", "двойк", "серией", "серию", "комбо", "джеб", "хук", "двумя"])
+	var magic_words := _any(tokens, ["волшебн", "магическ", "заряжен", "усилен", "мощн", "колдовск", "чародейск"])
+	var melee_school := ""
+	if has.has("kick") or has.has("punch") or combo_words or staff_words:
+		var first_pos := 999
+		for sk in school_hits.keys():
+			if int(school_hits[sk]) < first_pos and sk != "force":
+				first_pos = int(school_hits[sk])
+				melee_school = sk
+		if melee_school == "" and magic_words:
+			melee_school = "force"
+	var foe_d := RulesUtil.dist(board.player().cell, board.get_entity(default_enemy).cell) if default_enemy != "" and board.get_entity(default_enemy) != null else 99
+	var leap_kick := has.has("kick") and melee_school == "wind" and foe_d <= Balance.MELEE_LEAP
+	if (close_foe or leap_kick) and (has.has("kick") or has.has("punch") or combo_words or staff_words or (hit_words and school_hits.is_empty())):
+		# враг вплотную — бьём сами: пинок, кулак, двоечка или посох; со стихией — зачарованный удар
+		var mm := "kick" if has.has("kick") else ("combo" if combo_words else ("staff" if staff_words else "punch"))
+		effects.append({"type": "melee", "target": default_enemy, "mode": mm, "school": melee_school})
 		mode = "melee_" + mm
+		if melee_school != "":
+			school = melee_school
 		primary_hurt_mode = true
 	elif has.has("kick") and default_enemy != "" and board.get_entity(default_enemy) != null:
 		effects.append({"type": "push", "target": default_enemy, "distance": 2})
@@ -582,6 +597,11 @@ static func _interpret_one(text: String, board: BoardState, content: Dictionary,
 	var titles: Dictionary = narr.get("titles", {})
 	var title := str(RulesUtil.pick(titles.get(school, ["Плетение"]), text))
 	title = _title_for(mode, title_name, has, title, text, school, effects)
+	if mode.begins_with("melee_") and melee_school != "":
+		var adj: Dictionary = {"fire": "Огненный", "frost": "Ледяной", "wind": "Воздушный", "force": "Волшебный", "lightning": "Грозовой",
+			"earth": "Каменный", "water": "Водяной", "nature": "Колючий", "shadow": "Теневой", "light": "Светлый", "mind": "Ошеломляющий"}
+		var what: String = {"melee_kick": "пинок", "melee_punch": "удар", "melee_staff": "удар посохом", "melee_combo": "двойной удар"}.get(mode, "удар")
+		title = "%s %s" % [adj.get(melee_school, "Волшебный"), what]
 	var first: Dictionary = effects[0]
 	var target_name := _target_name(board, str(first.get("at", first.get("target", ""))) if first.get("type", "") == "hurl" else str(first.get("target", "")))
 	var fill := func(list_key: String, salt: int) -> String:
@@ -630,6 +650,8 @@ static func _title_for(mode: String, name_: String, has: Dictionary, base: Strin
 			return str(RulesUtil.pick(["Кулаком!", "Затрещина", "Хук ученика"], text))
 		"melee_staff":
 			return str(RulesUtil.pick(["Посохом по лбу", "Удар посохом", "Тяжёлый посох"], text))
+		"melee_combo":
+			return str(RulesUtil.pick(["Двоечка", "Джеб и кросс", "Раз-два!"], text))
 		"punch":
 			return str(RulesUtil.pick(["Кулак из воздуха", "Затрещина слов", "Воздушный хук"], text))
 	if has.has("heal") and not has.has("damage"):

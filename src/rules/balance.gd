@@ -158,8 +158,13 @@ const SURFACE_SCHOOL := {"fire": "fire", "water": "water", "ice": "frost"}
 
 const EFFECT_TYPES := ["damage", "status", "push", "surface", "heal", "ward", "teleport", "use", "summon", "wall", "conjure", "hurl", "order", "melee"]
 ## Ближний бой ученика (враг вплотную, без маны): kick — пинок (отбрасывает на клетку), punch — кулаком, staff — посохом.
-const MELEE_MODES := ["kick", "punch", "staff"]
-const MELEE_POWER := {"kick": 1, "punch": 2, "staff": 2}
+const MELEE_MODES := ["kick", "punch", "staff", "combo"]
+const MELEE_POWER := {"kick": 1, "punch": 2, "staff": 2, "combo": 1}
+## Зачарованный удар (school у melee): +1 к силе и что делает стихия после удара. Воздушный пинок — в прыжке с 2–3 клеток
+## и далеко отбрасывает; «волшебный» (force) — просто сильнее и дальше.
+const MELEE_STATUS := {"fire": ["burning", 2], "frost": ["frozen", 1], "lightning": ["stunned", 1], "water": ["wet", 2],
+	"nature": ["rooted", 1], "shadow": ["blinded", 1], "light": ["blinded", 1], "mind": ["feared", 1], "earth": ["slowed", 1]}
+const MELEE_LEAP := 3
 ## Приказ помощнику: attack — бить названного врага, guard — держаться у ученика и бить подошедших, move — идти на клетку.
 const ORDER_MODES := ["attack", "guard", "move"]
 const ORDER_TURNS := 3

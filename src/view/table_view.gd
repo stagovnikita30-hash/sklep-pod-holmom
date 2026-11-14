@@ -674,6 +674,11 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 						await m.blink_to(dest, func(): _tp_fx(dest, tcol, true))
 					"fly":
 						await m.slide_path(pts, 0.4)
+					"leap":
+						# прыжок дугой (воздушный пинок)
+						Audio.play("whoosh", -3.0)
+						m.face(pts[pts.size() - 1])
+						await _arc(m, m.position, pts[pts.size() - 1], 0.9, 0.38)
 					_:
 						await m.walk_path(pts)
 				if m.kind == "player":
@@ -682,9 +687,18 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 			# ученик бьёт сам: пинок ногой, кулак или посох — с выпадом к врагу
 			var src: MiniView = minis.get(str(ev.get("source", "")))
 			if src != null and m != null:
+				var msch := str(ev.get("school", ""))
+				var mcol := Color(Balance.SCHOOL_COLORS.get(msch, "#ffffff"))
+				if msch != "":
+					# зачарованный удар: малый круг под ногами и свечение стихии
+					SpellFx.magic_circle(self, src.position, m.position, mcol, 1, 0.8)
+					Audio.play("magic_" + msch, -4.0)
 				await src.melee(m.position, str(ev.get("mode", "punch")))
 				Audio.play("attack", -2.0, 0.9 if str(ev.get("mode", "")) == "kick" else 1.1)
-				shake(0.08)
+				if msch != "":
+					burst(m.position + Vector3(0, m.top * 0.5, 0), mcol, 30)
+					_flash(m.position + Vector3(0, 0.8, 0), mcol, 5.0)
+				shake(0.08 if msch == "" else 0.14)
 		"order":
 			# приказ: помощник откликается и поворачивается к цели
 			if m != null:

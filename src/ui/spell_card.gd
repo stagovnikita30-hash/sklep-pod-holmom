@@ -146,8 +146,11 @@ static func describe_effect(e: Dictionary, board: BoardState) -> String:
 		"hurl":
 			return UiKit.colored("бросок: ", "#c9a8ff") + "%s → %s" % [who, target_name(str(e.get("at", "")), board)]
 		"melee":
-			var how2: String = {"kick": "пинок", "punch": "кулаком", "staff": "посохом"}.get(str(e.get("mode", "")), "удар")
-			return UiKit.colored("ближний бой: ", "#ffb86b") + "%s → %s, урон %d" % [how2, who, int(e.get("power", 1))]
+			var how2: String = {"kick": "пинок", "punch": "кулаком", "staff": "посохом", "combo": "двоечка"}.get(str(e.get("mode", "")), "удар")
+			var msc := str(e.get("school", ""))
+			if msc != "":
+				how2 = ("волшебный " if msc == "force" else Balance.school_name(msc) + ": ") + how2
+			return UiKit.colored("ближний бой: ", "#ffb86b") + "%s → %s" % [how2, who]
 		"order":
 			var what: String = {"attack": "атаковать " + target_name(str(e.get("at", "")), board), "guard": "прикрывать ученика", "move": "идти на " + str(e.get("at", ""))}.get(str(e.get("mode", "")), "")
 			return UiKit.colored("приказ: ", "#9be59b") + "%s → %s" % [who, what]

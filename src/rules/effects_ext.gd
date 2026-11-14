@@ -328,21 +328,54 @@ static func order(board: BoardState, eff: Dictionary, ev: Array) -> void:
 
 # ---------------------------------------------------------------- ближний бой ученика
 
-## Пинок, кулак или посох по врагу вплотную: физический урон; пинок ещё и отбрасывает на клетку (не тяжёлых).
+## Пинок, кулак, посох или двоечка по врагу вплотную. Зачарованный (school): +1 к силе, урон стихией, после удара —
+## статус стихии; пинок отбрасывает (волшебный — на 2, воздушный — на 3 и в прыжке с 2–3 клеток), тяжёлых не сдвинуть.
 static func melee(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Array) -> void:
 	var src: EntityState = board.get_entity(str(ctx.get("caster", board.player_id)))
 	var t: EntityState = board.get_entity(str(eff.get("target", "")))
-	if src == null or t == null or not t.is_active() or RulesUtil.dist(src.cell, t.cell) > 1:
+	if src == null or t == null or not t.is_active():
 		return
 	var mode := str(eff.get("mode", "punch"))
 	if not Balance.MELEE_MODES.has(mode):
 		mode = "punch"
-	ev.append({"type": "melee", "source": src.id, "target": t.id, "mode": mode})
-	var power := int(eff.get("power", Balance.MELEE_POWER.get(mode, 2)))
+	var sch := str(eff.get("school", ""))
+	if not Balance.SCHOOLS.has(sch):
+		sch = ""
+	var d := RulesUtil.dist(src.cell, t.cell)
+	if d > 1:
+		# воздушный пинок: прыжок к врагу
+		if not (mode == "kick" and sch == "wind" and d <= Balance.MELEE_LEAP):
+			return
+		var best := RulesUtil.INVALID
+		for dd in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+			var c: Vector2i = t.cell + dd
+			if board.is_free(c) and (best == RulesUtil.INVALID or RulesUtil.dist(src.cell, c) < RulesUtil.dist(src.cell, best)):
+				best = c
+		if best == RulesUtil.INVALID:
+			return
+		var from := src.cell
+		src.cell = best
+		ev.append({"type": "move", "target": src.id, "path": [from, best], "kind": "leap"})
+	ev.append({"type": "melee", "source": src.id, "target": t.id, "mode": mode, "school": sch})
+	var power := int(eff.get("power", Balance.MELEE_POWER.get(mode, 2))) + (1 if sch != "" else 0)
 	power = maxi(1, ceili(float(power) * float(ctx.get("mult", 1.0))))
-	Effects.deal_damage(board, t, power, "physical", ev)
-	if mode == "kick" and t.is_active() and not t.heavy:
+	var dmg_school := sch if sch != "" else "physical"
+	if mode == "combo":
+		# двоечка: лёгкий джеб и сильный кросс
+		Effects.deal_damage(board, t, maxi(1, power - 1), dmg_school, ev)
+		if t.is_active():
+			Effects.deal_damage(board, t, power + 1, dmg_school, ev)
+	else:
+		Effects.deal_damage(board, t, power, dmg_school, ev)
+	var push_n := 0
+	if mode == "kick":
+		push_n = 3 if sch == "wind" else (2 if sch != "" else 1)
+	elif sch == "force" or sch == "wind":
+		push_n = 1
+	if push_n > 0 and t.is_active() and not t.heavy:
 		var dir := RulesUtil.sign_dir(src.cell, t.cell)
 		if dir != Vector2i.ZERO:
-			Effects.push(board, t, dir, 1, ev)
-
+			Effects.push(board, t, dir, push_n, ev)
+	if sch != "" and t.is_active() and Balance.MELEE_STATUS.has(sch):
+		var st: Array = Balance.MELEE_STATUS[sch]
+		Effects.add_status(board, t, str(st[0]), int(st[1]) + int(ctx.get("extra_turns", 0)), ev)

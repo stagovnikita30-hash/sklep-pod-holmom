@@ -738,7 +738,9 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 		return e.name if e != null else str(id)
 	match str(ev.get("type", "")):
 		"melee":
-			var how: String = {"kick": "пинает", "punch": "бьёт кулаком", "staff": "бьёт посохом"}.get(str(ev.get("mode", "")), "бьёт")
+			var how: String = {"kick": "пинает", "punch": "бьёт кулаком", "staff": "бьёт посохом", "combo": "бьёт двоечкой"}.get(str(ev.get("mode", "")), "бьёт")
+			if str(ev.get("school", "")) != "":
+				how += " (" + Balance.school_name(str(ev["school"])) + ")"
 			return "%s %s %s" % [UiKit.esc(n.call(ev.get("source", ""))), how, UiKit.esc(n.call(ev.get("target", "")))]
 		"clone_cast":
 			return "[color=#c8a0ff]%s колдует вместе с учеником → %s[/color]" % [UiKit.esc(n.call(ev.get("source", ""))), UiKit.esc(n.call(ev.get("target", "")))]

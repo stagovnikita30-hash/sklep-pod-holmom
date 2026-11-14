@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee",
 ]
 
 
@@ -1747,5 +1747,46 @@ func test_melee() -> bool:
 	eq(s2["effects"][0]["mode"], "staff", "удар посохом")
 	var far := SpellSchema.validate({"school": "force", "effects": [{"type": "melee", "target": "goblin_2", "mode": "punch"}]}, b)
 	ok(not far["understood"] and str(far["refusal"]).contains("Не дотянуться"), "дальний враг — не дотянуться")
+	return true
+
+
+## Зачарованный удар: огненный пинок — отбросить и поджечь, ледяной — заморозить, воздушный — в прыжке и далеко,
+## волшебный — сильнее; двоечка кулаками — два удара.
+func test_magic_melee() -> bool:
+	var pack := Content.offline_pack()
+	var enc := _custom({"player": "B4", "width": 12, "height": 7, "enemies": [{"def": "goblin", "cell": "C4", "hp": 20}]})
+	var b := enc.board
+	var g: EntityState = b.get_entity("goblin_1")
+	var v := SpellSchema.validate(OfflineInterpreter.interpret("огненный пинок гоблину", b, pack), b)
+	eq(v["effects"][0]["type"], "melee", "огненный пинок — это пинок")
+	eq(v["effects"][0]["school"], "fire", "с огнём")
+	ok(int(enc.prepare(v)["cost"]) > 0, "зачарованный удар стоит маны")
+	var c0 := g.cell
+	enc.cast(v, enc.prepare(v), 15)
+	ok(g.cell != c0 and g.has_status("burning"), "отброшен и горит")
+	g.cell = Vector2i(2, 3)
+	g.statuses.clear()
+	var ice := SpellSchema.validate(OfflineInterpreter.interpret("ледяной пинок гоблину", b, pack), b)
+	enc.cast(ice, enc.prepare(ice), 15)
+	ok(g.has_status("frozen"), "ледяной — замёрз после пинка")
+	g.statuses.clear()
+	g.cell = Vector2i(4, 3)
+	b.player().cell = Vector2i(1, 3)
+	var air := SpellSchema.validate(OfflineInterpreter.interpret("воздушный пинок гоблину", b, pack), b)
+	eq(air["effects"][0]["type"], "melee", "воздушный пинок с трёх клеток — в прыжке")
+	var res := enc.cast(air, enc.prepare(air), 15)
+	ok(res["events"].any(func(e): return e.get("kind", "") == "leap"), "ученик прыгает к врагу")
+	ok(RulesUtil.dist(b.player().cell, g.cell) >= 3, "и отбрасывает далеко")
+	g.cell = Vector2i(2, 3)
+	b.player().cell = Vector2i(1, 3)
+	var mg := SpellSchema.validate(OfflineInterpreter.interpret("волшебный пинок гоблину", b, pack), b)
+	eq(mg["effects"][0]["school"], "force", "волшебный — усиленный пинок")
+	g.cell = Vector2i(2, 3)
+	var cb := SpellSchema.validate(OfflineInterpreter.interpret("пропиши гоблину двоечку", b, pack), b)
+	eq(cb["effects"][0]["mode"], "combo", "двоечка")
+	var hp := g.hp
+	var rc := enc.cast(cb, enc.prepare(cb), 15)
+	eq(rc["events"].filter(func(e): return e.get("type", "") == "damage" and e.get("target", "") == "goblin_1").size(), 2, "два удара")
+	ok(g.hp < hp, "урон")
 	return true
 

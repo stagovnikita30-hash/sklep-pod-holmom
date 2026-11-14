@@ -320,11 +320,14 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 			e["cell"] = b
 			e["pts"] = cells.size() + (1 if mat == "fire" else 2)
 		"melee":
-			# только враг вплотную к ученику
-			if ent == null or ent.kind != "enemy" or RulesUtil.dist(board.player().cell, ent.cell) > 1:
-				return {}
+			# только враг вплотную к ученику (воздушный пинок — в прыжке с 2–3 клеток)
 			var mm := str(item.get("mode", "punch")).to_lower()
 			e["mode"] = mm if Balance.MELEE_MODES.has(mm) else "punch"
+			var ms := str(item.get("school", "")).to_lower()
+			e["school"] = ms if Balance.SCHOOLS.has(ms) and ms != "physical" else ""
+			var reach := Balance.MELEE_LEAP if e["mode"] == "kick" and e["school"] == "wind" else 1
+			if ent == null or ent.kind != "enemy" or RulesUtil.dist(board.player().cell, ent.cell) > reach:
+				return {}
 			e["power"] = clampi(RulesUtil.to_int(item.get("power", Balance.MELEE_POWER[e["mode"]]), 2), 1, 3)
 		"order":
 			# кому приказ — помощнику; если ИИ перепутал местами (target — враг, at — помощник), меняем

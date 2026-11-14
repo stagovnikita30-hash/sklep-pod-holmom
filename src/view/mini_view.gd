@@ -1431,6 +1431,16 @@ func melee(toward: Vector3, mode: String) -> void:
 	if mode == "kick":
 		_kick_t = KICK_SEC
 		hit_at = KICK_SEC * 0.45
+	elif mode == "combo" and not _rt.is_empty():
+		# двоечка: джеб — короткий выпад, затем кросс
+		play_clip("Punch_Jab", false, 1.5)
+		var t1 := create_tween()
+		t1.tween_interval(0.12)
+		t1.tween_property(self, "position", start + dir * 0.18 * unit, 0.07)
+		t1.tween_property(self, "position", start, 0.1)
+		await t1.finished
+		play_clip("Punch_Cross", false, 1.4)
+		hit_at = 0.14
 	elif not _rt.is_empty():
 		if mode == "staff":
 			play_clip("Sword_Attack", false, 1.4)

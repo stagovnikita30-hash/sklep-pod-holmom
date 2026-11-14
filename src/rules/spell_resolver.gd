@@ -27,6 +27,8 @@ static func in_range(board: BoardState, eff: Dictionary) -> bool:
 			return near.call(eff.get("target", "")) and near.call(eff.get("at", ""))
 		"order":
 			return true   # помощник слышит приказ на любом расстоянии
+		"melee":
+			return near.call(eff.get("target", ""))
 	return near.call(eff.get("target", ""))
 
 
@@ -62,7 +64,7 @@ static func effect_points(eff: Dictionary, player_id: String = BoardState.PLAYER
 		"use", "order":
 			return 1
 		"melee":
-			return 0
+			return 1 if str(eff.get("school", "")) != "" else 0   # зачарованный удар стоит немного маны
 		"summon", "wall", "conjure", "hurl":
 			return maxi(1, int(eff.get("pts", 3)))
 	return 0
@@ -105,7 +107,7 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 	var cost := cost_for(p)
 	var all_melee := not effects.is_empty()
 	for e in effects:
-		if str(e.get("type", "")) != "melee":
+		if str(e.get("type", "")) != "melee" or str(e.get("school", "")) != "":
 			all_melee = false
 	if all_melee:
 		cost = 0   # пинок и кулак — без маны
