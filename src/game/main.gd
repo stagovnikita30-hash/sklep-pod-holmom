@@ -114,6 +114,7 @@ func _setup_encounter(carry: Dictionary) -> void:
 	enc = Encounter.new()
 	enc.setup(room, Content.enemies, Content.props, -1, carry, Content.summons)
 	table.set_board(enc.board, room.get("theme", {}))
+	table.board_view.set_exit(enc.exit_cell, false)
 	table.dice_view.idle()
 
 
@@ -133,7 +134,7 @@ func start_room() -> void:
 	hud.log_text.clear()
 	var title := str(room.get("name", room_id))
 	if in_run:
-		hud.set_room_title("Комната %d из %d — %s" % [run_index + 1, Content.room_order.size(), title])
+		hud.set_room_title("Этаж %d из %d — %s" % [run_index + 1, Content.room_order.size(), title])
 	else:
 		hud.set_room_title(title)
 	hud.add_log("[color=#ffd27a]— %s —[/color]" % UiKit.esc(title))
@@ -179,9 +180,11 @@ func _on_move(cell: Vector2i) -> void:
 	hud.set_input_enabled(false)
 	table.show_reachable([])
 	await table.play_events(ev, enc.board)
+	_refresh()
+	if await _check_end():   # дошёл до открытого прохода — дальше
+		return
 	busy = false
 	hud.set_input_enabled(true)
-	_refresh()
 
 
 func _refresh() -> void:
@@ -695,6 +698,18 @@ func _dev_script() -> void:
 			busy = true
 			await table.play_events(enc.boss_entrance(), enc.board)
 			busy = false
+			_refresh()
+		if a.begins_with("--at="):
+			# служебно: ученик сразу на этой клетке (посмотреть дальний край карты)
+			enc.board.player().cell = RulesUtil.str_to_cell(a.trim_prefix("--at="))
+			table.sync(enc.board)
+			_refresh()
+		if a == "--clear":
+			# служебно: все враги пали — открывается проход
+			for e in enc.board.active_enemies():
+				e.alive = false
+			enc.boss_pending = {}
+			await table.play_events(enc._check(), enc.board)
 			_refresh()
 		if a.begins_with("--boost="):
 			hud.set_boost(a.trim_prefix("--boost=").to_int())

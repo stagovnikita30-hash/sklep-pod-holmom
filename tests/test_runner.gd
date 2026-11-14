@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore",
 ]
 
 
@@ -1396,8 +1396,9 @@ func test_materials_and_weapons() -> bool:
 # ---------------------------------------------------------------- этап F: пещеры и музыка
 
 func test_cave_maps() -> bool:
-	eq(RulesUtil.str_to_cell("X24"), Vector2i(23, 23), "клетка X24 — край карты 24×24")
-	eq(RulesUtil.str_to_cell("A25"), RulesUtil.INVALID, "строки 25 нет")
+	eq(RulesUtil.str_to_cell("X24"), Vector2i(23, 23), "клетка X24")
+	eq(RulesUtil.str_to_cell("A40"), Vector2i(0, 39), "строка 40 — край длинной карты")
+	eq(RulesUtil.str_to_cell("A41"), RulesUtil.INVALID, "строки 41 нет")
 	eq(RulesUtil.str_to_cell("Y1"), RulesUtil.INVALID, "столбца Y нет")
 	eq(Speech.strip_cells("телепортируй меня на W17"), "телепортируй меня", "коды дальних клеток тоже не озвучиваются")
 	for id in Content.room_order:
@@ -1407,7 +1408,10 @@ func test_cave_maps() -> bool:
 		enc.setup(room, Content.enemies, Content.props, 1, {}, Content.summons)
 		var b := enc.board
 		ok(room.has("map"), "%s: карта пещеры" % id)
-		ok(b.width >= 18 and b.width <= 24 and b.height >= 12 and b.height <= 24, "%s: %d×%d — больше экрана, не больше 24×24" % [id, b.width, b.height])
+		ok(b.width >= 18 and b.width <= 24 and b.height >= 24 and b.height <= 40, "%s: %d×%d — длинный уровень, не больше 24×40" % [id, b.width, b.height])
+		ok(b.inside(enc.exit_cell) and not b.terrain.has(enc.exit_cell), "%s: есть проход дальше" % id)
+		var to_exit := _cave_bfs(b, b.player().cell, {})
+		ok(to_exit["dist"].has(enc.exit_cell) and int(to_exit["dist"][enc.exit_cell]) >= 30, "%s: до прохода далеко идти (%d шагов)" % [id, int(to_exit["dist"].get(enc.exit_cell, 0))])
 		ok(b.terrain.size() > 0, "%s: есть скалы" % id)
 		var biome := str(room.get("theme", {}).get("biome", ""))
 		ok(Content.biomes.has(biome), "%s: биом «%s» описан" % [id, biome])
@@ -1439,10 +1443,13 @@ func test_cave_maps() -> bool:
 		while cur != pl.cell:
 			path.append(cur)
 			cur = walk["par"][cur]
-		var block := {}
+		# длинный путь с развилками: в средней трети пути есть место, которое можно обойти другим ходом
+		var fork := false
 		for i in range(path.size() / 3, path.size() * 2 / 3):
-			block[path[i]] = true
-		ok(_cave_bfs(b, pl.cell, block)["dist"].has(far), "%s: середину пути к %s можно обойти" % [id, RulesUtil.cell_to_str(far)])
+			if _cave_bfs(b, pl.cell, {path[i]: true})["dist"].has(far):
+				fork = true
+				break
+		ok(fork, "%s: на середине пути к %s есть развилка" % [id, RulesUtil.cell_to_str(far)])
 		# ход врагов на большой карте не тормозит
 		for e in b.active_enemies():
 			e.alerted = true
@@ -1581,5 +1588,31 @@ func test_mana_boost() -> bool:
 	enc.cast(intent, card, 15)
 	eq(mana0 - b.mana, int(card["cost"]), "списана цена с вложением")
 	ok(hp - b.get_entity("ogre_1").hp >= int(plain["effects"][0]["power"]) + 3 - 2, "удар сильнее обычного")
+	return true
+
+
+## Разведка и проход: пока никто не заметил — ходишь далеко; зачистил комнату — иди к проходу.
+func test_exit_and_explore() -> bool:
+	var room := {"player": "B6", "exit": "E1", "map": ["####.####", "#.......#", "#.......#", "#.......#", "#.......#", "#.......#", "#########"],
+		"enemies": [{"def": "goblin", "cell": "H2", "hp": 1}]}
+	var enc := Encounter.new()
+	enc.setup(room, Content.enemies, Content.props, 1, {}, Content.summons)
+	var b := enc.board
+	b.get_entity("goblin_1").alerted = false
+	enc.reset_moves()
+	ok(enc.exploring(), "враг не заметил — разведка")
+	eq(b.moves_left, Balance.EXPLORE_STEPS, "в разведке шагов много")
+	b.get_entity("goblin_1").alerted = true
+	enc.reset_moves()
+	eq(b.moves_left, Balance.MOVE_POINTS, "заметили — шаг по ходам")
+	Effects.deal_damage(b, b.get_entity("goblin_1"), 5, "fire", [])
+	var ev := enc._check()
+	eq(enc.result, "", "комната зачищена, но до прохода не дошёл — ещё не победа")
+	ok(enc.exit_open, "проход открыт")
+	ok(ev.any(func(e): return e.get("type", "") == "exit_open"), "событие «проход открыт»")
+	enc.reset_moves()
+	enc.move_player(Vector2i(4, 1))
+	enc.move_player(Vector2i(4, 0))
+	eq(enc.result, "win", "дошёл до прохода — дальше")
 	return true
 

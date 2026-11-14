@@ -9,6 +9,9 @@ var room := {}
 var result := ""  # "" / win / lose
 ## Босс комнаты ещё не вышел: {"def", "cell", "line", "retinue": [...]}. Выходит, когда побеждены все обычные враги.
 var boss_pending := {}
+## Проход в следующую комнату (клетка у края карты) и открыт ли он: комната зачищена — иди к проходу.
+var exit_cell := RulesUtil.INVALID
+var exit_open := false
 var boss_id := ""
 
 
@@ -53,6 +56,13 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	var counters := {}
 	_counters = counters
 	boss_pending = Dictionary(room_data.get("boss", {})).duplicate(true)
+	exit_cell = _cell(room_data.get("exit", ""), RulesUtil.INVALID)
+	exit_open = false
+	board.heights.clear()
+	for hc in room_data.get("heights", []):
+		var cc := _cell(hc, RulesUtil.INVALID)
+		if cc != RulesUtil.INVALID:
+			board.heights[cc] = 1
 	boss_id = ""
 	for item in room_data.get("enemies", []):
 		_spawn(item, enemy_defs, "enemy", counters)
@@ -74,6 +84,7 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 		if c != RulesUtil.INVALID and Balance.SURFACES.has(t):
 			for cc in RulesUtil.cells_in_radius(c, RulesUtil.to_int(s.get("radius", 0), 0), board.width, board.height):
 				board.set_surface(cc, t, RulesUtil.to_int(s.get("turns", 99), 99))
+	reset_moves()   # пока никто не заметил — разведка, шаги длинные
 
 
 ## Стены карты: «H1» или прямоугольник «H1-K4». Непроходимы и не пропускают стрелы; разрушить нельзя.
@@ -98,11 +109,21 @@ func _block(spec: String, prop_defs: Dictionary, n: int) -> int:
 func reset_moves() -> void:
 	var pl := board.player()
 	var n := Balance.MOVE_POINTS
+	if exploring():
+		n = Balance.EXPLORE_STEPS
 	if pl.has_status("slowed"):
 		n = maxi(1, n / 2)
 	if pl.has_status("rooted") or pl.is_controlled():
 		n = 0
 	board.moves_left = n
+
+
+## Разведка: ни один живой враг ещё не заметил ученика (или врагов не осталось) — ходить можно далеко, ход не кончается.
+func exploring() -> bool:
+	for e in board.active_enemies():
+		if e.alerted:
+			return false
+	return true
 
 
 ## Клетки, куда ученик может дойти в этом ходу.
@@ -139,10 +160,19 @@ func move_player(dest: Vector2i) -> Array:
 	var walk: Array = [start]
 	walk.append_array(path)
 	board.player().cell = dest
+	var was_exploring := exploring()
 	board.moves_left -= path.size()
 	ev.append({"type": "move", "target": board.player_id, "path": walk, "kind": "walk"})
 	Effects.enter_cell(board, board.player(), ev)
 	ev.append_array(EnemyAI.notice_all(board))  # вышел из-за угла — враги видят
+	if was_exploring:
+		if exploring():
+			reset_moves()   # разведка: шаги не кончаются, пока никто не заметил
+		else:
+			board.moves_left = 0   # заметили — дальше по ходам
+	if exit_open and dest == exit_cell:
+		result = "win"
+		ev.append({"type": "reaction", "text": "Ученик уходит в проход — глубже", "cell": dest})
 	return ev
 
 
@@ -275,7 +305,15 @@ func _check() -> Array:
 	elif board.hostile_count() == 0 and not boss_pending.is_empty():
 		ev = boss_entrance()
 	elif board.hostile_count() == 0:
-		result = "win"
+		if board.inside(exit_cell) and board.player().cell != exit_cell:
+			# комната зачищена: открывается проход, к нему надо дойти (разведка — свободным шагом)
+			if not exit_open:
+				exit_open = true
+				ev.append({"type": "exit_open", "cell": exit_cell})
+				ev.append({"type": "reaction", "text": "Проход дальше открыт", "cell": exit_cell})
+				reset_moves()
+		else:
+			result = "win"
 	return ev
 
 

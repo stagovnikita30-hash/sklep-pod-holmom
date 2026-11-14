@@ -22,6 +22,8 @@ var defs := {}
 var _next_id := 1
 ## Скалы карты (terrain_wall) — по клетке; они не двигаются и не гибнут, поэтому их не перебирают в каждом поиске.
 var terrain := {}
+## Уступы: клетки пола на ступень выше (только вид и высота фигурок; ходить можно).
+var heights := {}
 ## Все остальные фишки по порядку добавления (порядок хода).
 var _dyn: Array = []
 
@@ -258,6 +260,7 @@ func duplicate_state() -> BoardState:
 	for id in entities.keys():
 		b.add_entity((entities[id] as EntityState).duplicate_state())
 	b.surfaces = surfaces.duplicate(true)
+	b.heights = heights.duplicate()
 	b.corpses = corpses.duplicate(true)
 	b.defs = defs
 	b._next_id = _next_id

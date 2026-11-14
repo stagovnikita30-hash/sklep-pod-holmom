@@ -24,7 +24,10 @@ var _grid_all_target := 0.0
 var _biome := {}
 ## Факелы для мерцания: [OmniLight3D, базовая яркость, фаза, пламя] — их забирает TableView.
 var torches: Array = []
-var _wall_h := {}  # клетка стены → высота скалы (в долях TILE), чтобы факел и паутина не висели над низкой скалой
+var _wall_h := {}
+const STEP := 0.2   # высота уступа
+var _heights := {}
+var _exit_node: Node3D = null  # клетка стены → высота скалы (в долях TILE), чтобы факел и паутина не висели над низкой скалой
 
 
 ## Пересобрать поле под другой размер комнаты или другой биом.
@@ -48,7 +51,9 @@ func build(board: BoardState, theme: Dictionary = {}) -> void:
 	h = board.height
 	floor_sig = signature(board, theme)
 	_biome = Content.biome(theme) if has_node("/root/Content") else {}
+	_heights = board.heights.duplicate()
 	_build_floor()
+	_build_ledges()
 	_build_grid()
 	for x in w:
 		_label(COLS[x], Vector3(cx(x), FLOOR_Y + 0.02, cz(h - 1) + TILE * 0.5 + 0.42))
@@ -792,8 +797,135 @@ func cz(y: int) -> float:
 
 
 ## Точка на верхней грани тайла (локально).
+## Уступы: каменные плиты на ступень выше пола; на них стоят фигурки, поверхности и подсветка.
+func _build_ledges() -> void:
+	if _heights.is_empty():
+		return
+	var cols := _cols("floor", ["#5a4a3a", "#6a5844"])
+	var m := StandardMaterial3D.new()
+	m.albedo_color = (cols[0] as Color).darkened(0.05)
+	m.albedo_texture = _stone_texture()
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3(1.6, 1.6, 1.6)
+	m.roughness = 0.9
+	for c in _heights.keys():
+		var b := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(TILE * 1.0, STEP + 0.02, TILE * 1.0)
+		b.mesh = bm
+		b.material_override = m
+		b.position = Vector3(cx(c.x), FLOOR_Y + STEP / 2.0 - 0.01, cz(c.y))
+		add_child(b)
+		# ступенька к соседнему полу: невысокий клин-полоска, чтобы видно было, что сюда можно подняться
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			if not _heights.has(c + d):
+				var st := MeshInstance3D.new()
+				var sm := BoxMesh.new()
+				sm.size = Vector3(TILE * (0.6 if d.x == 0 else 0.16), STEP * 0.5, TILE * (0.6 if d.y == 0 else 0.16))
+				st.mesh = sm
+				st.material_override = m
+				st.position = Vector3(cx(c.x), FLOOR_Y + STEP * 0.25, cz(c.y)) + Vector3(d.x, 0, d.y) * TILE * 0.56
+				add_child(st)
+
+
+## Проход в следующую комнату у края карты: каменная арка в скале; закрыт — решётка, открыт — тёплый свет из глубины.
+func set_exit(c: Vector2i, open: bool) -> void:
+	if _exit_node != null and is_instance_valid(_exit_node):
+		_exit_node.queue_free()
+		_exit_node = null
+	if c.x < 0 or c.y < 0 or c.x >= w or c.y >= h:
+		return
+	var n := Node3D.new()
+	add_child(n)
+	_exit_node = n
+	# арка — на дальней от поля стороне клетки (там скала кольца), смотрит на поле
+	var out := Vector3(0, 0, -1)
+	if c.y == h - 1:
+		out = Vector3(0, 0, 1)
+	elif c.x == 0:
+		out = Vector3(-1, 0, 0)
+	elif c.x == w - 1:
+		out = Vector3(1, 0, 0)
+	var base := cell_pos(c) + out * TILE * 0.5
+	n.position = base
+	n.basis = Basis.looking_at(-out, Vector3.UP)
+	var stone := _m(Color(0.42, 0.38, 0.33), 0.85)
+	stone.albedo_texture = _stone_texture()
+	stone.uv1_triplanar = true
+	for sx in [-1.0, 1.0]:
+		var post := MeshInstance3D.new()
+		post.mesh = _box(0.16, 1.5, 0.22)
+		post.material_override = stone
+		post.position = Vector3(sx * TILE * 0.5, 0.75, 0)
+		n.add_child(post)
+	var lintel := MeshInstance3D.new()
+	lintel.mesh = _box(TILE * 1.25, 0.2, 0.26)
+	lintel.material_override = stone
+	lintel.position = Vector3(0, 1.55, 0)
+	n.add_child(lintel)
+	# тьма прохода
+	var hole := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(TILE * 0.86, 1.45)
+	hole.mesh = qm
+	var hm := StandardMaterial3D.new()
+	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hm.albedo_color = Color(0.01, 0.01, 0.015)
+	hole.material_override = hm
+	hole.position = Vector3(0, 0.73, 0.12)
+	hole.rotation.y = PI
+	n.add_child(hole)
+	var sign := Label3D.new()
+	sign.text = "Проход открыт" if open else "Проход закрыт"
+	sign.font_size = 30
+	sign.pixel_size = 0.005
+	sign.outline_size = 10
+	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sign.modulate = Color(1.0, 0.85, 0.5) if open else Color(0.75, 0.7, 0.65)
+	sign.position = Vector3(0, 1.95, 0)
+	n.add_child(sign)
+	if open:
+		var glow := OmniLight3D.new()
+		glow.light_color = Color(1.0, 0.75, 0.45)
+		glow.light_energy = 2.4
+		glow.omni_range = 3.5
+		glow.position = Vector3(0, 0.8, -0.3)
+		n.add_child(glow)
+		var steps := CPUParticles3D.new()
+		steps.amount = 10
+		steps.lifetime = 2.0
+		steps.position = Vector3(0, 0.6, 0.05)
+		steps.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		steps.emission_box_extents = Vector3(TILE * 0.35, 0.6, 0.05)
+		steps.direction = Vector3(0, 1, -1)
+		steps.gravity = Vector3.ZERO
+		steps.initial_velocity_min = 0.05
+		steps.initial_velocity_max = 0.15
+		var sm := SphereMesh.new()
+		sm.radius = 0.015
+		sm.height = 0.03
+		sm.material = _m(Color(1.0, 0.8, 0.5), 0.5, 4.0)
+		steps.mesh = sm
+		n.add_child(steps)
+	else:
+		var iron := _m(Color(0.1, 0.1, 0.11), 0.4)
+		iron.metallic = 0.8
+		for i in 5:
+			var bar := MeshInstance3D.new()
+			bar.mesh = _cyl(0.018, 0.018, 1.45, 6)
+			bar.material_override = iron
+			bar.position = Vector3((i - 2) * TILE * 0.17, 0.73, 0.1)
+			n.add_child(bar)
+		for yy in [0.35, 1.1]:
+			var rail := MeshInstance3D.new()
+			rail.mesh = _box(TILE * 0.8, 0.04, 0.04)
+			rail.material_override = iron
+			rail.position = Vector3(0, yy, 0.1)
+			n.add_child(rail)
+
+
 func cell_pos(c: Vector2i) -> Vector3:
-	return Vector3(cx(c.x), FLOOR_Y, cz(c.y))
+	return Vector3(cx(c.x), FLOOR_Y + (STEP if _heights.has(c) else 0.0), cz(c.y))
 
 
 func sync(board: BoardState) -> void:

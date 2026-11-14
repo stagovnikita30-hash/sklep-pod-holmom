@@ -652,6 +652,9 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 						await m.slide_path(pts, 0.4)
 					_:
 						await m.walk_path(pts)
+		"exit_open":
+			table_exit_open(ev.get("cell", Vector2i(0, 0)))
+			await _wait(0.4)
 		"surface_add", "surface_remove":
 			board_view.sync(board)
 			if ev["type"] == "surface_add":
@@ -967,6 +970,13 @@ func _flash(at: Vector3, col: Color, energy: float) -> void:
 	var tw := create_tween()
 	tw.tween_property(l, "light_energy", 0.0, 0.5)
 	tw.tween_callback(l.queue_free)
+
+
+## Комната зачищена: решётка прохода поднимается, проход светится.
+func table_exit_open(c: Vector2i) -> void:
+	board_view.set_exit(c, true)
+	Audio.play("crash", -8.0, 0.6)
+	_flash(pos(c) + Vector3(0, 1.0, 0), Color(1.0, 0.85, 0.5), 5.0)
 
 
 ## Реплика фишки по id (ученик называет заклинание).
