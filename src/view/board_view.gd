@@ -898,8 +898,9 @@ func set_fog(visible: Dictionary, from: Vector2i = Vector2i(-99, -99)) -> void:
 	for c in visible.keys():
 		_seen[c] = true
 	if _fog_dark == null:
-		_fog_dark = _fog_layer(Color(0.0, 0.0, 0.0, 1.0), false)
-		_fog_dim = _fog_layer(Color(0.0, 0.0, 0.01, 0.62), true)
+		# туман войны: не чернота, а серая пелена — цвета под ней видны, но блёклые и темнее
+		_fog_dark = _fog_layer(0.82, 0.55)   # ещё не видел
+		_fog_dim = _fog_layer(0.65, 0.72)    # уже был здесь
 	var dark: Array = []
 	var dim: Array = []
 	for y in range(-2, h + 2):
@@ -907,34 +908,20 @@ func set_fog(visible: Dictionary, from: Vector2i = Vector2i(-99, -99)) -> void:
 			var c := Vector2i(x, y)
 			if visible.has(c):
 				continue
-			if _wall_h.has(c) and Vector2(c - from).length() <= Balance.SIGHT_RADIUS + 1.5:
-				continue   # скалы рядом видны силуэтом: чёрные столбы посреди освещённого зала смотрятся хуже
-			var hh := 0.03
+			var hh := 1.3   # пелена над полом выше фигурок: всё, что там стоит, тоже сереет
 			if _wall_h.has(c):
 				hh = float(_wall_h[c]) * TILE * 1.55 + 0.12
 			elif x < 0 or y < 0 or x >= w or y >= h:
 				hh = 2.6
 			if y > from.y:
-				hh = minf(hh, 0.3)   # ближе к камере, чем ученик: низкое покрывало, иначе заслонит видимое
-			var t := Transform3D(Basis.IDENTITY.scaled(Vector3(TILE * 1.02, hh, TILE * 1.02)), Vector3(cx(x), FLOOR_Y - 0.03 + hh / 2.0 + (STEP if _heights.has(c) else 0.0), cz(y)))
-			if _seen.has(c) or Vector2(c - from).length() <= Balance.SIGHT_RADIUS:
-				dim.append(t)   # за колонной рядом — тень, а не чёрная дыра
+				hh = minf(hh, 0.3)   # ближе к камере, чем ученик: низкая пелена, иначе заслонит видимое
+			var t := Transform3D(Basis.IDENTITY.scaled(Vector3(TILE * 1.0, hh, TILE * 1.0)), Vector3(cx(x), FLOOR_Y - 0.03 + hh / 2.0 + (STEP if _heights.has(c) else 0.0), cz(y)))
+			if _seen.has(c):
+				dim.append(t)
 			else:
 				dark.append(t)
 	_fill_fog(_fog_dark, dark)
 	_fill_fog(_fog_dim, dim)
-	# факел виден, только если ученик видел его стену или клетку перед ней (иначе пламя висит в чёрной пустоте)
-	for t in _torch_nodes:
-		if is_instance_valid(t):
-			var wc: Vector2i = t.get_meta("wall")
-			var near := false
-			for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				if _seen.has(wc + d):
-					near = true
-			(t as Node3D).visible = near
-	for f in _fog_nodes:
-		if is_instance_valid(f):
-			(f as Node3D).visible = _seen.has(f.get_meta("cell")) or visible.has(f.get_meta("cell"))
 
 
 func is_visible_cell(c: Vector2i) -> bool:
@@ -945,7 +932,25 @@ func is_seen_cell(c: Vector2i) -> bool:
 	return _seen.is_empty() or _seen.has(c)
 
 
-func _fog_layer(col: Color, translucent: bool) -> MultiMeshInstance3D:
+const FOG_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_back, depth_draw_never, shadows_disabled;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform float desat = 0.8;
+uniform float bright = 0.6;
+void fragment() {
+	vec3 c = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;
+	float g = dot(c, vec3(0.299, 0.587, 0.114));
+	vec3 o = mix(c, vec3(g), desat) * bright;
+	ALBEDO = mix(o, vec3(0.42, 0.45, 0.5) * g, 0.12);
+	ALPHA = 1.0;
+}
+"""
+static var _fog_shader: Shader
+
+
+## Пелена тумана: шейдер берёт картинку за ящиком и делает её серее (desat) и темнее (bright).
+func _fog_layer(desat: float, bright: float) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	var bm := BoxMesh.new()
@@ -953,12 +958,13 @@ func _fog_layer(col: Color, translucent: bool) -> MultiMeshInstance3D:
 	mm.mesh = bm
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = col
-	if translucent:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.render_priority = 1
+	if _fog_shader == null:
+		_fog_shader = Shader.new()
+		_fog_shader.code = FOG_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = _fog_shader
+	m.set_shader_parameter("desat", desat)
+	m.set_shader_parameter("bright", bright)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)

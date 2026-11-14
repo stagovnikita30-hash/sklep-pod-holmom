@@ -109,7 +109,8 @@
     "mesh_h": 1.4,
     "mesh_yaw": 0.0,
     "walk_amp": 0.3,
-    "weapon": "club"
+    "weapon": "club",
+    "mesh_pose": "drawn"
   },
   "skeleton_archer": {
     "name": "Скелет-лучник",
@@ -154,7 +155,8 @@
     "mesh_h": 1.0,
     "mesh_yaw": 0.0,
     "walk_amp": 0.6,
-    "weapon": "bow"
+    "weapon": "bow",
+    "mesh_pose": "drawn"
   },
   "cultist": {
     "name": "Культист",

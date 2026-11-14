@@ -718,8 +718,8 @@ func _try_mesh(e: EntityState, stone: bool = false) -> bool:
 	top = e.mesh_h * 1.2 + 0.12 + lift
 	_h = e.mesh_h
 	_rigged = e.kind != "prop"   # предметы не дышат и не покачиваются
-	if sk != null and weapon == "bow" and _prop_side() != "":
-		_make_bow()
+	if sk != null and weapon == "bow" and _prop_side() != "" and not _pose_drawn:
+		_make_bow()   # руки «как на листе» — лук свой, с листа; иначе — аккуратный лук игры
 	return true
 
 

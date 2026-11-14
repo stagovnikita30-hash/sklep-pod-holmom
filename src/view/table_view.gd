@@ -468,7 +468,7 @@ func update_fog(board: BoardState) -> void:
 		var m: MiniView = minis[id]
 		if e == null or not e.is_active() or e.kind in ["player", "ally"]:
 			continue
-		m.visible = board_view.is_visible_cell(e.cell) or (e.kind == "prop" and board_view.is_seen_cell(e.cell))
+		m.visible = board_view.is_visible_cell(e.cell) or e.kind == "prop"   # предметы видны под серой пеленой, враги — только в поле зрения
 
 
 var fog_on := true
