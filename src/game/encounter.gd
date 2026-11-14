@@ -186,8 +186,9 @@ func _cell(v, d: Vector2i) -> Vector2i:
 
 
 ## Шаг 3 хода: карточка заклинания (цена, сложность).
-func prepare(intent: Dictionary) -> Dictionary:
-	return SpellResolver.prepare(board, intent, burn)
+func prepare(intent: Dictionary, boost: int = 0) -> Dictionary:
+	var card := SpellResolver.prepare(board, intent, burn)
+	return SpellResolver.boost(board, card, boost) if boost > 0 else card
 
 
 ## Шаг 4: бросок, оплата, эффекты; затем статусы ученика тикают.

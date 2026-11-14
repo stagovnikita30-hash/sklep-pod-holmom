@@ -59,7 +59,38 @@ static func reaction(board: BoardState, intent: Dictionary, outcome: String, eve
 	var e := board.get_entity(id)
 	if not can_speak(e) or not touched(events, id):
 		return {}
+	if asks_who(line) and sees_caster(board, e):
+		# враг стоит перед учеником и знает, кто колдует: «кто это сделал?» — глупо; берём его собственную реплику боли
+		var own: Array = e.lines.get("hurt", [])
+		if own.is_empty():
+			return {}
+		line = str(pick_fresh(own, "hurt_" + str(e.def_id), line))
 	return {"speaker": id, "line": line}
+
+
+## Реплика спрашивает, кто это сделал («Кто это кинул?», «Кто здесь?»).
+static func asks_who(line: String) -> bool:
+	var re := RegEx.new()
+	re.compile("(?<!\\p{L})кто(?!\\p{L})")
+	return re.search(line.to_lower()) != null
+
+
+## Враг видит колдуна: уже заметил ученика или тот в прямой видимости.
+static func sees_caster(board: BoardState, e: EntityState) -> bool:
+	var pl := board.player()
+	if pl == null or e == null:
+		return false
+	return e.alerted or board.line_clear(e.cell, pl.cell)
+
+
+## Что ученик говорит вслух перед магией: только название заклинания с карточки.
+static func spell_name(intent: Dictionary, templates: Array = []) -> String:
+	var title := spoken(str(intent.get("title", "")).replace("«", "").replace("»", "").strip_edges())
+	if title == "" or title == "Безымянное плетение":
+		return incantation(intent, templates)
+	if not (title.ends_with("!") or title.ends_with(".") or title.ends_with("?")):
+		title += "!"
+	return title
 
 
 ## Вырезает коды клеток («H7», «на клетку Е5») — их не произносят вслух.

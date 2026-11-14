@@ -49,6 +49,8 @@ func show_card(card: Dictionary, board: BoardState) -> void:
 	_school.text = "%s   выдумка %s" % [UiKit.colored("стихия: " + Balance.school_name(school), Balance.SCHOOL_COLORS.get(school, "#ffffff")), UiKit.colored(stars, "#ffd27a")]
 	var cost := int(card["cost"])
 	var cost_txt := "Цена: [b]%d[/b] маны" % cost
+	if int(card.get("boost", 0)) > 0:
+		cost_txt += UiKit.colored("  (вложено +%d: сильнее)" % int(card["boost"]), "#8fd0ff")
 	if cost > board.mana:
 		cost_txt += UiKit.colored("  (кровью: %d)" % (cost - board.mana), "#ff6060")
 	var need := int(card["dc"]) - Balance.ROLL_BONUS

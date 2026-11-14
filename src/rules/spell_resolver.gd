@@ -121,6 +121,28 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 	}
 
 
+## Вложить в заклинание лишнюю ману (0..MANA_BOOST_MAX, не больше, чем есть сверх цены):
+## каждая единица — +1 к силе урона, лечения, щита и брошенного предмета, +1 ход статусу и поверхности.
+static func boost(board: BoardState, card: Dictionary, extra: int) -> Dictionary:
+	var room := maxi(0, board.mana - int(card.get("cost", 0)))
+	extra = clampi(extra, 0, mini(Balance.MANA_BOOST_MAX, room))
+	var out := card.duplicate(true)
+	out["boost"] = extra
+	if extra <= 0:
+		return out
+	out["cost"] = int(card.get("cost", 0)) + extra
+	var cap := Balance.POWER_MAX + Balance.MANA_BOOST_MAX
+	for e in out["effects"]:
+		var t := str(e.get("type", ""))
+		if t in ["damage", "heal", "ward", "conjure"] and e.has("power"):
+			e["power"] = mini(int(e["power"]) + extra, cap)
+		elif t == "status":
+			e["turns"] = mini(int(e.get("turns", 1)) + extra, Balance.STATUS_MAX_TURNS + Balance.MANA_BOOST_MAX)
+		elif t == "surface":
+			e["turns"] = mini(int(e.get("turns", 1)) + extra, Balance.SURFACE_MAX_TURNS + Balance.MANA_BOOST_MAX)
+	return out
+
+
 ## Бросок и исполнение. forced_roll > 0 подменяет кубик (тесты).
 static func execute(board: BoardState, intent: Dictionary, card: Dictionary, burn: WordBurn, forced_roll: int = 0) -> Dictionary:
 	var roll := Dice.roll(board.rng, bool(card.get("advantage", false)), forced_roll)

@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost",
 ]
 
 
@@ -1541,5 +1541,45 @@ func test_bog() -> bool:
 	var ev: Array = []
 	Effects.school_hits_cell(b, start, "fire", ev)
 	eq(b.surface_at(start), "mud", "огонь подсушивает трясину в грязь")
+	return true
+
+
+## Перед магией — название с карточки; заметивший врага не спрашивает «кто это сделал».
+func test_spell_name_and_who() -> bool:
+	eq(Speech.spell_name({"title": "Ледяное копьё стихий", "incantation": "Ледяное копьё, вперёд"}), "Ледяное копьё стихий!", "говорит только название")
+	ok(Speech.spell_name({"title": "Безымянное плетение", "incantation": "Огонь, гори ярко"}) != "", "без названия — формула")
+	ok(Speech.asks_who("Кто это кинул?!"), "«кто это кинул» распознано")
+	ok(not Speech.asks_who("Который час, ученик?"), "«который» — не «кто»")
+	var enc := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "C4", "hp": 9}]})
+	var b := enc.board
+	var gob: EntityState = b.get_entity("goblin_1")
+	gob.alerted = true
+	var intent := {"reaction": {"speaker": "goblin_1", "line": "Кто это сделал?!"}}
+	var ev := [{"type": "damage", "target": "goblin_1", "amount": 1}]
+	var r := Speech.reaction(b, intent, "success", ev)
+	ok(not r.is_empty() and not Speech.asks_who(str(r["line"])), "видящий гоблин ругается, а не спрашивает «кто»")
+	return true
+
+
+## Вложенная мана: дороже и сильнее, не больше, чем есть.
+func test_mana_boost() -> bool:
+	var enc := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "ogre", "cell": "C4", "hp": 30}]})
+	var b := enc.board
+	var intent := SpellSchema.validate({"school": "fire", "title": "Искра", "effects": [{"type": "damage", "target": "ogre_1", "power": 2, "school": "fire"}]}, b)
+	var plain := enc.prepare(intent)
+	var strong := enc.prepare(intent, 2)
+	eq(int(strong["cost"]), int(plain["cost"]) + 2, "вложено 2 — цена +2")
+	eq(int(strong["effects"][0]["power"]), int(plain["effects"][0]["power"]) + 2, "сила +2")
+	eq(int(strong["dc"]), int(plain["dc"]), "сложность та же")
+	b.mana = int(plain["cost"]) + 1
+	var capped := enc.prepare(intent, 3)
+	eq(int(capped["boost"]), 1, "вложить можно только то, что есть сверх цены")
+	var hp := b.get_entity("ogre_1").hp
+	b.mana = 20
+	var card := enc.prepare(intent, 3)
+	var mana0 := b.mana
+	enc.cast(intent, card, 15)
+	eq(mana0 - b.mana, int(card["cost"]), "списана цена с вложением")
+	ok(hp - b.get_entity("ogre_1").hp >= int(plain["effects"][0]["power"]) + 3 - 2, "удар сильнее обычного")
 	return true
 

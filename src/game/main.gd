@@ -268,10 +268,11 @@ func _on_cast(text: String) -> void:
 	hud.input.text = ""
 	hud.echo.text = ""
 	clear_picks()  # выбор израсходован этим заклинанием
-	var card := enc.prepare(intent)
+	var card := enc.prepare(intent, hud.mana_boost)
+	hud.set_boost(0)  # вложенная мана — на одно заклинание
 	hud.card.show_card(card, enc.board)
-	# колдун произносит формулу заклинания (без кодов клеток), и только если оно сработает — см. после броска
-	var spoken := Speech.incantation(intent, Content.narration.get("incantations", []))
+	# перед магией ученик вслух называет заклинание (только название с карточки), и только если оно сработает
+	var spoken := Speech.spell_name(intent, Content.narration.get("incantations", []))
 	print("[колдун] «%s»" % spoken)
 	Voice.prefetch_spell(spoken)
 	_prefetch_reaction(intent)
@@ -287,7 +288,8 @@ func _on_cast(text: String) -> void:
 	await table.dice_view.roll(roll_ev["rolls"], int(roll_ev["natural"]), outcome)
 	hud.card.show_outcome(outcome, int(roll_ev["natural"]), int(roll_ev["dc"]), SpellResolver.outcome_note(outcome, events))
 	if outcome == "success" or outcome == "crit":
-		Voice.speak_spell(spoken)
+		table.say_line(enc.board.player_id, spoken)
+		await Voice.speak_spell_wait(spoken)
 	else:
 		Audio.play("fizzle", -2.0)
 	if bool(result.get("legend", false)):
@@ -694,6 +696,8 @@ func _dev_script() -> void:
 			await table.play_events(enc.boss_entrance(), enc.board)
 			busy = false
 			_refresh()
+		if a.begins_with("--boost="):
+			hud.set_boost(a.trim_prefix("--boost=").to_int())
 		if a.begins_with("--pick="):
 			for c in a.trim_prefix("--pick=").split(",", false):
 				picks = Selection.toggle(picks, RulesUtil.str_to_cell(c.strip_edges()))

@@ -76,6 +76,8 @@ const CREATIVITY_ADVANTAGE := 3
 # --- Диапазоны эффектов ---
 const POWER_MIN := 1
 const POWER_MAX := 5
+## Сколько маны можно вложить сверх цены: каждая — +1 к силе (урон, лечение, щит) или +1 ход (статус, поверхность).
+const MANA_BOOST_MAX := 3
 const RADIUS_MAX := 2
 const STATUS_MAX_TURNS := 3
 const SURFACE_BASE_TURNS := 3

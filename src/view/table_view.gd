@@ -969,6 +969,13 @@ func _flash(at: Vector3, col: Color, energy: float) -> void:
 	tw.tween_callback(l.queue_free)
 
 
+## Реплика фишки по id (ученик называет заклинание).
+func say_line(id: String, text: String) -> void:
+	var m: MiniView = minis.get(id)
+	if m != null:
+		_speech(m, text)
+
+
 ## Реплика над фишкой: пузырёк, который держится пару секунд.
 func _speech(m: MiniView, text: String) -> void:
 	if text == "":

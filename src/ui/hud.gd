@@ -15,6 +15,9 @@ const RUNES := "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚ�
 var root := Control.new()
 var input: LineEdit
 var cast_btn: Button
+## Сколько маны вложить сверх цены в следующее заклинание (кнопки − и +).
+var mana_boost := 0
+var boost_lbl: Label
 var mic_btn: Button
 var pass_btn: Button
 var echo: RichTextLabel
@@ -225,6 +228,25 @@ func _build_bottom() -> void:
 	pass_btn.tooltip_text = "Пропустить заклинание: враги и помощники ходят сразу"
 	pass_btn.pressed.connect(func(): pass_requested.emit())
 	row.add_child(pass_btn)
+	var bbox := VBoxContainer.new()
+	bbox.add_theme_constant_override("separation", 0)
+	boost_lbl = UiKit.label("", 15, Color(0.6, 0.82, 1.0))
+	boost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bbox.add_child(boost_lbl)
+	var brow := HBoxContainer.new()
+	brow.add_theme_constant_override("separation", 4)
+	for d in [-1, 1]:
+		var b := Button.new()
+		b.text = "−" if d < 0 else "+"
+		b.custom_minimum_size = Vector2(38, 34)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 22)
+		b.tooltip_text = "Вложить больше маны: каждая сверх цены — +1 к силе (урон, лечение, щит) или +1 ход (статус, поверхность). До +%d." % Balance.MANA_BOOST_MAX if d > 0 else "Вложить меньше маны"
+		b.pressed.connect(func(): set_boost(mana_boost + d))
+		brow.add_child(b)
+	bbox.add_child(brow)
+	row.add_child(bbox)
+	set_boost(0)
 	cast_btn = Button.new()
 	cast_btn.text = "Сплести"
 	cast_btn.custom_minimum_size = Vector2(160, 56)
@@ -808,3 +830,10 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 		"say":
 			return "[color=#e6d9b0]%s: «%s»[/color]" % [n.call(ev["target"]), UiKit.esc(str(ev.get("text", "")))]
 	return ""
+
+
+## Вложенная мана: 0..MANA_BOOST_MAX; надпись над кнопками.
+func set_boost(v: int) -> void:
+	mana_boost = clampi(v, 0, Balance.MANA_BOOST_MAX)
+	if boost_lbl != null:
+		boost_lbl.text = "мана +%d" % mana_boost if mana_boost > 0 else "мана +0"

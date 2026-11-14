@@ -147,6 +147,16 @@ func speak_spell(text: String, wait_sec: float = 3.0) -> void:
 		_wizard.play()
 
 
+## Сказать формулу и дождаться конца (не дольше max_sec): магия летит после слов.
+func speak_spell_wait(text: String, max_sec: float = 3.5) -> void:
+	if not is_on() or text.strip_edges() == "":
+		return
+	await speak_spell(text)
+	var t0 := Time.get_ticks_msec()
+	while _wizard.playing and Time.get_ticks_msec() - t0 < max_sec * 1000.0:
+		await get_tree().process_frame
+
+
 # ---------------------------------------------------------------- получение звука
 
 static func _key(text: String, prof: Dictionary) -> String:
