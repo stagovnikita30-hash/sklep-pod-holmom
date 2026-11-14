@@ -87,7 +87,7 @@ static func status_penalty(board: BoardState) -> int:
 ## Карточка заклинания: цена, сложность и всё, из чего они сложились.
 static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Dictionary:
 	# дальше SPELL_RANGE слова не долетают (защита для всех путей, не только для ответа ИИ)
-	var effects: Array = reachable_effects(board, intent.get("effects", []))
+	var effects: Array = volley(reachable_effects(board, intent.get("effects", [])))
 	var keywords: Array = intent.get("keywords", [])
 	var p := points(effects, board.player_id)
 	var epic_effects: Array = reachable_effects(board, intent.get("effects_epic", [])) if bool(intent.get("epic", false)) else []
@@ -118,7 +118,37 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 		"status_penalty": st_pen,
 		"effects": effects,
 		"keywords": keywords,
+		"shots": shots(effects),
 	}
+
+
+## Сколько выстрелов (ударов уроном) в заклинании.
+static func shots(effects: Array) -> int:
+	var n := 0
+	for e in effects:
+		if str(e.get("type", "")) == "damage":
+			n += 1
+	return n
+
+
+## Залп: при нескольких ударах каждый слабее (VOLLEY_CUT за каждый лишний), не больше VOLLEY_MAX ударов.
+static func volley(effects: Array) -> Array:
+	var n := shots(effects)
+	if n < 2:
+		return effects
+	var k := 1.0 - Balance.VOLLEY_CUT * (mini(n, Balance.VOLLEY_MAX) - 1)
+	var out: Array = []
+	var kept := 0
+	for e in effects:
+		var d: Dictionary = Dictionary(e).duplicate()
+		if str(d.get("type", "")) == "damage":
+			kept += 1
+			if kept > Balance.VOLLEY_MAX:
+				continue
+			d["power"] = maxi(1, int(floor(int(d.get("power", 1)) * k)))
+			d["volley"] = true
+		out.append(d)
+	return out
 
 
 ## Вложить в заклинание лишнюю ману (0..MANA_BOOST_MAX, не больше, чем есть сверх цены):
@@ -127,10 +157,13 @@ static func boost(board: BoardState, card: Dictionary, extra: int) -> Dictionary
 	var room := maxi(0, board.mana - int(card.get("cost", 0)))
 	extra = clampi(extra, 0, mini(Balance.MANA_BOOST_MAX, room))
 	var out := card.duplicate(true)
+	# залп: сила добавляется каждому выстрелу, поэтому и мана — за каждый (дороже, зато в полную силу)
+	var per := maxi(1, int(card.get("shots", 0)))
+	extra = clampi(extra, 0, mini(Balance.MANA_BOOST_MAX, room / per))
 	out["boost"] = extra
 	if extra <= 0:
 		return out
-	out["cost"] = int(card.get("cost", 0)) + extra
+	out["cost"] = int(card.get("cost", 0)) + extra * per
 	var cap := Balance.POWER_MAX + Balance.MANA_BOOST_MAX
 	for e in out["effects"]:
 		var t := str(e.get("type", ""))
@@ -183,10 +216,14 @@ static func execute(board: BoardState, intent: Dictionary, card: Dictionary, bur
 
 
 static func _apply_all(board: BoardState, effects: Array, ctx: Dictionary, ev: Array) -> void:
-	for eff in effects:
+	for i in effects.size():
 		if not board.player().is_active():
 			return
-		ev.append_array(Effects.apply(board, eff, ctx))
+		var start := ev.size()
+		ev.append_array(Effects.apply(board, effects[i], ctx))
+		# номер эффекта: сцена перед его событиями пускает свой снаряд (каждой цели — свой выстрел)
+		for k in range(start, ev.size()):
+			ev[k]["eff_i"] = i
 
 
 ## Дикая магия: эффекты бьют по ученику, урон по себе не больше FUMBLE_SELF_DAMAGE_MAX.

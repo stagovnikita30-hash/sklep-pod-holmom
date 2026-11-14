@@ -31,7 +31,11 @@ const DC_MAX := 19
 const COST_MULT := 0.75
 const COST_MIN := 1
 const COST_MAX := 10
-const MAX_EFFECTS := 4
+const MAX_EFFECTS := 5
+## Залп: несколько ударов (стихии или цели) в одной фразе летят по очереди, каждый слабее на VOLLEY_CUT за каждый лишний
+## выстрел (сила × (1 − 0,15·(N−1)), не меньше 1). Вложенная мана добавляет силу каждому выстрелу, но стоит N за единицу.
+const VOLLEY_CUT := 0.15
+const VOLLEY_MAX := 4
 ## Легендарное заклинание: больше эффектов и сильнее числа, но полностью срабатывает только на 20.
 const EPIC_MAX_EFFECTS := 6
 const EPIC_POWER_MAX := 9

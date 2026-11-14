@@ -18,6 +18,48 @@ const STOP_WORDS := ["в", "во", "на", "по", "над", "к", "ко", "с",
 
 ## sel — выбор игрока кликом (Selection.context): подставляется, когда слова не называют цель или место.
 static func interpret(text: String, board: BoardState, content: Dictionary, sel: Dictionary = {}) -> Dictionary:
+	var res := _interpret_one(text, board, content, sel)
+	return _volley(text, board, content, sel, res)
+
+
+## Залп по словам: «огнём в гоблина, молнией в огра» — каждая часть фразы со своим ударом в свою цель.
+## Если частей с уроном хотя бы две и цели или стихии у них разные — заклинание становится залпом.
+static func _volley(text: String, board: BoardState, content: Dictionary, sel: Dictionary, whole: Dictionary) -> Dictionary:
+	if not bool(whole.get("understood", false)):
+		return whole
+	var t := " " + text.to_lower().replace(",", " , ").replace(";", " , ") + " "
+	t = t.replace(" и ", " , ").replace(" а потом ", " , ").replace(" затем ", " , ").replace(" and ", " , ")
+	var parts := t.split(",", false)
+	if parts.size() < 2:
+		return whole
+	var shots: Array = []
+	var seen := {}
+	for p in parts:
+		if str(p).strip_edges().length() < 3:
+			continue
+		var r := _interpret_one(str(p), board, content, sel)
+		if not bool(r.get("understood", false)):
+			continue
+		for e in r.get("effects", []):
+			if str(e.get("type", "")) == "damage":
+				var key := "%s|%s" % [str(e.get("target", "")), str(e.get("school", ""))]
+				if not seen.has(key):
+					seen[key] = true
+					shots.append(e)
+				break
+	if shots.size() < 2:
+		return whole
+	var out := whole.duplicate(true)
+	var rest: Array = []
+	for e in whole.get("effects", []):
+		if str(e.get("type", "")) != "damage":
+			rest.append(e)
+	shots.append_array(rest)
+	out["effects"] = shots.slice(0, Balance.MAX_EFFECTS)
+	return out
+
+
+static func _interpret_one(text: String, board: BoardState, content: Dictionary, sel: Dictionary = {}) -> Dictionary:
 	var lex: Dictionary = content.get("lexicon", {})
 	var summons: Dictionary = content.get("summons", {})
 	var tokens := RulesUtil.tokenize(text)

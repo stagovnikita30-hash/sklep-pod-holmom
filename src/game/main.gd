@@ -310,24 +310,14 @@ func _on_cast(text: String) -> void:
 
 	table.clear_intents()
 	hud.master_say(_narration(result, intent, outcome))
-	if outcome != "fail":
-		var effects: Array = card.get("effects", [])
-		var at := enc.board.player().cell
-		if outcome != "fumble" and not effects.is_empty():
-			var c := enc.board.target_cell(str(effects[0].get("target", "")))
-			if enc.board.inside(c):
-				at = c
-		var orb := true
-		if not effects.is_empty() and str(effects[0].get("type", "")) in ["teleport", "conjure", "hurl", "summon", "wall"]:
-			orb = false
-		var bog_r := -1
-		if outcome != "fumble" and not effects.is_empty() and str(effects[0].get("type", "")) == "surface" and str(effects[0].get("surface", "")) == "bog":
-			orb = false   # трясина не летит, а расползается из-под ног врага
-			bog_r = int(effects[0].get("radius", 1))
-		await table.cast_fx(enc.board.player_id, table.pos(at), str(card.get("school", "force")), orb)
-		if bog_r >= 0:
-			await SpellFx.quagmire(table, table.pos(at), bog_r)
-	await table.play_events(events.slice(1), enc.board)
+	var rest: Array = events.slice(1)
+	if outcome == "fumble":
+		await table.cast_fx(enc.board.player_id, table.pos(enc.board.player().cell), str(card.get("school", "force")), true)
+		await table.play_events(rest, enc.board)
+	elif outcome == "fail":
+		await table.play_events(rest, enc.board)
+	else:
+		await _play_spell(card, bool(result.get("legend", false)), rest)
 	# реакция цели — только на то, что реально произошло (успех, цель жива, говорит и задета)
 	var react := Speech.reaction(enc.board, intent, outcome, events)
 	if not react.is_empty():
@@ -342,6 +332,47 @@ func _on_cast(text: String) -> void:
 
 
 ## Остаток хода: помощники, враги, начало нового хода.
+## Успешное заклинание по шагам: колдун плетёт, затем каждый эффект — свой выстрел (своей стихией, в свою цель)
+## и сразу его события. Залп из нескольких эффектов летит по очереди, а не одним шариком в первую цель.
+func _play_spell(card: Dictionary, legend: bool, rest: Array) -> void:
+	var effs: Array = card.get("effects_epic", []) if legend else card.get("effects", [])
+	var school := str(card.get("school", "force"))
+	var first_at := enc.board.player().cell
+	if not effs.is_empty():
+		var c0 := enc.board.target_cell(str(effs[0].get("target", "")))
+		if enc.board.inside(c0):
+			first_at = c0
+	await table.cast_fx(enc.board.player_id, table.pos(first_at), school, false, int(card.get("points", 1)) + int(card.get("boost", 0)))
+	var shown := {}
+	var batch: Array = []
+	for ev in rest:
+		var i := int(ev.get("eff_i", -1))
+		if i >= 0 and i < effs.size() and not shown.has(i):
+			if not batch.is_empty():
+				await table.play_events(batch, enc.board)
+				batch = []
+			shown[i] = true
+			await _shoot_effect(effs[i], school)
+		batch.append(ev)
+	if not batch.is_empty():
+		await table.play_events(batch, enc.board)
+
+
+## Выстрел одного эффекта: снаряд стихии в цель; трясина расползается; призыв, перенос, стены и лечение — без снаряда.
+func _shoot_effect(eff: Dictionary, card_school: String) -> void:
+	var t := str(eff.get("type", ""))
+	if t in ["teleport", "conjure", "hurl", "summon", "wall", "heal", "ward", "use"]:
+		return
+	var c := enc.board.target_cell(str(eff.get("target", "")))
+	if not enc.board.inside(c) or c == enc.board.player().cell:
+		return
+	var sch := str(eff.get("school", card_school))
+	if t == "surface" and str(eff.get("surface", "")) == "bog":
+		await SpellFx.quagmire(table, table.pos(c), int(eff.get("radius", 1)))
+		return
+	await table.bolt(enc.board.player_id, table.pos(c), sch)
+
+
 func _finish_turn() -> void:
 	await get_tree().create_timer(0.3).timeout
 	await table.play_events(enc.ally_phase(), enc.board)

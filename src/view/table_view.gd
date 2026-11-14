@@ -616,11 +616,9 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				Audio.play("crash")
 				shake(0.12)
 		"link_absorb":
+			# урон уходит по невидимой связи: архиепископ невредим, а кто-то другой корчится — догадайся сам
 			if m != null:
-				var n := (ev.get("targets", []) as Array).size()
-				var t := "урон делится" if n == 0 else "урон делится: по %d на %d" % [int(ev.get("share", 0)), n]
-				float_text(m.position + Vector3(0, m.top + 0.3, 0), t, Color(0.8, 0.55, 1.0), 1.4)
-				burst(m.position + Vector3(0, m.top * 0.5, 0), Color(0.75, 0.4, 1.0), 14)
+				m.block()
 				await _wait(0.2)
 		"hand":
 			await _fx_hand(ev, board)
@@ -1227,6 +1225,7 @@ func _make_beam() -> MeshInstance3D:
 	mat.no_depth_test = true  # луч виден сквозь фигурки и стены, на любом приближении
 	mat.render_priority = 5
 	mi.material_override = mat
+	mi.visible = false   # связь душ скрыта: игрок догадывается сам (капитан: лучи выглядят плохо и выдают тайну)
 	add_child(mi)
 	return mi
 
@@ -1239,13 +1238,9 @@ func _link_fx(ev: Dictionary) -> void:
 	for t in ev.get("targets", []):
 		beams[str(t)] = _make_beam()
 	_links[boss] = beams
-	var bm: MiniView = minis.get(boss)
-	if bm != null:
-		float_text(bm.position + Vector3(0, bm.top + 0.4, 0), "СВЯЗЬ ДУШ", Color(0.8, 0.5, 1.0), 1.6)
-		burst(bm.position + Vector3(0, bm.top * 0.5, 0), Color(0.75, 0.4, 1.0), 40)
-	Audio.play("levitate")
-	_flash(bm.position + Vector3(0, 1.0, 0) if bm != null else Vector3.ZERO, Color(0.7, 0.4, 1.0), 5.0)
-	await _wait(0.5)
+	# связь невидима: ни лучей, ни надписи — только тихий звук молитвы
+	Audio.play("levitate", -10.0)
+	await _wait(0.1)
 
 
 ## Лучи связи по состоянию правил: пока связь жива, лучи есть всегда (и после перезагрузки комнаты).
@@ -1689,13 +1684,32 @@ func _projectile(from: Vector3, to: Vector3, col: Color = Color(0.9, 0.9, 0.8), 
 
 
 ## Заклинание в сцене: фигурка плетёт, сгусток стихии летит к цели, вспышка и искры.
-func cast_fx(caster_id: String, at: Vector3, school: String, orb_on: bool = true) -> void:
+## Один выстрел стихии от колдуна в точку (без новой позы колдовства): снаряд, вспышка, искры.
+func bolt(caster_id: String, at: Vector3, school: String) -> void:
+	var col := Color(Balance.SCHOOL_COLORS.get(school, "#ffffff"))
+	var caster: MiniView = minis.get(caster_id)
+	var from := at + Vector3(0, 2.2, 0)
+	if caster != null and caster.visible:
+		caster.face(at)
+		from = caster.position + Vector3(0, caster.top * 0.9, 0)
+	Audio.play("magic_" + school, -3.0)
+	var target := at + Vector3(0, 0.45, 0)
+	if from.distance_to(target) > 0.6:
+		await SpellFx.missile(self, from, target, school, col)
+	burst(target, col, 26)
+	shake(0.06)
+	_flash(at + Vector3(0, 1.0, 0), col, 5.0)
+
+
+func cast_fx(caster_id: String, at: Vector3, school: String, orb_on: bool = true, might: int = 2) -> void:
 	var col := Color(Balance.SCHOOL_COLORS.get(school, "#ffffff"))
 	var caster: MiniView = minis.get(caster_id)
 	var from := at + Vector3(0, 2.2, 0)
 	if caster != null and caster.visible:
 		caster.cast(at)
 		from = caster.position + Vector3(0, caster.top * 0.9, 0)
+		# магический круг: под ногами и перед колдуном, цвет стихии, колец — по силе
+		SpellFx.magic_circle(self, caster.position, at, col, might, 1.1 + 0.15 * might)
 		await _wait(0.24)
 	Audio.play("magic_" + school)
 	if not orb_on:

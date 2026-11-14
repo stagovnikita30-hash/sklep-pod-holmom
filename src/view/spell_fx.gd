@@ -470,3 +470,145 @@ static func quagmire(tv: TableView, center: Vector3, radius: int) -> void:
 		tv.shake(0.07)
 		await tv.get_tree().create_timer(0.14).timeout
 	await tv.get_tree().create_timer(0.2).timeout
+
+
+# ---------------------------------------------------------------- магические круги
+
+static var _circle_cache := {}
+
+
+## Узор круга: кольца (их число — сила заклинания), между кольцами — руны-засечки, внутри — звезда (гексаграмма
+## у сильных, пентаграмма у слабых). Белый по прозрачному: цвет даёт материал.
+static func _circle_tex(rings: int) -> ImageTexture:
+	if _circle_cache.has(rings):
+		return _circle_cache[rings]
+	var n := 384
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(1, 1, 1, 0))
+	var c := Vector2(n / 2.0, n / 2.0)
+	var r0 := n / 2.0 - 6.0
+	var step := (r0 * 0.55) / maxf(1.0, float(rings))
+	var radii: Array = []
+	for k in rings:
+		radii.append(r0 - k * step)
+	for k in radii.size():
+		var r: float = radii[k]
+		_ring_px(img, c, r, 2.2 if k == 0 else 1.6)
+		if k + 1 < radii.size() or k == 0:
+			# руны между кольцами: засечки и точки по кругу
+			var rr: float = r - step * 0.5 if k + 1 < radii.size() else r - 10.0
+			var cnt := 12 + 6 * k
+			for i in cnt:
+				var a := TAU * i / cnt
+				var dir := Vector2(cos(a), sin(a))
+				if i % 3 == 0:
+					_line_px(img, c + dir * (rr - 5.0), c + dir * (rr + 5.0), 1.4)
+				else:
+					_dot_px(img, c + dir * rr, 2.0)
+	var inner: float = radii[radii.size() - 1] - (step * 0.6 if rings > 1 else 12.0)
+	var pts := 6 if rings >= 3 else 5
+	var star: Array = []
+	for i in pts:
+		var a := -PI / 2.0 + TAU * i / pts
+		star.append(c + Vector2(cos(a), sin(a)) * inner)
+	if pts == 6:
+		for tri in [[0, 2, 4], [1, 3, 5]]:
+			for j in 3:
+				_line_px(img, star[tri[j]], star[tri[(j + 1) % 3]], 1.6)
+	else:
+		for i in 5:
+			_line_px(img, star[i], star[(i + 2) % 5], 1.6)
+	_ring_px(img, c, inner, 1.4)
+	_ring_px(img, c, inner * 0.28, 1.4)
+	var tex := ImageTexture.create_from_image(img)
+	_circle_cache[rings] = tex
+	return tex
+
+
+static func _plot(img: Image, p: Vector2, w: float) -> void:
+	var rad := int(ceil(w)) + 1
+	for dy in range(-rad, rad + 1):
+		for dx in range(-rad, rad + 1):
+			var x := int(p.x) + dx
+			var y := int(p.y) + dy
+			if x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
+				continue
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(p)
+			var a := clampf(w - d + 0.5, 0.0, 1.0)
+			if a > img.get_pixel(x, y).a:
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+
+
+static func _ring_px(img: Image, c: Vector2, r: float, w: float) -> void:
+	var steps := int(TAU * r / 1.5)
+	for i in steps:
+		var a := TAU * i / steps
+		_plot(img, c + Vector2(cos(a), sin(a)) * r, w)
+
+
+static func _line_px(img: Image, a: Vector2, b: Vector2, w: float) -> void:
+	var steps := int(a.distance_to(b) / 1.2) + 1
+	for i in steps + 1:
+		_plot(img, a.lerp(b, float(i) / steps), w)
+
+
+static func _dot_px(img: Image, p: Vector2, r: float) -> void:
+	_plot(img, p, r)
+
+
+## Магические круги при колдовстве: один лежит под ногами колдуна, второй стоит перед ним, лицом к цели.
+## Цвет — стихии; колец тем больше, чем сильнее заклинание (might — очки силы: 1–2 → одно кольцо … 9+ → пять).
+static func magic_circle(tv: TableView, feet: Vector3, toward: Vector3, col: Color, might: int, hold: float = 1.3) -> void:
+	var rings := clampi(1 + might / 2, 1, 5)
+	var tex := _circle_tex(rings)
+	var size := 1.5 + 0.32 * rings
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_texture = tex
+	mat.albedo_color = Color(col.lerp(Color.WHITE, 0.25), 0.0)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 2.5 + 0.6 * rings
+	var ground := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(size, size)
+	ground.mesh = qm
+	ground.material_override = mat
+	ground.position = feet + Vector3(0, 0.03, 0)
+	ground.rotation.x = -PI / 2.0
+	tv.add_child(ground)
+	var front := MeshInstance3D.new()
+	var fq := QuadMesh.new()
+	fq.size = Vector2(size * 0.7, size * 0.7)
+	front.mesh = fq
+	front.material_override = mat
+	var dir := toward - feet
+	dir.y = 0.0
+	dir = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
+	front.position = feet + dir * 0.55 + Vector3(0, 0.85, 0)
+	front.basis = Basis.looking_at(dir, Vector3.UP)
+	tv.add_child(front)
+	var light := OmniLight3D.new()
+	light.light_color = col
+	light.light_energy = 0.0
+	light.omni_range = 2.0 + 0.4 * rings
+	light.position = feet + Vector3(0, 0.4, 0)
+	tv.add_child(light)
+	var tw := tv.create_tween().set_parallel(true)
+	tw.tween_property(mat, "albedo_color:a", 0.95, 0.25)
+	tw.tween_property(light, "light_energy", 2.0 + 0.5 * rings, 0.25)
+	tw.tween_property(ground, "rotation:y", PI * 0.6, hold + 0.6)
+	tw.tween_property(front, "rotation:z", -PI * 0.8, hold + 0.6)
+	tw.tween_property(ground, "scale", Vector3.ONE * 1.08, hold + 0.6).from(Vector3.ONE * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.chain().tween_interval(0.0)
+	var out := tv.create_tween().set_parallel(true)
+	out.tween_interval(hold)
+	out.chain().tween_property(mat, "albedo_color:a", 0.0, 0.5)
+	out.parallel().tween_property(light, "light_energy", 0.0, 0.5)
+	out.chain().tween_callback(func():
+		ground.queue_free()
+		front.queue_free()
+		light.queue_free())

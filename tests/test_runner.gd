@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley",
 ]
 
 
@@ -265,7 +265,7 @@ func test_schema() -> bool:
 	var kw := SpellSchema.validate({"keywords": ["поджечь", "гоблина", "люстра"], "effects": [{"type": "use", "target": "chandelier_1"}]}, b)
 	eq(kw["keywords"], ["поджечь"], "имена целей не становятся ключевыми словами")
 	eq(v["creativity"], 3, "выдумка обрезана до 3")
-	eq(v["effects"].size(), Balance.MAX_EFFECTS, "не больше допустимого числа эффектов")
+	ok(v["effects"].size() <= Balance.MAX_EFFECTS and v["effects"].size() == 4, "неверные эффекты отброшены, не больше допустимого числа")
 	eq(v["effects"][0]["power"], Balance.POWER_MAX, "999 урона → 5")
 	eq(v["effects"][0]["radius"], Balance.RADIUS_MAX, "радиус обрезан")
 	eq(v["effects"][1]["type"], "heal", "неизвестный тип, статус и цель отброшены")
@@ -1614,5 +1614,33 @@ func test_exit_and_explore() -> bool:
 	enc.move_player(Vector2i(4, 1))
 	enc.move_player(Vector2i(4, 0))
 	eq(enc.result, "win", "дошёл до прохода — дальше")
+	return true
+
+
+## Залп: две стихии в две цели — два удара по очереди, каждый слабее; вложенная мана — за каждый выстрел.
+func test_volley() -> bool:
+	var enc := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "C4", "hp": 9}, {"def": "ogre", "cell": "E2", "hp": 20}]})
+	var b := enc.board
+	var v := SpellSchema.validate(OfflineInterpreter.interpret("огонь в гоблина и молния в огра", b, Content.offline_pack()), b)
+	var dmg: Array = v["effects"].filter(func(e): return e["type"] == "damage")
+	eq(dmg.size(), 2, "два удара")
+	ok(dmg.size() == 2 and dmg[0]["target"] != dmg[1]["target"], "в разные цели")
+	var raw := {"school": "fire", "title": "Залп", "effects": [
+		{"type": "damage", "target": "goblin_1", "power": 4, "school": "fire"},
+		{"type": "damage", "target": "ogre_1", "power": 4, "school": "lightning"},
+		{"type": "damage", "target": "ogre_1", "power": 4, "school": "frost"}]}
+	var card := enc.prepare(SpellSchema.validate(raw, b))
+	eq(int(card["shots"]), 3, "три выстрела")
+	eq(int(card["effects"][0]["power"]), 2, "каждый слабее: 4 × 0,7 → 2")
+	b.mana = 20
+	var strong := enc.prepare(SpellSchema.validate(raw, b), 2)
+	eq(int(strong["cost"]), int(card["cost"]) + 2 * 3, "вложенная мана — за каждый выстрел")
+	eq(int(strong["effects"][1]["power"]), 4, "с маной — снова полная сила")
+	var res := enc.cast(SpellSchema.validate(raw, b), card, 15)
+	var idx: Array = []
+	for e in res["events"]:
+		if e.get("type", "") == "damage" and e.has("eff_i"):
+			idx.append(int(e["eff_i"]))
+	ok(idx.has(0) and idx.has(1) and idx.has(2), "у каждого удара свой номер — сцена стреляет по очереди")
 	return true
 
