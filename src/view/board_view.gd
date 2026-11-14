@@ -24,6 +24,7 @@ var _grid_all_target := 0.0
 var _biome := {}
 ## Факелы для мерцания: [OmniLight3D, базовая яркость, фаза, пламя] — их забирает TableView.
 var torches: Array = []
+var _wall_h := {}  # клетка стены → высота скалы (в долях TILE), чтобы факел и паутина не висели над низкой скалой
 
 
 ## Пересобрать поле под другой размер комнаты или другой биом.
@@ -214,6 +215,7 @@ func set_terrain(cells: Array) -> void:
 	torches.clear()
 	_terrain = Node3D.new()
 	add_child(_terrain)
+	_wall_h.clear()
 	var rock := {}
 	for c in cells:
 		rock[c] = true
@@ -251,6 +253,7 @@ func set_terrain(cells: Array) -> void:
 		var hh := rng.randf_range(0.28, 0.42) if floor_n else tall
 		if floor_s and not floor_n:
 			hh = maxf(hh, 1.2)
+		_wall_h[c] = hh
 		var n := 1 if hh < 0.5 else 2
 		for j in n:
 			var sx := TILE * rng.randf_range(1.05, 1.3) * (1.0 if j == 0 else 0.6)
@@ -349,7 +352,7 @@ func _torches_and_decor(rock: Dictionary, walls: Dictionary, rng: RandomNumberGe
 	var faces: Array = []  # [клетка стены, направление к полу]
 	for c in walls.keys():
 		for d in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]:
-			if _floor(rock, c + d):
+			if _floor(rock, c + d) and _tall(c):
 				faces.append([c, d])
 				break
 	# порядок детерминирован: по клетке
@@ -389,6 +392,11 @@ func _torches_and_decor(rock: Dictionary, walls: Dictionary, rng: RandomNumberGe
 		_drips(faces, rng)
 
 
+## Высокая скала: на ней можно повесить факел и паутину (низкий передний бортик — нельзя).
+func _tall(c: Vector2i) -> bool:
+	return float(_wall_h.get(c, 0.0)) >= 1.0
+
+
 func _face_point(c: Vector2i, d: Vector2i, inset: float) -> Vector3:
 	return cell_pos(c) + Vector3(d.x, 0, d.y) * TILE * inset
 
@@ -396,7 +404,30 @@ func _face_point(c: Vector2i, d: Vector2i, inset: float) -> Vector3:
 ## Факел: древко из стены, пламя, искры и живой свет (у первых трёх — тени).
 func _torch(c: Vector2i, d: Vector2i, shadow: bool) -> void:
 	var col := Color(str(_biome.get("torch", "#ffa04a")))
-	var base := _face_point(c, d, 0.52) + Vector3(0, 0.62, 0)
+	var base := _face_point(c, d, 0.56) + Vector3(0, 0.62, 0)
+	# железный кронштейн: от глубины скалы до факела — факел всегда держится за камень
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.12, 0.11, 0.1)
+	iron.metallic = 0.7
+	iron.roughness = 0.5
+	var arm_from := _face_point(c, d, 0.18) + Vector3(0, 0.55, 0)
+	var arm_to := base + Vector3(0, -0.12, 0)
+	var arm := MeshInstance3D.new()
+	var am := BoxMesh.new()
+	am.size = Vector3(0.035, 0.035, arm_from.distance_to(arm_to))
+	arm.mesh = am
+	arm.material_override = iron
+	arm.transform = Transform3D(Basis.looking_at((arm_to - arm_from).normalized(), Vector3.UP), (arm_from + arm_to) / 2.0)
+	_terrain.add_child(arm)
+	var cup := MeshInstance3D.new()
+	var cupm := CylinderMesh.new()
+	cupm.top_radius = 0.05
+	cupm.bottom_radius = 0.03
+	cupm.height = 0.07
+	cup.mesh = cupm
+	cup.material_override = iron
+	cup.position = arm_to + Vector3(0, 0.02, 0)
+	_terrain.add_child(cup)
 	var stick := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.035
@@ -607,8 +638,23 @@ func _decor(kind: String, c: Vector2i, d: Vector2i, rng: RandomNumberGenerator) 
 			_cobweb(c, d)
 
 
+## Паутина — только в углу между двумя высокими скалами, натянута наискось от одной к другой.
+func _corner_web(c: Vector2i, d: Vector2i) -> bool:
+	for side in [Vector2i(d.y, d.x), Vector2i(-d.y, -d.x)]:
+		var n: Vector2i = c + d + side
+		if _tall(n) and _tall(c):
+			return true
+	return false
+
+
 ## Паутина в проёме стены: полупрозрачная плоскость с нарисованной сетью.
 func _cobweb(c: Vector2i, d: Vector2i) -> void:
+	var side := Vector2i.ZERO
+	for sd in [Vector2i(d.y, d.x), Vector2i(-d.y, -d.x)]:
+		if _tall(c + d + sd):
+			side = sd
+	if side == Vector2i.ZERO or not _tall(c):
+		return  # нет угла — паутине не за что держаться
 	var web := MeshInstance3D.new()
 	var pm := QuadMesh.new()
 	pm.size = Vector2(0.8, 0.8)
@@ -620,8 +666,11 @@ func _cobweb(c: Vector2i, d: Vector2i) -> void:
 	m.albedo_texture = _web_texture()
 	m.albedo_color = Color(0.9, 0.9, 0.9, 0.55)
 	web.material_override = m
-	web.position = _face_point(c, d, 0.5) + Vector3(0, 0.75, 0)
-	web.rotation.y = 0.0 if d.y != 0 else PI / 2.0
+	# угол: между гранью стены c (к полу d) и гранью соседней стены (c + d + side), сеть — по диагонали
+	var corner := cell_pos(c) + Vector3(d.x + side.x, 0, d.y + side.y) * TILE * 0.5
+	var out := Vector3(d.x - side.x, 0, d.y - side.y).normalized()   # из угла к середине клетки пола
+	web.position = corner + Vector3(0, 0.8, 0) + out * 0.2
+	web.basis = Basis.looking_at(out, Vector3.UP)
 	_terrain.add_child(web)
 
 

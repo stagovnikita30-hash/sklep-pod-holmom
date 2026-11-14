@@ -140,10 +140,7 @@
       }
     },
     "mass": 4,
-    "material": "wood",
-    "mesh": "res://art/models/bookshelf.glb",
-    "mesh_h": 1.25,
-    "mesh_yaw": 0.0
+    "material": "wood"
   },
   "brazier": {
     "name": "Жаровня",

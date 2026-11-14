@@ -38,6 +38,7 @@ func _ready() -> void:
 	number.font_size = 84
 	number.position = Vector3(0, 1.25, 0)
 	number.text = "d20"
+	visible = false   # кубик появляется только на бросок, а не висит всё время в углу кадра
 	number.modulate = Color(0.95, 0.9, 0.75, 0.6)
 	extra.font_size = 30
 	extra.position = Vector3(0, 0.82, 0.4)
@@ -108,7 +109,14 @@ func _orient(num: int) -> void:
 
 
 ## Анимация броска: кубик подлетает, кувыркается, падает и ложится нужной гранью.
+var _hide_tw: Tween
+
+
 func roll(rolls: Array, natural: int, outcome: String) -> void:
+	if _hide_tw != null and _hide_tw.is_valid():
+		_hide_tw.kill()
+	visible = true
+	scale_fade(1.0)
 	extra.text = ""
 	number.modulate = Color(0.95, 0.9, 0.75, 0.0)
 	_mat.emission_enabled = false
@@ -147,6 +155,17 @@ func roll(rolls: Array, natural: int, outcome: String) -> void:
 	_mat.emission = col
 	_mat.emission_energy_multiplier = 0.35 if outcome in ["success", "fail"] else 0.9
 	await pulse.finished
+	# результат видно пару секунд, потом кубик уходит со стола
+	_hide_tw = create_tween()
+	_hide_tw.tween_interval(2.2)
+	_hide_tw.tween_method(scale_fade, 1.0, 0.0, 0.35)
+	_hide_tw.tween_callback(func(): visible = false)
+
+
+func scale_fade(k: float) -> void:
+	die.scale = Vector3.ONE * maxf(0.01, k)
+	number.modulate.a = k if number.text != "d20" else 0.6 * k
+	extra.modulate.a = k
 
 
 func idle() -> void:
