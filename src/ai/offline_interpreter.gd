@@ -50,6 +50,19 @@ static func order_words(text: String, board: BoardState, content: Dictionary, se
 							ally = e.id
 	if ally == "":
 		return {}
+	var who0 := board.get_entity(ally)
+	# «двойник, телепортируйся ко мне» / «перенесись сюда» (выделенная клетка) — перенос помощника магией
+	if _any(tokens, ["телепорт", "перенес", "переместись", "мигни", "прыгни", "явись", "переход"]):
+		var dest := str(sel.get("target_cell", ""))
+		if dest == "" or text.to_lower().contains("ко мне") or _any(tokens, ["рядом"]):
+			var near := board.nearest_free(board.player().cell)
+			dest = RulesUtil.cell_to_str(near) if near != RulesUtil.INVALID else ""
+		if dest == "":
+			return {}
+		return {"understood": true, "refusal": "", "title": "Зов двойника", "school": "mind", "keywords": [], "creativity": 1,
+			"effects": [{"type": "teleport", "target": ally, "cell": dest}],
+			"narration": {"success": "%s тает и возникает там, где велено." % who0.name, "crit": "%s мгновенно оказывается рядом." % who0.name, "fail": "%s не расслышал зова." % who0.name, "fumble": "Зов отразился — двойник растерян."},
+			"incantation": ""}
 	var mode := ""
 	if _any(tokens, ORDER_GUARD) or text.to_lower().contains("ко мне"):
 		mode = "guard"

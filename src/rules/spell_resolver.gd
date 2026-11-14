@@ -201,12 +201,14 @@ static func execute(board: BoardState, intent: Dictionary, card: Dictionary, bur
 			ctx["mult"] = Balance.CRIT_MULT
 			ctx["extra_turns"] = Balance.CRIT_EXTRA_TURNS
 			_apply_all(board, card.get("effects_epic", []) if legend else card.get("effects", []), ctx, ev)
+			clone_echo(board, card.get("effects", []), ctx, ev)
 			var refund := mini(Balance.CRIT_MANA_REFUND, board.max_mana - board.mana)
 			if refund > 0:
 				board.mana += refund
 				ev.append({"type": "mana", "amount": refund, "mana": board.mana, "reason": "crit"})
 		"success":
 			_apply_all(board, card.get("effects", []), ctx, ev)
+			clone_echo(board, card.get("effects", []), ctx, ev)
 		"fumble":
 			var hp_before := board.player().hp
 			var start := ev.size()
@@ -216,6 +218,50 @@ static func execute(board: BoardState, intent: Dictionary, card: Dictionary, bur
 	burn.commit(intent.get("keywords", []))
 	var narration: Dictionary = intent.get("narration", {})
 	return {"roll": roll, "outcome": outcome, "legend": legend, "events": ev, "narration": str(narration.get(outcome, ""))}
+
+
+## Двойник колдует вместе с учеником: те же удары стихией в те же цели, вполсилы, — если он рядом (слышит,
+## не дальше CLONE_HEAR) и сам не в ближнем бою (враг вплотную). Далеко — «не слышит», в бою — «занят».
+static func clone_echo(board: BoardState, effects: Array, ctx: Dictionary, ev: Array) -> void:
+	var pl := board.player()
+	for a in board.active_allies():
+		if a.def_id != "clone" or not a.is_active() or not pl.is_active():
+			continue
+		var casts: Array = []
+		for eff in effects:
+			var t := str(eff.get("type", ""))
+			if t != "damage" and t != "status":
+				continue
+			var tid := str(eff.get("target", ""))
+			var te: EntityState = board.get_entity(tid)
+			if te != null and (te.kind == "player" or te.kind == "ally" or not te.is_active()):
+				continue
+			casts.append(eff)
+		if casts.is_empty():
+			continue
+		if RulesUtil.dist(a.cell, pl.cell) > Balance.CLONE_HEAR:
+			ev.append({"type": "reaction", "text": "%s слишком далеко — не слышит" % a.name, "cell": a.cell})
+			continue
+		var engaged := false
+		for e in board.active_enemies():
+			if RulesUtil.dist(e.cell, a.cell) <= 1:
+				engaged = true
+		if engaged:
+			ev.append({"type": "reaction", "text": "%s отбивается сам — не до того" % a.name, "cell": a.cell})
+			continue
+		var c2 := ctx.duplicate()
+		c2["caster"] = a.id
+		for eff in casts:
+			var tid := str(eff.get("target", ""))
+			var tc := board.target_cell(tid)
+			var te2: EntityState = board.get_entity(tid)
+			if not board.inside(tc) or RulesUtil.dist(a.cell, tc) > Balance.SPELL_RANGE or (te2 != null and not te2.is_active()):
+				continue
+			var copy: Dictionary = Dictionary(eff).duplicate()
+			if str(copy.get("type", "")) == "damage":
+				copy["power"] = maxi(1, int(ceil(int(copy.get("power", 1)) * Balance.CLONE_ECHO)))
+			ev.append({"type": "clone_cast", "source": a.id, "target": tid, "cell": tc, "school": str(copy.get("school", ctx.get("school", "force")))})
+			ev.append_array(Effects.apply(board, copy, c2))
 
 
 static func _apply_all(board: BoardState, effects: Array, ctx: Dictionary, ev: Array) -> void:

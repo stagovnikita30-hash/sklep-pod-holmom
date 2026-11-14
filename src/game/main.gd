@@ -348,6 +348,13 @@ func _play_spell(card: Dictionary, legend: bool, rest: Array) -> void:
 	var shown := {}
 	var batch: Array = []
 	for ev in rest:
+		if str(ev.get("type", "")) == "clone_cast":
+			# двойник повторяет заклинание: свой круг, свой выстрел из его рук
+			if not batch.is_empty():
+				await table.play_events(batch, enc.board, false)
+				batch = []
+			await table.echo_bolt(str(ev["source"]), table.pos(ev.get("cell", Vector2i.ZERO)), str(ev.get("school", school)), card.get("visual", {}))
+			continue
 		var i := int(ev.get("eff_i", -1))
 		if i >= 0 and i < effs.size() and not shown.has(i):
 			if not batch.is_empty():

@@ -1009,6 +1009,18 @@ func _flash(at: Vector3, col: Color, energy: float) -> void:
 	tw.tween_callback(l.queue_free)
 
 
+## Двойник колдует вместе с учеником: поза колдовства, малый круг, выстрел из его рук.
+func echo_bolt(caster_id: String, at: Vector3, school: String, vis: Dictionary = {}) -> void:
+	var m: MiniView = minis.get(caster_id)
+	if m == null or not m.visible:
+		return
+	m.cast(at)
+	var col := Color(str(vis["color"])) if vis.has("color") else Color(Balance.SCHOOL_COLORS.get(school, "#ffffff"))
+	SpellFx.magic_circle(self, m.position, at, col, 2, 0.9)
+	await _wait(0.2)
+	await bolt(caster_id, at, school, vis)
+
+
 ## Комната зачищена: решётка прохода поднимается, проход светится.
 func table_exit_open(c: Vector2i) -> void:
 	board_view.set_exit(c, true)

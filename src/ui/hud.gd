@@ -737,6 +737,8 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 		var e := board.get_entity(str(id))
 		return e.name if e != null else str(id)
 	match str(ev.get("type", "")):
+		"clone_cast":
+			return "[color=#c8a0ff]%s колдует вместе с учеником → %s[/color]" % [UiKit.esc(n.call(ev.get("source", ""))), UiKit.esc(n.call(ev.get("target", "")))]
 		"order":
 			var mv: String = {"attack": "атаковать %s" % n.call(ev.get("at", "")), "guard": "прикрывать ученика", "move": "идти на %s" % str(ev.get("at", ""))}.get(str(ev.get("mode", "")), "")
 			return "[color=#9be59b]%s: приказ — %s[/color]" % [UiKit.esc(n.call(ev.get("target", ""))), UiKit.esc(mv)]

@@ -318,6 +318,9 @@ static func order(board: BoardState, eff: Dictionary, ev: Array) -> void:
 	var mode := str(eff.get("mode", "attack"))
 	if not Balance.ORDER_MODES.has(mode):
 		mode = "attack"
+	if a.def_id == "clone" and RulesUtil.dist(a.cell, board.player().cell) > Balance.CLONE_HEAR:
+		ev.append({"type": "reaction", "text": "%s слишком далеко — не слышит" % a.name, "cell": a.cell})
+		return
 	var at := str(eff.get("at", ""))
 	a.order = {"mode": mode, "at": at, "turns": Balance.ORDER_TURNS}
 	ev.append({"type": "order", "target": a.id, "mode": mode, "at": at})

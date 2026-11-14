@@ -160,6 +160,9 @@ const EFFECT_TYPES := ["damage", "status", "push", "surface", "heal", "ward", "t
 ## Приказ помощнику: attack — бить названного врага, guard — держаться у ученика и бить подошедших, move — идти на клетку.
 const ORDER_MODES := ["attack", "guard", "move"]
 const ORDER_TURNS := 3
+## Двойник слышит ученика не дальше стольких клеток: повторяет его боевые заклинания (вполсилы) и слушает приказы.
+const CLONE_HEAR := 6
+const CLONE_ECHO := 0.5
 const EFFECT_NAMES := {
 	"damage": "урон", "status": "статус", "push": "толчок", "surface": "поверхность",
 	"heal": "лечение", "ward": "щит", "teleport": "перенос", "use": "предмет",

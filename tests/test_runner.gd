@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone",
 ]
 
 
@@ -1689,5 +1689,37 @@ func test_orders() -> bool:
 	eq(g["effects"][0]["mode"], "guard", "«защищай меня» — охрана")
 	var swapped := SpellSchema.validate({"school": "force", "effects": [{"type": "order", "target": "goblin_1", "at": al.id, "mode": "attack"}]}, b)
 	eq(swapped["effects"][0]["target"], al.id, "перепутанные цель и помощник меняются местами")
+	return true
+
+
+## Двойник: повторяет боевые заклинания ученика вполсилы, если рядом и не в бою; телепортируется по слову.
+func test_clone() -> bool:
+	var enc := _custom({"player": "A4", "width": 12, "height": 7, "enemies": [{"def": "ogre", "cell": "F4", "hp": 30}],
+		"allies": [{"def": "clone", "cell": "B2"}]})
+	var b := enc.board
+	var cl: EntityState = b.active_allies()[0]
+	var raw := {"school": "fire", "title": "Огонь", "effects": [{"type": "damage", "target": "ogre_1", "power": 4, "school": "fire"}]}
+	var hp := b.get_entity("ogre_1").hp
+	var res := enc.cast(SpellSchema.validate(raw, b), enc.prepare(SpellSchema.validate(raw, b)), 15)
+	ok(res["events"].any(func(e): return e.get("type", "") == "clone_cast"), "двойник колдует вместе с учеником")
+	var dealt := hp - b.get_entity("ogre_1").hp
+	ok(dealt >= 4 + 2 - 1, "удар ученика и половина от двойника (%d)" % dealt)
+	# далеко — не слышит
+	cl.cell = Vector2i(11, 0)
+	b.player().cell = Vector2i(0, 6)
+	var res2 := enc.cast(SpellSchema.validate(raw, b), enc.prepare(SpellSchema.validate(raw, b)), 15)
+	ok(not res2["events"].any(func(e): return e.get("type", "") == "clone_cast"), "далеко — двойник не повторяет")
+	ok(res2["events"].any(func(e): return str(e.get("text", "")).contains("не слышит")), "и говорит, что не слышит")
+	# в бою — занят
+	b.player().cell = Vector2i(0, 3)
+	cl.cell = Vector2i(4, 3)
+	var res3 := enc.cast(SpellSchema.validate(raw, b), enc.prepare(SpellSchema.validate(raw, b)), 15)
+	ok(not res3["events"].any(func(e): return e.get("type", "") == "clone_cast"), "враг вплотную — двойнику не до того")
+	# телепорт по слову: ко мне
+	cl.cell = Vector2i(3, 0)
+	var v := SpellSchema.validate(OfflineInterpreter.interpret("двойник, телепортируйся ко мне", b, Content.offline_pack()), b)
+	eq(v["effects"][0]["type"], "teleport", "двойник переносится")
+	enc.cast(v, enc.prepare(v), 15)
+	ok(RulesUtil.dist(cl.cell, b.player().cell) <= 1, "двойник рядом с учеником")
 	return true
 
