@@ -150,6 +150,8 @@ static func take_ally_turn(board: BoardState, a: EntityState) -> Array:
 				why = s
 				break
 		ev.append({"type": "skip", "target": a.id, "status": why})
+	elif not a.order.is_empty() and _follow_order(board, a, ev):
+		pass
 	else:
 		var foe: EntityState = null
 		var best := 999
@@ -165,6 +167,45 @@ static func take_ally_turn(board: BoardState, a: EntityState) -> Array:
 	if a.is_active():
 		ev.append_array(Effects.end_of_turn(board, a))
 	return ev
+
+
+## Приказ ученика: true — ход занят приказом. Приказ живёт ORDER_TURNS ходов (атака — пока цель жива).
+static func _follow_order(board: BoardState, a: EntityState, ev: Array) -> bool:
+	var o: Dictionary = a.order
+	o["turns"] = int(o.get("turns", 1)) - 1
+	if int(o["turns"]) < 0:
+		a.order = {}
+		return false
+	var pl := board.player()
+	match str(o.get("mode", "attack")):
+		"attack":
+			var t: EntityState = board.get_entity(str(o.get("at", "")))
+			if t == null or not t.is_active() or t.kind == "ally" or t.kind == "player":
+				a.order = {}
+				return false
+			_hunt(board, a, t, ev)
+			return true
+		"guard":
+			# держится у ученика; кто подошёл к ученику вплотную — того и бьёт
+			var foe: EntityState = null
+			for e in board.active_enemies():
+				if RulesUtil.dist(e.cell, pl.cell) <= 2 and (foe == null or RulesUtil.dist(a.cell, e.cell) < RulesUtil.dist(a.cell, foe.cell)):
+					foe = e
+			if foe != null:
+				_hunt(board, a, foe, ev)
+			elif RulesUtil.dist(a.cell, pl.cell) > 1:
+				_move_towards(board, a, pl.cell, 1, maxi(1, a.speed), ev)
+			return true
+		"move":
+			var c := board.target_cell(str(o.get("at", "")))
+			if not board.inside(c):
+				c = RulesUtil.str_to_cell(str(o.get("at", "")))
+			if not board.inside(c) or a.cell == c:
+				a.order = {}
+				return false
+			_move_towards(board, a, c, 0, maxi(1, a.speed), ev)
+			return true
+	return false
 
 
 ## Что враг собирается сделать — для подсказки над фишкой.

@@ -33,6 +33,8 @@ static func apply(board: BoardState, eff: Dictionary, ctx: Dictionary) -> Array:
 			EffectsExt.conjure(board, eff, ctx, ev)
 		"hurl":
 			EffectsExt.hurl(board, eff, ctx, ev)
+		"order":
+			EffectsExt.order(board, eff, ev)
 	return ev
 
 

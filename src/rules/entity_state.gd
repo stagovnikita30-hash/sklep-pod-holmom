@@ -60,6 +60,8 @@ var link_done := false
 var linked_by := ""
 ## Враг заметил ученика (увидел, услышал заклинание, получил удар). Пока нет — стоит и не смотрит на него.
 var alerted := false
+## Приказ ученика помощнику: {"mode": attack|guard|move, "at": id или клетка, "turns": сколько ходов ещё}.
+var order := {}
 ## Материал предмета (Balance.MATERIALS): как он разваливается и звучит.
 var material := ""
 ## Чем бьёт существо: sword, axe, club, fists, claws, bow, staff, magic — для анимации удара.
@@ -117,6 +119,7 @@ func duplicate_state() -> EntityState:
 	for p in ["id", "kind", "def_id", "name", "cell", "hp", "max_hp", "ward", "damage", "behavior", "speed",
 			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model", "school", "lifetime", "wall", "mass", "link_done", "linked_by", "alerted", "material", "weapon", "mesh", "mesh_h", "mesh_yaw", "mesh_pose", "squash", "walk_amp"]:
 		e.set(p, get(p))
+	e.order = order.duplicate()
 	e.weak = weak.duplicate()
 	e.resist = resist.duplicate()
 	e.tags = tags.duplicate()

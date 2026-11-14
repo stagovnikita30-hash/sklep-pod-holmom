@@ -678,6 +678,17 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 						await m.walk_path(pts)
 				if m.kind == "player":
 					update_fog(board)
+		"order":
+			# приказ: помощник откликается и поворачивается к цели
+			if m != null:
+				var verb: String = {"attack": "В атаку!", "guard": "Прикрываю!", "move": "Иду!"}.get(str(ev.get("mode", "")), "Есть!")
+				_speech(m, verb)
+				var tc := board.target_cell(str(ev.get("at", "")))
+				if board.inside(tc):
+					m.face(pos(tc))
+				burst(m.position + Vector3(0, m.top * 0.6, 0), Color(0.6, 1.0, 0.7), 16)
+				Audio.play("status", -4.0, 1.3)
+				await _wait(0.5)
 		"exit_open":
 			table_exit_open(ev.get("cell", Vector2i(0, 0)))
 			await _wait(0.4)

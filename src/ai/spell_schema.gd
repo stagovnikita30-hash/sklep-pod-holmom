@@ -161,7 +161,7 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 	var t := str(item.get("type", "")).to_lower()
 	if not Balance.EFFECT_TYPES.has(t):
 		return {}
-	if is_fumble and t in ["summon", "wall", "conjure", "hurl"]:
+	if is_fumble and t in ["summon", "wall", "conjure", "hurl", "order"]:
 		return {}
 	var sel_target := board.resolve_target(sel.get("target", "")) if not is_fumble else ""
 	var sel_cell := str(sel.get("target_cell", "")) if not is_fumble else ""
@@ -307,6 +307,34 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 			e["target"] = a
 			e["cell"] = b
 			e["pts"] = cells.size() + (1 if mat == "fire" else 2)
+		"order":
+			# кому приказ — помощнику; если ИИ перепутал местами (target — враг, at — помощник), меняем
+			var at_id := board.resolve_target(item.get("at", ""))
+			var who := ent
+			if (who == null or who.kind != "ally") and at_id != "" and board.get_entity(at_id) != null and board.get_entity(at_id).kind == "ally":
+				var tmp := target
+				target = at_id
+				at_id = tmp
+				who = board.get_entity(target)
+			if who == null or who.kind != "ally":
+				var allies := board.active_allies()
+				if allies.size() != 1:
+					return {}
+				who = allies[0]   # помощник один — приказ ему
+				target = who.id
+			e["target"] = target
+			var md := str(item.get("mode", "attack")).to_lower()
+			e["mode"] = md if Balance.ORDER_MODES.has(md) else "attack"
+			if e["mode"] == "attack" and (at_id == "" or board.get_entity(at_id) == null):
+				at_id = sel_target if sel_target != "" and sel_target != board.player_id and sel_target != target else ""
+				if at_id == "":
+					var near := board.nearest_enemy_to(who.cell)
+					if near == null:
+						return {}
+					at_id = near.id
+			if e["mode"] == "move" and at_id == "":
+				at_id = str(item.get("cell", sel_cell))
+			e["at"] = at_id if e["mode"] != "guard" else board.player_id
 		"conjure":
 			var nm2 := RulesUtil.clip(str(item.get("name", item.get("object", ""))), 28)
 			e["name"] = nm2 if nm2 != "" else "предмет"
@@ -442,7 +470,7 @@ static func response_schema() -> Dictionary:
 			"count": i,
 			"material": {"type": "STRING", "enum": Balance.WALL_MATERIALS},
 			"shape": {"type": "STRING", "enum": Balance.OBJECT_SHAPES},
-			"mode": {"type": "STRING", "enum": Balance.CONJURE_MODES},
+			"mode": {"type": "STRING", "enum": Balance.CONJURE_MODES + Balance.ORDER_MODES},
 			"at": s,
 			"icon": s,
 			"corpse": s,

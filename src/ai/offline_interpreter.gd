@@ -18,6 +18,9 @@ const STOP_WORDS := ["в", "во", "на", "по", "над", "к", "ко", "с",
 
 ## sel — выбор игрока кликом (Selection.context): подставляется, когда слова не называют цель или место.
 static func interpret(text: String, board: BoardState, content: Dictionary, sel: Dictionary = {}) -> Dictionary:
+	var ord := order_words(text, board, content, sel)
+	if not ord.is_empty():
+		return ord   # «Альтушка, бей гоблина» — приказ помощнику, а не своё заклинание
 	var res := _interpret_one(text, board, content, sel)
 	res = _volley(text, board, content, sel, res)
 	if bool(res.get("understood", false)):
@@ -25,6 +28,58 @@ static func interpret(text: String, board: BoardState, content: Dictionary, sel:
 		if not vis.is_empty():
 			res["visual"] = vis
 	return res
+
+
+## Приказ помощнику по словам: назван помощник (по виду или по имени) и есть глагол приказа.
+const ORDER_ATTACK := ["атак", "бей", "бить", "удар", "напад", "убей", "порв", "разорв", "кусай", "кусн", "руби", "коли", "растопч", "раздав", "сраз", "взять", "фас", "огрей", "вмаж", "врежь", "дерись"]
+const ORDER_GUARD := ["защищ", "защити", "охраня", "охрани", "прикро", "прикрой", "закрой", "стереги", "береги", "заслон", "ко мне", "держись"]
+const ORDER_MOVE := ["иди", "встан", "встань", "беги", "двигай", "ступай", "перейди", "отойди", "подойди", "иди"]
+
+
+static func order_words(text: String, board: BoardState, content: Dictionary, sel: Dictionary = {}) -> Dictionary:
+	var tokens := RulesUtil.tokenize(text)
+	var ally := _find_entity(board, tokens, content.get("summons", {}), "ally")
+	if ally == "":
+		# по имени помощника («Альтушка», «Дух Мабель»)
+		for e in board.active_allies():
+			for wn in RulesUtil.tokenize(str(e.name)):
+				var st := RulesUtil.stem(wn)
+				if st.length() >= 3:
+					for t in tokens:
+						if t.begins_with(st):
+							ally = e.id
+	if ally == "":
+		return {}
+	var mode := ""
+	if _any(tokens, ORDER_GUARD) or text.to_lower().contains("ко мне"):
+		mode = "guard"
+	elif _any(tokens, ORDER_ATTACK):
+		mode = "attack"
+	elif _any(tokens, ORDER_MOVE):
+		mode = "move"
+	if mode == "":
+		return {}
+	var at := ""
+	if mode == "attack":
+		at = _find_entity(board, tokens, content.get("enemies", {}), "enemy")
+		if at == "" and str(sel.get("target", "")) != "":
+			at = board.resolve_target(sel["target"])
+	elif mode == "move":
+		for t in tokens:
+			var c := RulesUtil.str_to_cell(t)
+			if c != RulesUtil.INVALID and board.inside(c):
+				at = RulesUtil.cell_to_str(c)
+		if at == "":
+			at = str(sel.get("target_cell", ""))
+		if at == "":
+			return {}
+	var who := board.get_entity(ally)
+	var title := "Приказ: " + who.name
+	var lines := {"attack": "%s кивает и бросается в бой." % who.name, "guard": "%s встаёт рядом с тобой." % who.name, "move": "%s идёт, куда велено." % who.name}
+	return {"understood": true, "refusal": "", "title": title, "school": "force", "keywords": [], "creativity": 0,
+		"effects": [{"type": "order", "target": ally, "mode": mode, "at": at}],
+		"narration": {"success": lines[mode], "crit": lines[mode], "fail": "%s не расслышал приказа." % who.name, "fumble": "%s понял приказ наоборот и растерялся." % who.name},
+		"incantation": ""}
 
 
 ## Вид заклинания по словам игрока (без ИИ): «рой фиолетовых игл», «огромное золотое копьё», «вращающийся стержень».

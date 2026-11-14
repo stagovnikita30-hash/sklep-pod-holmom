@@ -362,7 +362,7 @@ func _play_spell(card: Dictionary, legend: bool, rest: Array) -> void:
 ## Выстрел одного эффекта: снаряд стихии в цель; трясина расползается; призыв, перенос, стены и лечение — без снаряда.
 func _shoot_effect(eff: Dictionary, card_school: String, vis: Dictionary = {}) -> void:
 	var t := str(eff.get("type", ""))
-	if t in ["teleport", "conjure", "hurl", "summon", "wall", "heal", "ward", "use"]:
+	if t in ["teleport", "conjure", "hurl", "summon", "wall", "heal", "ward", "use", "order"]:
 		return
 	var c := enc.board.target_cell(str(eff.get("target", "")))
 	if not enc.board.inside(c) or c == enc.board.player().cell:

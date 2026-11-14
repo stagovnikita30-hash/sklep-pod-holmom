@@ -156,11 +156,14 @@ const BOG_MIN_RADIUS := 1
 ## Какой стихией поверхность «бьёт» по клетке при появлении.
 const SURFACE_SCHOOL := {"fire": "fire", "water": "water", "ice": "frost"}
 
-const EFFECT_TYPES := ["damage", "status", "push", "surface", "heal", "ward", "teleport", "use", "summon", "wall", "conjure", "hurl"]
+const EFFECT_TYPES := ["damage", "status", "push", "surface", "heal", "ward", "teleport", "use", "summon", "wall", "conjure", "hurl", "order"]
+## Приказ помощнику: attack — бить названного врага, guard — держаться у ученика и бить подошедших, move — идти на клетку.
+const ORDER_MODES := ["attack", "guard", "move"]
+const ORDER_TURNS := 3
 const EFFECT_NAMES := {
 	"damage": "урон", "status": "статус", "push": "толчок", "surface": "поверхность",
 	"heal": "лечение", "ward": "щит", "teleport": "перенос", "use": "предмет",
-	"summon": "призыв", "wall": "стена", "conjure": "предмет из воздуха", "hurl": "бросок предмета",
+	"summon": "призыв", "wall": "стена", "conjure": "предмет из воздуха", "hurl": "бросок предмета", "order": "приказ",
 }
 ## Материалы стены и формы призванных предметов.
 const WALL_MATERIALS := ["stone", "ice", "thorns", "fire"]

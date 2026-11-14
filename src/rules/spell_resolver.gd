@@ -25,6 +25,8 @@ static func in_range(board: BoardState, eff: Dictionary) -> bool:
 			return near.call(eff.get("target", "")) and near.call(eff.get("cell", ""))
 		"hurl":
 			return near.call(eff.get("target", "")) and near.call(eff.get("at", ""))
+		"order":
+			return true   # помощник слышит приказ на любом расстоянии
 	return near.call(eff.get("target", ""))
 
 
@@ -57,7 +59,7 @@ static func effect_points(eff: Dictionary, player_id: String = BoardState.PLAYER
 			return int(eff.get("power", 1))
 		"teleport":
 			return 2 if str(eff.get("target", "")) == player_id else 3
-		"use":
+		"use", "order":
 			return 1
 		"summon", "wall", "conjure", "hurl":
 			return maxi(1, int(eff.get("pts", 3)))
@@ -240,7 +242,7 @@ static func fumble_effects(board: BoardState, intent: Dictionary) -> Array:
 		var e: Dictionary = Dictionary(raw).duplicate()
 		var t := str(e.get("type", ""))
 		# Дикая магия только вредит: лечение и щит наизнанку не превращаются в пользу.
-		if t in ["push", "use", "heal", "ward", "summon", "wall", "conjure", "hurl"]:
+		if t in ["push", "use", "heal", "ward", "summon", "wall", "conjure", "hurl", "order"]:
 			continue
 		if t == "surface":
 			e["target"] = RulesUtil.cell_to_str(board.player().cell)

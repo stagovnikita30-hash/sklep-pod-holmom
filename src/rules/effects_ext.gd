@@ -306,3 +306,19 @@ static func zone_tick(board: BoardState, z: EntityState, ev: Array) -> void:
 		pe2["target"] = t.id
 		ev.append({"type": "zone_fx", "target": z.id, "at": t.cell, "school": ctx["school"]})
 		ev.append_array(Effects.apply(board, pe2, ctx))
+
+
+# ---------------------------------------------------------------- приказы помощникам
+
+## Ученик отдаёт приказ помощнику: тот исполняет его в свой ход (ORDER_TURNS ходов или пока цель жива).
+static func order(board: BoardState, eff: Dictionary, ev: Array) -> void:
+	var a: EntityState = board.get_entity(str(eff.get("target", "")))
+	if a == null or a.kind != "ally" or not a.is_active():
+		return
+	var mode := str(eff.get("mode", "attack"))
+	if not Balance.ORDER_MODES.has(mode):
+		mode = "attack"
+	var at := str(eff.get("at", ""))
+	a.order = {"mode": mode, "at": at, "turns": Balance.ORDER_TURNS}
+	ev.append({"type": "order", "target": a.id, "mode": mode, "at": at})
+

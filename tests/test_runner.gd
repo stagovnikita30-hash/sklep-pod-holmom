@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders",
 ]
 
 
@@ -1661,5 +1661,33 @@ func test_visual() -> bool:
 	var r := SpellSchema.validate(OfflineInterpreter.interpret("огромное золотое копьё в гоблина", enc.board, Content.offline_pack()), enc.board)
 	eq(r.get("visual", {}).get("shape", ""), "lance", "копьё дошло до карточки заклинания")
 	eq(enc.prepare(r).get("visual", {}).get("color", ""), "#ffc840", "золотое — на карточке")
+	return true
+
+
+## Приказы помощникам: «Альтушка, бей гоблина» — помощник идёт и бьёт, ученик не колдует.
+func test_orders() -> bool:
+	var enc := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "G4", "hp": 9}, {"def": "goblin", "cell": "G1", "hp": 9}],
+		"allies": [{"def": "altushka", "cell": "B4"}]})
+	var b := enc.board
+	var al: EntityState = b.active_allies()[0]
+	var v := SpellSchema.validate(OfflineInterpreter.interpret("Альтушка, бей гоблина у стены", b, Content.offline_pack()), b)
+	ok(v["understood"] and v["effects"].size() == 1, "приказ понят")
+	eq(v["effects"][0]["type"], "order", "это приказ, а не урон")
+	eq(v["effects"][0]["target"], al.id, "приказ Альтушке")
+	eq(v["effects"][0]["mode"], "attack", "в атаку")
+	var card := enc.prepare(v)
+	var res := enc.cast(v, card, 15)
+	ok(res["events"].any(func(e): return e.get("type", "") == "order"), "событие приказа")
+	ok(not res["events"].any(func(e): return e.get("type", "") == "damage"), "ученик сам не бьёт")
+	eq(str(al.order.get("mode", "")), "attack", "у Альтушки приказ")
+	var target_id := str(al.order.get("at", ""))
+	var t: EntityState = b.get_entity(target_id)
+	var d0 := RulesUtil.dist(al.cell, t.cell)
+	enc.ally_phase()
+	ok(RulesUtil.dist(al.cell, t.cell) < d0 or t.hp < 9, "Альтушка идёт к цели приказа")
+	var g := SpellSchema.validate(OfflineInterpreter.interpret("Альтушка, защищай меня", b, Content.offline_pack()), b)
+	eq(g["effects"][0]["mode"], "guard", "«защищай меня» — охрана")
+	var swapped := SpellSchema.validate({"school": "force", "effects": [{"type": "order", "target": "goblin_1", "at": al.id, "mode": "attack"}]}, b)
+	eq(swapped["effects"][0]["target"], al.id, "перепутанные цель и помощник меняются местами")
 	return true
 
