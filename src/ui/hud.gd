@@ -396,7 +396,7 @@ func update_burn(burn: WordBurn) -> void:
 func set_ai_indicator(source: String, detail: String, ms: int, error: String = "") -> void:
 	var col: String = {"cloud": "#7be07b", "server": "#8fb8ff", "offline": "#e0c070"}.get(source, "#cccccc")
 	var name: String = {"cloud": "облако", "server": "сервер", "offline": "офлайн"}.get(source, source)
-	if source == "server" and detail.ends_with("local"):
+	if source == "server" and detail.ends_with(LocalAi.MODEL):
 		name = "свой ИИ"
 		col = "#c8a0ff"
 	var t := "ИИ: [color=%s]● %s[/color] · %s · %d мс" % [col, name, UiKit.esc(detail), ms]

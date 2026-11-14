@@ -19,11 +19,11 @@ if errorlevel 1 (
   exit /b 1
 )
 rem свой ИИ: llama.cpp и модель — рядом с игрой, в build\ai (игра запускает его сама)
-if exist ai\llama\llama-server.exe (
+if exist ai\ollama\ollama.exe (
   robocopy ai build\ai /E /XF .gdignore >nul
   echo Свой ИИ положен в build\ai
 ) else (
-  echo ВНИМАНИЕ: нет ai\llama — запусти tools\get_local_ai.ps1, иначе без интернета будет только словарь
+  echo ВНИМАНИЕ: нет ai\ollama — запусти tools\get_local_ai.ps1, иначе без интернета будет только словарь
 )
 echo Готово: build\Slovoplet_%TEAM%.exe
 popd

@@ -262,7 +262,11 @@ func _on_cast(text: String) -> void:
 	table.master_glow(true)
 	hud.start_weaving()
 	var sel := Selection.context(enc.board, picks)
+	# пока ИИ думает, стол рисуется реже: видеокарта нужна своему ИИ внутри игры
+	var fps_was := Engine.max_fps
+	Engine.max_fps = 15
 	var res: Dictionary = await AiService.interpret(text, enc.board, enc.burn, sel)
+	Engine.max_fps = fps_was
 	hud.stop_weaving()
 	table.master_glow(false)
 	hud.set_ai_indicator(str(res["source"]), str(res["detail"]), int(res["ms"]), str(res.get("error", "")))
@@ -729,6 +733,13 @@ func _dev_script() -> void:
 	if spells.is_empty() and shot == "":
 		return
 	await get_tree().create_timer(1.5).timeout
+	if OS.get_cmdline_user_args().has("--local-ai"):
+		# служебно: ждём, пока свой ИИ загрузит модель
+		var w := 0.0
+		while LocalAi.status == "запуск" and w < 200.0:
+			await get_tree().create_timer(0.5).timeout
+			w += 0.5
+		print("[свой ИИ] статус: %s через %.0f с" % [LocalAi.status, w])
 	# служебные щелчки и камера: --pick=D2,F4 (выбор целей), --zoom=-2 (шаги колеса), --pan=3,-1 (сдвиг на секунды стрелок)
 	var cam_args := false
 	for a in OS.get_cmdline_user_args():

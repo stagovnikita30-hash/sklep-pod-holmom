@@ -37,6 +37,8 @@ func _apply_config() -> void:
 		sp.base_url = str(Config.value(sec, "base_url", sp.base_url))
 		if sec == "local":
 			sp.base_url = LocalAi.base_url()   # свой ИИ внутри игры (ai/ рядом с игрой)
+			sp.model = LocalAi.MODEL
+			sp.system_override = SpellPrompt.system_prompt(Content.prompt("system_local"), "", Content.summons)
 		sp.model = str(Config.value(sec, "model", ""))
 		sp.api_key = str(Config.value(sec, "api_key", ""))
 		sp.timeout = float(Config.value(sec, "timeout_sec", 8.0))
@@ -117,6 +119,9 @@ func interpret(spell: String, board: BoardState, burn: WordBurn, sel: Dictionary
 
 	if intent.is_empty():
 		intent = offline(spell, board, sel)
+	elif (intent.get("visual", {}) as Dictionary).is_empty() and bool(intent.get("understood", false)):
+		# ИИ не описал вид — берём его из слов игрока («рой фиолетовых игл»)
+		intent["visual"] = SpellSchema.visual(OfflineInterpreter.visual_words(spell))
 	_finalize_epic(intent, spell)
 	var ms := Time.get_ticks_msec() - t0
 	last_source = source

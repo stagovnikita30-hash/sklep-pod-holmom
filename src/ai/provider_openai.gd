@@ -11,6 +11,8 @@ var _key_index := 0
 var reasoning_effort := "low"
 ## Добавка к системному промпту для этой модели (напоминания о том, на чём она ошибается).
 var extra_system := ""
+## Свой короткий системный промпт (малой модели внутри игры длинные правила читать долго).
+var system_override := ""
 var timeout := 8.0
 var temperature := 0.9
 var _plain := false  # сервер не понимает response_format
@@ -35,7 +37,7 @@ func request_spell(owner: Node, system: String, user: String, _schema: Dictionar
 			"model": model,
 			"temperature": temperature,
 			"messages": [
-				{"role": "system", "content": system + ("
+				{"role": "system", "content": (system_override if system_override != "" else system) + ("
 
 " + extra_system if extra_system != "" else "")},
 				{"role": "user", "content": user + "\n\nОтветь одним JSON-объектом."},
@@ -43,8 +45,8 @@ func request_spell(owner: Node, system: String, user: String, _schema: Dictionar
 		}
 		if not _plain:
 			body["response_format"] = {"type": "json_object"}
-		if model.contains("gpt-oss"):
-			body["reasoning_effort"] = reasoning_effort
+		if model.contains("gpt-oss") or reasoning_effort == "none":
+			body["reasoning_effort"] = reasoning_effort   # "none" — свой ИИ отвечает сразу, без «размышлений»
 		var r: Dictionary = await AiProvider.post_json(owner, url, headers, body, timeout)
 		if r["ok"]:
 			var data = AiProvider.parse_json(str(r["body"]))
@@ -54,6 +56,8 @@ func request_spell(owner: Node, system: String, user: String, _schema: Dictionar
 			if typeof(ch) != TYPE_ARRAY or ch.is_empty():
 				return {"ok": false, "error": "пустой ответ"}
 			var msg = ch[0].get("message", {})
+			if OS.get_cmdline_user_args().has("--dump-raw"):
+				print("[USAGE] ", data.get("usage", {}))
 			_key_index += 1  # ключи чередуются, чтобы делить лимит
 			return {"ok": true, "text": str(msg.get("content", ""))}
 		var code := int(r.get("code", 0))
