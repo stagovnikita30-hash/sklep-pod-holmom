@@ -452,7 +452,22 @@ func sync(board: BoardState) -> void:
 		m.visible = true
 		m.scale = Vector3.ONE
 		m.position = board_view.cell_pos(e.cell)
+		m.position.y -= _bog_depth(m, e, board)
 		m.update_from(e)
+
+
+## Увязший в трясине стоит по колено в болоте: насколько опустить фигурку.
+func _bog_depth(m: MiniView, e: EntityState, board: BoardState) -> float:
+	if m.kind == "prop" or not e.has_status("rooted") or board.surface_at(e.cell) != "bog":
+		return 0.0
+	return minf(0.3, m.top * 0.26)
+
+
+## Плавно засосать фигурку в трясину (или вытащить, когда отпустило).
+func _bog_sink(m: MiniView, e: EntityState, board: BoardState) -> void:
+	var y := board_view.cell_pos(e.cell).y - _bog_depth(m, e, board)
+	if absf(m.position.y - y) > 0.01:
+		create_tween().tween_property(m, "position:y", y, 0.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func show_intents(intents: Dictionary) -> void:
@@ -608,11 +623,13 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				var e := board.get_entity(m.entity_id)
 				if e != null:
 					m.update_from(e)
+					_bog_sink(m, e, board)
 				await _wait(0.25)
 		"status_remove":
 			var e := board.get_entity(str(ev.get("target", "")))
 			if m != null and e != null:
 				m.update_from(e)
+				_bog_sink(m, e, board)
 		"move":
 			if m != null:
 				var pts: Array = []
@@ -1650,30 +1667,7 @@ func cast_fx(caster_id: String, at: Vector3, school: String, orb_on: bool = true
 		return
 	var target := at + Vector3(0, 0.45, 0)
 	if from.distance_to(target) > 0.6:
-		var orb := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.11
-		sm.height = 0.22
-		orb.mesh = sm
-		var om := StandardMaterial3D.new()
-		om.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		om.albedo_color = col
-		om.emission_enabled = true
-		om.emission = col
-		om.emission_energy_multiplier = 5.0
-		orb.material_override = om
-		var ol := OmniLight3D.new()
-		ol.light_color = col
-		ol.light_energy = 2.5
-		ol.omni_range = 2.5
-		orb.add_child(ol)
-		orb.position = from
-		add_child(orb)
-		var dur := clampf(from.distance_to(target) / 14.0, 0.16, 0.4)
-		var tw := create_tween()
-		tw.tween_property(orb, "position", target, dur).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-		await tw.finished
-		orb.queue_free()
+		await SpellFx.missile(self, from, target, school, col)
 	burst(target, col, 30)
 	shake(0.07)
 	var light := OmniLight3D.new()

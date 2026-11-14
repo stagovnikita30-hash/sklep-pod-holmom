@@ -66,7 +66,7 @@ static func _damage_effect(board: BoardState, eff: Dictionary, ctx: Dictionary, 
 		var extra_cells: Array = []
 		for c in cells:
 			var conductive := board.surface_at(c)
-			if conductive == "water" or conductive == "mud":
+			if conductive in ["water", "mud", "bog"]:
 				for wc in board.connected_surface(c, conductive):
 					if not extra_cells.has(wc):
 						extra_cells.append(wc)
@@ -156,8 +156,13 @@ static func school_hits_cell(board: BoardState, c: Vector2i, school: String, ev:
 				ev.append({"type": "surface_remove", "cell": c, "surface": "mud"})
 				ev.append({"type": "reaction", "text": "Грязь запекается в корку", "cell": c})
 				return false
+			if s == "bog":
+				board.set_surface(c, "mud", Balance.SURFACE_BASE_TURNS)
+				ev.append({"type": "surface_add", "cell": c, "surface": "mud", "turns": Balance.SURFACE_BASE_TURNS})
+				ev.append({"type": "reaction", "text": "Трясина подсыхает в грязь", "cell": c})
+				return true
 		"frost":
-			if s == "water" or s == "mud":
+			if s == "water" or s == "mud" or s == "bog":
 				board.set_surface(c, "ice", Balance.SURFACE_BASE_TURNS)
 				ev.append({"type": "surface_add", "cell": c, "surface": "ice", "turns": Balance.SURFACE_BASE_TURNS})
 				ev.append({"type": "reaction", "text": "Лужа схватывается льдом" if s == "water" else "Грязь смерзается", "cell": c})
@@ -532,6 +537,12 @@ static func enter_cell(board: BoardState, e: EntityState, ev: Array) -> void:
 		return
 	if s != "" and Balance.SURFACE_STATUS.has(s):
 		var turns := 1 if s in ["ice", "fog", "mud", "vines"] else Balance.SURFACE_STATUS_TURNS
+		if s == "bog":
+			if e.heavy:
+				turns = 1   # тяжёлые (голем, огр) вязнут ненадолго
+			else:
+				turns = Balance.BOG_ROOT_TURNS
+			ev.append({"type": "reaction", "text": e.name + " увязает в трясине", "cell": e.cell})
 		add_status(board, e, Balance.SURFACE_STATUS[s], turns, ev)
 
 

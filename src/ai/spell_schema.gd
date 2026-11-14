@@ -216,6 +216,8 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 				return {}
 			e["surface"] = su
 			e["radius"] = 0 if is_fumble else radius
+			if su == "bog" and not is_fumble:
+				e["radius"] = maxi(radius, Balance.BOG_MIN_RADIUS)   # трясина — всегда пятно, а не одна клетка
 			e["turns"] = clampi(RulesUtil.to_int(item.get("turns", Balance.SURFACE_BASE_TURNS), Balance.SURFACE_BASE_TURNS), 1, Balance.SURFACE_MAX_TURNS)
 		"heal", "ward":
 			if ent == null or not ent.is_creature():

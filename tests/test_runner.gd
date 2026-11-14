@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog",
 ]
 
 
@@ -1507,3 +1507,39 @@ func test_spell_range() -> bool:
 	var desc := SpellPrompt.board_description(b, WordBurn.new())
 	ok(desc.contains("далеко: 13 кл.") and desc.contains("Дальность заклинаний: 8"), "ИИ знает, кто далеко")
 	return true
+
+
+## Трясина: заклинание ложится пятном 3×3, враги в нём увязают на 2 хода, каждый шаг по болоту — снова вязнет.
+func test_bog() -> bool:
+	var enc := _custom({"player": "A4", "width": 9, "height": 7, "enemies": [{"def": "goblin", "cell": "F4", "hp": 9}]})
+	var b := enc.board
+	var pack := Content.offline_pack()
+	var v := SpellSchema.validate(OfflineInterpreter.interpret("трясина под гоблином", b, pack), b)
+	ok(v["understood"] and _has_type(v, "surface"), "«трясина» понята как поверхность")
+	var eff: Dictionary = {}
+	for e in v["effects"]:
+		if e["type"] == "surface":
+			eff = e
+	eq(eff.get("surface", ""), "bog", "трясина — bog, не грязь")
+	ok(int(eff.get("radius", 0)) >= 1, "трясина — пятно не меньше 3×3")
+	eq(v["school"], "earth", "трясина — магия земли")
+	var one := SpellSchema.validate({"school": "earth", "effects": [{"type": "surface", "target": "goblin_1", "surface": "bog", "radius": 0}]}, b)
+	eq(int(one["effects"][0]["radius"]), 1, "даже без радиуса трясина 3×3")
+	Effects.apply(b, eff, CTX)
+	var gob: EntityState = b.get_entity("goblin_1")
+	var bogs := 0
+	for c in RulesUtil.cells_in_radius(gob.cell, 1, b.width, b.height):
+		if b.surface_at(c) == "bog":
+			bogs += 1
+	eq(bogs, 9, "девять клеток болота")
+	ok(gob.has_status("rooted"), "гоблин увяз")
+	eq(int(gob.statuses["rooted"]), Balance.BOG_ROOT_TURNS, "на 2 хода")
+	var start := gob.cell
+	EnemyAI.take_turn(b, gob)
+	Effects.end_of_turn(b, gob)
+	eq(gob.cell, start, "увязший не ходит")
+	var ev: Array = []
+	Effects.school_hits_cell(b, start, "fire", ev)
+	eq(b.surface_at(start), "mud", "огонь подсушивает трясину в грязь")
+	return true
+

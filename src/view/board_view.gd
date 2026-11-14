@@ -771,6 +771,18 @@ func _add_surface(c: Vector2i, type: String) -> void:
 		mat.albedo_color = Color(0.33, 0.22, 0.12, 0.9)
 	if type == "lava":
 		mat.albedo_color = Color(0.2, 0.05, 0.02, 0.95)
+	if type == "bog":
+		# трясина: тёмная, маслянисто блестящая болотная жижа с зеленцой
+		mat.albedo_color = Color(0.25, 0.28, 0.1, 0.96)
+		mat.clearcoat_enabled = true
+		mat.clearcoat = 1.0
+		mat.clearcoat_roughness = 0.08
+		mat.normal_enabled = true
+		mat.normal_texture = _bog_ripples()
+		mat.normal_scale = 0.6
+		mat.detail_enabled = true
+		mat.detail_albedo = _bog_ripples_albedo()
+		mat.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
 	if type == "vines":
 		mat.albedo_color = Color(0.12, 0.3, 0.1, 0.7)
 	if type == "slime":
@@ -780,7 +792,7 @@ func _add_surface(c: Vector2i, type: String) -> void:
 		mat.clearcoat_enabled = true
 		mat.clearcoat = 1.0
 		mat.clearcoat_roughness = 0.04
-	mat.roughness = 0.04 if type == "slime" else (0.08 if type in ["water", "ice", "oil", "mud"] else 0.8)
+	mat.roughness = 0.04 if type == "slime" else (0.08 if type in ["water", "ice", "oil", "mud", "bog"] else 0.8)
 	mat.metallic_specular = 0.9
 	if type in ["fire", "ice", "water", "lava"]:
 		mat.emission_enabled = true
@@ -806,7 +818,7 @@ func _add_surface(c: Vector2i, type: String) -> void:
 	else:
 		# лужа с мягкими краями и чуть больше клетки: соседние пятна сливаются, сетка не проступает
 		var plane := PlaneMesh.new()
-		plane.size = Vector2(TILE * 1.18, TILE * 1.18)
+		plane.size = Vector2(TILE * 1.18, TILE * 1.18) * (1.32 if type == "bog" else 1.0)   # трясина — сплошным болотом, без швов
 		node.mesh = plane
 		node.position = cell_pos(c) + Vector3(0, 0.006 + randf() * 0.002, 0)
 		node.rotation.y = randf_range(-0.2, 0.2)
@@ -831,6 +843,23 @@ func _add_surface(c: Vector2i, type: String) -> void:
 			spike.position = Vector3(randf_range(-0.3, 0.3), cm.height * 0.45, randf_range(-0.3, 0.3))
 			spike.rotation = Vector3(randf_range(-0.4, 0.4), 0, randf_range(-0.4, 0.4))
 			node.add_child(spike)
+	elif type == "bog":
+		node.add_child(_bog_bubbles())
+		var reed := StandardMaterial3D.new()
+		reed.albedo_color = Color(0.3, 0.32, 0.14)
+		reed.roughness = 0.9
+		for i in randi_range(0, 2):
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.004
+			cm.bottom_radius = 0.012
+			cm.height = 0.18 + randf() * 0.16
+			cm.radial_segments = 5
+			var stalk := MeshInstance3D.new()
+			stalk.mesh = cm
+			stalk.material_override = reed
+			stalk.position = Vector3(randf_range(-0.32, 0.32), cm.height * 0.45, randf_range(-0.32, 0.32))
+			stalk.rotation = Vector3(randf_range(-0.25, 0.25), 0, randf_range(-0.25, 0.25))
+			node.add_child(stalk)
 	elif type == "lava":
 		var lp := _flames()
 		lp.amount = 5
@@ -840,6 +869,79 @@ func _add_surface(c: Vector2i, type: String) -> void:
 	add_child(node)
 	create_tween().tween_property(node, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_surface_nodes[c] = node
+
+
+var _bog_n: NoiseTexture2D
+var _bog_a: NoiseTexture2D
+
+
+## Рябь болотной жижи: шум как карта нормалей (блики ломаются) и как пятна тины.
+func _bog_ripples() -> NoiseTexture2D:
+	if _bog_n == null:
+		var fn := FastNoiseLite.new()
+		fn.frequency = 0.03
+		fn.fractal_octaves = 3
+		_bog_n = NoiseTexture2D.new()
+		_bog_n.noise = fn
+		_bog_n.width = 128
+		_bog_n.height = 128
+		_bog_n.seamless = true
+		_bog_n.as_normal_map = true
+		_bog_n.bump_strength = 6.0
+	return _bog_n
+
+
+func _bog_ripples_albedo() -> NoiseTexture2D:
+	if _bog_a == null:
+		var fn := FastNoiseLite.new()
+		fn.frequency = 0.02
+		fn.fractal_octaves = 4
+		var g := Gradient.new()
+		g.set_color(0, Color(0.55, 0.5, 0.3))
+		g.add_point(0.5, Color(0.9, 0.95, 0.6))
+		g.set_color(g.get_point_count() - 1, Color(1.3, 1.5, 0.8))
+		_bog_a = NoiseTexture2D.new()
+		_bog_a.noise = fn
+		_bog_a.color_ramp = g
+		_bog_a.width = 128
+		_bog_a.height = 128
+		_bog_a.seamless = true
+	return _bog_a
+
+
+## Пузыри трясины: медленно вспухают на поверхности и лопаются.
+func _bog_bubbles() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 3
+	p.lifetime = 1.8
+	p.randomness = 0.8
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(TILE * 0.42, 0.0, TILE * 0.42)
+	p.direction = Vector3.UP
+	p.spread = 0.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 0.0
+	p.initial_velocity_max = 0.02
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.1))
+	curve.add_point(Vector2(0.85, 1.0))
+	curve.add_point(Vector2(0.9, 0.0))
+	curve.add_point(Vector2(1, 0.0))
+	p.scale_amount_curve = curve
+	var sm := SphereMesh.new()
+	sm.radius = 0.035
+	sm.height = 0.035
+	sm.radial_segments = 8
+	sm.rings = 4
+	sm.is_hemisphere = true
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(0.2, 0.19, 0.09)
+	bm.roughness = 0.05
+	bm.metallic_specular = 1.0
+	sm.material = bm
+	p.mesh = sm
+	p.position.y = 0.005
+	return p
 
 
 ## Язычки пламени над горящей клеткой.

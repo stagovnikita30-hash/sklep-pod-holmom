@@ -78,4 +78,4 @@
 | `art/models/{dark_knight,witch,skeleton_mage,goblin,ogre,archbishop_mind,archbishop_hand}.glb`, `art/views/*` | ещё семь моделей из листов Gemini; риггер: предмет по срезам в двух осях, подол за тазом; посох на земле, лук из примитивов у лучника | 2026-11-13 | Claude Code по пайплайну капитана, листы — Gemini |
 | `art/models/{skeleton,knight,gnome,bull,mushroom,imp,echo,beast,wyrm}.glb`, перекраска всех моделей | ещё 9 персонажей из листов ChatGPT; заливка текстуры без белых полос; риггер — T-поза по углу руки | 2026-11-14 | Claude Code по пайплайну капитана, листы — ChatGPT |
 | `art/models/goblin.glb`, `art/views/goblin.jpg` | новый лист гоблина (меч ровно в руке, без щита) и модель по нему | 2026-11-14 | Claude Code по пайплайну капитана, лист — ChatGPT |
-
+| `src/view/spell_fx.gd`, трясина (`bog`) в правилах и на поле | снаряды стихий (каменная пушка, пламенное копьё, ледяной шип, кольца воды и ветра, молния) и трясина 3×3 — по образцу картинок капитана, свой код | 2026-11-14 | Claude Code, Godot |

@@ -308,7 +308,13 @@ func _on_cast(text: String) -> void:
 		var orb := true
 		if not effects.is_empty() and str(effects[0].get("type", "")) in ["teleport", "conjure", "hurl", "summon", "wall"]:
 			orb = false
+		var bog_r := -1
+		if outcome != "fumble" and not effects.is_empty() and str(effects[0].get("type", "")) == "surface" and str(effects[0].get("surface", "")) == "bog":
+			orb = false   # трясина не летит, а расползается из-под ног врага
+			bog_r = int(effects[0].get("radius", 1))
 		await table.cast_fx(enc.board.player_id, table.pos(at), str(card.get("school", "force")), orb)
+		if bog_r >= 0:
+			await SpellFx.quagmire(table, table.pos(at), bog_r)
 	await table.play_events(events.slice(1), enc.board)
 	# реакция цели — только на то, что реально произошло (успех, цель жива, говорит и задета)
 	var react := Speech.reaction(enc.board, intent, outcome, events)
@@ -723,8 +729,17 @@ func _dev_script() -> void:
 		start_room()
 	await get_tree().create_timer(shot_at).timeout
 	if shot != "":
-		get_viewport().get_texture().get_image().save_png(shot)
-		print("shot: ", shot)
+		# --burst=N: N кадров подряд через 0,06 с (_0.png, _1.png…) — посмотреть снаряд в полёте
+		var burst_n := 1
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--burst="):
+				burst_n = maxi(1, a.trim_prefix("--burst=").to_int())
+		for k in burst_n:
+			var path := shot if burst_n == 1 else shot.get_basename() + "_%d.png" % k
+			get_viewport().get_texture().get_image().save_png(path)
+			print("shot: ", path)
+			if burst_n > 1:
+				await get_tree().create_timer(0.06).timeout
 	get_tree().quit()
 
 

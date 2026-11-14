@@ -366,7 +366,7 @@ static func interpret(text: String, board: BoardState, content: Dictionary, sel:
 		return {"understood": false, "refusal": str(RulesUtil.pick(narr.get("not_understood", [SpellSchema.EMPTY_REFUSAL]), text))}
 
 	if school == "":
-		school = "force"
+		school = "earth" if surface == "bog" else "force"
 	var kinds := {}
 	for e in effects:
 		kinds[e["type"]] = true

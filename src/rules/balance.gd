@@ -131,11 +131,14 @@ const STATUS_SEVERITY := {
 ## Статусы, при которых существо пропускает ход.
 const CONTROL_STATUSES := ["frozen", "stunned", "asleep"]
 
-const SURFACES := ["fire", "water", "ice", "oil", "fog", "mud", "lava", "vines", "poison", "slime"]
-const SURFACE_NAMES := {"fire": "огонь", "water": "вода", "ice": "лёд", "oil": "масло", "fog": "туман", "mud": "грязь", "lava": "лава", "vines": "лианы", "poison": "ядовитый газ", "slime": "чёрная слизь"}
-const SURFACE_COLORS := {"fire": "#ff6a1a", "water": "#2f7dff", "ice": "#b8ecff", "oil": "#3a2a10", "fog": "#bfc6cc", "mud": "#5e4128", "lava": "#ff3d00", "vines": "#3f9a3a", "poison": "#a6d63c", "slime": "#120a18"}
+const SURFACES := ["fire", "water", "ice", "oil", "fog", "mud", "lava", "vines", "poison", "slime", "bog"]
+const SURFACE_NAMES := {"fire": "огонь", "water": "вода", "ice": "лёд", "oil": "масло", "fog": "туман", "mud": "грязь", "lava": "лава", "vines": "лианы", "poison": "ядовитый газ", "slime": "чёрная слизь", "bog": "трясина"}
+const SURFACE_COLORS := {"fire": "#ff6a1a", "water": "#2f7dff", "ice": "#b8ecff", "oil": "#3a2a10", "fog": "#bfc6cc", "mud": "#5e4128", "lava": "#ff3d00", "vines": "#3f9a3a", "poison": "#a6d63c", "slime": "#120a18", "bog": "#8c8a4a"}
 ## Какой статус получает существо, стоящее на поверхности.
-const SURFACE_STATUS := {"fire": "burning", "water": "wet", "ice": "slowed", "oil": "oiled", "fog": "blinded", "mud": "slowed", "lava": "burning", "vines": "rooted", "poison": "poisoned", "slime": "slowed"}
+const SURFACE_STATUS := {"fire": "burning", "water": "wet", "ice": "slowed", "oil": "oiled", "fog": "blinded", "mud": "slowed", "lava": "burning", "vines": "rooted", "poison": "poisoned", "slime": "slowed", "bog": "rooted"}
+## Трясина: вошедший увязает на столько ходов; заклинание всегда ложится пятном не меньше 3×3.
+const BOG_ROOT_TURNS := 2
+const BOG_MIN_RADIUS := 1
 ## Какой стихией поверхность «бьёт» по клетке при появлении.
 const SURFACE_SCHOOL := {"fire": "fire", "water": "water", "ice": "frost"}
 
