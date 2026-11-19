@@ -1,0 +1,39 @@
+{
+  "_comment": "Профили звуков. Ключ — имя события (audio/sfx/<имя>.wav|ogg) или префикс группы (magic_, cry_, surface_…). pitch и vol — случайный разброс высоты (множитель) и громкости (дБ) на каждое проигрывание; max — сколько копий одного события звучат одновременно; gap — минимальная пауза между запусками (сек); priority — 0 фон/мелочь, 1 обычный, 2 важный (его не вытесняют, он вытесняет остальных). Варианты звука: положи рядом <имя>_v2.wav, <имя>_v3.wav… (до _v9) — игра берёт случайный, не повторяя подряд один и тот же. Нет профиля — берётся defaults.",
+  "pool": 16,
+  "defaults": {"pitch": [0.96, 1.04], "vol": [-1.0, 0.0], "max": 4, "gap": 0.04, "priority": 1},
+  "events": {
+    "step":      {"pitch": [0.85, 1.15], "vol": [-3.0, 0.0], "max": 2, "gap": 0.10, "priority": 0},
+    "hit":       {"pitch": [0.90, 1.10], "vol": [-2.0, 0.0], "max": 3, "gap": 0.05, "priority": 1},
+    "attack":    {"pitch": [0.92, 1.08], "vol": [-2.0, 0.0], "max": 3, "gap": 0.05, "priority": 1},
+    "crash":     {"pitch": [0.92, 1.08], "vol": [-2.0, 0.0], "max": 3, "gap": 0.06, "priority": 1},
+    "whoosh":    {"pitch": [0.90, 1.10], "vol": [-2.0, 0.0], "max": 3, "gap": 0.05, "priority": 1},
+    "splat":     {"pitch": [0.88, 1.12], "vol": [-2.0, 0.0], "max": 3, "gap": 0.05, "priority": 1},
+    "land":      {"pitch": [0.94, 1.06], "vol": [-1.5, 0.0], "max": 2, "gap": 0.08, "priority": 1},
+    "push":      {"pitch": [0.92, 1.08], "vol": [-1.5, 0.0], "max": 2, "gap": 0.08, "priority": 1},
+    "prop":      {"pitch": [0.90, 1.10], "vol": [-2.0, 0.0], "max": 2, "gap": 0.08, "priority": 1},
+    "death":     {"pitch": [0.94, 1.06], "vol": [-1.0, 0.0], "max": 2, "gap": 0.15, "priority": 1},
+    "reaction":  {"pitch": [0.95, 1.05], "vol": [-1.0, 0.0], "max": 2, "gap": 0.20, "priority": 1},
+    "status":    {"pitch": [0.95, 1.05], "vol": [-1.5, 0.0], "max": 2, "gap": 0.10, "priority": 1},
+    "ui_quill":  {"pitch": [0.90, 1.15], "vol": [-2.0, 0.0], "max": 2, "gap": 0.03, "priority": 0},
+    "ui_click":  {"pitch": [0.97, 1.03], "vol": [-0.5, 0.0], "max": 2, "gap": 0.05, "priority": 0},
+    "card":      {"pitch": [0.97, 1.03], "vol": [-0.5, 0.0], "max": 2, "gap": 0.05, "priority": 0},
+    "ui_cast":   {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.10, "priority": 2},
+    "legend":    {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.50, "priority": 2},
+    "win":       {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.50, "priority": 2},
+    "lose":      {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.50, "priority": 2},
+    "refusal":   {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.30, "priority": 2},
+    "fizzle":    {"pitch": [0.97, 1.03], "vol": [-0.5, 0.0], "max": 1, "gap": 0.30, "priority": 2},
+    "conjure":   {"pitch": [0.95, 1.05], "vol": [-1.0, 0.0], "max": 2, "gap": 0.15, "priority": 1},
+    "summon":    {"pitch": [0.95, 1.05], "vol": [-1.0, 0.0], "max": 2, "gap": 0.15, "priority": 1}
+  },
+  "groups": {
+    "magic_":   {"pitch": [0.93, 1.07], "vol": [-2.0, 0.0], "max": 3, "gap": 0.06, "priority": 1},
+    "cry_":     {"pitch": [0.94, 1.06], "vol": [-1.5, 0.0], "max": 2, "gap": 0.20, "priority": 1},
+    "surface_": {"pitch": [0.95, 1.05], "vol": [-1.5, 0.0], "max": 2, "gap": 0.10, "priority": 1},
+    "break_":   {"pitch": [0.92, 1.08], "vol": [-2.0, 0.0], "max": 3, "gap": 0.06, "priority": 1},
+    "dice_":    {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.10, "priority": 2},
+    "splash_":  {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.30, "priority": 2},
+    "amb_":     {"pitch": [0.9, 1.1],   "vol": [-3.0, 0.0], "max": 1, "gap": 1.00, "priority": 0}
+  }
+}

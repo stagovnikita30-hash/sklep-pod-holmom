@@ -12,6 +12,8 @@ var secret_words := {}
 var biomes := {}
 ## Говорящие персонажи и таблица реплик для круглого окна (data/characters.json, data/dialogue/lines.json).
 var characters := {}
+## Профили звуков (data/audio.json): разброс высоты и громкости, лимиты одновременных звуков, приоритеты.
+var audio_cfg := {}
 var dialogue_lines := {}
 var room_order: Array = []
 var sandbox_room := "sandbox"
@@ -33,6 +35,7 @@ func reload() -> void:
 	secret_words = load_json("res://data/secret_words.json")
 	biomes = load_json("res://data/biomes.json")
 	characters = load_json("res://data/characters.json")
+	audio_cfg = load_json("res://data/audio.json")
 	dialogue_lines = load_json("res://data/dialogue/lines.json")
 	var index := load_json("res://data/rooms/index.json")
 	room_order = Array(index.get("order", []))

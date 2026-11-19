@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play",
 ]
 
 
@@ -1907,4 +1907,82 @@ func test_dialogue_queue() -> bool:
 	ok(ev.size() == 1 and ev[0]["type"] == "emotion" and ev[0]["emotion"] == "scared", "смена эмоции событием")
 	q2.clear()
 	ok(q2.is_idle(), "clear")
+	return true
+
+
+func test_audio_rules() -> bool:
+	var cfg := Content.audio_cfg
+	ok(int(AudioRules.profile(cfg, "step")["max"]) == 2, "профиль события step")
+	ok(int(AudioRules.profile(cfg, "magic_fire")["max"]) == 3, "группа magic_ по префиксу")
+	ok(int(AudioRules.profile(cfg, "nonexistent_sound")["priority"]) == 1, "неизвестный звук — defaults")
+	ok(int(AudioRules.profile(cfg, "ui_cast")["priority"]) == 2, "ui_cast важный")
+	# варианты: не повторяют прошлый и достижимы все остальные
+	for n in [2, 3, 5]:
+		for last in range(n):
+			var seen := {}
+			for k in 100:
+				var v := AudioRules.pick_variant(n, last, k / 100.0)
+				ok(v != last and v >= 0 and v < n, "вариант %d из %d после %d" % [v, n, last])
+				seen[v] = true
+			ok(seen.size() == n - 1, "достижимы все варианты кроме прошлого (%d, %d)" % [n, last])
+	ok(AudioRules.pick_variant(1, 0, 0.7) == 0 and AudioRules.pick_variant(0, -1, 0.5) == 0, "один вариант")
+	var pr := {"pitch": [0.9, 1.1], "vol": [-3.0, 0.0]}
+	var lo := AudioRules.jitter(pr, 0.0, 0.0)
+	var hi := AudioRules.jitter(pr, 1.0, 1.0)
+	ok(is_equal_approx(lo["pitch"], 0.9) and is_equal_approx(hi["pitch"], 1.1) and is_equal_approx(lo["vol"], -3.0) and is_equal_approx(hi["vol"], 0.0), "разброс в границах")
+	# каналы
+	var busy := func(ev: String, prio: int, start: float) -> Dictionary: return {"busy": true, "event": ev, "priority": prio, "start": start}
+	var free := {"busy": false, "event": "", "priority": 0, "start": 0.0}
+	var step := {"max": 2, "gap": 0.1, "priority": 0}
+	var big := {"max": 4, "gap": 0.0, "priority": 1}
+	var imp := {"max": 1, "gap": 0.0, "priority": 2}
+	ok(AudioRules.choose_voice([busy.call("hit", 1, 0.0), free], 1.0, "step", step) == 1, "свободный канал берётся")
+	ok(AudioRules.choose_voice([busy.call("step", 0, 0.95), free], 1.0, "step", step) == -1, "слишком частый повтор отброшен (gap)")
+	ok(AudioRules.choose_voice([busy.call("step", 0, 0.0), busy.call("step", 0, 0.2), free], 1.0, "step", step) == -1, "лимит копий события")
+	ok(AudioRules.choose_voice([busy.call("step", 0, 0.0), free], 1.0, "step", step) == 1, "вторая копия step ещё можно")
+	# всё занято обычными звуками: мелочь не вытесняет, обычный вытесняет самый старый, важный тоже
+	var full := [busy.call("hit", 1, 0.5), busy.call("crash", 1, 0.1), busy.call("whoosh", 1, 0.3)]
+	ok(AudioRules.choose_voice(full, 1.0, "step", step) == -1, "мелочь не вытесняет обычные")
+	ok(AudioRules.choose_voice(full, 1.0, "splat", big) == 1, "обычный вытесняет самый старый")
+	ok(AudioRules.choose_voice(full, 1.0, "legend", imp) == 1, "важный вытесняет самый старый")
+	var full2 := [busy.call("legend", 2, 0.1), busy.call("win", 2, 0.2)]
+	ok(AudioRules.choose_voice(full2, 1.0, "splat", big) == -1, "важных не вытесняют")
+	return true
+
+
+func test_audio_data() -> bool:
+	var cfg := Content.audio_cfg
+	ok(int(cfg.get("pool", 0)) >= 8, "в пуле не меньше 8 каналов")
+	var all: Array = []
+	all.append(cfg.get("defaults", {}))
+	all.append_array(cfg.get("events", {}).values())
+	all.append_array(cfg.get("groups", {}).values())
+	for p in all:
+		var pit: Array = p.get("pitch", [1.0, 1.0])
+		var vol: Array = p.get("vol", [0.0, 0.0])
+		ok(float(pit[0]) <= float(pit[1]) and float(pit[0]) >= 0.5 and float(pit[1]) <= 2.0, "pitch: " + str(pit))
+		ok(float(vol[0]) <= float(vol[1]) and float(vol[0]) >= -12.0, "vol: " + str(vol))
+		ok(int(p.get("priority", 1)) >= 0 and int(p.get("priority", 1)) <= 2, "priority")
+		ok(int(p.get("max", 1)) >= 1, "max")
+	# события из профилей, у которых нет файла, — опечатка в данных
+	for ev in cfg.get("events", {}).keys():
+		var found := false
+		for ext in Audio.EXTS:
+			found = found or ResourceLoader.exists("res://audio/sfx/%s.%s" % [ev, ext])
+		ok(found, "для события %s есть файл в audio/sfx" % ev)
+	return true
+
+
+func test_audio_play() -> bool:
+	# живой менеджер: залп одинаковых звуков в один кадр не превращается в кашу
+	var before: Dictionary = Audio.stats.duplicate()
+	for i in 40:
+		Audio.play("hit")
+	var played: int = Audio.stats["played"] - int(before["played"])
+	var dropped: int = Audio.stats["dropped"] - int(before["dropped"])
+	ok(played <= int(AudioRules.profile(Content.audio_cfg, "hit")["max"]) + 1, "залп hit: сыграно %d" % played)
+	ok(dropped >= 30, "залп hit: лишние отброшены (%d)" % dropped)
+	Audio.play("несуществующий_звук")   # нет файла — просто тишина
+	Audio.play("legend")
+	ok(Audio.stats["played"] > before["played"], "важный звук проходит")
 	return true

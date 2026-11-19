@@ -5,9 +5,17 @@ extends Node
 const SFX_DIR := "res://audio/sfx/"
 const MUSIC_DIR := "res://audio/music/"
 const EXTS := ["ogg", "wav", "mp3"]
-const POOL := 8
+const POOL := 16   # запасное число каналов; настоящее — pool в data/audio.json
+const MAX_VARIANTS := 9
 
 var _players: Array = []
+## Что сейчас играет в каждом канале: {busy, event, priority, start} — для лимитов и вытеснения (AudioRules).
+var _slots: Array = []
+var _variants_cache := {}   # событие → [AudioStream] (основной файл и <имя>_v2…_v9)
+var _last_variant := {}     # событие → номер последнего сыгранного варианта
+var _rng := RandomNumberGenerator.new()
+## Счётчики для проверки: сколько сыграно, сколько отброшено лимитом, сколько вытеснено.
+var stats := {"played": 0, "dropped": 0, "stolen": 0}
 var _music: AudioStreamPlayer
 ## Второй проигрыватель музыки: темы сменяются плавно, одна затухает, другая нарастает.
 var _music_old: AudioStreamPlayer
@@ -54,10 +62,12 @@ func _make_cave_bus() -> void:
 
 func _ready() -> void:
 	_make_cave_bus()
-	for i in POOL:
+	_rng.randomize()
+	for i in int(Content.audio_cfg.get("pool", POOL)):
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
+		_slots.append({"busy": false, "event": "", "priority": 0, "start": 0.0})
 	_music = AudioStreamPlayer.new()
 	_music.volume_db = MUSIC_DB
 	_music.bus = "Music"
@@ -96,18 +106,51 @@ func _find(dir: String, name: String) -> AudioStream:
 	return s
 
 
+## Все варианты события: основной файл <имя>.wav и <имя>_v2…_v9. Звуки без вариантов работают как раньше.
+func _variants(event: String) -> Array:
+	if _variants_cache.has(event):
+		return _variants_cache[event]
+	var list: Array = []
+	var base := _find(SFX_DIR, event)
+	if base != null:
+		list.append(base)
+	for i in range(2, MAX_VARIANTS + 1):
+		var v := _find(SFX_DIR, "%s_v%d" % [event, i])
+		if v != null:
+			list.append(v)
+	_variants_cache[event] = list
+	return list
+
+
+## Сыграть звук. volume_db и pitch — как просит вызывающий; сверху добавляется случайный разброс из data/audio.json.
+## Частые звуки берут случайный вариант (не повторяя прошлый), на каждое проигрывание — чуть другая высота и громкость.
+## Лимиты: не больше max копий события сразу, пауза gap между запусками; важные звуки (priority 2) вытесняют мелочь.
 func play(event: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
-	var s := _find(SFX_DIR, event)
-	if s == null:
+	var vs := _variants(event)
+	if vs.is_empty():
 		return
-	var p: AudioStreamPlayer = _players[_next]
-	_next = (_next + 1) % POOL
+	var prof := AudioRules.profile(Content.audio_cfg, event)
+	var now := Time.get_ticks_msec() * 0.001
+	for i in _slots.size():
+		_slots[i]["busy"] = (_players[i] as AudioStreamPlayer).playing
+	var idx := AudioRules.choose_voice(_slots, now, event, prof)
+	if idx < 0:
+		stats["dropped"] += 1
+		return
+	if _slots[idx]["busy"]:
+		stats["stolen"] += 1
+	var vi := AudioRules.pick_variant(vs.size(), int(_last_variant.get(event, -1)), _rng.randf())
+	_last_variant[event] = vi
+	var j := AudioRules.jitter(prof, _rng.randf(), _rng.randf())
+	var p: AudioStreamPlayer = _players[idx]
 	# щелчки интерфейса и кубик — сухо; всё, что звучит в пещере, — с эхом
 	p.bus = "SFX" if event.begins_with("ui_") or event.begins_with("dice") or event in ["card", "win", "lose", "legend", "refusal"] else CAVE_BUS
-	p.stream = s
-	p.volume_db = volume_db
-	p.pitch_scale = pitch
+	p.stream = vs[vi]
+	p.volume_db = volume_db + float(j["vol"])
+	p.pitch_scale = pitch * float(j["pitch"])
 	p.play()
+	_slots[idx] = {"busy": true, "event": event, "priority": int(prof["priority"]), "start": now}
+	stats["played"] += 1
 
 
 ## Тема уровня (audio/music/<имя>.wav): у каждого биома своя, у босса своя. Нет файла — остаётся «calm».
