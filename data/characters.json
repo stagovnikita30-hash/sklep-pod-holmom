@@ -1,24 +1,110 @@
 {
-  "_comment": "Говорящие персонажи для круглого окна. emotions — допустимые эмоции (можно добавлять свои). kinds — как вид реплики существа (kind в say-событии) превращается в эмоцию и важность: story — окно с портретом, ambient — только пузырь над фигуркой. Персонаж: name (строка или {ru,kz,en}), color — цвет кольца, portraits — {эмоция: путь к PNG}, fallback — запасной портрет. Не указал portraits — картинки ищутся сами: art/portraits/<id>/<эмоция>.png, потом art/portraits/<id>/default.png, потом art/concepts/<id>.png; нет ничего — кружок цвета с буквой. Враги из data/enemies.json получают портрет автоматически, запись здесь нужна только чтобы переопределить имя, цвет или картинки.",
-  "emotions": ["calm", "angry", "scared", "sad", "surprised", "happy", "hurt"],
+  "_comment": "Говорящие персонажи для круглого окна. emotions — допустимые эмоции (можно добавлять свои). kinds — как вид реплики существа (kind в say-событии) превращается в эмоцию и важность: story — окно с портретом, ambient — только пузырь над фигуркой. Персонаж: name (строка или {ru,kz,en}), color — цвет кольца, portraits — {эмоция: путь к PNG}, fallback — запасной портрет. Не указал portraits — картинки ищутся сами: art/portraits/<id>/<эмоция>.png, потом art/portraits/<id>/default.png; нет ничего — кружок цвета с буквой. Враги из data/enemies.json получают портрет автоматически, запись здесь нужна только чтобы переопределить имя, цвет или картинки.",
+  "emotions": [
+    "calm",
+    "angry",
+    "scared",
+    "sad",
+    "surprised",
+    "happy",
+    "hurt"
+  ],
   "kinds": {
-    "taunt":  {"emotion": "angry",     "priority": "story"},
-    "warn":   {"emotion": "angry",     "priority": "story"},
-    "boss":   {"emotion": "angry",     "priority": "story"},
-    "absorb": {"emotion": "surprised", "priority": "story"},
-    "hurt":   {"emotion": "hurt",      "priority": "ambient"},
-    "react":  {"emotion": "surprised", "priority": "ambient"},
-    "reaction": {"emotion": "surprised", "priority": "ambient"},
-    "spawn":  {"emotion": "calm",      "priority": "ambient"}
+    "taunt": {
+      "emotion": "angry",
+      "priority": "story"
+    },
+    "warn": {
+      "emotion": "angry",
+      "priority": "story"
+    },
+    "boss": {
+      "emotion": "angry",
+      "priority": "story"
+    },
+    "absorb": {
+      "emotion": "surprised",
+      "priority": "story"
+    },
+    "hurt": {
+      "emotion": "hurt",
+      "priority": "ambient"
+    },
+    "react": {
+      "emotion": "surprised",
+      "priority": "ambient"
+    },
+    "reaction": {
+      "emotion": "surprised",
+      "priority": "ambient"
+    },
+    "spawn": {
+      "emotion": "calm",
+      "priority": "ambient"
+    }
   },
   "characters": {
     "master": {
-      "name": {"ru": "Слушающий", "kz": "Тыңдаушы", "en": "The Listener"},
+      "name": {
+        "ru": "Слушающий",
+        "kz": "Тыңдаушы",
+        "en": "The Listener"
+      },
       "color": "#c8a0ff"
     },
     "wizard": {
-      "name": {"ru": "Мудрый колдун", "kz": "Дана сиқыршы", "en": "The Wise Wizard"},
+      "name": {
+        "ru": "Мудрый колдун",
+        "kz": "Дана сиқыршы",
+        "en": "The Wise Wizard"
+      },
       "color": "#7aa8ff"
+    },
+    "archbishop_hand": {
+      "fallback": "res://art/portraits/archbishop_hand/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/archbishop_hand/calm.png",
+        "happy": "res://art/portraits/archbishop_hand/happy.png",
+        "angry": "res://art/portraits/archbishop_hand/angry.png",
+        "hurt": "res://art/portraits/archbishop_hand/hurt.png",
+        "surprised": "res://art/portraits/archbishop_hand/surprised.png",
+        "scared": "res://art/portraits/archbishop_hand/scared.png"
+      },
+      "line_emotions": {
+        "Хи-хи! Держись за воздух!": "happy",
+        "Моя рука длинная!": "happy",
+        "Моя рука длинная! Хи-хи!": {
+          "emotion": "angry",
+          "emotions": [
+            {
+              "t": 1.4,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "Держись за воздух!": "angry",
+        "Сейчас кое-кто полетит!": "angry",
+        "Рука, хватай его! Ха-ха!": {
+          "emotion": "angry",
+          "emotions": [
+            {
+              "t": 1.8,
+              "emotion": "happy"
+            }
+          ]
+        },
+        "Хи-хи! Кто тут шуршит страницами? Рука нашла тебя!": {
+          "emotion": "happy",
+          "emotions": [
+            {
+              "t": 2.2,
+              "emotion": "angry"
+            }
+          ]
+        },
+        "Хе-хе, щекотно!": "happy",
+        "Ай! Ну зачем так грубо!": "hurt"
+      }
     }
   }
 }

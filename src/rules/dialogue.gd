@@ -80,18 +80,25 @@ static func portrait_candidates(ch: Dictionary, emotion: String) -> Array:
 	if str(ch.get("fallback", "")) != "":
 		out.append(str(ch["fallback"]))
 	out.append("res://art/portraits/%s/default.png" % id)
-	out.append("res://art/concepts/%s.png" % id)
 	return out
 
 
 ## Реплика из события say (враг сказал слово): эмоция и важность берутся из «kinds» в characters.json.
 static func from_say(chars: Dictionary, speaker: String, text: String, kind: String) -> Dictionary:
 	var k: Dictionary = chars.get("kinds", {}).get(kind, {})
-	return {
+	var line := {
 		"speaker": speaker, "text": text,
 		"emotion": str(k.get("emotion", "calm")),
 		"priority": str(k.get("priority", "ambient")),
 	}
+	# эмоция конкретной реплики персонажа: characters.<id>.line_emotions["текст"] = "angry" или {emotion, emotions:[{t, emotion}]}
+	var over = chars.get("characters", {}).get(speaker, {}).get("line_emotions", {}).get(text)
+	if over is String:
+		line["emotion"] = over
+	elif over is Dictionary:
+		for key in (over as Dictionary).keys():
+			line[key] = over[key]
+	return line
 
 
 ## Проверка таблицы реплик: список ошибок для теста и отладки.

@@ -1844,10 +1844,16 @@ func test_dialogue_data() -> bool:
 	var ch := Dialogue.character(Content.characters, Content.enemies, "goblin")
 	ok(ch["name"] != "goblin" and str(ch["color"]).begins_with("#"), "персонаж из данных врага")
 	var cands := Dialogue.portrait_candidates(ch, "angry")
-	ok(cands.has("res://art/portraits/goblin/angry.png") and cands.has("res://art/concepts/goblin.png"), "пути портрета")
+	ok(cands.has("res://art/portraits/goblin/angry.png") and not cands.has("res://art/concepts/goblin.png"), "пути портрета; текстуры-развёртки не используются")
 	var l := Dialogue.from_say(Content.characters, "goblin", "Моё!", "taunt")
 	ok(l["priority"] == "story" and l["emotion"] == "angry", "taunt → сюжетная, злой")
 	ok(Dialogue.from_say(Content.characters, "goblin", "Ай", "hurt")["priority"] == "ambient", "hurt — фон")
+	var hl := Dialogue.from_say(Content.characters, "archbishop_hand", "Хи-хи! Кто тут шуршит страницами? Рука нашла тебя!", "boss")
+	ok(hl["emotion"] == "happy" and hl["emotions"][0]["emotion"] == "angry", "эмоция конкретной реплики Руки со сменой")
+	var hand := Dialogue.character(Content.characters, Content.enemies, "archbishop_hand")
+	for emo in hand["portraits"].keys():
+		ok(ResourceLoader.exists(str(hand["portraits"][emo])), "портрет Руки: " + str(emo))
+	ok(ResourceLoader.exists(str(hand["fallback"])), "запасной портрет Руки (calm)")
 	return true
 
 
