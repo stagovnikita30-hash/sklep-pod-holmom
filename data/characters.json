@@ -262,6 +262,113 @@
         "На колени.": "angry",
         "Тьма не торопится.": "calm"
       }
+    },
+    "archbishop_mind": {
+      "fallback": "res://art/portraits/archbishop_mind/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/archbishop_mind/calm.png",
+        "happy": "res://art/portraits/archbishop_mind/happy.png",
+        "angry": "res://art/portraits/archbishop_mind/angry.png",
+        "hurt": "res://art/portraits/archbishop_mind/hurt.png",
+        "surprised": "res://art/portraits/archbishop_mind/surprised.png",
+        "sad": "res://art/portraits/archbishop_mind/sad.png"
+      },
+      "line_emotions": {
+        "Ваши души — моя броня.": "calm",
+        "Пока вы живы — я бессмертен.": "happy",
+        "Не меня! Их!": "angry",
+        "Больно… им.": "sad",
+        "Что ты мне сделал? Ты думаешь, ты что-то смог сделать мне? Да как ты посмел?": {
+          "emotion": "surprised",
+          "emotions": [
+            {
+              "t": 2.0,
+              "emotion": "angry"
+            }
+          ]
+        },
+        "Вы помешали мне. Так что я накажу вас.": "angry"
+      }
+    },
+    "ice_mage": {
+      "fallback": "res://art/portraits/ice_mage/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/ice_mage/calm.png",
+        "happy": "res://art/portraits/ice_mage/happy.png",
+        "angry": "res://art/portraits/ice_mage/angry.png",
+        "hurt": "res://art/portraits/ice_mage/hurt.png",
+        "surprised": "res://art/portraits/ice_mage/surprised.png",
+        "scared": "res://art/portraits/ice_mage/scared.png"
+      },
+      "line_emotions": {
+        "Замёрзни!": "angry",
+        "Ай! Мои снежинки!": "hurt"
+      }
+    },
+    "witch": {
+      "fallback": "res://art/portraits/witch/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/witch/calm.png",
+        "happy": "res://art/portraits/witch/happy.png",
+        "angry": "res://art/portraits/witch/angry.png",
+        "hurt": "res://art/portraits/witch/hurt.png",
+        "surprised": "res://art/portraits/witch/surprised.png",
+        "sad": "res://art/portraits/witch/sad.png"
+      },
+      "line_emotions": {
+        "Тьма слышит меня.": "calm",
+        "Как ты смеешь!": "angry"
+      }
+    },
+    "knight": {
+      "fallback": "res://art/portraits/knight/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/knight/calm.png",
+        "happy": "res://art/portraits/knight/happy.png",
+        "angry": "res://art/portraits/knight/angry.png",
+        "hurt": "res://art/portraits/knight/hurt.png",
+        "surprised": "res://art/portraits/knight/surprised.png",
+        "sad": "res://art/portraits/knight/sad.png"
+      },
+      "line_emotions": {
+        "К вашим услугам!": "happy",
+        "Я держу линию.": "calm",
+        "Держусь!": "hurt"
+      }
+    },
+    "clone": {
+      "fallback": "res://art/portraits/student/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/student/calm.png",
+        "happy": "res://art/portraits/student/happy.png",
+        "angry": "res://art/portraits/student/angry.png",
+        "hurt": "res://art/portraits/student/hurt.png",
+        "surprised": "res://art/portraits/student/surprised.png",
+        "scared": "res://art/portraits/student/scared.png"
+      },
+      "line_emotions": {
+        "А вот и я!": "happy",
+        "Нас двое.": "calm",
+        "Ай, это же я!": "surprised"
+      }
+    },
+    "altushka": {
+      "fallback": "res://art/portraits/altushka/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/altushka/calm.png",
+        "happy": "res://art/portraits/altushka/happy.png",
+        "angry": "res://art/portraits/altushka/angry.png",
+        "hurt": "res://art/portraits/altushka/hurt.png",
+        "surprised": "res://art/portraits/altushka/surprised.png",
+        "sad": "res://art/portraits/altushka/sad.png"
+      },
+      "line_emotions": {
+        "Ну ладно, помогу. Мне всё равно.": "calm",
+        "Опять вы? Ладно, давайте.": "sad",
+        "Только не фотографируйте.": "surprised",
+        "Ай! Мой макияж!": "hurt",
+        "Вот только не по лицу!": "angry"
+      }
     }
   }
 }
