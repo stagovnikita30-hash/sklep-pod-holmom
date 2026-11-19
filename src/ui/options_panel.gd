@@ -42,6 +42,11 @@ func _ready() -> void:
 	_slider(snd, "vol_voices", "Голоса (колдун, враги, помощники)", 0.0, 1.0, 0.05, true)
 	_check(snd, "cave_echo", "Пещерное эхо на звуках мира")
 
+	var dlg := _page(tabs, "Диалоги")
+	_check(dlg, "portraits", "Круглое окно говорящего (портрет, имя, субтитры)")
+	_slider(dlg, "portrait_size", "Размер окна", 0.6, 1.6, 0.05, true)
+	_slider(dlg, "text_speed", "Скорость текста", 0.5, 2.0, 0.1, true)
+
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)

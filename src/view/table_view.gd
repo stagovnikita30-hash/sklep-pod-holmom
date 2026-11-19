@@ -4,6 +4,8 @@ extends Node3D
 ## Сцена не меняет состояние игры — только проигрывает события правил.
 
 signal event_shown(ev: Dictionary)
+## Существо сказало слово: окно говорящего решает, показывать ли портрет (speaker — def_id, kind — вид реплики).
+signal line_said(speaker: String, text: String, kind: String)
 
 var board_view: BoardView
 var dice_view: DiceView
@@ -609,6 +611,7 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 			var se := board.get_entity(str(ev.get("target", "")))
 			if m != null and Speech.can_speak(se):
 				_speech(m, str(ev.get("text", "")))
+				line_said.emit(se.def_id, str(ev.get("text", "")), str(ev.get("kind", "")))
 				if has_node("/root/Voice"):
 					get_node("/root/Voice").call("say_line", se, str(ev.get("text", "")), str(ev.get("kind", "")))
 				# предупреждение перед ударом и слова босса — с паузой, чтобы успеть прочитать и услышать

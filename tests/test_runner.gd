@@ -13,6 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
+	"test_dialogue_data", "test_dialogue_queue",
 ]
 
 
@@ -1825,3 +1826,63 @@ func test_saves() -> bool:
 	ok(not SaveGame.list().any(func(x): return x.get("id", "") in [id1, id2]), "удалены")
 	return true
 
+
+func test_dialogue_data() -> bool:
+	var errs := Dialogue.validate(Content.characters, Content.dialogue_lines, Content.enemies.merged(Content.summons))
+	ok(errs.is_empty(), "таблица реплик: " + "; ".join(PackedStringArray(errs)))
+	ok(Dialogue.localized({"ru": "а", "en": "b"}, "en") == "b", "язык en")
+	ok(Dialogue.localized({"ru": "а"}, "kz") == "а", "нет перевода — русский")
+	ok(Dialogue.localized("просто", "en") == "просто", "строка как есть")
+	var short := Dialogue.duration({"text": "Да"})
+	var long := Dialogue.duration({"text": "Очень длинная реплика, которую надо читать долго, чтобы окно не пропало раньше времени."})
+	ok(short >= Dialogue.MIN_SEC and long > short and long <= Dialogue.MAX_SEC + Dialogue.TAIL_SEC, "длительность по тексту")
+	ok(Dialogue.duration({"text": "Да", "duration": 5.0}) == 5.0, "явная длительность")
+	var line := {"emotion": "calm", "emotions": [{"t": 2.0, "emotion": "scared"}, {"t": 1.0, "emotion": "bogus"}]}
+	ok(Dialogue.emotion_at(line, 0.5) == "calm", "эмоция до смены")
+	ok(Dialogue.emotion_at(line, 1.5) == "calm", "неизвестная эмоция игнорируется")
+	ok(Dialogue.emotion_at(line, 2.5) == "scared", "эмоция после смены")
+	var ch := Dialogue.character(Content.characters, Content.enemies, "goblin")
+	ok(ch["name"] != "goblin" and str(ch["color"]).begins_with("#"), "персонаж из данных врага")
+	var cands := Dialogue.portrait_candidates(ch, "angry")
+	ok(cands.has("res://art/portraits/goblin/angry.png") and cands.has("res://art/concepts/goblin.png"), "пути портрета")
+	var l := Dialogue.from_say(Content.characters, "goblin", "Моё!", "taunt")
+	ok(l["priority"] == "story" and l["emotion"] == "angry", "taunt → сюжетная, злой")
+	ok(Dialogue.from_say(Content.characters, "goblin", "Ай", "hurt")["priority"] == "ambient", "hurt — фон")
+	return true
+
+
+func test_dialogue_queue() -> bool:
+	var q := DialogueQueue.new()
+	var a := {"speaker": "goblin", "text": "Раз", "duration": 1.0, "priority": "normal"}
+	var b := {"speaker": "goblin", "text": "Два", "duration": 1.0, "priority": "normal"}
+	var fon := {"speaker": "goblin", "text": "Ай", "priority": "ambient"}
+	ok(q.push(a), "первая принята")
+	ok(q.push(b), "вторая ждёт")
+	ok(not q.push(fon), "фон не встаёт в очередь")
+	var ev := q.tick(0.1)
+	ok(ev.size() == 1 and ev[0]["type"] == "start", "старт первой")
+	ev = q.tick(1.0)
+	ok(ev.size() == 1 and ev[0]["type"] == "start" and ev[0]["line"]["text"] == "Два", "вторая без паузы «idle» (окно не мигает)")
+	ev = q.tick(1.1)
+	ok(ev.size() == 1 and ev[0]["type"] == "idle" and q.is_idle(), "после последней — idle")
+	# сюжетная прерывает обычную
+	q.push(a)
+	q.tick(0.1)
+	var story := {"speaker": "goblin", "text": "Босс", "duration": 2.0, "priority": "story"}
+	ok(q.push(story), "сюжетная принята")
+	ok(q.current["text"] == "Босс", "сюжетная прервала обычную")
+	# пропуск
+	q.push(b)
+	ev = q.tick(0.1)
+	q.skip()
+	ev = q.tick(0.0)
+	ok(ev.any(func(e): return e["type"] == "start" and e["line"]["text"] == "Два"), "пропуск → следующая")
+	# смена эмоции по времени
+	var q2 := DialogueQueue.new()
+	q2.push({"speaker": "x", "text": "Привет", "duration": 3.0, "emotion": "calm", "emotions": [{"t": 1.0, "emotion": "scared"}]})
+	q2.tick(0.0)
+	ev = q2.tick(1.2)
+	ok(ev.size() == 1 and ev[0]["type"] == "emotion" and ev[0]["emotion"] == "scared", "смена эмоции событием")
+	q2.clear()
+	ok(q2.is_idle(), "clear")
+	return true

@@ -1,0 +1,24 @@
+{
+  "_comment": "Говорящие персонажи для круглого окна. emotions — допустимые эмоции (можно добавлять свои). kinds — как вид реплики существа (kind в say-событии) превращается в эмоцию и важность: story — окно с портретом, ambient — только пузырь над фигуркой. Персонаж: name (строка или {ru,kz,en}), color — цвет кольца, portraits — {эмоция: путь к PNG}, fallback — запасной портрет. Не указал portraits — картинки ищутся сами: art/portraits/<id>/<эмоция>.png, потом art/portraits/<id>/default.png, потом art/concepts/<id>.png; нет ничего — кружок цвета с буквой. Враги из data/enemies.json получают портрет автоматически, запись здесь нужна только чтобы переопределить имя, цвет или картинки.",
+  "emotions": ["calm", "angry", "scared", "sad", "surprised", "happy", "hurt"],
+  "kinds": {
+    "taunt":  {"emotion": "angry",     "priority": "story"},
+    "warn":   {"emotion": "angry",     "priority": "story"},
+    "boss":   {"emotion": "angry",     "priority": "story"},
+    "absorb": {"emotion": "surprised", "priority": "story"},
+    "hurt":   {"emotion": "hurt",      "priority": "ambient"},
+    "react":  {"emotion": "surprised", "priority": "ambient"},
+    "reaction": {"emotion": "surprised", "priority": "ambient"},
+    "spawn":  {"emotion": "calm",      "priority": "ambient"}
+  },
+  "characters": {
+    "master": {
+      "name": {"ru": "Слушающий", "kz": "Тыңдаушы", "en": "The Listener"},
+      "color": "#c8a0ff"
+    },
+    "wizard": {
+      "name": {"ru": "Мудрый колдун", "kz": "Дана сиқыршы", "en": "The Wise Wizard"},
+      "color": "#7aa8ff"
+    }
+  }
+}

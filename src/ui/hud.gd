@@ -34,6 +34,8 @@ var status_label: RichTextLabel
 var burn_text: RichTextLabel
 var ai_label: RichTextLabel
 var card: SpellCard
+## Круглое окно говорящего (портрет, имя, субтитры).
+var portrait: SpeakerPortrait
 var settings: SettingsPanel
 var options: OptionsPanel
 var saves: SavesPanel
@@ -320,6 +322,8 @@ func _build_overlays() -> void:
 	card.offset_right = -20
 	card.offset_top = 456
 	root.add_child(card)
+	portrait = SpeakerPortrait.new()
+	root.add_child(portrait)
 
 	splash_title = UiKit.label("", 56, UiKit.ACCENT)
 	splash_title.set_anchors_preset(Control.PRESET_CENTER_TOP)

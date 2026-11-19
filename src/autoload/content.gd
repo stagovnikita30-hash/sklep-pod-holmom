@@ -10,6 +10,9 @@ var narration := {}
 var secret_words := {}
 ## Облик пещер по биомам (data/biomes.json): цвета пола и скал, факелы, декор.
 var biomes := {}
+## Говорящие персонажи и таблица реплик для круглого окна (data/characters.json, data/dialogue/lines.json).
+var characters := {}
+var dialogue_lines := {}
 var room_order: Array = []
 var sandbox_room := "sandbox"
 var _prompts := {}
@@ -29,6 +32,8 @@ func reload() -> void:
 	narration = load_json("res://data/narration.json")
 	secret_words = load_json("res://data/secret_words.json")
 	biomes = load_json("res://data/biomes.json")
+	characters = load_json("res://data/characters.json")
+	dialogue_lines = load_json("res://data/dialogue/lines.json")
 	var index := load_json("res://data/rooms/index.json")
 	room_order = Array(index.get("order", []))
 	sandbox_room = str(index.get("sandbox", "sandbox"))

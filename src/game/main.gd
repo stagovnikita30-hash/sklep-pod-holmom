@@ -24,6 +24,7 @@ var _burn_at_room_start := WordBurn.new()
 var stats := {}
 var _hover := RulesUtil.INVALID
 var _dev := false
+var _portrait_id := ""
 ## Клетки, выбранные кликом до заклинания (до двух), см. Selection.
 var picks: Array = []
 
@@ -39,6 +40,9 @@ func _ready() -> void:
 			_dev = true
 		elif a == "--offline":
 			AiService.force_offline = true
+		elif a.begins_with("--portraits="):
+			_dev = true
+			_portrait_id = a.trim_prefix("--portraits=")
 		elif a.begins_with("--roll="):
 			forced_roll = clampi(a.trim_prefix("--roll=").to_int(), 0, 20)
 		elif (a.begins_with("--spell=") or a.begins_with("--shot") or a == "--fps" or a == "--run") and not OS.get_cmdline_user_args().has("--menu"):
@@ -65,6 +69,7 @@ func _ready() -> void:
 	hud.follow_toggled.connect(_on_follow_toggled)
 	screens.action.connect(_on_screen_action)
 	hud.saves.load_requested.connect(_load_save)
+	table.line_said.connect(_on_line_said)
 	table.event_shown.connect(func(ev: Dictionary): hud.add_log(Hud.event_text(ev, enc.board)))
 	_reset_stats()
 	if _dev:
@@ -73,10 +78,27 @@ func _ready() -> void:
 		else:
 			_play_room(room_id)
 		_dev_script()
+		if _portrait_id != "":
+			_portrait_demo(_portrait_id)
 	else:
 		_show_menu()
 		if OS.get_cmdline_user_args().has("--menu"):
 			_dev_script()   # служебно: снимок главного меню (--menu --shot=...)
+
+
+## Слово существа: сюжетные реплики (taunt, warn, boss, absorb) идут в круглое окно, фоновые остаются пузырём над фигуркой.
+func _on_line_said(speaker: String, text: String, kind: String) -> void:
+	var line := Dialogue.from_say(Content.characters, speaker, text, kind)
+	if str(line["priority"]) != "ambient":
+		hud.portrait.say(line)
+
+
+## Служебно: --portraits=<id> прогоняет все эмоции персонажа по очереди (кадр: --shot=... --shot-at=<сек>).
+func _portrait_demo(id: String) -> void:
+	await get_tree().create_timer(0.8).timeout
+	for emo in Dialogue.emotions(Content.characters):
+		hud.portrait.say({"speaker": id, "emotion": emo, "priority": "normal", "duration": 1.6,
+			"text": "Эмоция: %s. Так выглядит %s." % [emo, id]})
 
 
 # ---------------------------------------------------------------- меню и забег
@@ -119,6 +141,7 @@ func _play_room(id: String) -> void:
 
 
 func _setup_encounter(carry: Dictionary) -> void:
+	hud.portrait.clear()
 	var room := Content.room(room_id)
 	if room.is_empty():
 		push_error("Комната не найдена: " + room_id)
