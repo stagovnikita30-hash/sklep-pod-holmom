@@ -70,6 +70,10 @@ func _ready() -> void:
 	screens.action.connect(_on_screen_action)
 	hud.saves.load_requested.connect(_load_save)
 	table.line_said.connect(_on_line_said)
+	# боевая музыка: враг заметил, удар, заклинание по врагу; через 14 с без боя — плавный возврат к теме комнаты
+	table.event_shown.connect(func(ev: Dictionary):
+		if str(ev.get("type", "")) in ["alert", "attack", "shoot", "melee", "damage", "death", "hurl", "storm"]:
+			Audio.combat_ping())
 	table.event_shown.connect(func(ev: Dictionary): hud.add_log(Hud.event_text(ev, enc.board)))
 	_reset_stats()
 	if _dev:
@@ -603,6 +607,7 @@ func _check_end() -> bool:
 	var win := enc.result == "win"
 	hud.set_guide("")
 	hud.set_hints([])
+	Audio.combat_end()
 	Audio.play("win" if win else "lose")
 	await get_tree().create_timer(0.9).timeout
 	busy = false
@@ -966,6 +971,8 @@ func _dev_script() -> void:
 			print("shot: ", path)
 			if burst_n > 1:
 				await get_tree().create_timer(0.06).timeout
+	if OS.get_cmdline_user_args().has("--audio-stats"):
+		print("[звук] ", Audio.stats, " бой: ", Audio._combat)   # служебно: сколько звуков сыграно, отброшено, вырезано по расстоянию
 	get_tree().quit()
 
 

@@ -89,3 +89,39 @@ static func choose_voice(slots: Array, now: float, event: String, prof: Dictiona
 		if sp < vp or (sp == vp and float(s.get("start", 0.0)) < float(slots[victim].get("start", 0.0))):
 			victim = i
 	return victim
+
+
+## Какой звук шагов: поверхность клетки (вода, лёд, грязь…) важнее пола комнаты. Возвращает ключ вроде "stone", "mud", "water".
+static func step_surface(cfg: Dictionary, cell_surface: String, floor_type: String) -> String:
+	var steps: Dictionary = cfg.get("steps", {})
+	var m: Dictionary = steps.get("surface_map", {})
+	if cell_surface != "" and m.has(cell_surface):
+		return str(m[cell_surface])
+	return floor_type if floor_type != "" else str(steps.get("default_floor", "stone"))
+
+
+## Пол комнаты по биому (data/audio.json → floors).
+static func floor_of(cfg: Dictionary, biome: String) -> String:
+	return str(cfg.get("floors", {}).get(biome, cfg.get("steps", {}).get("default_floor", "stone")))
+
+
+## Поправка шага по поверхности: {pitch, vol} (множитель и дБ). Нет записи — без поправки.
+static func step_tweak(cfg: Dictionary, surface: String) -> Dictionary:
+	var t: Dictionary = cfg.get("steps", {}).get("tweak", {}).get(surface, {})
+	return {"pitch": float(t.get("pitch", 1.0)), "vol": float(t.get("vol", 0.0))}
+
+
+## Звук за стеной: источник не виден из клетки ученика (visible — клетки из BoardState.visible_cells).
+static func occluded(visible: Dictionary, cell: Vector2i) -> bool:
+	return not visible.is_empty() and not visible.has(cell)
+
+
+## Бой ещё идёт? Последнее боевое событие было не позже hold секунд назад.
+static func combat_active(last_ping: float, now: float, hold: float) -> bool:
+	return now - last_ping <= hold
+
+
+## Название боевой темы: battle_<тема комнаты>, если такой файл есть, иначе общая battle.
+static func battle_theme(base: String, exists: Callable) -> String:
+	var specific := "battle_%s" % base
+	return specific if exists.call(specific) else "battle"

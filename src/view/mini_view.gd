@@ -1290,13 +1290,19 @@ func face(p: Vector3, instant: bool = false) -> void:
 
 
 ## Пройти по точкам пути шагом.
+## Спрашивает у стола, что под ногами в точке: {surface, occluded}. Задаёт TableView.
+var step_cb := Callable()
+
+
 func walk_path(points: Array, speed: float = 2.4) -> void:
 	_anim = "walk"
 	for p in points:
 		face(p)
 		var tw := create_tween()
 		tw.tween_property(self, "position", p, maxf(0.14, position.distance_to(p) / speed))
-		Audio.play("step", -9.0, randf_range(0.85, 1.15))
+		# шаг: по поверхности клетки или полу комнаты, из точки мира (громче рядом, глуше за стеной)
+		var info: Dictionary = step_cb.call(p) if step_cb.is_valid() else {}
+		Audio.step(to_global(p), str(info.get("surface", "")), bool(info.get("occluded", false)))
 		await tw.finished
 	_anim = "idle"
 

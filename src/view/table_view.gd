@@ -536,9 +536,50 @@ func clear_intents() -> void:
 			m.set_intent("")
 
 
+# ---------------------------------------------------------------- звук из точки мира
+
+var _snd_board: BoardState
+var _vis_cell := Vector2i(-99, -99)
+var _vis_cache := {}
+
+
+## Клетки, которые ученик видит (для приглушения звуков за стенами); пересчёт только когда он сдвинулся.
+func _visible_for_sound() -> Dictionary:
+	if _snd_board == null:
+		return {}
+	var pl := _snd_board.player()
+	if pl == null or not pl.is_active():
+		return {}
+	if pl.cell != _vis_cell:
+		_vis_cell = pl.cell
+		_vis_cache = _snd_board.visible_cells(pl.cell)
+	return _vis_cache
+
+
+func _occluded_at(p: Vector3) -> bool:
+	if board_view == null:
+		return false
+	return AudioRules.occluded(_visible_for_sound(), board_view.cell_at(p))
+
+
+## Звук из точки мира: затухает с расстоянием, панорамируется по камере, глохнет за стеной.
+func _snd(event: String, at: Vector3, vol: float = 0.0, pitch: float = 1.0) -> void:
+	Audio.play_at(event, to_global(at), vol, pitch, _occluded_at(at))
+
+
+## Для шагов: поверхность клетки и «за стеной ли» (MiniView спрашивает на каждом шаге).
+func _step_info(p: Vector3) -> Dictionary:
+	if board_view == null or _snd_board == null:
+		return {}
+	var c := board_view.cell_at(p)
+	return {"surface": _snd_board.surface_at(c), "occluded": AudioRules.occluded(_visible_for_sound(), c)}
+
+
+
 ## final_sync = false — часть заклинания: фигурки ещё не ставятся в конечное состояние (иначе брошенная бочка
 ## исчезнет до полёта, а павший — до удара).
 func play_events(events: Array, board: BoardState, final_sync: bool = true) -> void:
+	_snd_board = board
 	for ev in events:
 		await _play(ev, board)
 		event_shown.emit(ev)
@@ -561,7 +602,7 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				var e := board.get_entity(m.entity_id)
 				if e != null and m.kind != "prop":
 					m.hp_label.text = "%s  ♥%d" % [e.name, int(ev.get("hp", e.hp))]
-				Audio.play("hit", -3.0)
+				_snd("hit", m.position, -3.0)
 				burst(m.position + Vector3(0, m.top * 0.6, 0), col.lerp(Color(1, 0.35, 0.3), 0.4), 12)
 				_bleed(m, e, amt, school, bool(ev.get("gore", false)))
 				if m.kind == "player":
@@ -576,8 +617,8 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				# смерть — без слов: стон, хруст костей, бульк, грохот камня, рык или хлопок
 				var cry := str(ev.get("cry", ""))
 				if cry != "":
-					Audio.play("cry_" + cry, 0.0, randf_range(0.94, 1.04))
-					Audio.play("death", -9.0)
+					_snd("cry_" + cry, m.position, 0.0, randf_range(0.94, 1.04))
+					_snd("death", m.position, -9.0)
 				var mat := str(ev.get("material", de.material if de != null else ""))
 				if m.kind == "prop" and (is_death or bool(ev.get("break", false))) and mat != "":
 					# предмет разваливается по материалу: щепки, обломки с пылью, осколки, искры
@@ -585,7 +626,7 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 					await m.die("break")
 				elif m.kind == "prop" or not is_death:
 					if cry == "":
-						Audio.play("death" if is_death else "summon_small", -4.0)
+						_snd("death" if is_death else "summon_small", m.position, -4.0)
 					await m.die("poof" if not is_death else "")
 				else:
 					var mode := death_mode(cry)
@@ -641,7 +682,7 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 			# бессловесные: только звук (тише и чуть выше на «больно», громче на появлении)
 			if m != null:
 				var k := str(ev.get("kind", ""))
-				Audio.play("cry_" + str(ev.get("cry", "groan")), -6.0 if k == "hurt" else -2.0, randf_range(1.02, 1.12) if k == "hurt" else randf_range(0.92, 1.0))
+				_snd("cry_" + str(ev.get("cry", "groan")), m.position, -6.0 if k == "hurt" else -2.0, randf_range(1.02, 1.12) if k == "hurt" else randf_range(0.92, 1.0))
 		"zone_fx":
 			await _fx_zone(m, ev)
 		"storm":
@@ -664,17 +705,17 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 		"heal":
 			if m != null:
 				float_text(m.position + Vector3(0, m.top, 0), "+%d" % int(ev["amount"]), Color(0.5, 1, 0.5))
-				Audio.play("heal")
+				_snd("heal", m.position)
 				await _wait(0.35)
 		"ward":
 			if m != null:
 				float_text(m.position + Vector3(0, m.top, 0), "щит +%d" % int(ev["amount"]), Color(0.6, 0.8, 1))
-				Audio.play("ward")
+				_snd("ward", m.position)
 				await _wait(0.35)
 		"status_add":
 			if m != null:
 				float_text(m.position + Vector3(0, m.top - 0.2, 0), Balance.status_name(str(ev["status"])), Color(0.75, 0.9, 1))
-				Audio.play("status", -4.0)
+				_snd("status", m.position, -4.0)
 				var e := board.get_entity(m.entity_id)
 				if e != null:
 					m.update_from(e)
@@ -694,11 +735,11 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				match str(ev.get("kind", "walk")):
 					"push":
 						# толчок: фигурка летит по дуге, кувыркается и падает на другую клетку, поднимая пыль
-						Audio.play("push")
+						_snd("push", m.position)
 						var land_at: Vector3 = pts[pts.size() - 1]
 						await m.fly_to(land_at, _land_fx.bind(land_at))
 					"teleport":
-						Audio.play("teleport")
+						_snd("teleport", m.position)
 						var tcol := Color(0.72, 0.55, 1.0)
 						var dest: Vector3 = pts[pts.size() - 1]
 						_tp_fx(m.position, tcol, false)
@@ -707,10 +748,11 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 						await m.slide_path(pts, 0.4)
 					"leap":
 						# прыжок дугой (воздушный пинок)
-						Audio.play("whoosh", -3.0)
+						_snd("whoosh", m.position, -3.0)
 						m.face(pts[pts.size() - 1])
 						await _arc(m, m.position, pts[pts.size() - 1], 0.9, 0.38)
 					_:
+						m.step_cb = _step_info
 						await m.walk_path(pts)
 				if m.kind == "player":
 					update_fog(board)
@@ -723,9 +765,9 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				if msch != "":
 					# зачарованный удар: малый круг под ногами и свечение стихии
 					SpellFx.magic_circle(self, src.position, m.position, mcol, 1, 0.8)
-					Audio.play("magic_" + msch, -4.0)
+					_snd("magic_" + msch, src.position, -4.0)
 				await src.melee(m.position, str(ev.get("mode", "punch")))
-				Audio.play("attack", -2.0, 0.9 if str(ev.get("mode", "")) == "kick" else 1.1)
+				_snd("attack", src.position, -2.0, 0.9 if str(ev.get("mode", "")) == "kick" else 1.1)
 				if msch != "":
 					burst(m.position + Vector3(0, m.top * 0.5, 0), mcol, 30)
 					_flash(m.position + Vector3(0, 0.8, 0), mcol, 5.0)
@@ -747,7 +789,7 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 		"surface_add", "surface_remove":
 			board_view.sync(board)
 			if ev["type"] == "surface_add":
-				Audio.play("surface_" + str(ev.get("surface", "")))
+				_snd("surface_" + str(ev.get("surface", "")), pos(ev.get("cell", Vector2i(0, 0))))
 			await _wait(0.06)
 		"reaction":
 			var c: Vector2i = ev.get("cell", Vector2i(3, 2))
@@ -762,12 +804,12 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 		"attack":
 			var src: MiniView = minis.get(str(ev.get("source", "")))
 			if src != null and m != null:
-				Audio.play("attack")
+				_snd("attack", src.position)
 				await src.lunge(m.position)
 		"shoot":
 			var src2: MiniView = minis.get(str(ev.get("source", "")))
 			if src2 != null and m != null:
-				Audio.play("shoot")
+				_snd("shoot", src2.position)
 				await src2.aim(m.position)
 				var sch := str(ev.get("school", "physical"))
 				await _projectile(src2.position + Vector3(0, 0.7, 0), m.position + Vector3(0, 0.6, 0), Color(Balance.SCHOOL_COLORS.get(sch, "#e6e6cc")), sch != "physical")

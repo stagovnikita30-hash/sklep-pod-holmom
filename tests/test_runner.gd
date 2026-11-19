@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space",
 ]
 
 
@@ -2016,4 +2016,46 @@ func test_audio_mix() -> bool:
 	for rid in Content.room_order:
 		var m := str(Content.room(str(rid)).get("music", "calm"))
 		ok(ResourceLoader.exists("res://audio/music/%s.ogg" % m), "тема комнаты %s: %s" % [rid, m])
+	return true
+
+
+func test_audio_space() -> bool:
+	var cfg := Content.audio_cfg
+	# шаги: поверхность клетки важнее пола
+	ok(AudioRules.step_surface(cfg, "water", "wood") == "water", "вода под ногами — шаги по воде")
+	ok(AudioRules.step_surface(cfg, "ice", "stone") == "snow", "лёд — снег")
+	ok(AudioRules.step_surface(cfg, "fog", "wood") == "wood", "туман не меняет пол")
+	ok(AudioRules.step_surface(cfg, "", "") == "stone", "без пола — камень")
+	ok(AudioRules.floor_of(cfg, "forge") == "metal" and AudioRules.floor_of(cfg, "mine") == "dirt", "пол по биому")
+	ok(float(AudioRules.step_tweak(cfg, "metal")["pitch"]) > float(AudioRules.step_tweak(cfg, "mud")["pitch"]), "металл звонче грязи")
+	for biome in Content.biomes.keys():
+		if str(biome).begins_with("_"):
+			continue
+		ok(cfg.get("floors", {}).has(biome), "пол шагов для биома " + str(biome))
+		var amb: Dictionary = cfg.get("ambience", {}).get(biome, {})
+		ok(not amb.is_empty(), "эмбиент для биома " + str(biome))
+		for layer in ["bed", "layer"]:
+			var n := str(amb.get(layer, ""))
+			ok(n == "" or ResourceLoader.exists("res://audio/music/%s.ogg" % n), "слой %s биома %s: %s" % [layer, biome, n])
+		for one in amb.get("one_shots", []):
+			ok(Audio._variants(str(one)).size() > 0, "разовый звук биома %s: %s" % [biome, one])
+	# стена: невидимая клетка — за стеной; пусто — без приглушения
+	var vis := {Vector2i(1, 1): true}
+	ok(AudioRules.occluded(vis, Vector2i(5, 5)) and not AudioRules.occluded(vis, Vector2i(1, 1)) and not AudioRules.occluded({}, Vector2i(5, 5)), "звук за стеной")
+	# бой: удержание и выбор темы
+	ok(AudioRules.combat_active(10.0, 20.0, 14.0) and not AudioRules.combat_active(10.0, 30.0, 14.0), "бой держится 14 с")
+	var has := func(n: String) -> bool: return n == "battle_gate"
+	ok(AudioRules.battle_theme("gate", has) == "battle_gate" and AudioRules.battle_theme("crypt", has) == "battle", "тема боя: своя или общая")
+	# живой менеджер: бой включается и выключается, босс не перебивается
+	Audio.music("gate")
+	Audio.set_depth(0.5)
+	Audio.combat_ping()
+	ok(Audio._combat, "бой включился")
+	Audio.combat_end()
+	ok(not Audio._combat, "бой закончился")
+	Audio.music("boss")
+	Audio.combat_ping()
+	ok(not Audio._combat, "на боссе боевая тема не включается")
+	Audio.music("gate")
+	Audio.set_depth(-1.0)
 	return true

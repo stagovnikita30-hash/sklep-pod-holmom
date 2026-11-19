@@ -1,54 +1,758 @@
 {
   "_comment": "Профили звуков. Ключ — имя события (audio/sfx/<имя>.wav|ogg) или префикс группы (magic_, cry_, surface_…). pitch и vol — случайный разброс высоты (множитель) и громкости (дБ) на каждое проигрывание; max — сколько копий одного события звучат одновременно; gap — минимальная пауза между запусками (сек); priority — 0 фон/мелочь, 1 обычный, 2 важный (его не вытесняют, он вытесняет остальных). Варианты звука: положи рядом <имя>_v2.wav, <имя>_v3.wav… (до _v9) — игра берёт случайный, не повторяя подряд один и тот же. Нет профиля — берётся defaults.",
   "pool": 16,
-  "duck": {"Music": -9.0, "SFX": -5.0, "Ambience": -8.0, "Creatures": -5.0, "attack": 0.2, "release": 0.7, "hold": 0.4},
-  "reverb": {
-    "default":  {"room": 0.78, "damping": 0.55, "wet": 0.30, "predelay": 55.0},
-    "gate":     {"room": 0.55, "damping": 0.60, "wet": 0.22, "predelay": 35.0},
-    "pantry":   {"room": 0.35, "damping": 0.70, "wet": 0.15, "predelay": 20.0},
-    "archive":  {"room": 0.60, "damping": 0.70, "wet": 0.18, "predelay": 30.0},
-    "mine":     {"room": 0.85, "damping": 0.40, "wet": 0.34, "predelay": 60.0},
-    "library":  {"room": 0.50, "damping": 0.75, "wet": 0.14, "predelay": 25.0},
-    "ritual":   {"room": 0.80, "damping": 0.50, "wet": 0.32, "predelay": 50.0},
-    "fungal":   {"room": 0.45, "damping": 0.80, "wet": 0.20, "predelay": 30.0},
-    "forge":    {"room": 0.70, "damping": 0.35, "wet": 0.28, "predelay": 40.0},
-    "crypt":    {"room": 0.92, "damping": 0.30, "wet": 0.40, "predelay": 70.0},
-    "void":     {"room": 0.97, "damping": 0.20, "wet": 0.50, "predelay": 90.0},
-    "listener": {"room": 0.90, "damping": 0.35, "wet": 0.42, "predelay": 80.0}
+  "duck": {
+    "Music": -9.0,
+    "SFX": -5.0,
+    "Ambience": -8.0,
+    "Creatures": -5.0,
+    "attack": 0.2,
+    "release": 0.7,
+    "hold": 0.4
   },
-  "defaults": {"pitch": [0.96, 1.04], "vol": [-1.0, 0.0], "max": 4, "gap": 0.04, "priority": 1},
+  "reverb": {
+    "default": {
+      "room": 0.78,
+      "damping": 0.55,
+      "wet": 0.3,
+      "predelay": 55.0
+    },
+    "gate": {
+      "room": 0.55,
+      "damping": 0.6,
+      "wet": 0.22,
+      "predelay": 35.0
+    },
+    "pantry": {
+      "room": 0.35,
+      "damping": 0.7,
+      "wet": 0.15,
+      "predelay": 20.0
+    },
+    "archive": {
+      "room": 0.6,
+      "damping": 0.7,
+      "wet": 0.18,
+      "predelay": 30.0
+    },
+    "mine": {
+      "room": 0.85,
+      "damping": 0.4,
+      "wet": 0.34,
+      "predelay": 60.0
+    },
+    "library": {
+      "room": 0.5,
+      "damping": 0.75,
+      "wet": 0.14,
+      "predelay": 25.0
+    },
+    "ritual": {
+      "room": 0.8,
+      "damping": 0.5,
+      "wet": 0.32,
+      "predelay": 50.0
+    },
+    "fungal": {
+      "room": 0.45,
+      "damping": 0.8,
+      "wet": 0.2,
+      "predelay": 30.0
+    },
+    "forge": {
+      "room": 0.7,
+      "damping": 0.35,
+      "wet": 0.28,
+      "predelay": 40.0
+    },
+    "crypt": {
+      "room": 0.92,
+      "damping": 0.3,
+      "wet": 0.4,
+      "predelay": 70.0
+    },
+    "void": {
+      "room": 0.97,
+      "damping": 0.2,
+      "wet": 0.5,
+      "predelay": 90.0
+    },
+    "listener": {
+      "room": 0.9,
+      "damping": 0.35,
+      "wet": 0.42,
+      "predelay": 80.0
+    }
+  },
+  "defaults": {
+    "pitch": [
+      0.96,
+      1.04
+    ],
+    "vol": [
+      -1.0,
+      0.0
+    ],
+    "max": 4,
+    "gap": 0.04,
+    "priority": 1,
+    "dist": "mid"
+  },
   "events": {
-    "step":      {"pitch": [0.85, 1.15], "vol": [-3.0, 0.0], "max": 2, "gap": 0.10, "priority": 0},
-    "hit":       {"pitch": [0.90, 1.10], "vol": [-2.0, 0.0], "max": 3, "gap": 0.05, "priority": 1},
-    "attack":    {"pitch": [0.92, 1.08], "vol": [-2.0, 0.0], "max": 3, "gap": 0.05, "priority": 1},
-    "crash":     {"pitch": [0.92, 1.08], "vol": [-2.0, 0.0], "max": 3, "gap": 0.06, "priority": 1},
-    "whoosh":    {"pitch": [0.90, 1.10], "vol": [-2.0, 0.0], "max": 3, "gap": 0.05, "priority": 1},
-    "splat":     {"pitch": [0.88, 1.12], "vol": [-2.0, 0.0], "max": 3, "gap": 0.05, "priority": 1},
-    "land":      {"pitch": [0.94, 1.06], "vol": [-1.5, 0.0], "max": 2, "gap": 0.08, "priority": 1},
-    "push":      {"pitch": [0.92, 1.08], "vol": [-1.5, 0.0], "max": 2, "gap": 0.08, "priority": 1},
-    "prop":      {"pitch": [0.90, 1.10], "vol": [-2.0, 0.0], "max": 2, "gap": 0.08, "priority": 1},
-    "death":     {"pitch": [0.94, 1.06], "vol": [-1.0, 0.0], "max": 2, "gap": 0.15, "priority": 1},
-    "reaction":  {"pitch": [0.95, 1.05], "vol": [-1.0, 0.0], "max": 2, "gap": 0.20, "priority": 1},
-    "status":    {"pitch": [0.95, 1.05], "vol": [-1.5, 0.0], "max": 2, "gap": 0.10, "priority": 1},
-    "ui_quill":  {"pitch": [0.90, 1.15], "vol": [-2.0, 0.0], "max": 2, "gap": 0.03, "priority": 0},
-    "ui_click":  {"pitch": [0.97, 1.03], "vol": [-0.5, 0.0], "max": 2, "gap": 0.05, "priority": 0},
-    "card":      {"pitch": [0.97, 1.03], "vol": [-0.5, 0.0], "max": 2, "gap": 0.05, "priority": 0},
-    "ui_cast":   {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.10, "priority": 2},
-    "legend":    {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.50, "priority": 2},
-    "win":       {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.50, "priority": 2},
-    "lose":      {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.50, "priority": 2},
-    "refusal":   {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.30, "priority": 2},
-    "fizzle":    {"pitch": [0.97, 1.03], "vol": [-0.5, 0.0], "max": 1, "gap": 0.30, "priority": 2},
-    "conjure":   {"pitch": [0.95, 1.05], "vol": [-1.0, 0.0], "max": 2, "gap": 0.15, "priority": 1},
-    "summon":    {"pitch": [0.95, 1.05], "vol": [-1.0, 0.0], "max": 2, "gap": 0.15, "priority": 1}
+    "step": {
+      "pitch": [
+        0.85,
+        1.15
+      ],
+      "vol": [
+        -3.0,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.1,
+      "priority": 0,
+      "dist": "close"
+    },
+    "hit": {
+      "pitch": [
+        0.9,
+        1.1
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.05,
+      "priority": 1,
+      "dist": "close"
+    },
+    "attack": {
+      "pitch": [
+        0.92,
+        1.08
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.05,
+      "priority": 1,
+      "dist": "close"
+    },
+    "crash": {
+      "pitch": [
+        0.92,
+        1.08
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.06,
+      "priority": 1
+    },
+    "whoosh": {
+      "pitch": [
+        0.9,
+        1.1
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.05,
+      "priority": 1
+    },
+    "splat": {
+      "pitch": [
+        0.88,
+        1.12
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.05,
+      "priority": 1,
+      "dist": "close"
+    },
+    "land": {
+      "pitch": [
+        0.94,
+        1.06
+      ],
+      "vol": [
+        -1.5,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.08,
+      "priority": 1,
+      "dist": "close"
+    },
+    "push": {
+      "pitch": [
+        0.92,
+        1.08
+      ],
+      "vol": [
+        -1.5,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.08,
+      "priority": 1,
+      "dist": "close"
+    },
+    "prop": {
+      "pitch": [
+        0.9,
+        1.1
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.08,
+      "priority": 1,
+      "dist": "close"
+    },
+    "death": {
+      "pitch": [
+        0.94,
+        1.06
+      ],
+      "vol": [
+        -1.0,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.15,
+      "priority": 1,
+      "dist": "close"
+    },
+    "reaction": {
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "vol": [
+        -1.0,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.2,
+      "priority": 1
+    },
+    "status": {
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "vol": [
+        -1.5,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.1,
+      "priority": 1,
+      "dist": "close"
+    },
+    "ui_quill": {
+      "pitch": [
+        0.9,
+        1.15
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.03,
+      "priority": 0
+    },
+    "ui_click": {
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "vol": [
+        -0.5,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.05,
+      "priority": 0
+    },
+    "card": {
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "vol": [
+        -0.5,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.05,
+      "priority": 0
+    },
+    "ui_cast": {
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "vol": [
+        0.0,
+        0.0
+      ],
+      "max": 1,
+      "gap": 0.1,
+      "priority": 2
+    },
+    "legend": {
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "vol": [
+        0.0,
+        0.0
+      ],
+      "max": 1,
+      "gap": 0.5,
+      "priority": 2
+    },
+    "win": {
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "vol": [
+        0.0,
+        0.0
+      ],
+      "max": 1,
+      "gap": 0.5,
+      "priority": 2
+    },
+    "lose": {
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "vol": [
+        0.0,
+        0.0
+      ],
+      "max": 1,
+      "gap": 0.5,
+      "priority": 2
+    },
+    "refusal": {
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "vol": [
+        0.0,
+        0.0
+      ],
+      "max": 1,
+      "gap": 0.3,
+      "priority": 2
+    },
+    "fizzle": {
+      "pitch": [
+        0.97,
+        1.03
+      ],
+      "vol": [
+        -0.5,
+        0.0
+      ],
+      "max": 1,
+      "gap": 0.3,
+      "priority": 2
+    },
+    "conjure": {
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "vol": [
+        -1.0,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.15,
+      "priority": 1
+    },
+    "summon": {
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "vol": [
+        -1.0,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.15,
+      "priority": 1
+    }
   },
   "groups": {
-    "magic_":   {"pitch": [0.93, 1.07], "vol": [-2.0, 0.0], "max": 3, "gap": 0.06, "priority": 1},
-    "cry_":     {"pitch": [0.94, 1.06], "vol": [-1.5, 0.0], "max": 2, "gap": 0.20, "priority": 1},
-    "surface_": {"pitch": [0.95, 1.05], "vol": [-1.5, 0.0], "max": 2, "gap": 0.10, "priority": 1},
-    "break_":   {"pitch": [0.92, 1.08], "vol": [-2.0, 0.0], "max": 3, "gap": 0.06, "priority": 1},
-    "dice_":    {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.10, "priority": 2},
-    "splash_":  {"pitch": [1.0, 1.0],   "vol": [0.0, 0.0],  "max": 1, "gap": 0.30, "priority": 2},
-    "amb_":     {"pitch": [0.9, 1.1],   "vol": [-3.0, 0.0], "max": 1, "gap": 1.00, "priority": 0}
-  }
+    "magic_": {
+      "pitch": [
+        0.93,
+        1.07
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.06,
+      "priority": 1
+    },
+    "cry_": {
+      "pitch": [
+        0.94,
+        1.06
+      ],
+      "vol": [
+        -1.5,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.2,
+      "priority": 1
+    },
+    "surface_": {
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "vol": [
+        -1.5,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.1,
+      "priority": 1
+    },
+    "break_": {
+      "pitch": [
+        0.92,
+        1.08
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.06,
+      "priority": 1
+    },
+    "dice_": {
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "vol": [
+        0.0,
+        0.0
+      ],
+      "max": 1,
+      "gap": 0.1,
+      "priority": 2
+    },
+    "splash_": {
+      "pitch": [
+        1.0,
+        1.0
+      ],
+      "vol": [
+        0.0,
+        0.0
+      ],
+      "max": 1,
+      "gap": 0.3,
+      "priority": 2
+    },
+    "amb_": {
+      "pitch": [
+        0.9,
+        1.1
+      ],
+      "vol": [
+        -3.0,
+        0.0
+      ],
+      "max": 1,
+      "gap": 1.0,
+      "priority": 0,
+      "dist": "far"
+    },
+    "step_": {
+      "pitch": [
+        0.85,
+        1.15
+      ],
+      "vol": [
+        -3.0,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.1,
+      "priority": 0,
+      "dist": "close"
+    },
+    "idle_": {
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 1,
+      "gap": 1.0,
+      "priority": 0,
+      "dist": "far"
+    }
+  },
+  "distance": {
+    "close": {
+      "unit": 4.0,
+      "max": 28.0
+    },
+    "mid": {
+      "unit": 8.0,
+      "max": 50.0
+    },
+    "far": {
+      "unit": 14.0,
+      "max": 90.0
+    }
+  },
+  "occlusion": {
+    "cutoff_hz": 1100,
+    "vol": -4.0
+  },
+  "steps": {
+    "default_floor": "stone",
+    "surface_map": {
+      "water": "water",
+      "ice": "snow",
+      "mud": "mud",
+      "bog": "mud",
+      "slime": "mud",
+      "oil": "mud",
+      "vines": "grass",
+      "lava": "metal"
+    },
+    "tweak": {
+      "stone": {
+        "pitch": 1.0,
+        "vol": 0.0
+      },
+      "dirt": {
+        "pitch": 0.88,
+        "vol": -1.0
+      },
+      "grass": {
+        "pitch": 0.8,
+        "vol": -3.0
+      },
+      "wood": {
+        "pitch": 1.15,
+        "vol": 0.5
+      },
+      "metal": {
+        "pitch": 1.3,
+        "vol": 1.0
+      },
+      "water": {
+        "pitch": 0.75,
+        "vol": -1.0
+      },
+      "snow": {
+        "pitch": 0.7,
+        "vol": -4.0
+      },
+      "mud": {
+        "pitch": 0.65,
+        "vol": -2.0
+      }
+    }
+  },
+  "floors": {
+    "gate": "stone",
+    "pantry": "wood",
+    "archive": "wood",
+    "mine": "dirt",
+    "library": "wood",
+    "ritual": "stone",
+    "fungal": "grass",
+    "forge": "metal",
+    "crypt": "stone",
+    "void": "stone",
+    "listener": "stone"
+  },
+  "ambience": {
+    "default": {
+      "bed": "amb_cave_wind",
+      "bed_db": -14,
+      "bed_pitch": 1.0,
+      "layer": "",
+      "one_shots": [
+        "amb_draught",
+        "amb_rumble",
+        "amb_stone"
+      ],
+      "rate": 1.0
+    },
+    "gate": {
+      "bed": "amb_cave_wind",
+      "bed_db": -15,
+      "bed_pitch": 1.0,
+      "layer": "",
+      "one_shots": [
+        "amb_draught",
+        "amb_stone"
+      ],
+      "rate": 0.8
+    },
+    "pantry": {
+      "bed": "amb_cave_wind",
+      "bed_db": -19,
+      "bed_pitch": 1.1,
+      "layer": "",
+      "one_shots": [
+        "amb_stone"
+      ],
+      "rate": 0.6
+    },
+    "archive": {
+      "bed": "amb_cave_wind",
+      "bed_db": -18,
+      "bed_pitch": 0.95,
+      "layer": "",
+      "one_shots": [
+        "amb_draught",
+        "idle_dungeon"
+      ],
+      "rate": 0.7
+    },
+    "mine": {
+      "bed": "amb_cave_wind",
+      "bed_db": -14,
+      "bed_pitch": 0.9,
+      "layer": "amb_cave_dark",
+      "layer_db": -26,
+      "one_shots": [
+        "amb_rocks",
+        "amb_rumble",
+        "amb_stone"
+      ],
+      "rate": 1.3
+    },
+    "library": {
+      "bed": "amb_cave_wind",
+      "bed_db": -20,
+      "bed_pitch": 1.05,
+      "layer": "",
+      "one_shots": [
+        "amb_draught"
+      ],
+      "rate": 0.5
+    },
+    "ritual": {
+      "bed": "amb_cave_dark",
+      "bed_db": -15,
+      "bed_pitch": 1.0,
+      "layer": "amb_cave_wind",
+      "layer_db": -27,
+      "one_shots": [
+        "amb_rumble",
+        "idle_dungeon"
+      ],
+      "rate": 1.0
+    },
+    "fungal": {
+      "bed": "amb_cave_wind",
+      "bed_db": -17,
+      "bed_pitch": 0.85,
+      "layer": "amb_cave_dark",
+      "layer_db": -28,
+      "one_shots": [
+        "amb_draught",
+        "amb_stone"
+      ],
+      "rate": 1.0
+    },
+    "forge": {
+      "bed": "amb_cave_dark",
+      "bed_db": -16,
+      "bed_pitch": 1.15,
+      "layer": "",
+      "one_shots": [
+        "amb_rumble",
+        "amb_rocks"
+      ],
+      "rate": 1.4
+    },
+    "crypt": {
+      "bed": "amb_cave_dark",
+      "bed_db": -13,
+      "bed_pitch": 0.9,
+      "layer": "amb_cave_wind",
+      "layer_db": -26,
+      "one_shots": [
+        "amb_draught",
+        "idle_cavern",
+        "amb_stone"
+      ],
+      "rate": 1.1
+    },
+    "void": {
+      "bed": "amb_cave_dark",
+      "bed_db": -12,
+      "bed_pitch": 0.7,
+      "layer": "amb_cave_wind",
+      "layer_db": -24,
+      "one_shots": [
+        "idle_cavern",
+        "amb_rumble"
+      ],
+      "rate": 1.3
+    },
+    "listener": {
+      "bed": "amb_cave_dark",
+      "bed_db": -13,
+      "bed_pitch": 0.8,
+      "layer": "amb_cave_wind",
+      "layer_db": -25,
+      "one_shots": [
+        "idle_cavern",
+        "idle_dungeon",
+        "amb_rumble"
+      ],
+      "rate": 1.2
+    }
+  },
+  "combat": {
+    "hold": 14.0,
+    "fade": 1.2
+  },
+  "pool3d": 12
 }
