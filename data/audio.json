@@ -1,6 +1,21 @@
 {
   "_comment": "Профили звуков. Ключ — имя события (audio/sfx/<имя>.wav|ogg) или префикс группы (magic_, cry_, surface_…). pitch и vol — случайный разброс высоты (множитель) и громкости (дБ) на каждое проигрывание; max — сколько копий одного события звучат одновременно; gap — минимальная пауза между запусками (сек); priority — 0 фон/мелочь, 1 обычный, 2 важный (его не вытесняют, он вытесняет остальных). Варианты звука: положи рядом <имя>_v2.wav, <имя>_v3.wav… (до _v9) — игра берёт случайный, не повторяя подряд один и тот же. Нет профиля — берётся defaults.",
   "pool": 16,
+  "duck": {"Music": -9.0, "SFX": -5.0, "Ambience": -8.0, "Creatures": -5.0, "attack": 0.2, "release": 0.7, "hold": 0.4},
+  "reverb": {
+    "default":  {"room": 0.78, "damping": 0.55, "wet": 0.30, "predelay": 55.0},
+    "gate":     {"room": 0.55, "damping": 0.60, "wet": 0.22, "predelay": 35.0},
+    "pantry":   {"room": 0.35, "damping": 0.70, "wet": 0.15, "predelay": 20.0},
+    "archive":  {"room": 0.60, "damping": 0.70, "wet": 0.18, "predelay": 30.0},
+    "mine":     {"room": 0.85, "damping": 0.40, "wet": 0.34, "predelay": 60.0},
+    "library":  {"room": 0.50, "damping": 0.75, "wet": 0.14, "predelay": 25.0},
+    "ritual":   {"room": 0.80, "damping": 0.50, "wet": 0.32, "predelay": 50.0},
+    "fungal":   {"room": 0.45, "damping": 0.80, "wet": 0.20, "predelay": 30.0},
+    "forge":    {"room": 0.70, "damping": 0.35, "wet": 0.28, "predelay": 40.0},
+    "crypt":    {"room": 0.92, "damping": 0.30, "wet": 0.40, "predelay": 70.0},
+    "void":     {"room": 0.97, "damping": 0.20, "wet": 0.50, "predelay": 90.0},
+    "listener": {"room": 0.90, "damping": 0.35, "wet": 0.42, "predelay": 80.0}
+  },
   "defaults": {"pitch": [0.96, 1.04], "vol": [-1.0, 0.0], "max": 4, "gap": 0.04, "priority": 1},
   "events": {
     "step":      {"pitch": [0.85, 1.15], "vol": [-3.0, 0.0], "max": 2, "gap": 0.10, "priority": 0},

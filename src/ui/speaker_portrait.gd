@@ -115,7 +115,7 @@ func _ready() -> void:
 	_box.add_child(_panel)
 
 	_voice = AudioStreamPlayer.new()
-	_voice.bus = "Voices" if AudioServer.get_bus_index("Voices") >= 0 else "Master"
+	_voice.bus = "Dialogue" if AudioServer.get_bus_index("Dialogue") >= 0 else "Master"
 	add_child(_voice)
 	Prefs.changed.connect(_layout)
 	_layout()
@@ -306,3 +306,4 @@ func _play_voice(path: String) -> void:
 		return
 	_voice.stream = load(path)
 	_voice.play()
+	Audio.duck_for(_voice)   # музыка и эффекты тише на время реплики

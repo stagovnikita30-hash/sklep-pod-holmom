@@ -58,10 +58,12 @@ func _reverb(room: float, wet: float) -> AudioEffectReverb:
 
 
 func _add_bus(bus_name: String, effects: Array) -> void:
+	if AudioServer.get_bus_index(bus_name) >= 0:
+		return   # шина уже есть (повторный запуск менеджера)
 	AudioServer.add_bus()
 	var idx := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(idx, bus_name)
-	AudioServer.set_bus_send(idx, "Voices" if AudioServer.get_bus_index("Voices") >= 0 else "Master")   # громкость голосов — в настройках
+	AudioServer.set_bus_send(idx, "Dialogue" if AudioServer.get_bus_index("Dialogue") >= 0 else "Master")   # громкость голосов — в настройках
 	for fx in effects:
 		AudioServer.add_bus_effect(idx, fx)
 
@@ -114,6 +116,7 @@ func _play_line(st: AudioStream, bus: String, force: bool) -> void:
 	_line.pitch_scale = 1.0  # скорость не трогаем никогда
 	_line.stream = st
 	_line.play()
+	Audio.duck_for(_line)   # музыка и эффекты тише на время реплики
 
 
 ## Профиль голоса существа из данных; по умолчанию — мужской голос без изменений.
@@ -145,6 +148,7 @@ func speak_spell(text: String, wait_sec: float = 3.0) -> void:
 		_wizard.pitch_scale = 1.0
 		_wizard.stream = st
 		_wizard.play()
+		Audio.duck_for(_wizard)
 
 
 ## Сказать формулу и дождаться конца (не дольше max_sec): магия летит после слов.

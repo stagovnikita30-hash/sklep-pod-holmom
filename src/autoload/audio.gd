@@ -42,12 +42,22 @@ func _make_bus(bus_name: String, send: String) -> int:
 	return i
 
 
-func _make_cave_bus() -> void:
-	for b in ["Music", "Ambience", "SFX", "Voices"]:
-		_make_bus(b, "Master")
-	if AudioServer.get_bus_index(CAVE_BUS) >= 0:
+## Иерархия: Master (компрессор + лимитер) → Music, Ambience, SFX (→ Cave, эхо), Dialogue (голоса, колдун, окно говорящего),
+## Creatures (крики существ; → CaveCreatures, эхо). На Music, SFX, Ambience, Creatures висит «ducking» — усилитель,
+## который на время реплики приглушает эти шины (Dialogue он не трогает).
+const CAVE_CREATURES_BUS := "CaveCreatures"
+const DUCK_BUSES := ["Music", "SFX", "Ambience", "Creatures"]
+var _duck_fx := {}          # шина → AudioEffectAmplify
+var _duck_players: Array = []
+var _duck_on := false
+var _duck_idle := 0.0
+var _duck_tw: Tween
+
+
+func _make_reverb_bus(bus_name: String, send: String) -> void:
+	if AudioServer.get_bus_index(bus_name) >= 0:
 		return
-	var idx := _make_bus(CAVE_BUS, "SFX")
+	var idx := _make_bus(bus_name, send)
 	var rv := AudioEffectReverb.new()
 	rv.room_size = 0.78
 	rv.damping = 0.55
@@ -58,6 +68,88 @@ func _make_cave_bus() -> void:
 	rv.dry = 0.85
 	rv.wet = 0.3
 	AudioServer.add_bus_effect(idx, rv)
+
+
+func _make_master_chain() -> void:
+	# лёгкий компрессор, чтобы взрывы не перекрывали тихое, и лимитер, чтобы сумма не клиппила
+	if AudioServer.get_bus_effect_count(0) > 0:
+		return
+	var comp := AudioEffectCompressor.new()
+	comp.threshold = -16.0
+	comp.ratio = 2.5
+	comp.attack_us = 15000.0
+	comp.release_ms = 300.0
+	AudioServer.add_bus_effect(0, comp)
+	var lim: AudioEffect = ClassDB.instantiate("AudioEffectHardLimiter") if ClassDB.class_exists("AudioEffectHardLimiter") else AudioEffectLimiter.new()
+	AudioServer.add_bus_effect(0, lim)
+
+
+func _make_cave_bus() -> void:
+	for b in ["Music", "Ambience", "SFX", "Dialogue", "Creatures"]:
+		_make_bus(b, "Master")
+	_make_master_chain()
+	_make_reverb_bus(CAVE_BUS, "SFX")
+	_make_reverb_bus(CAVE_CREATURES_BUS, "Creatures")
+	for b in DUCK_BUSES:
+		if _duck_fx.has(b):
+			continue
+		var amp := AudioEffectAmplify.new()
+		amp.volume_db = 0.0
+		AudioServer.add_bus_effect(AudioServer.get_bus_index(b), amp)
+		_duck_fx[b] = amp
+
+
+## Реверберация по зоне: комната → её биом (data/audio.json → reverb). Нет биома — стандартная пещера.
+func set_zone(biome: String) -> void:
+	var cfg: Dictionary = Content.audio_cfg.get("reverb", {})
+	var preset: Dictionary = cfg.get(biome, cfg.get("default", {}))
+	for bus in [CAVE_BUS, CAVE_CREATURES_BUS]:
+		var i := AudioServer.get_bus_index(bus)
+		if i < 0 or AudioServer.get_bus_effect_count(i) == 0:
+			continue
+		var rv := AudioServer.get_bus_effect(i, 0) as AudioEffectReverb
+		if rv == null:
+			continue
+		rv.room_size = float(preset.get("room", rv.room_size))
+		rv.damping = float(preset.get("damping", rv.damping))
+		rv.wet = float(preset.get("wet", rv.wet))
+		rv.predelay_msec = float(preset.get("predelay", rv.predelay_msec))
+
+
+## Приглушить музыку и эффекты, пока играет этот проигрыватель (реплика). Снимается само, когда он замолчал.
+func duck_for(player: AudioStreamPlayer) -> void:
+	if not RulesUtil.to_bool(Prefs.get_value("duck"), true) or player == null:
+		return
+	if not _duck_players.has(player):
+		_duck_players.append(player)
+	_duck_idle = 0.0
+	_set_duck(true)
+
+
+func _duck_tick(delta: float) -> void:
+	if _duck_players.is_empty() and not _duck_on:
+		return
+	_duck_players = _duck_players.filter(func(p): return is_instance_valid(p) and (p as AudioStreamPlayer).playing)
+	if _duck_players.is_empty():
+		_duck_idle += delta
+		if _duck_idle >= float(Content.audio_cfg.get("duck", {}).get("hold", 0.4)):
+			_set_duck(false)
+	else:
+		_duck_idle = 0.0
+
+
+func _set_duck(on: bool) -> void:
+	if on == _duck_on:
+		return
+	_duck_on = on
+	var cfg: Dictionary = Content.audio_cfg.get("duck", {})
+	if _duck_tw != null and _duck_tw.is_valid():
+		_duck_tw.kill()
+	_duck_tw = create_tween().set_parallel(true)
+	var t := float(cfg.get("attack", 0.2)) if on else float(cfg.get("release", 0.7))
+	for bus in _duck_fx.keys():
+		var target := float(cfg.get(bus, -6.0)) if on else 0.0
+		_duck_tw.tween_property(_duck_fx[bus], "volume_db", target, t)
 
 
 func _ready() -> void:
@@ -125,6 +217,19 @@ func _variants(event: String) -> Array:
 ## Сыграть звук. volume_db и pitch — как просит вызывающий; сверху добавляется случайный разброс из data/audio.json.
 ## Частые звуки берут случайный вариант (не повторяя прошлый), на каждое проигрывание — чуть другая высота и громкость.
 ## Лимиты: не больше max копий события сразу, пауза gap между запусками; важные звуки (priority 2) вытесняют мелочь.
+## Выгрузить из памяти темы, которые сейчас не нужны (остаётся текущая, calm, ambient и фоны пещеры amb_*).
+## Играющие потоки держат свои ссылки и не обрываются; при возвращении тема загрузится снова.
+func _unload_music_except(keep: Array) -> void:
+	for key in _cache.keys():
+		var k := str(key)
+		if not k.begins_with(MUSIC_DIR):
+			continue
+		var n := k.trim_prefix(MUSIC_DIR)
+		if keep.has(n) or n.begins_with("amb_"):
+			continue
+		_cache.erase(key)
+
+
 func play(event: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 	var vs := _variants(event)
 	if vs.is_empty():
@@ -144,7 +249,12 @@ func play(event: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 	var j := AudioRules.jitter(prof, _rng.randf(), _rng.randf())
 	var p: AudioStreamPlayer = _players[idx]
 	# щелчки интерфейса и кубик — сухо; всё, что звучит в пещере, — с эхом
-	p.bus = "SFX" if event.begins_with("ui_") or event.begins_with("dice") or event in ["card", "win", "lose", "legend", "refusal"] else CAVE_BUS
+	if event.begins_with("cry_"):
+		p.bus = CAVE_CREATURES_BUS   # крики существ — на своей шине «Существа»
+	elif event.begins_with("ui_") or event.begins_with("dice") or event in ["card", "win", "lose", "legend", "refusal"]:
+		p.bus = "SFX"
+	else:
+		p.bus = CAVE_BUS
 	p.stream = vs[vi]
 	p.volume_db = volume_db + float(j["vol"])
 	p.pitch_scale = pitch * float(j["pitch"])
@@ -221,6 +331,7 @@ func _idle_tick(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_duck_tick(delta)
 	if _depth >= 0.0:
 		_idle_tick(delta)
 	if _depth < 0.0 or _dread_player == null:
@@ -252,6 +363,10 @@ func music(name: String) -> void:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
 		wav.loop_end = int(wav.get_length() * wav.mix_rate)
+	var ogg := s as AudioStreamOggVorbis
+	if ogg != null:
+		ogg.loop = true
+	_unload_music_except([name, "calm", "ambient"])
 	# перекрёстное затухание: старая тема уходит, новая нарастает
 	var old := _music
 	_music = _music_old

@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix",
 ]
 
 
@@ -1416,7 +1416,7 @@ func test_cave_maps() -> bool:
 		ok(b.terrain.size() > 0, "%s: есть скалы" % id)
 		var biome := str(room.get("theme", {}).get("biome", ""))
 		ok(Content.biomes.has(biome), "%s: биом «%s» описан" % [id, biome])
-		ok(ResourceLoader.exists("res://audio/music/%s.wav" % str(room.get("music", ""))), "%s: своя музыка «%s»" % [id, room.get("music", "")])
+		ok(ResourceLoader.exists("res://audio/music/%s.ogg" % str(room.get("music", ""))), "%s: своя музыка «%s»" % [id, room.get("music", "")])
 		var pl := b.player()
 		for e in b.movers():
 			if e == pl or e.hanging:
@@ -1456,8 +1456,8 @@ func test_cave_maps() -> bool:
 			e.alerted = true
 		enc.enemy_phase()
 		ok(Time.get_ticks_msec() - t0 < 1500, "%s: комната и ход врагов быстрее 1,5 с (%d мс)" % [id, Time.get_ticks_msec() - t0])
-	ok(ResourceLoader.exists("res://audio/music/boss.wav"), "тема босса есть")
-	ok(ResourceLoader.exists("res://audio/music/ambient.wav"), "фон пещеры есть")
+	ok(ResourceLoader.exists("res://audio/music/boss.ogg"), "тема босса есть")
+	ok(ResourceLoader.exists("res://audio/music/ambient.ogg"), "фон пещеры есть")
 	return true
 
 
@@ -1985,4 +1985,35 @@ func test_audio_play() -> bool:
 	Audio.play("несуществующий_звук")   # нет файла — просто тишина
 	Audio.play("legend")
 	ok(Audio.stats["played"] > before["played"], "важный звук проходит")
+	return true
+
+
+func test_audio_mix() -> bool:
+	for b in ["Music", "Ambience", "SFX", "Dialogue", "Creatures", "Cave", "CaveCreatures"]:
+		ok(AudioServer.get_bus_index(b) >= 0, "шина " + b)
+	ok(AudioServer.get_bus_effect_count(0) >= 2, "на Master компрессор и лимитер")
+	# каждый биом имеет пресет реверберации
+	var rev: Dictionary = Content.audio_cfg.get("reverb", {})
+	ok(rev.has("default"), "пресет reverb по умолчанию")
+	for biome in Content.biomes.keys():
+		if not str(biome).begins_with("_"):
+			ok(rev.has(biome), "пресет реверберации для биома " + str(biome))
+	Audio.set_zone("crypt")
+	var cave := AudioServer.get_bus_effect(AudioServer.get_bus_index("Cave"), 0) as AudioEffectReverb
+	ok(cave != null and is_equal_approx(cave.room_size, float(rev["crypt"]["room"])), "set_zone меняет реверберацию")
+	Audio.set_zone("")
+	# ducking: пока проигрыватель играет — шины приглушены
+	var p := AudioStreamPlayer.new()
+	add_child(p)
+	p.stream = load("res://audio/sfx/legend.wav")
+	p.play()
+	Audio.duck_for(p)
+	ok(Audio._duck_on, "ducking включился на время реплики")
+	p.queue_free()
+	# музыка не лежит в WAV (большие файлы), все темы из комнат есть
+	for f in DirAccess.get_files_at("res://audio/music"):
+		ok(not f.ends_with(".wav"), "музыка в OGG, а не WAV: " + f)
+	for rid in Content.room_order:
+		var m := str(Content.room(str(rid)).get("music", "calm"))
+		ok(ResourceLoader.exists("res://audio/music/%s.ogg" % m), "тема комнаты %s: %s" % [rid, m])
 	return true

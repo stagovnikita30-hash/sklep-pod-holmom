@@ -121,6 +121,7 @@ func _show_menu() -> void:
 	screens.show_menu()
 	table.visible = false   # за обложкой меню стол не нужен
 	Audio.music("menu")
+	Audio.set_zone("")
 	Audio.set_depth(-1.0)
 	hud.set_dread(-1.0)
 
@@ -186,6 +187,7 @@ func start_room() -> void:
 	_update_guide()
 	_refresh()
 	Audio.music(str(room.get("music", "calm")))
+	Audio.set_zone(str(room.get("theme", {}).get("biome", "")))   # реверберация по биому
 	# жуткие звуки пещеры: чем глубже этаж, тем чаще и страшнее (в галерее — тишина)
 	var depth := -1.0
 	if not bool(room.get("no_fog", false)):
