@@ -49,3 +49,5 @@
 | Звук пещеры: «Loopable dungeon ambience» (`audio/music/amb_cave_wind.ogg`) | JaggedStone, opengameart.org/content/loopable-dungeon-ambience | CC0 |
 | Звук пещеры: «Dark Cavern Ambient» 1 и 2 (`audio/sfx/idle_cavern.ogg`, `audio/music/amb_cave_dark.ogg`) | Paul Wortmann, opengameart.org/content/dark-cavern-ambient | CC0 |
 | Звук пещеры: «Dungeon Ambience» (`audio/sfx/idle_dungeon.ogg`) | yd, opengameart.org/content/dungeon-ambience | CC0 |
+| Музыка главного меню «Ashbringer» (`audio/music/menu.wav`, перекодировано в 16 бит 32 кГц) | William Hector, opengameart.org/content/ashbringer-epic-main-menu-theme | CC-BY 4.0 (автор указан внизу главного меню) |
+| Обложка главного меню (`art/menu/keyart.jpg`) | ChatGPT (изображение по коллажу листов персонажей игры) | создано для проекта |

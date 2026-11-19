@@ -20,3 +20,4 @@ ai/models/*.gguf
 ai/models/ollama/
 ai/ollama/
 ai/llama/
+ai/models/Modelfile

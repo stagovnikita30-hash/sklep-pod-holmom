@@ -22,13 +22,24 @@ var _next := 0
 const CAVE_BUS := "Cave"
 
 
+## Каналы громкости (Prefs): Music, Ambience, SFX, Voices — все идут в Master; эхо Cave — в SFX.
+func _make_bus(bus_name: String, send: String) -> int:
+	var i := AudioServer.get_bus_index(bus_name)
+	if i >= 0:
+		return i
+	i = AudioServer.bus_count
+	AudioServer.add_bus(i)
+	AudioServer.set_bus_name(i, bus_name)
+	AudioServer.set_bus_send(i, send)
+	return i
+
+
 func _make_cave_bus() -> void:
+	for b in ["Music", "Ambience", "SFX", "Voices"]:
+		_make_bus(b, "Master")
 	if AudioServer.get_bus_index(CAVE_BUS) >= 0:
 		return
-	var idx := AudioServer.bus_count
-	AudioServer.add_bus(idx)
-	AudioServer.set_bus_name(idx, CAVE_BUS)
-	AudioServer.set_bus_send(idx, "Master")
+	var idx := _make_bus(CAVE_BUS, "SFX")
 	var rv := AudioEffectReverb.new()
 	rv.room_size = 0.78
 	rv.damping = 0.55
@@ -49,13 +60,16 @@ func _ready() -> void:
 		_players.append(p)
 	_music = AudioStreamPlayer.new()
 	_music.volume_db = MUSIC_DB
+	_music.bus = "Music"
 	add_child(_music)
 	_music_old = AudioStreamPlayer.new()
 	_music_old.volume_db = -60.0
+	_music_old.bus = "Music"
 	add_child(_music_old)
 	# тихий фон подвала поверх музыки
 	_ambient = AudioStreamPlayer.new()
 	_ambient.volume_db = -16.0
+	_ambient.bus = "Ambience"
 	add_child(_ambient)
 	var amb := _find(MUSIC_DIR, "ambient")
 	if amb != null:
@@ -89,7 +103,7 @@ func play(event: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 	var p: AudioStreamPlayer = _players[_next]
 	_next = (_next + 1) % POOL
 	# щелчки интерфейса и кубик — сухо; всё, что звучит в пещере, — с эхом
-	p.bus = "Master" if event.begins_with("ui_") or event.begins_with("dice") or event in ["card", "win", "lose", "legend", "refusal"] else CAVE_BUS
+	p.bus = "SFX" if event.begins_with("ui_") or event.begins_with("dice") or event in ["card", "win", "lose", "legend", "refusal"] else CAVE_BUS
 	p.stream = s
 	p.volume_db = volume_db
 	p.pitch_scale = pitch
@@ -112,10 +126,10 @@ func set_depth(k: float) -> void:
 	_idle_t = 0.0
 	if _dread_player == null:
 		_dread_player = AudioStreamPlayer.new()
-		_dread_player.bus = CAVE_BUS
+		_dread_player.bus = "Ambience"
 		add_child(_dread_player)
 		_idle_player = AudioStreamPlayer.new()
-		_idle_player.bus = CAVE_BUS
+		_idle_player.bus = "Ambience"
 		add_child(_idle_player)
 	# фон пещеры: записанные звуки (CC0, OpenGameArt): выше — низкий ветер и капли, глубже — тёмная пещера
 	var bed := "" if k < 0.0 else ("amb_cave_dark" if k >= 0.5 else "amb_cave_wind")

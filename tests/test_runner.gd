@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch",
+	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
 ]
 
 
@@ -1809,5 +1809,19 @@ func test_torch() -> bool:
 	enc.ally_phase()
 	ok(RulesUtil.dist(t.cell, b.player().cell) <= 1, "факел летит за учеником")
 	eq(b.get_entity("goblin_1").hp, 9, "факел не дерётся")
+	return true
+
+
+## Сохранения: запись, список (новые сверху), последнее, удаление.
+func test_saves() -> bool:
+	var img := Image.create(64, 36, false, Image.FORMAT_RGB8)
+	var id1 := SaveGame.write({"room_id": "r1_gate", "room_name": "Тест", "in_run": true, "floor": 1, "state": {"hp": 11}}, img)
+	var id2 := SaveGame.write({"room_id": "r2_pantry", "room_name": "Тест 2", "in_run": true, "floor": 2, "state": {"hp": 9}}, img)
+	ok(id1 != "" and id2 != "", "сохранения записаны")
+	eq(str(SaveGame.latest().get("id", "")), id2, "последнее — самое новое")
+	ok(str(SaveGame.latest().get("thumb", "")) != "", "со снимком экрана")
+	SaveGame.remove(id1)
+	SaveGame.remove(id2)
+	ok(not SaveGame.list().any(func(x): return x.get("id", "") in [id1, id2]), "удалены")
 	return true
 

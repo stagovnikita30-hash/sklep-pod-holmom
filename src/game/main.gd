@@ -41,7 +41,7 @@ func _ready() -> void:
 			AiService.force_offline = true
 		elif a.begins_with("--roll="):
 			forced_roll = clampi(a.trim_prefix("--roll=").to_int(), 0, 20)
-		elif a.begins_with("--spell=") or a.begins_with("--shot") or a == "--fps" or a == "--run":
+		elif (a.begins_with("--spell=") or a.begins_with("--shot") or a == "--fps" or a == "--run") and not OS.get_cmdline_user_args().has("--menu"):
 			_dev = true
 	table = TableView.new()
 	add_child(table)
@@ -55,12 +55,16 @@ func _ready() -> void:
 	# окно настроек ИИ живёт поверх всего: его открывают и из меню, и из игры
 	hud.root.remove_child(hud.settings)
 	layer.add_child(hud.settings)
+	for panel in [hud.options, hud.saves]:   # настройки и сохранения — тоже поверх меню
+		hud.root.remove_child(panel)
+		layer.add_child(panel)
 	hud.cast_requested.connect(_on_cast)
 	hud.mic_requested.connect(_on_mic)
 	hud.pass_requested.connect(_on_pass)
 	hud.selection_cleared.connect(clear_picks)
 	hud.follow_toggled.connect(_on_follow_toggled)
 	screens.action.connect(_on_screen_action)
+	hud.saves.load_requested.connect(_load_save)
 	table.event_shown.connect(func(ev: Dictionary): hud.add_log(Hud.event_text(ev, enc.board)))
 	_reset_stats()
 	if _dev:
@@ -71,6 +75,8 @@ func _ready() -> void:
 		_dev_script()
 	else:
 		_show_menu()
+		if OS.get_cmdline_user_args().has("--menu"):
+			_dev_script()   # служебно: снимок главного меню (--menu --shot=...)
 
 
 # ---------------------------------------------------------------- меню и забег
@@ -87,7 +93,10 @@ func _show_menu() -> void:
 	hud.hide_tip()
 	table.clear_intents()
 	screens.show_menu()
-	Audio.music("calm")
+	table.visible = false   # за обложкой меню стол не нужен
+	Audio.music("menu")
+	Audio.set_depth(-1.0)
+	hud.set_dread(-1.0)
 
 
 func _reset_stats() -> void:
@@ -124,6 +133,7 @@ func _setup_encounter(carry: Dictionary) -> void:
 ## Начать (или переиграть) текущую комнату.
 func start_room() -> void:
 	screens.hide_all()
+	table.visible = true
 	state = State.PLAY
 	var carry := {}
 	if in_run:
@@ -156,6 +166,10 @@ func start_room() -> void:
 		depth = clampf(float(maxi(idx, 0)) / maxf(1.0, float(Content.room_order.size() - 1)), 0.0, 1.0)
 	Audio.set_depth(depth)
 	hud.set_dread(depth)
+	if in_run and not _loading:
+		get_tree().create_timer(1.2).timeout.connect(func():
+			if state == State.PLAY and not busy:
+				_save_game(true))
 	busy = false
 	hud.set_input_enabled(true)
 
@@ -217,7 +231,15 @@ func _on_screen_action(id: String) -> void:
 			in_run = false
 			_play_room(Content.sandbox_room)
 		"settings":
+			hud.options.open_panel()
+		"ai_settings":
 			hud.settings.open_panel()
+		"saves":
+			hud.saves.open_panel()
+		"continue", "load_last":
+			var last := SaveGame.latest()
+			if not last.is_empty():
+				_load_save(last)
 		"quit":
 			get_tree().quit()
 		"menu":
@@ -231,6 +253,79 @@ func _on_screen_action(id: String) -> void:
 			_retry()
 		"next_room":
 			_next_room()
+
+
+# ---------------------------------------------------------------- сохранения
+
+var _loading := false
+
+
+## Снимок состояния: забег и комната (кто пал, где ученик, здоровье, мана, открыт ли проход).
+func _snapshot(auto: bool) -> Dictionary:
+	var b := enc.board
+	var pl := b.player()
+	var dead: Array = []
+	for e in b.entities.values():
+		if (e.kind == "enemy" or e.kind == "prop") and not e.is_active() and not e.wall:
+			dead.append(e.id)
+	return {
+		"version": 1, "auto": auto, "room_id": room_id, "room_name": str(enc.room.get("name", room_id)),
+		"in_run": in_run, "run_index": run_index, "floor": run_index + 1, "run_hp": run_hp,
+		"burn": {"burning": run_burn.burning if in_run else enc.burn.burning, "seen": run_burn.seen if in_run else enc.burn.seen},
+		"stats": stats,
+		"state": {"cell": RulesUtil.cell_to_str(pl.cell), "hp": pl.hp, "mana": b.mana, "turn": b.turn, "dead": dead, "exit_open": enc.exit_open},
+	}
+
+
+func _save_game(auto: bool) -> void:
+	var shot := get_viewport().get_texture().get_image()
+	SaveGame.write(_snapshot(auto), shot)
+	if not auto:
+		Audio.play("ui_quill", -4.0)
+		hud.add_log("[color=#9be59b]Игра сохранена (F5). F9 — загрузить.[/color]")
+		hud.master_say("Мастер делает пометку на полях: «Запомню, где ты стоишь». Игра сохранена.")
+
+
+func _load_save(d: Dictionary) -> void:
+	_loading = true
+	screens.hide_all()
+	hud.saves.visible = false
+	in_run = bool(d.get("in_run", false))
+	run_index = int(d.get("run_index", 0))
+	run_hp = int(d.get("run_hp", Balance.PLAYER_HP))
+	var bd: Dictionary = d.get("burn", {})
+	run_burn = WordBurn.new()
+	run_burn.burning = Dictionary(bd.get("burning", {})).duplicate(true)
+	run_burn.seen = Dictionary(bd.get("seen", {})).duplicate(true)
+	_burn_at_room_start = run_burn.duplicate_state()
+	var st0: Dictionary = d.get("stats", {})
+	if not st0.is_empty():
+		stats = st0.duplicate(true)
+	room_id = str(d.get("room_id", room_id))
+	start_room()
+	# состояние комнаты на момент сохранения
+	var st: Dictionary = d.get("state", {})
+	var b := enc.board
+	for id in st.get("dead", []):
+		var e := b.get_entity(str(id))
+		if e != null:
+			e.alive = false
+	var pl := b.player()
+	var c := RulesUtil.str_to_cell(str(st.get("cell", "")))
+	if b.inside(c) and b.is_free(c):
+		pl.cell = c
+	pl.hp = clampi(int(st.get("hp", pl.hp)), 1, pl.max_hp)
+	b.mana = clampi(int(st.get("mana", b.mana)), 0, b.max_mana)
+	b.turn = maxi(1, int(st.get("turn", 1)))
+	if bool(st.get("exit_open", false)) and b.inside(enc.exit_cell):
+		enc.exit_open = true
+		table.board_view.set_exit(enc.exit_cell, true)
+	enc.reset_moves()
+	table.sync(b)
+	table.recenter(pl.cell, b)
+	_refresh()
+	hud.add_log("[color=#9be59b]Загружено сохранение: %s[/color]" % UiKit.esc(str(d.get("date", "")).replace("T", " ")))
+	_loading = false
 
 
 func _retry() -> void:
@@ -679,6 +774,15 @@ func _input(event: InputEvent) -> void:
 		KEY_F4:
 			_on_mic()
 			get_viewport().set_input_as_handled()
+		KEY_F5:
+			if state == State.PLAY and not busy and enc.result == "" and not screens.is_open():
+				_save_game(false)
+			get_viewport().set_input_as_handled()
+		KEY_F9:
+			var last := SaveGame.latest()
+			if not last.is_empty() and not busy:
+				_load_save(last)
+			get_viewport().set_input_as_handled()
 		KEY_F2:
 			if state == State.PLAY and not screens.is_open():
 				_pause(false)
@@ -689,7 +793,11 @@ func _input(event: InputEvent) -> void:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
 			get_viewport().set_input_as_handled()
 		KEY_ESCAPE:
-			if hud.settings.visible:
+			if hud.options.visible:
+				hud.options.close_panel()
+			elif hud.saves.visible:
+				hud.saves.close_panel()
+			elif hud.settings.visible:
 				hud.settings.close_panel()
 			elif screens.is_open():
 				screens.back()
@@ -805,6 +913,17 @@ func _dev_script() -> void:
 		while busy:
 			await get_tree().process_frame
 		start_room()
+	for a in OS.get_cmdline_user_args():
+		if a == "--open=saves":
+			hud.saves.open_panel()
+		elif a == "--open=options":
+			hud.options.open_panel()
+	if OS.get_cmdline_user_args().has("--save-now"):
+		_save_game(false)   # служебно: проверка сохранения
+	if OS.get_cmdline_user_args().has("--load-last"):
+		var last := SaveGame.latest()
+		if not last.is_empty():
+			_load_save(last)
 	await get_tree().create_timer(shot_at).timeout
 	if shot != "":
 		# --burst=N: N кадров подряд через 0,06 с (_0.png, _1.png…) — посмотреть снаряд в полёте

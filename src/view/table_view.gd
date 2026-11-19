@@ -286,6 +286,27 @@ func _environment() -> void:
 	env.adjustment_contrast = 1.06
 	we.environment = env
 	add_child(we)
+	Prefs.changed.connect(_apply_prefs)
+	_apply_prefs.call_deferred()
+
+
+## Настройки изображения: качество (тени, затенение, дымка, свечение), яркость, контраст, насыщенность.
+func _apply_prefs() -> void:
+	if _env == null:
+		return
+	var q := str(Prefs.get_value("quality"))
+	_env.ssao_enabled = q != "low"
+	_env.volumetric_fog_enabled = q == "high"
+	_env.glow_enabled = q != "low"
+	_env.tonemap_exposure = 1.25 * float(Prefs.get_value("brightness"))
+	_env.adjustment_contrast = 1.06 * float(Prefs.get_value("contrast"))
+	_env.adjustment_saturation = 1.12 * float(Prefs.get_value("saturation"))
+	if _key != null:
+		_key.shadow_enabled = q != "low"
+	if board_view != null:
+		for t in board_view.torches:
+			if is_instance_valid(t[0]):
+				(t[0] as OmniLight3D).shadow_enabled = q == "high" and (t[0] as OmniLight3D).shadow_enabled
 
 
 func _camera() -> void:

@@ -61,7 +61,7 @@ func _add_bus(bus_name: String, effects: Array) -> void:
 	AudioServer.add_bus()
 	var idx := AudioServer.bus_count - 1
 	AudioServer.set_bus_name(idx, bus_name)
-	AudioServer.set_bus_send(idx, "Master")
+	AudioServer.set_bus_send(idx, "Voices" if AudioServer.get_bus_index("Voices") >= 0 else "Master")   # громкость голосов — в настройках
 	for fx in effects:
 		AudioServer.add_bus_effect(idx, fx)
 

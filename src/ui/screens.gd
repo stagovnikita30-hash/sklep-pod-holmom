@@ -16,12 +16,17 @@ var _scroll: ScrollContainer
 var _buttons: BoxContainer
 var _footer: Label
 var _back := ""  # куда вернуться из «Как играть» и «Кодекса»
+## Киношный фон главного меню: обложка (art/menu/keyart.jpg) с медленным наездом камеры, туман, искры, тьма по краям.
+var _menu_bg: Control
+var _art: TextureRect
+var _menu_tw: Tween
 
 
 func _ready() -> void:
 	theme = UiKit.make_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_menu_bg()
 	_dim = ColorRect.new()
 	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dim.color = Color(0, 0, 0, 0.6)
@@ -65,7 +70,7 @@ func _ready() -> void:
 	_buttons.add_theme_constant_override("separation", 14)
 	v.add_child(_buttons)
 
-	_footer = UiKit.label("Dungeon GameJam SU 2026 · тема «Магия ИИ в фэнтези мире»", 18, UiKit.DIM)
+	_footer = UiKit.label("Dungeon GameJam SU 2026 · тема «Магия ИИ в фэнтези мире» · музыка меню: William Hector — «Ashbringer» (CC-BY 4.0)", 17, UiKit.DIM)
 	_footer.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_footer.offset_top = -44
 	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -90,6 +95,13 @@ func _open(id: String, title: String, bb: String, buttons: Array, size_px: Vecto
 	_logo.visible = id == "menu"
 	_tagline.visible = id == "menu"
 	_footer.visible = id == "menu"
+	_menu_bg.visible = id == "menu"
+	if id == "menu":
+		_start_menu_motion()
+	elif _menu_tw != null:
+		_menu_tw.kill()
+	# в меню лист с кнопками — тёмная полоса слева, без рамки; на остальных экранах — прежняя рамка по центру
+	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.015, 0.02, 0.0), Color(0, 0, 0, 0), 0) if id == "menu" else UiKit.panel_style(Color(0.08, 0.06, 0.05, 0.95), UiKit.ACCENT, 10))
 	_title.text = title
 	_title.visible = title != ""
 	_body.text = bb
@@ -101,6 +113,13 @@ func _open(id: String, title: String, bb: String, buttons: Array, size_px: Vecto
 	_panel.offset_right = size_px.x / 2.0
 	_panel.offset_top = -size_px.y / 2.0 + top
 	_panel.offset_bottom = size_px.y / 2.0 + top
+	if id == "menu":
+		# кнопки — слева внизу, над тьмой
+		_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+		_panel.offset_left = 90
+		_panel.offset_right = 90 + size_px.x
+		_panel.offset_top = -size_px.y / 2.0 + 120
+		_panel.offset_bottom = size_px.y / 2.0 + 120
 	var parent := _buttons.get_parent()
 	var index := _buttons.get_index()
 	_buttons.queue_free()
@@ -115,6 +134,8 @@ func _open(id: String, title: String, bb: String, buttons: Array, size_px: Vecto
 		btn.text = str(b[0])
 		btn.custom_minimum_size = Vector2(300 if vertical else 220, 54)
 		btn.add_theme_font_size_override("font_size", 26)
+		if id == "menu":
+			_menu_button_style(btn)
 		var aid := str(b[1])
 		btn.pressed.connect(func():
 			Audio.play("ui_click", -6.0)
@@ -159,17 +180,169 @@ func back() -> bool:
 
 
 func show_menu() -> void:
-	_open("menu", "", "", [
-		["Начать забег", "start_run"], ["Как играть", "howto"], ["Песочница Мастера", "sandbox"],
-		["Кодекс слов", "codex"], ["Настройки ИИ", "settings"], ["Выход", "quit"],
-	], Vector2(400, 470), 0.42, true)
+	var btns: Array = []
+	if not SaveGame.latest().is_empty():
+		btns.append(["Продолжить", "continue"])
+	btns.append_array([["Новый забег", "start_run"], ["Сохранения", "saves"], ["Песочница Мастера", "sandbox"],
+		["Как играть", "howto"], ["Кодекс слов", "codex"], ["Настройки", "settings"], ["Выход", "quit"]])
+	_open("menu", "", "", btns, Vector2(380, 560), 0.0, true)
+
+
+# ---------------------------------------------------------------- киношный фон меню
+
+func _build_menu_bg() -> void:
+	_menu_bg = Control.new()
+	_menu_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_menu_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_bg.clip_contents = true
+	add_child(_menu_bg)
+	var black := ColorRect.new()
+	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	black.color = Color(0.01, 0.008, 0.012)
+	_menu_bg.add_child(black)
+	_art = TextureRect.new()
+	_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	if ResourceLoader.exists("res://art/menu/keyart.jpg"):
+		_art.texture = load("res://art/menu/keyart.jpg")
+	_menu_bg.add_child(_art)
+	# туман: два слоя шума плывут навстречу друг другу
+	for i in 2:
+		var mist := TextureRect.new()
+		var nt := NoiseTexture2D.new()
+		var fn := FastNoiseLite.new()
+		fn.frequency = 0.004 + 0.002 * i
+		fn.fractal_octaves = 4
+		nt.noise = fn
+		nt.width = 1024
+		nt.height = 512
+		nt.seamless = true
+		var g := Gradient.new()
+		g.set_color(0, Color(0.35, 0.3, 0.45, 0.0))
+		g.set_color(1, Color(0.55, 0.5, 0.7, 0.22 - 0.07 * i))
+		nt.color_ramp = g
+		mist.texture = nt
+		mist.stretch_mode = TextureRect.STRETCH_TILE
+		mist.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		mist.anchor_right = 2.0
+		mist.anchor_bottom = 1.0
+		mist.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mist.set_meta("dir", -1.0 if i == 0 else 1.0)
+		_menu_bg.add_child(mist)
+	# искры от факелов поднимаются снизу
+	var em := CPUParticles2D.new()
+	em.amount = 70
+	em.lifetime = 7.0
+	em.preprocess = 7.0
+	em.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	em.emission_rect_extents = Vector2(1000, 20)
+	em.position = Vector2(960, 1100)
+	em.direction = Vector2(0.15, -1)
+	em.spread = 25.0
+	em.gravity = Vector2(0, -12)
+	em.initial_velocity_min = 40.0
+	em.initial_velocity_max = 110.0
+	em.scale_amount_min = 1.5
+	em.scale_amount_max = 4.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.75, 0.35, 0.0))
+	ramp.add_point(0.15, Color(1.0, 0.7, 0.3, 0.9))
+	ramp.set_color(ramp.get_point_count() - 1, Color(1.0, 0.35, 0.1, 0.0))
+	em.color_ramp = ramp
+	_menu_bg.add_child(em)
+	# тьма слева (под кнопками) и по краям
+	var shade := TextureRect.new()
+	var gt := GradientTexture2D.new()
+	var gg := Gradient.new()
+	gg.set_color(0, Color(0, 0, 0, 0.88))
+	gg.add_point(0.32, Color(0, 0, 0, 0.55))
+	gg.set_color(gg.get_point_count() - 1, Color(0, 0, 0, 0.0))
+	gt.gradient = gg
+	gt.fill_to = Vector2(1, 0)
+	gt.width = 512
+	gt.height = 8
+	shade.texture = gt
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.anchor_right = 0.62
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_bg.add_child(shade)
+	var vig := ColorRect.new()
+	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = """
+shader_type canvas_item;
+void fragment() {
+	vec2 p = (UV - 0.5) * vec2(1.5, 1.0);
+	float v = smoothstep(0.35, 0.95, length(p));
+	float top = smoothstep(0.35, 0.0, UV.y) * 0.25;
+	COLOR = vec4(0.0, 0.0, 0.0, clamp(v * 0.85 + top, 0.0, 0.92));
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	vig.material = m
+	_menu_bg.add_child(vig)
+	_menu_bg.visible = false
+
+
+## Медленный наезд камеры на обложку (Ken Burns), туман плывёт, название «дышит» светом.
+func _start_menu_motion() -> void:
+	if _menu_tw != null:
+		_menu_tw.kill()
+	_art.pivot_offset = get_viewport_rect().size * 0.5
+	_art.scale = Vector2.ONE * 1.04
+	_art.position = Vector2.ZERO
+	_menu_tw = create_tween().set_loops()
+	_menu_tw.tween_property(_art, "scale", Vector2.ONE * 1.13, 38.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_menu_tw.parallel().tween_property(_art, "position", Vector2(-40, -18), 38.0).set_trans(Tween.TRANS_SINE)
+	_menu_tw.tween_property(_art, "scale", Vector2.ONE * 1.04, 38.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_menu_tw.parallel().tween_property(_art, "position", Vector2.ZERO, 38.0).set_trans(Tween.TRANS_SINE)
+	for c in _menu_bg.get_children():
+		if c.has_meta("dir"):
+			var mist: TextureRect = c
+			var w := get_viewport_rect().size.x
+			mist.position.x = 0.0 if float(mist.get_meta("dir")) < 0.0 else -w
+			var mt := mist.create_tween().set_loops()
+			mt.tween_property(mist, "position:x", -w if float(mist.get_meta("dir")) < 0.0 else 0.0, 70.0)
+			mt.tween_property(mist, "position:x", 0.0 if float(mist.get_meta("dir")) < 0.0 else -w, 0.0)
+	var lt := _logo.create_tween().set_loops()
+	lt.tween_property(_logo, "modulate", Color(1.15, 1.05, 0.9), 2.6).set_trans(Tween.TRANS_SINE)
+	lt.tween_property(_logo, "modulate", Color(0.92, 0.88, 0.85), 2.6).set_trans(Tween.TRANS_SINE)
+
+
+## Кнопки меню: текст без рамки, слева; при наведении — золото и тонкая черта.
+func _menu_button_style(btn: Button) -> void:
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.add_theme_font_size_override("font_size", 30)
+	var empty := StyleBoxFlat.new()
+	empty.bg_color = Color(0, 0, 0, 0)
+	empty.content_margin_left = 18
+	var hover := StyleBoxFlat.new()
+	hover.bg_color = Color(0.0, 0.0, 0.0, 0.35)
+	hover.border_width_left = 4
+	hover.border_color = Color(1.0, 0.78, 0.4)
+	hover.content_margin_left = 26
+	for st in ["normal", "disabled"]:
+		btn.add_theme_stylebox_override(st, empty)
+	for st in ["hover", "focus", "pressed"]:
+		btn.add_theme_stylebox_override(st, hover)
+	btn.add_theme_color_override("font_color", Color(0.9, 0.85, 0.78))
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.82, 0.45))
+	btn.add_theme_color_override("font_focus_color", Color(1.0, 0.82, 0.45))
+	btn.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	btn.add_theme_constant_override("outline_size", 8)
+	btn.mouse_entered.connect(func(): Audio.play("ui_click", -18.0, 1.6))
 
 
 func show_pause() -> void:
 	_open("pause", "Пауза", "", [
-		["Продолжить", "resume"], ["Как играть", "howto"], ["Кодекс слов", "codex"],
-		["Настройки ИИ", "settings"], ["В главное меню", "menu"],
-	], Vector2(400, 470), 0.62, true)
+		["Продолжить", "resume"], ["Сохранения", "saves"], ["Настройки", "settings"], ["Как играть", "howto"],
+		["Кодекс слов", "codex"], ["В главное меню", "menu"],
+	], Vector2(400, 540), 0.62, true)
 
 
 func show_howto(from: String) -> void:
@@ -189,7 +362,11 @@ func show_interlude(title: String, bb: String, button: String = "Дальше") 
 
 
 func show_lose(bb: String) -> void:
-	_open("lose", "Ученик пал", bb, [["Ещё раз (R)", "retry"], ["В главное меню", "menu"]], Vector2(900, 420))
+	var btns: Array = []
+	if not SaveGame.latest().is_empty():
+		btns.append(["К сохранению", "load_last"])
+	btns.append_array([["Ещё раз (R)", "retry"], ["Сохранения", "saves"], ["В главное меню", "menu"]])
+	_open("lose", "Ученик пал", bb, btns, Vector2(1100, 440))
 
 
 func show_ending(title: String, bb: String) -> void:

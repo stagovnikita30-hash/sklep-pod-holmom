@@ -35,6 +35,8 @@ var burn_text: RichTextLabel
 var ai_label: RichTextLabel
 var card: SpellCard
 var settings: SettingsPanel
+var options: OptionsPanel
+var saves: SavesPanel
 var weave: Label
 var splash_title: Label
 var splash_sub: Label
@@ -384,6 +386,23 @@ func _build_overlays() -> void:
 	settings.offset_bottom = 300
 	root.add_child(settings)
 	settings.closed.connect(func(): input.grab_focus())
+	options = OptionsPanel.new()
+	options.set_anchors_preset(Control.PRESET_CENTER)
+	options.offset_left = -410
+	options.offset_right = 410
+	options.offset_top = -330
+	options.offset_bottom = 330
+	root.add_child(options)
+	options.ai_requested.connect(func():
+		options.close_panel()
+		settings.open_panel())
+	saves = SavesPanel.new()
+	saves.set_anchors_preset(Control.PRESET_CENTER)
+	saves.offset_left = -520
+	saves.offset_right = 520
+	saves.offset_top = -400
+	saves.offset_bottom = 400
+	root.add_child(saves)
 
 	tip = PanelContainer.new()
 	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
