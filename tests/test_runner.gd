@@ -1854,6 +1854,22 @@ func test_dialogue_data() -> bool:
 	for emo in hand["portraits"].keys():
 		ok(ResourceLoader.exists(str(hand["portraits"][emo])), "портрет Руки: " + str(emo))
 	ok(ResourceLoader.exists(str(hand["fallback"])), "запасной портрет Руки (calm)")
+	# у каждого персонажа с портретами: файлы есть, эмоции известны, реплики из line_emotions существуют в данных врага
+	var allowed := Dialogue.emotions(Content.characters)
+	var defs: Dictionary = Content.enemies.merged(Content.summons)
+	for cid in Content.characters.get("characters", {}).keys():
+		var cc: Dictionary = Content.characters["characters"][cid]
+		for emo in cc.get("portraits", {}).keys():
+			ok(ResourceLoader.exists(str(cc["portraits"][emo])), "%s: портрет %s" % [cid, emo])
+		var all_lines: Array = []
+		for kind in defs.get(cid, {}).get("lines", {}).keys():
+			all_lines.append_array(defs[cid]["lines"][kind])
+		for txt in cc.get("line_emotions", {}).keys():
+			var o = cc["line_emotions"][txt]
+			var e1: String = o if o is String else str(o.get("emotion", ""))
+			ok(allowed.has(e1), "%s: эмоция реплики «%s»" % [cid, txt])
+			if defs.has(cid) and cid != "archbishop_hand":
+				ok(all_lines.has(txt), "%s: реплика «%s» есть в данных" % [cid, txt])
 	return true
 
 

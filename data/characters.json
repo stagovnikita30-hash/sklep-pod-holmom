@@ -105,6 +105,163 @@
         "Хе-хе, щекотно!": "happy",
         "Ай! Ну зачем так грубо!": "hurt"
       }
+    },
+    "goblin": {
+      "fallback": "res://art/portraits/goblin/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/goblin/calm.png",
+        "happy": "res://art/portraits/goblin/happy.png",
+        "angry": "res://art/portraits/goblin/angry.png",
+        "hurt": "res://art/portraits/goblin/hurt.png",
+        "surprised": "res://art/portraits/goblin/surprised.png",
+        "scared": "res://art/portraits/goblin/scared.png"
+      },
+      "line_emotions": {
+        "Больно же!": "hurt",
+        "Ай-ай-ай!": "hurt",
+        "Мой шлем! Мои уши!": "hurt",
+        "Моё! Всё моё!": "happy",
+        "Карманы выворачивай, малец!": "angry"
+      }
+    },
+    "ogre": {
+      "fallback": "res://art/portraits/ogre/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/ogre/calm.png",
+        "happy": "res://art/portraits/ogre/happy.png",
+        "angry": "res://art/portraits/ogre/angry.png",
+        "hurt": "res://art/portraits/ogre/hurt.png",
+        "surprised": "res://art/portraits/ogre/surprised.png",
+        "sad": "res://art/portraits/ogre/sad.png"
+      },
+      "line_emotions": {
+        "Гр-р, больно!": "hurt",
+        "Ай, мой живот!": "hurt",
+        "Огр хочет кушать.": "sad",
+        "Огр раздавит малявку.": "angry"
+      }
+    },
+    "cultist": {
+      "fallback": "res://art/portraits/cultist/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/cultist/calm.png",
+        "happy": "res://art/portraits/cultist/happy.png",
+        "angry": "res://art/portraits/cultist/angry.png",
+        "hurt": "res://art/portraits/cultist/hurt.png",
+        "surprised": "res://art/portraits/cultist/surprised.png",
+        "scared": "res://art/portraits/cultist/scared.png"
+      },
+      "line_emotions": {
+        "Огонь! Я боюсь огня!": "scared",
+        "Ай, святотатство!": "hurt",
+        "Слушающий голоден! Ха-ха!": "happy",
+        "Шестой палец укажет путь!": "calm"
+      }
+    },
+    "echo": {
+      "fallback": "res://art/portraits/echo/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/echo/calm.png",
+        "happy": "res://art/portraits/echo/happy.png",
+        "angry": "res://art/portraits/echo/angry.png",
+        "hurt": "res://art/portraits/echo/hurt.png",
+        "surprised": "res://art/portraits/echo/surprised.png",
+        "sad": "res://art/portraits/echo/sad.png"
+      },
+      "line_emotions": {
+        "Ты повторяешься…": "calm",
+        "Эхо… эхо… эхо…": "sad",
+        "Тишина… Наконец-то я тебя слышу.": {
+          "emotion": "sad",
+          "emotions": [
+            {
+              "t": 1.6,
+              "emotion": "happy"
+            }
+          ]
+        }
+      }
+    },
+    "gnome": {
+      "fallback": "res://art/portraits/gnome/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/gnome/calm.png",
+        "happy": "res://art/portraits/gnome/happy.png",
+        "angry": "res://art/portraits/gnome/angry.png",
+        "hurt": "res://art/portraits/gnome/hurt.png",
+        "surprised": "res://art/portraits/gnome/surprised.png",
+        "scared": "res://art/portraits/gnome/scared.png"
+      },
+      "line_emotions": {
+        "Ай, борода!": "hurt",
+        "Не дёргай бороду!": "angry",
+        "Мы построим великана!": "happy",
+        "Бригада, за мной!": "happy"
+      }
+    },
+    "gnome_pal": {
+      "fallback": "res://art/portraits/gnome/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/gnome/calm.png",
+        "happy": "res://art/portraits/gnome/happy.png",
+        "angry": "res://art/portraits/gnome/angry.png",
+        "hurt": "res://art/portraits/gnome/hurt.png",
+        "surprised": "res://art/portraits/gnome/surprised.png",
+        "scared": "res://art/portraits/gnome/scared.png"
+      },
+      "line_emotions": {
+        "Гном на связи!": "happy",
+        "Щас построим великана!": "happy",
+        "Не трожь бороду!": "angry",
+        "Ай!": "hurt"
+      }
+    },
+    "bull": {
+      "fallback": "res://art/portraits/bull/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/bull/calm.png",
+        "happy": "res://art/portraits/bull/happy.png",
+        "angry": "res://art/portraits/bull/angry.png",
+        "hurt": "res://art/portraits/bull/hurt.png",
+        "surprised": "res://art/portraits/bull/surprised.png",
+        "scared": "res://art/portraits/bull/scared.png"
+      },
+      "line_emotions": {
+        "Мууу!": "hurt",
+        "Рога мои!": "angry",
+        "Бык идёт!": "angry",
+        "Сейчас забодаю!": "angry"
+      }
+    },
+    "mushroom": {
+      "fallback": "res://art/portraits/mushroom/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/mushroom/calm.png",
+        "happy": "res://art/portraits/mushroom/happy.png",
+        "angry": "res://art/portraits/mushroom/angry.png",
+        "hurt": "res://art/portraits/mushroom/hurt.png",
+        "surprised": "res://art/portraits/mushroom/surprised.png",
+        "scared": "res://art/portraits/mushroom/scared.png"
+      },
+      "line_emotions": {
+        "Не топчи грибницу!": "angry"
+      }
+    },
+    "dark_knight": {
+      "fallback": "res://art/portraits/dark_knight/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/dark_knight/calm.png",
+        "happy": "res://art/portraits/dark_knight/happy.png",
+        "angry": "res://art/portraits/dark_knight/angry.png",
+        "hurt": "res://art/portraits/dark_knight/hurt.png",
+        "surprised": "res://art/portraits/dark_knight/surprised.png",
+        "sad": "res://art/portraits/dark_knight/sad.png"
+      },
+      "line_emotions": {
+        "Лат не пробить!": "calm",
+        "На колени.": "angry",
+        "Тьма не торопится.": "calm"
+      }
     }
   }
 }
