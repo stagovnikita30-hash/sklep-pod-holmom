@@ -13,7 +13,19 @@
     "contempt",
     "manic",
     "enraged",
-    "bored"
+    "bored",
+    "pouting",
+    "lecturing",
+    "disbelief",
+    "menacing",
+    "triumphant",
+    "exasperated",
+    "mocking",
+    "shocked",
+    "whining",
+    "tantrum",
+    "blank",
+    "sadistic"
   ],
   "kinds": {
     "taunt": {
@@ -283,23 +295,35 @@
         "contempt": "res://art/portraits/archbishop_mind/contempt.png",
         "manic": "res://art/portraits/archbishop_mind/manic.png",
         "enraged": "res://art/portraits/archbishop_mind/enraged.png",
-        "bored": "res://art/portraits/archbishop_mind/bored.png"
+        "bored": "res://art/portraits/archbishop_mind/bored.png",
+        "pouting": "res://art/portraits/archbishop_mind/pouting.png",
+        "lecturing": "res://art/portraits/archbishop_mind/lecturing.png",
+        "disbelief": "res://art/portraits/archbishop_mind/disbelief.png",
+        "menacing": "res://art/portraits/archbishop_mind/menacing.png",
+        "triumphant": "res://art/portraits/archbishop_mind/triumphant.png",
+        "exasperated": "res://art/portraits/archbishop_mind/exasperated.png",
+        "mocking": "res://art/portraits/archbishop_mind/mocking.png",
+        "shocked": "res://art/portraits/archbishop_mind/shocked.png",
+        "whining": "res://art/portraits/archbishop_mind/whining.png",
+        "tantrum": "res://art/portraits/archbishop_mind/tantrum.png",
+        "blank": "res://art/portraits/archbishop_mind/blank.png",
+        "sadistic": "res://art/portraits/archbishop_mind/sadistic.png"
       },
       "line_emotions": {
-        "Ваши души — моя броня.": "smug",
+        "Ваши души — моя броня.": "lecturing",
         "Пока вы живы — я бессмертен.": {
           "emotion": "smug",
           "emotions": [
             {
               "t": 1.8,
-              "emotion": "manic"
+              "emotion": "triumphant"
             }
           ]
         },
-        "Не меня! Их!": "enraged",
+        "Не меня! Их!": "whining",
         "Больно… им.": "contempt",
         "Что ты мне сделал? Ты думаешь, ты что-то смог сделать мне? Да как ты посмел?": {
-          "emotion": "surprised",
+          "emotion": "disbelief",
           "emotions": [
             {
               "t": 1.6,
@@ -312,7 +336,7 @@
           "emotions": [
             {
               "t": 1.5,
-              "emotion": "contempt"
+              "emotion": "menacing"
             }
           ]
         }
