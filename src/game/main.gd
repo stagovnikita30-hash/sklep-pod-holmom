@@ -96,7 +96,11 @@ func _on_line_said(speaker: String, text: String, kind: String) -> void:
 ## Служебно: --portraits=<id> прогоняет все эмоции персонажа по очереди (кадр: --shot=... --shot-at=<сек>).
 func _portrait_demo(id: String) -> void:
 	await get_tree().create_timer(0.8).timeout
+	var ch: Dictionary = Content.characters.get("characters", {}).get(id, {})
 	for emo in Dialogue.emotions(Content.characters):
+		# у персонажа с набором портретов — только его эмоции; иначе все по списку
+		if not ch.get("portraits", {}).is_empty() and not ch["portraits"].has(emo):
+			continue
 		hud.portrait.say({"speaker": id, "emotion": emo, "priority": "normal", "duration": 1.6,
 			"text": "Эмоция: %s. Так выглядит %s." % [emo, id]})
 

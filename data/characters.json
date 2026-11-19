@@ -7,7 +7,13 @@
     "sad",
     "surprised",
     "happy",
-    "hurt"
+    "hurt",
+    "smug",
+    "annoyed",
+    "contempt",
+    "manic",
+    "enraged",
+    "bored"
   ],
   "kinds": {
     "taunt": {
@@ -271,23 +277,45 @@
         "angry": "res://art/portraits/archbishop_mind/angry.png",
         "hurt": "res://art/portraits/archbishop_mind/hurt.png",
         "surprised": "res://art/portraits/archbishop_mind/surprised.png",
-        "sad": "res://art/portraits/archbishop_mind/sad.png"
+        "sad": "res://art/portraits/archbishop_mind/sad.png",
+        "smug": "res://art/portraits/archbishop_mind/smug.png",
+        "annoyed": "res://art/portraits/archbishop_mind/annoyed.png",
+        "contempt": "res://art/portraits/archbishop_mind/contempt.png",
+        "manic": "res://art/portraits/archbishop_mind/manic.png",
+        "enraged": "res://art/portraits/archbishop_mind/enraged.png",
+        "bored": "res://art/portraits/archbishop_mind/bored.png"
       },
       "line_emotions": {
-        "Ваши души — моя броня.": "calm",
-        "Пока вы живы — я бессмертен.": "happy",
-        "Не меня! Их!": "angry",
-        "Больно… им.": "sad",
+        "Ваши души — моя броня.": "smug",
+        "Пока вы живы — я бессмертен.": {
+          "emotion": "smug",
+          "emotions": [
+            {
+              "t": 1.8,
+              "emotion": "manic"
+            }
+          ]
+        },
+        "Не меня! Их!": "enraged",
+        "Больно… им.": "contempt",
         "Что ты мне сделал? Ты думаешь, ты что-то смог сделать мне? Да как ты посмел?": {
           "emotion": "surprised",
           "emotions": [
             {
-              "t": 2.0,
-              "emotion": "angry"
+              "t": 1.6,
+              "emotion": "enraged"
             }
           ]
         },
-        "Вы помешали мне. Так что я накажу вас.": "angry"
+        "Вы помешали мне. Так что я накажу вас.": {
+          "emotion": "annoyed",
+          "emotions": [
+            {
+              "t": 1.5,
+              "emotion": "contempt"
+            }
+          ]
+        }
       }
     },
     "ice_mage": {
