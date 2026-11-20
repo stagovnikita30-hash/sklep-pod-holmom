@@ -4,6 +4,7 @@ extends Node3D
 ## Сцена не меняет состояние игры — только проигрывает события правил.
 
 signal event_shown(ev: Dictionary)
+signal event_started(ev: Dictionary)   # перед анимацией события (для «чёрного ящика» Trace)
 ## Существо сказало слово: окно говорящего решает, показывать ли портрет (speaker — def_id, kind — вид реплики).
 signal line_said(speaker: String, text: String, kind: String)
 
@@ -581,6 +582,7 @@ func _step_info(p: Vector3) -> Dictionary:
 func play_events(events: Array, board: BoardState, final_sync: bool = true) -> void:
 	_snd_board = board
 	for ev in events:
+		event_started.emit(ev)
 		await _play(ev, board)
 		event_shown.emit(ev)
 	if final_sync:

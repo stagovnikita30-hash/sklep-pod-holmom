@@ -27,6 +27,7 @@ var _sapi_keys := {}   # ключи, озвученные запасным же�
 var _sapi_state := -1  # -1 не проверяли, 0 недоступен, 1 работает
 var _winrt_missing := {}  # голос -> true, если его нет в системе
 var _gem_off_until := 0
+var no_disk_cache := false  # служебно: стресс-тесты не засоряют кэш игрока
 
 
 func _ready() -> void:
@@ -184,6 +185,7 @@ func get_audio(text: String, prof: Dictionary = WIZARD) -> AudioStream:
 			await get_tree().process_frame
 		return _cache.get(key)
 	_pending[key] = true
+	Trace.line("tts start %s «%s»" % [str(prof.get("speaker", "")), RulesUtil.clip(text, 40)])
 	var out: AudioStream = await _gemini_tts(text, prof)
 	if out == null:
 		out = await _winrt_tts(text, prof)
@@ -193,9 +195,10 @@ func get_audio(text: String, prof: Dictionary = WIZARD) -> AudioStream:
 			_sapi_keys[key] = true
 	if out != null:
 		_cache[key] = out
-		if not _sapi_keys.has(key):
+		if not _sapi_keys.has(key) and not no_disk_cache:
 			(out as AudioStreamWAV).save_to_wav(path)
 	_pending.erase(key)
+	Trace.line("tts done %s" % ("ok" if out != null else "пусто"))
 	return out
 
 

@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak",
 ]
 
 
@@ -2058,4 +2058,62 @@ func test_audio_space() -> bool:
 	ok(not Audio._combat, "на боссе боевая тема не включается")
 	Audio.music("gate")
 	Audio.set_depth(-1.0)
+	return true
+
+
+# ---------------------------------------------------------------- все враги и боссы подряд (этап 0, вылет у Незримой Руки)
+
+## Каждый враг и босс из данных — 30 ходов против ученика с големом, шкафом и бочкой рядом; затем каждая комната
+## забега: обычные враги, выход босса и ещё 20 ходов. Ученик не умирает (здоровье возвращается), чтобы умения
+## срабатывали много раз. Ловит ошибки скриптов и нарушения правил во всех умениях боссов.
+func test_abilities_soak() -> bool:
+	var used := {}
+	var violations := 0
+	var turns := 0
+	for id in Content.enemies.keys():
+		if str(id).begins_with("_") or typeof(Content.enemies[id]) != TYPE_DICTIONARY:
+			continue
+		var enc := _custom({"player": "C5", "width": 13, "height": 9,
+			"enemies": [{"def": id, "cell": "J5"}, {"def": "goblin", "cell": "K3", "hp": 40}],
+			"props": [{"def": "wardrobe", "cell": "E3"}, {"def": "oil_barrel", "cell": "F7"}]})
+		var b := enc.board
+		Effects.apply(b, {"type": "summon", "target": "self", "template": "golem", "count": 1}, CTX)
+		for t in 30:
+			if enc.result != "":
+				break
+			b.player().hp = b.player().max_hp
+			for x in enc.ally_phase():
+				used[str(x.get("type", ""))] = true
+			for x in enc.enemy_phase():
+				used[str(x.get("type", ""))] = true
+			enc.next_turn()
+			turns += 1
+			violations += _check_invariants(enc, "%s, ход %d" % [id, t])
+		if violations > 5:
+			break
+	for ab in ["hand", "hurl", "link", "conjure", "attack", "shoot", "move"]:
+		ok(used.has(ab), "умение «%s» сработало в прогоне" % ab)
+	for rid in Content.room_order:
+		var enc := make(Content.room(rid))
+		var b := enc.board
+		for t in 40:
+			if enc.result != "":
+				break
+			b.player().hp = b.player().max_hp
+			if t == 15:
+				# обычные враги пали — выходит босс комнаты
+				var ev: Array = []
+				for e in b.active_enemies():
+					Effects.deal_damage(b, e, 999, "force", ev)
+				enc._check()
+			if b.hostile_count() == 0 and enc.boss_pending.is_empty():
+				break  # комната зачищена: у комнат с выходом это не победа, а открытый проход
+			enc.ally_phase()
+			enc.enemy_phase()
+			enc.next_turn()
+			turns += 1
+			violations += _check_invariants(enc, "%s, ход %d" % [rid, t])
+		if violations > 5:
+			break
+	ok(violations == 0, "инварианты держатся во всех умениях и комнатах (%d ходов)" % turns)
 	return true

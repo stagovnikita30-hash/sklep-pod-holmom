@@ -507,8 +507,11 @@ static func push(board: BoardState, target: EntityState, dir: Vector2i, distance
 		enter_cell(board, target, ev)
 	var remaining := distance - moved
 	if remaining > 0 and (hit_wall or obstacle != null):
-		var what := "стену" if hit_wall else obstacle.name
-		ev.append({"type": "reaction", "text": "%s врезается в %s" % [target.name, what.to_lower() if hit_wall else what], "cell": target.cell})
+		# имя препятствия стоит в именительном падеже («Каменная стена»), поэтому не склоняем его: «налетает на «…»»
+		var txt := "%s врезается в стену" % target.name
+		if obstacle != null and not obstacle.wall:
+			txt = "%s налетает на «%s»" % [target.name, obstacle.name]
+		ev.append({"type": "reaction", "text": txt, "cell": target.cell})
 		deal_damage(board, target, remaining * Balance.PUSH_WALL_DAMAGE, "physical", ev)
 		if obstacle != null and obstacle.kind == "prop":
 			if obstacle.on_hit.has("force") or obstacle.on_hit.has("any"):

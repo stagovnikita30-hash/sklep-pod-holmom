@@ -70,6 +70,7 @@ func _ready() -> void:
 	screens.action.connect(_on_screen_action)
 	hud.saves.load_requested.connect(_load_save)
 	table.line_said.connect(_on_line_said)
+	table.event_started.connect(Trace.event)
 	# боевая музыка: враг заметил, удар, заклинание по врагу; через 14 с без боя — плавный возврат к теме комнаты
 	table.event_shown.connect(func(ev: Dictionary):
 		if str(ev.get("type", "")) in ["alert", "attack", "shoot", "melee", "damage", "death", "hurl", "storm"]:
@@ -92,6 +93,7 @@ func _ready() -> void:
 
 ## Слово существа: сюжетные реплики (taunt, warn, boss, absorb) идут в круглое окно, фоновые остаются пузырём над фигуркой.
 func _on_line_said(speaker: String, text: String, kind: String) -> void:
+	Trace.line("say %s/%s: %s" % [speaker, kind, RulesUtil.clip(text, 60)])
 	var line := Dialogue.from_say(Content.characters, speaker, text, kind)
 	if str(line["priority"]) != "ambient":
 		hud.portrait.say(line)
@@ -164,6 +166,7 @@ func _setup_encounter(carry: Dictionary) -> void:
 
 ## Начать (или переиграть) текущую комнату.
 func start_room() -> void:
+	Trace.line("room %s" % room_id)
 	screens.hide_all()
 	table.visible = true
 	state = State.PLAY
@@ -385,6 +388,7 @@ func _next_room() -> void:
 
 func _on_cast(text: String) -> void:
 	Audio.poke()
+	Trace.line("cast «%s»" % RulesUtil.clip(text, 60))
 	if busy or enc.result != "" or state != State.PLAY:
 		return
 	busy = true
@@ -399,6 +403,7 @@ func _on_cast(text: String) -> void:
 	table.master_glow(false)
 	hud.set_ai_indicator(str(res["source"]), str(res["detail"]), int(res["ms"]), str(res.get("error", "")))
 	print("[ИИ] %s · %d мс %s" % [res["source"], int(res["ms"]), str(res.get("error", ""))])
+	Trace.line("ai %s %d мс" % [res["source"], int(res["ms"])])
 	var intent: Dictionary = res["intent"]
 	if not intent.get("understood", false):
 		hud.master_say(str(intent.get("refusal", SpellSchema.DEFAULT_REFUSAL)))
@@ -418,6 +423,7 @@ func _on_cast(text: String) -> void:
 	# перед магией ученик вслух называет заклинание (только название с карточки), и только если оно сработает
 	var spoken := Speech.spell_name(intent, Content.narration.get("incantations", []))
 	print("[колдун] «%s»" % spoken)
+	Trace.line("spell «%s»" % spoken)
 	Voice.prefetch_spell(spoken)
 	_prefetch_reaction(intent)
 	hud.show_splash(str(card.get("title", "")), str(card.get("school", "force")), int(card.get("creativity", 0)))
@@ -542,6 +548,7 @@ func _on_mic() -> void:
 	if state != State.PLAY or (busy and not Stt.recording):
 		return
 	if not Stt.recording:
+		Trace.line("mic start")
 		if Stt.start():
 			hud.set_mic_state("rec")
 			hud.master_say("Слушаю. Прокричи заклинание и нажми кнопку ещё раз (или F4).")
@@ -550,6 +557,7 @@ func _on_mic() -> void:
 		return
 	hud.set_mic_state("busy")
 	var wav := Stt.stop()
+	Trace.line("mic stop %d байт" % wav.size())
 	hud.master_say("Слушающий разбирает твой крик…")
 	var r: Dictionary = await Stt.transcribe(wav)
 	hud.set_mic_state("idle")
@@ -904,6 +912,12 @@ func _dev_script() -> void:
 			# служебно: ученик сразу на этой клетке (посмотреть дальний край карты)
 			enc.board.player().cell = RulesUtil.str_to_cell(a.trim_prefix("--at="))
 			table.sync(enc.board)
+			_refresh()
+		if a.begins_with("--hp="):
+			# служебно: запас здоровья ученика (долгие прогоны боя с боссом без поражения)
+			var pl := enc.board.player()
+			pl.max_hp = maxi(1, a.trim_prefix("--hp=").to_int())
+			pl.hp = pl.max_hp
 			_refresh()
 		if a == "--clear":
 			# служебно: все враги пали — открывается проход

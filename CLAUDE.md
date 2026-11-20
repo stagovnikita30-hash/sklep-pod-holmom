@@ -23,6 +23,11 @@ Godot 4.7.2, GDScript. Игра для Dungeon GameJam SU 2026 (сдача 5 д�
 ## Проверка без рук
 
 - Скриншот хода: `Godot..._console.exe --path . -- --offline --roll=17 "--spell=..." --shot=C:/path.png --shot-at=3`.
+- Долгий бой без поражения: `-- --boss --at=U13 --hp=400` (босс сразу, ученик рядом, запас здоровья).
+- Падение движка: смотреть `%APPDATA%\Slovoplet\logs\trace.log` (и `trace_prev.log`) — «чёрный ящик» `src/game/trace.gd`
+  пишет каждое событие, реплику, заклинание и озвучку со сбросом на диск. Обычный лог Godot теряет хвост при падении.
+  Не гонять много прогонов подряд: Godot хранит 20 последних логов, старые вытесняются.
+- Стресс озвучки и микрофона: `tests/voice_stress.tscn`, `tests/mic_stress.tscn` (микрофону нужен звук, не `--headless`).
 - Серия кадров: `tools\screenshots.bat`. FPS: `-- --fps`. Комната: `-- --room=rehearsal`.
 - Собранный .exe на этом ПК блокирует Smart App Control — проверять через `--main-pack build\Slovoplet_Team.exe`.
 - HTTP: встроенный тайм-аут HTTPRequest не использовать (cancel_request() вешает главный поток); срок держит `AiProvider.Waiter`.
