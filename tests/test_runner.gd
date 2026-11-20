@@ -2292,10 +2292,11 @@ func test_ai_quota() -> bool:
 
 ## Неречевые звуки: у каждого врага на каждый вид реплики, где задан звук, есть файл audio/sfx/cry_<тип>.wav.
 func test_cries() -> bool:
-	for id in Content.enemies.keys():
-		if typeof(Content.enemies[id]) != TYPE_DICTIONARY:
+	var all_defs: Dictionary = Content.enemies.merged(Content.summons)
+	for id in all_defs.keys():
+		if typeof(all_defs[id]) != TYPE_DICTIONARY:
 			continue
-		var m: Dictionary = Content.enemies[id].get("voice", {}).get("cries", {})
+		var m: Dictionary = all_defs[id].get("voice", {}).get("cries", {})
 		for kind in m.keys():
 			var c := str(m[kind])
 			ok(Speech.CRIES.has(c), "%s/%s: звук «%s» известен" % [id, kind, c])
@@ -2303,4 +2304,8 @@ func test_cries() -> bool:
 	var gob := EntityState.from_def("g", "goblin", Content.enemies["goblin"], "enemy", Vector2i.ZERO)
 	eq(Speech.cry_for(gob, "alert"), "laugh_hi", "гоблин при тревоге — мерзкий смешок")
 	eq(Speech.cry_for(gob, "hurt"), "squeal", "гоблин от боли визжит")
+	var ice := EntityState.from_def("i", "ice_mage", Content.enemies["ice_mage"], "enemy", Vector2i.ZERO)
+	eq(Speech.cry_for(ice, "hurt"), "hurt_g", "ледяная чародейка — девичий голос, не поднятый мужской")
+	var alt := EntityState.from_def("a", "altushka", Content.summons["altushka"], "ally", Vector2i.ZERO)
+	eq(Speech.cry_for(alt, "hurt"), "hurt_g", "Альтушка — девичий голос")
 	return true

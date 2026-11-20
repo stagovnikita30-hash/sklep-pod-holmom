@@ -18,7 +18,9 @@ MAX_LEN = 2.2       # секунд: длинный рык обрезается �
 TARGET_RMS = 0.12   # около −18 дБ полной шкалы
 PEAK = 0.89         # не выше −1 дБ
 
-# тип звука: [(id звука Freesound, номер куска по порядку, полутоны), …]
+# тип звука: [(источник, номер куска по порядку или None — весь файл, полутоны), …]
+# источник — id звука Freesound (число) или путь внутри audio_src/cc0 (строка)
+DV = "female_20261121/dying_voices_female_rpg/DEATH -- "
 MAP = {
     "laugh":    [(609782, 0, 0), (609782, 1, 0), (609780, 1, 0)],            # безумный смех — культист
     "laugh_hi": [(609790, 0, 4), (609781, 3, 4), (609787, 0, 4)],            # мерзкий смешок выше — гоблин
@@ -33,6 +35,11 @@ MAP = {
     "scream_f": [(609793, 3, 3), (609793, 6, 3)],
     "gasp_f":   [(609793, 4, 3), (609793, 1, 3)],
     "death_f":  [(609793, 3, 0)],
+    # молодые девушки (ледяная чародейка, Альтушка): OpenGameArt, CC0 — см. docs/THIRD_PARTY.md
+    "scream_g": [("female_20261121/female_scream_1.ogg", None, 0), ("female_20261121/wscream_2.wav", None, 0)],
+    "hurt_g":   [(DV + "nerf this death noises.mp3", 0, 0), (DV + "nerf this death noises.mp3", 3, 0), (DV + "High ugh ouch!.mp3", 0, 0)],
+    "gasp_g":   [(DV + "HIgh dying noise.mp3", 0, 0), (DV + "HIgh dying noise.mp3", 2, 0), (DV + "nerf this death noises.mp3", 1, 0)],
+    "death_g":  [(DV + "HIgh dying noise.mp3", None, 0), (DV + "nerf this death noises.mp3", 2, 0)],
 }
 
 
@@ -89,19 +96,22 @@ def main():
     cache = {}
     for kind, items in MAP.items():
         for n, (sid, idx, semis) in enumerate(items):
-            if sid not in src:
-                print("нет исходника %d — пропуск" % sid)
+            path = os.path.join(SRC, sid) if isinstance(sid, str) else src.get(sid, "")
+            if not path or not os.path.exists(path):
+                print("нет исходника %s — пропуск" % sid)
                 continue
             if sid not in cache:
-                cache[sid] = pieces(decode(src[sid]))
-            y = shape(cache[sid][idx], semis)
+                whole = decode(path)
+                cache[sid] = (whole, pieces(whole))
+            whole, parts = cache[sid]
+            y = shape(whole if idx is None else parts[idx], semis)
             name = "cry_%s%s.wav" % (kind, "" if n == 0 else "_v%d" % (n + 1))
             with wave.open(os.path.join(OUT, name), "wb") as w:
                 w.setnchannels(1)
                 w.setsampwidth(2)
                 w.setframerate(RATE)
                 w.writeframes((np.clip(y, -1, 1) * 32767).astype(np.int16).tobytes())
-            print("%-20s %.2f c  <- %d кусок %d  %+d пт" % (name, len(y) / RATE, sid, idx, semis))
+            print("%-20s %.2f c  <- %s кусок %s  %+d пт" % (name, len(y) / RATE, os.path.basename(str(sid)), "весь" if idx is None else idx, semis))
 
 
 if __name__ == "__main__":

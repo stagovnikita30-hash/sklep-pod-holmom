@@ -85,5 +85,16 @@ CC0 (общественное достояние). Исходники лежат
 «Hello», «What?» и т. п.) и Kenney «Voiceover Pack: Fighter» (CC0, `License.txt` в архиве) — там только слова диктора
 на английском («Fight», «Round 1»), неречевых звуков нет.
 
-Женских неречевых звуков в скачанных наборах нет: `cry_*_f` пока сделаны из высоких звуков набора 609793 и смехов,
-поднятых по тону. Лучше заменить живой записью (`docs/LIVE_VOICE_SCRIPT.md`).
+Девичьи голоса (ледяная чародейка, Альтушка) — OpenGameArt, лицензия проверена на странице каждого звука 21.11.2026.
+Исходники — `audio_src/cc0/female_20261121/`. Где на странице несколько лицензий, мы берём CC0.
+
+| Исходник | Автор | Страница | Лицензия на странице | Что из него сделано |
+|---|---|---|---|---|
+| `female_scream_1.ogg` «Female Scream 1» | AuraVoice (аккаунт Nocturnal_Vanguard) | https://opengameart.org/node/147410 | CC0 | `cry_scream_g` |
+| `wscream_2.wav` «Girly Scream» | Ferk (исполнила Mariel Carmona Varo) | https://opengameart.org/content/girly-scream | CC-BY 3.0, GPL 3.0, GPL 2.0, **CC0**, CC-BY-SA 3.0 — берём CC0 | `cry_scream_g_v2` |
+| `Dying-Voices-FEMALE-RPG.zip` «Dying Voices - Female - RPG», файлы «HIgh dying noise», «nerf this death noises», «High ugh ouch!» | Galacti-Chron (голос — Sky Rae) | https://opengameart.org/node/99640 | CC-BY 3.0, **CC0** («licensed under cc0 (Public Domain)… without crediting») — берём CC0 | `cry_hurt_g` (+`_v2`, `_v3`), `cry_gasp_g` (+`_v2`, `_v3`), `cry_death_g` (+`_v2`) |
+| `silly_me.ogg` «Silly me» | AuraVoice (Nocturnal_Vanguard) | https://opengameart.org/node/147415 | CC0 | не используется: в нём слова «Silly me» |
+
+Из «Dying Voices» взяты только куски без слов (проверено распознаванием речи); остальные 51 файл — английские фразы,
+не используются. Ведьма (старуха) пока со временными `cry_*_f` — высокими звуками набора 609793 и смехами, поднятыми
+по тону; лучше заменить живой записью (`docs/LIVE_VOICE_SCRIPT.md`).

@@ -963,17 +963,17 @@
       "speaker": "irina",
       "pitch": -6,
       "rate": -6,
-      "cry": "groan_f",
+      "cry": "hurt_g",
       "manner": "холодная и скучающая: ровно, коротко, без эмоций",
       "engine": "gemini",
       "gemini": "Erinome",
       "tag": "cold bored young woman, flat and calm",
       "gemini_model": "gemini-3.8-flash-tts",
       "cries": {
-        "alert": "gasp_f",
-        "hurt": "scream_f",
-        "taunt": "gasp_f",
-        "death": "death_f"
+        "alert": "gasp_g",
+        "hurt": "hurt_g",
+        "taunt": "gasp_g",
+        "death": "death_g"
       },
       "record": [
         "alert_0",

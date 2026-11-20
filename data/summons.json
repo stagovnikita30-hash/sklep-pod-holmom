@@ -566,7 +566,7 @@
       "speaker": "irina",
       "pitch": 0,
       "rate": 0,
-      "cry": "groan_f",
+      "cry": "hurt_g",
       "engine": "gemini",
       "gemini": "Leda",
       "tag": "young girl, bored and sarcastic, casual",
@@ -575,7 +575,12 @@
         "spawn_0",
         "spawn_1",
         "hurt_0"
-      ]
+      ],
+      "cries": {
+        "spawn": "gasp_g",
+        "hurt": "hurt_g",
+        "death": "death_g"
+      }
     },
     "traits": [
       "taunt"
