@@ -56,7 +56,34 @@
 
 ## Неречевые звуки голоса (`audio/sfx/cry_*`)
 
-| Файл | Откуда | Лицензия |
-|---|---|---|
-| `cry_groan`, `cry_groan_f`, `cry_bones`, `cry_slime`, `cry_stone`, `cry_beast`, `cry_poof` | синтезированы кодом команды (`tools/gen_audio.py`) | своя |
-| `cry_laugh`, `cry_squeal`, `cry_growl`, `cry_grunt`, `cry_scream`, `cry_gasp`, `cry_death` и женские `_f` | пока нет — играет общий стон; план: живая запись команды (`docs/LIVE_VOICE_SCRIPT.md`) или CC0-звуки, каждый файл с проверкой лицензии | — |
+Свои (синтезированы кодом команды, `tools/gen_audio.py`): `cry_groan`, `cry_groan_f`, `cry_bones`, `cry_slime`, `cry_stone`, `cry_beast`, `cry_poof`.
+
+CC0 (общественное достояние). Исходники лежат в `audio_src/cc0/` (в сборку не входят), нарезка и громкость —
+`tools/make_cries.py`, изменения: вырезаны куски, сдвинута высота тона, выровнена громкость, добавлены затухания.
+Лицензия каждого звука Volvion подтверждена файлом `_readme_and_license.txt` из скачанного архива («license: Creative Commons 0»);
+звука Joao_Janz — страницей звука (поле License: «Creative Commons 0»).
+
+| Исходник | Автор | Страница | Лицензия | Что из него сделано |
+|---|---|---|---|---|
+| 609780 «Crazy Man Laughs 1» | Volvion | https://freesound.org/s/609780/ | CC0 1.0 | `cry_laugh_v3` |
+| 609781 «Crazy Laugh» | Volvion | https://freesound.org/s/609781/ | CC0 1.0 | `cry_laugh_hi_v2` |
+| 609782 «Crazy Laugh 2» | Volvion | https://freesound.org/s/609782/ | CC0 1.0 | `cry_laugh`, `cry_laugh_v2`, `cry_laugh_f_v2` |
+| 609784 «Man Hurt Noises» | Volvion | https://freesound.org/s/609784/ | CC0 1.0 | `cry_scream` |
+| 609785 «Man Carrying or Attacking» | Volvion | https://freesound.org/s/609785/ | CC0 1.0 | `cry_growl_v3`, `cry_grunt`, `cry_grunt_v2` |
+| 609786 «Huge Monster Growl» | Volvion | https://freesound.org/s/609786/ | CC0 1.0 | `cry_growl`, `cry_growl_v2` |
+| 609787 «Crazy Man Noises 2» | Volvion | https://freesound.org/s/609787/ | CC0 1.0 | `cry_laugh_hi_v3` |
+| 609788 «Old Man Noises» | Volvion | https://freesound.org/s/609788/ | CC0 1.0 | `cry_scream_v3`, `cry_gasp_v3`, `cry_death` |
+| 609789 «Man Jumping Noises» | Volvion | https://freesound.org/s/609789/ | CC0 1.0 | `cry_grunt_v3` |
+| 609790 «Sinister Laughs» | Volvion | https://freesound.org/s/609790/ | CC0 1.0 | `cry_laugh_hi`, `cry_laugh_f` |
+| 609793 «Small Smurf Noises» | Volvion | https://freesound.org/s/609793/ | CC0 1.0 | `cry_squeal`, `_v2`, `_v3`, `cry_scream_f`, `_v2`, `cry_gasp_f`, `_v2`, `cry_death_f` |
+| 609794 «Wise Man Noises» | Volvion | https://freesound.org/s/609794/ | CC0 1.0 | `cry_gasp`, `cry_gasp_v2`, `cry_death_v2` |
+| 609795 «Strong Man Noises» | Volvion | https://freesound.org/s/609795/ | CC0 1.0 | `cry_grunt_v5`, `cry_death_v3` |
+| 609797 «Strong Man Hurt Noises» | Volvion | https://freesound.org/s/609797/ | CC0 1.0 | `cry_grunt_v4`, `cry_scream_v2` |
+| 482364 «Screeching Creature 1_4» | Joao_Janz | https://freesound.org/people/Joao_Janz/sounds/482364/ | CC0 1.0 | `cry_growl_v4` |
+
+Скачаны, но не используются (лежат в `audio_src/cc0/`): остальные звуки набора Volvion's RPG Voices (в них слышны слова
+«Hello», «What?» и т. п.) и Kenney «Voiceover Pack: Fighter» (CC0, `License.txt` в архиве) — там только слова диктора
+на английском («Fight», «Round 1»), неречевых звуков нет.
+
+Женских неречевых звуков в скачанных наборах нет: `cry_*_f` пока сделаны из высоких звуков набора 609793 и смехов,
+поднятых по тону. Лучше заменить живой записью (`docs/LIVE_VOICE_SCRIPT.md`).

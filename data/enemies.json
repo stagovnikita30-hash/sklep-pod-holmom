@@ -58,9 +58,9 @@
       "tag": "small greedy goblin, squeaky raspy voice, fast",
       "gemini_model": "gemini-3.8-flash-tts",
       "cries": {
-        "alert": "laugh",
+        "alert": "laugh_hi",
         "hurt": "squeal",
-        "taunt": "laugh",
+        "taunt": "laugh_hi",
         "death": "squeal"
       },
       "record": [

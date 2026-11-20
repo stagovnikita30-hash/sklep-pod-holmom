@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries",
 ]
 
 
@@ -2287,4 +2287,20 @@ func test_ai_quota() -> bool:
 	var r2 := Speech.reaction(enc2.board, {}, "success", ev, pool)
 	eq(str(r2.get("speaker", "")), g.id, "ИИ не назвал говорящего — движок берёт задетого врага")
 	ok(not ProviderGemini.new().hedge, "второй параллельный запрос к Gemini выключен")
+	return true
+
+
+## Неречевые звуки: у каждого врага на каждый вид реплики, где задан звук, есть файл audio/sfx/cry_<тип>.wav.
+func test_cries() -> bool:
+	for id in Content.enemies.keys():
+		if typeof(Content.enemies[id]) != TYPE_DICTIONARY:
+			continue
+		var m: Dictionary = Content.enemies[id].get("voice", {}).get("cries", {})
+		for kind in m.keys():
+			var c := str(m[kind])
+			ok(Speech.CRIES.has(c), "%s/%s: звук «%s» известен" % [id, kind, c])
+			ok(ResourceLoader.exists("res://audio/sfx/cry_%s.wav" % c), "%s/%s: есть файл cry_%s" % [id, kind, c])
+	var gob := EntityState.from_def("g", "goblin", Content.enemies["goblin"], "enemy", Vector2i.ZERO)
+	eq(Speech.cry_for(gob, "alert"), "laugh_hi", "гоблин при тревоге — мерзкий смешок")
+	eq(Speech.cry_for(gob, "hurt"), "squeal", "гоблин от боли визжит")
 	return true
