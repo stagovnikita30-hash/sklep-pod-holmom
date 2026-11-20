@@ -6,18 +6,20 @@ extends Node
 ##     иначе старый голос Windows SAPI (Irina) — для мужчин он идёт через шину с понижением тона;
 ##  3) нет ничего — игра молчит, реплика остаётся текстом.
 ## Голос существа задаётся полем voice в data/enemies.json и data/summons.json:
-##   {"speaker": "pavel"|"irina", "pitch": -20, "rate": -10, "mad": true, "gemini": "Fenrir", "style": "…", "mute": true, "cry": "bones"}
-## pitch и rate — проценты для SSML (только вниз или около нуля: писклявых голосов нет).
+##   {"engine": "gemini"|"silero"|"winrt", "gemini": "Fenrir", "tag": "…", "silero": "aidar", "speed": 0.9,
+##    "speaker": "pavel"|"irina", "pitch": -20, "rate": -10, "mad": true, "mute": true, "cry": "bones"}
+## engine — чем записаны файлы (tools/gen_voices.py). «На лету» Gemini зовётся только у профилей с полем gemini
+## (Ученик, боссы, Эхо); остальным сразу голос Windows. pitch и rate — проценты SSML для голосов Windows.
 ## Мёртвые и бессловесные (mute) не говорят никогда — это проверяет Speech.can_speak.
-## Заклинание произносит «мудрый колдун»: низкий Pavel (или Charon у Gemini) через шину с эхом.
+## Заклинание выкрикивает сам Ученик (data/narration.json → student). Нет сети или Gemini молчит — звучит
+## записанный короткий выкрик Ученика («Давай!»), а название остаётся текстом: ни тишины, ни зависаний.
 
 const CACHE_DIR := "user://tts/"
-const GEMINI_TTS_MODEL := "gemini-2.5-flash-preview-tts"
-const WIZARD := {
-	"speaker": "pavel", "pitch": -22, "rate": -18, "gemini": "Charon",
-	"style": "Произнеси это как древний мудрый волшебник: низким, неторопливым, глубоким голосом, торжественно, по-русски: ",
-}
-const DEFAULT_STYLE := "Произнеси реплику персонажа фэнтези-игры, живо и в характере, по-русски: "
+## По очереди: если модель не отвечает (квота), берём следующую. Новые модели отдают WAV, старые — сырой PCM.
+const GEMINI_TTS_MODELS := ["gemini-3.1-flash-tts-preview", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
+const GEMINI_TIMEOUT := 8.0
+## Голос Ученика по умолчанию (если в данных нет): тот же, что в narration.json.
+const STUDENT_DEFAULT := {"speaker": "pavel", "pitch": 0, "rate": 6, "gemini": "Puck", "tag": "young guy about 19, lively, a bit cocky, casual"}
 
 var _line: AudioStreamPlayer
 var _wizard: AudioStreamPlayer
@@ -27,6 +29,7 @@ var _sapi_keys := {}   # ключи, озвученные запасным же�
 var _sapi_state := -1  # -1 не проверяли, 0 недоступен, 1 работает
 var _winrt_missing := {}  # голос -> true, если его нет в системе
 var _gem_off_until := 0
+var _gem_model := 0
 var no_disk_cache := false  # служебно: стресс-тесты не засоряют кэш игрока
 
 
@@ -35,15 +38,12 @@ func _ready() -> void:
 	var low := AudioEffectPitchShift.new()
 	low.pitch_scale = 0.8
 	_add_bus("VoiceLow", [low, _reverb(0.35, 0.12)])
-	var pitch := AudioEffectPitchShift.new()
-	pitch.pitch_scale = 0.93
-	_add_bus("Wizard", [pitch, _reverb(0.75, 0.3)])
 	_line = AudioStreamPlayer.new()
 	_line.bus = "Voice"
 	_line.volume_db = -1.0
 	add_child(_line)
 	_wizard = AudioStreamPlayer.new()
-	_wizard.bus = "Wizard"
+	_wizard.bus = "Voice"   # выкрик Ученика — обычным голосом, без «волшебного» эха
 	_wizard.volume_db = 1.0
 	add_child(_wizard)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE_DIR))
@@ -133,23 +133,51 @@ static func profile(e: EntityState) -> Dictionary:
 	return p
 
 
-# ---------------------------------------------------------------- заклинание голосом колдуна
+# ---------------------------------------------------------------- заклинание голосом Ученика
 
-## Запросить озвучку формулы заранее, чтобы к концу броска она была готова.
+## Профиль голоса Ученика из данных.
+static func student_profile() -> Dictionary:
+	var p: Dictionary = Dictionary(Content.narration.get("student", {}).get("voice", STUDENT_DEFAULT)).duplicate()
+	if not p.has("speaker"):
+		p["speaker"] = "pavel"
+	return p
+
+
+## Можно ли сейчас звать Gemini TTS для этого профиля (сеть, ключ, не отдыхаем после сбоя).
+func cloud_voice_ok(prof: Dictionary) -> bool:
+	return prof.has("gemini") and Config.cloud_enabled() and not AiService.force_offline and Time.get_ticks_msec() >= _gem_off_until
+
+
+## Запросить озвучку формулы заранее, чтобы к концу броска она была готова (только облако: голос Windows
+## для Ученика не годится — без сети звучит записанный выкрик).
 func prefetch_spell(text: String) -> void:
-	if is_on() and text.strip_edges() != "":
-		get_audio(text, WIZARD)
+	var prof := student_profile()
+	if is_on() and text.strip_edges() != "" and cloud_voice_ok(prof):
+		get_audio(text, prof, false)
+
+
+## Записанный короткий выкрик Ученика (запасной вариант без сети) или null.
+func baked_shout() -> AudioStream:
+	var list: Array = Content.narration.get("student", {}).get("lines", {}).get("shout", [])
+	var have: Array = []
+	for i in list.size():
+		var p := "res://audio/voice/player_shout_%d.wav" % i
+		if ResourceLoader.exists(p):
+			have.append(p)
+	return load(have[randi() % have.size()]) if not have.is_empty() else null
 
 
 ## Произнести формулу (вызывается только при успехе или крите). Не ждёт дольше wait_sec.
 func speak_spell(text: String, wait_sec: float = 3.0) -> void:
 	if not is_on() or text.strip_edges() == "":
 		return
-	var key := _key(text, WIZARD)
+	var key := _key(text, student_profile())
 	var t0 := Time.get_ticks_msec()
 	while not _cache.has(key) and _pending.has(key) and Time.get_ticks_msec() - t0 < wait_sec * 1000.0:
 		await get_tree().process_frame
 	var st: AudioStream = _cache.get(key)
+	if st == null:
+		st = baked_shout()
 	if st != null:
 		_wizard.pitch_scale = 1.0
 		_wizard.stream = st
@@ -170,11 +198,12 @@ func speak_spell_wait(text: String, max_sec: float = 3.5) -> void:
 # ---------------------------------------------------------------- получение звука
 
 static func _key(text: String, prof: Dictionary) -> String:
-	return ("%s|%s|%d|%d|%s|%s" % [text, prof.get("speaker", ""), int(prof.get("pitch", 0)), int(prof.get("rate", 0)),
-		str(prof.get("mad", false)), prof.get("gemini", "")]).md5_text()
+	return ("%s|%s|%d|%d|%s|%s|%s" % [text, prof.get("speaker", ""), int(prof.get("pitch", 0)), int(prof.get("rate", 0)),
+		str(prof.get("mad", false)), prof.get("gemini", ""), prof.get("tag", "")]).md5_text()
 
 
-func get_audio(text: String, prof: Dictionary = WIZARD) -> AudioStream:
+## windows_ok = false — только облако (для Ученика: вместо чужого голоса лучше записанный выкрик).
+func get_audio(text: String, prof: Dictionary = STUDENT_DEFAULT, windows_ok: bool = true) -> AudioStream:
 	text = RulesUtil.clip(text.replace("\n", " "), 200)
 	var key := _key(text, prof)
 	if _cache.has(key):
@@ -192,9 +221,9 @@ func get_audio(text: String, prof: Dictionary = WIZARD) -> AudioStream:
 	_pending[key] = true
 	Trace.line("tts start %s «%s»" % [str(prof.get("speaker", "")), RulesUtil.clip(text, 40)])
 	var out: AudioStream = await _gemini_tts(text, prof)
-	if out == null:
+	if out == null and windows_ok:
 		out = await _winrt_tts(text, prof)
-	if out == null:
+	if out == null and windows_ok:
 		out = await _sapi_tts(text)
 		if out != null:
 			_sapi_keys[key] = true
@@ -207,40 +236,58 @@ func get_audio(text: String, prof: Dictionary = WIZARD) -> AudioStream:
 	return out
 
 
-## Gemini TTS: PCM 24 кГц; голос и манера — из профиля.
+## Gemini TTS: голос (gemini) и короткая метка манеры (tag) — из профиля. Новые модели читают вслух длинную
+## «режиссуру», поэтому манера идёт меткой в квадратных скобках. Сбой — следующая модель; все молчат — отдых 60 с.
 func _gemini_tts(text: String, prof: Dictionary) -> AudioStream:
-	if not Config.cloud_enabled() or AiService.force_offline or Time.get_ticks_msec() < _gem_off_until:
+	if not cloud_voice_ok(prof):
 		return null
-	var url := "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % GEMINI_TTS_MODEL
-	var style := str(prof.get("style", DEFAULT_STYLE))
+	var spoken := ("[%s] " % str(prof["tag"]) if str(prof.get("tag", "")) != "" else "") + text
 	var body := {
-		"contents": [{"parts": [{"text": style + text}]}],
+		"contents": [{"parts": [{"text": spoken}]}],
 		"generationConfig": {
 			"responseModalities": ["AUDIO"],
-			"speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": str(prof.get("gemini", "Charon"))}}},
+			"speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": str(prof.get("gemini", "Puck"))}}},
 		},
 	}
-	var r: Dictionary = await AiProvider.post_json(self, url, PackedStringArray(["x-goog-api-key: " + Config.gemini_key()]), body, 14.0)
-	if not r.get("ok", false):
-		_gem_off_until = Time.get_ticks_msec() + 60000
-		return null
-	var data = AiProvider.parse_json(str(r.get("body", "")))
+	for attempt in GEMINI_TTS_MODELS.size():
+		var model: String = GEMINI_TTS_MODELS[_gem_model % GEMINI_TTS_MODELS.size()]
+		var url := "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model
+		var r: Dictionary = await AiProvider.post_json(self, url, PackedStringArray(["x-goog-api-key: " + Config.gemini_key()]), body, GEMINI_TIMEOUT)
+		if r.get("ok", false):
+			var st := gemini_audio(AiProvider.parse_json(str(r.get("body", ""))))
+			if st != null:
+				return st
+		_gem_model += 1
+		if not Config.cloud_enabled() or AiService.force_offline:
+			break
+	_gem_off_until = Time.get_ticks_msec() + 60000
+	return null
+
+
+## Звук из ответа Gemini: WAV с заголовком или сырой PCM (частота — из mimeType, по умолчанию 24 кГц).
+static func gemini_audio(data) -> AudioStreamWAV:
 	if typeof(data) != TYPE_DICTIONARY:
 		return null
-	var parts: Array = []
 	var cands: Array = data.get("candidates", [])
-	if not cands.is_empty():
-		parts = Dictionary(cands[0].get("content", {})).get("parts", [])
-	for p in parts:
+	if cands.is_empty():
+		return null
+	for p in Dictionary(cands[0].get("content", {})).get("parts", []):
 		var inline: Dictionary = Dictionary(p).get("inlineData", {})
-		if inline.has("data"):
-			var pcm := Marshalls.base64_to_raw(str(inline["data"]))
-			var st := AudioStreamWAV.new()
-			st.format = AudioStreamWAV.FORMAT_16_BITS
-			st.mix_rate = 24000
-			st.stereo = false
-			st.data = pcm
-			return st
+		if not inline.has("data"):
+			continue
+		var raw := Marshalls.base64_to_raw(str(inline["data"]))
+		if raw.size() >= 4 and raw.slice(0, 4).get_string_from_ascii() == "RIFF":
+			return wav_from_bytes(raw)
+		var rate := 24000
+		var mime := str(inline.get("mimeType", ""))
+		if mime.contains("rate="):
+			rate = mime.split("rate=")[1].split(";")[0].to_int()
+		var st := AudioStreamWAV.new()
+		st.format = AudioStreamWAV.FORMAT_16_BITS
+		st.mix_rate = maxi(8000, rate)
+		st.stereo = false
+		st.data = raw.slice(0, raw.size() - raw.size() % 2)   # чётное число байт: 16 бит на отсчёт
+		return st
 	return null
 
 

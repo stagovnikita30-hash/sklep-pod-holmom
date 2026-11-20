@@ -87,9 +87,10 @@
       "speaker": "pavel",
       "pitch": -18,
       "rate": -6,
-      "gemini": "Orus",
-      "style": "Произнеси как благородный призрачный рыцарь: твёрдо, глухо, с достоинством, по-русски: ",
-      "cry": "poof"
+      "cry": "poof",
+      "engine": "silero",
+      "silero": "aidar",
+      "speed": 0.92
     },
     "weapon": "sword",
     "mesh": "res://art/models/knight.glb",
@@ -214,7 +215,9 @@
       "rate": 4,
       "gemini": "Puck",
       "style": "Произнеси как молодой ученик мага: бодро и с иронией, по-русски: ",
-      "cry": "poof"
+      "cry": "poof",
+      "engine": "gemini",
+      "tag": "young guy about 19, lively, a bit cocky, casual and natural, not theatrical"
     },
     "weapon": "staff",
     "mesh": "res://art/models/student.glb",
@@ -504,9 +507,10 @@
       "speaker": "pavel",
       "pitch": -6,
       "rate": 6,
-      "gemini": "Orus",
-      "style": "Произнеси как бодрый бородатый гном-приятель: басовито, весело, не пискляво, по-русски: ",
-      "cry": "groan"
+      "cry": "groan",
+      "engine": "silero",
+      "silero": "aidar",
+      "speed": 0.96
     },
     "weapon": "axe",
     "mesh": "res://art/models/gnome.glb",
@@ -552,9 +556,10 @@
       "speaker": "irina",
       "pitch": 0,
       "rate": 0,
-      "gemini": "Leda",
-      "style": "Произнеси как дерзкая молодая воительница: скучающе и насмешливо, без писка, по-русски: ",
-      "cry": "groan_f"
+      "cry": "groan_f",
+      "engine": "silero",
+      "silero": "kseniya",
+      "speed": 1.0
     },
     "traits": [
       "taunt"

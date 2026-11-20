@@ -26,7 +26,7 @@ func _ready() -> void:
 		for i in burst:
 			# уникальный текст — мимо кэша, каждый запрос идёт в синтез
 			var text := "Рука, хватай его! Ха-ха! %d %d %d" % [r, i, randi() % 100000]
-			_one(text, prof if i % 2 == 0 else Voice.WIZARD)
+			_one(text, prof if i % 2 == 0 else Voice.student_profile())
 		while _done < burst:
 			await get_tree().process_frame
 		print("[стресс голоса] раунд %d из %d: %d запросов готово" % [r + 1, rounds, burst])
