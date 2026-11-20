@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes",
 ]
 
 
@@ -2180,4 +2180,105 @@ func test_student_lines() -> bool:
 			shout = str(x.get("text", ""))
 	ok(Array(Content.enemies["goblin"]["lines"]["alert"]).has(shout), "заметивший кричит короткую реплику тревоги")
 	ok(not Content.characters.get("characters", {}).has("wizard"), "«мудрого колдуна» больше нет")
+	return true
+
+
+## Голоса: ответ Gemini в обоих форматах, рядовые враги не зовут Gemini на лету, у записанных Silero есть файлы,
+## без сети голос Ученика не ищется в облаке (звучит записанный выкрик).
+func test_voice_engines() -> bool:
+	var pcm := PackedByteArray()
+	pcm.resize(4801)   # нечётное число байт — должно обрезаться
+	var raw_resp := {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/l16; rate=24000; channels=1", "data": Marshalls.raw_to_base64(pcm)}}]}}]}
+	var st := Voice.gemini_audio(raw_resp)
+	ok(st != null and st.mix_rate == 24000 and st.data.size() % 2 == 0, "сырой PCM от Gemini: 24 кГц, чётные байты")
+	var wav := PackedByteArray("RIFF".to_ascii_buffer())
+	wav.append_array(PackedByteArray([0, 0, 0, 0]))
+	wav.append_array("WAVEfmt ".to_ascii_buffer())
+	var fmt := PackedByteArray()
+	fmt.resize(20)
+	fmt.encode_u32(0, 16)
+	fmt.encode_u16(4, 1)
+	fmt.encode_u16(6, 1)
+	fmt.encode_u32(8, 22050)
+	fmt.encode_u32(12, 44100)
+	fmt.encode_u16(16, 2)
+	fmt.encode_u16(18, 16)
+	wav.append_array(fmt)
+	wav.append_array("data".to_ascii_buffer())
+	var dsz := PackedByteArray()
+	dsz.resize(4)
+	dsz.encode_u32(0, 400)
+	wav.append_array(dsz)
+	var body := PackedByteArray()
+	body.resize(400)
+	wav.append_array(body)
+	var wav_resp := {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/wav", "data": Marshalls.raw_to_base64(wav)}}]}}]}
+	var st2 := Voice.gemini_audio(wav_resp)
+	ok(st2 != null and st2.mix_rate == 22050 and st2.data.size() == 400, "WAV от Gemini разбирается по заголовку")
+	ok(Voice.gemini_audio({}) == null, "пустой ответ — без звука и без ошибки")
+	var missing: Array = []
+	for src in [Content.enemies, Content.summons]:
+		for id in src.keys():
+			if typeof(src[id]) != TYPE_DICTIONARY:
+				continue
+			var vo: Dictionary = src[id].get("voice", {})
+			if str(vo.get("engine", "")) != "silero":
+				continue
+			ok(not vo.has("gemini"), "%s (Silero) не зовёт Gemini на лету" % id)
+			for kind in Dictionary(src[id].get("lines", {})).keys():
+				if kind == "death":
+					continue
+				for i in Array(src[id]["lines"][kind]).size():
+					var p := "res://audio/voice/%s_%s_%d.wav" % [id, kind, i]
+					if not ResourceLoader.exists(p):
+						missing.append(p)
+	ok(missing.is_empty(), "у реплик Silero есть записи %s" % str(missing.slice(0, 3)))
+	var was := AiService.force_offline
+	AiService.force_offline = true
+	ok(not Voice.cloud_voice_ok(Voice.student_profile()), "без сети голос Ученика не ищется в облаке")
+	AiService.force_offline = was
+	return true
+
+
+## Катсцены: данные целые, говорящие и портреты есть, комнаты ссылаются на существующие сцены; сцену можно пропустить.
+func test_cutscenes() -> bool:
+	var defs: Dictionary = Content.enemies.merged(Content.summons)
+	for id in ["intro", "boss_hand", "mind_throne", "twist", "ending"]:
+		ok(Cutscene.has_scene(id), "есть сцена «%s»" % id)
+	for id in Content.cutscenes.keys():
+		if str(id).begins_with("_"):
+			continue
+		for f in Content.cutscenes[id]["frames"]:
+			var kind := str(f.get("kind", ""))
+			ok(kind in ["text", "portrait", "note", "scene"], "%s: вид кадра «%s»" % [id, kind])
+			ok(str(f.get("text", "")) != "", "%s: у кадра есть текст" % id)
+			var sp := str(f.get("speaker", "master"))
+			ok(sp == "master" or Content.characters["characters"].has(sp) or defs.has(sp), "%s: говорящий «%s» известен" % [id, sp])
+			if kind == "portrait":
+				var ch := Dialogue.character(Content.characters, defs, sp)
+				var found := false
+				for path in Dialogue.portrait_candidates(ch, str(f.get("emotion", "calm"))):
+					found = found or ResourceLoader.exists(path)
+				ok(found, "%s: портрет %s/%s" % [id, sp, str(f.get("emotion", ""))])
+	var r1 := make(Content.room("r1_gate"))
+	for c in Content.cutscenes["intro"]["frames"][-1].get("camera", []):
+		ok(r1.board.inside(RulesUtil.str_to_cell(str(c))), "камера вступления: клетка %s в притворе" % str(c))
+	for rid in Content.room_order:
+		var room := Content.room(rid)
+		var cut := str(Dictionary(room.get("boss", {})).get("cutscene", ""))
+		if cut != "":
+			ok(Cutscene.has_scene(cut), "%s: сцена босса «%s» есть" % [rid, cut])
+		if room.has("cutscene_before"):
+			ok(Cutscene.has_scene(str(room["cutscene_before"])), "%s: сцена перед комнатой есть" % rid)
+	eq(str(Content.room("r4_ritual")["boss"]["name"]), "Отражение Связующего", "в ритуальном зале — отражение")
+	# пропуск: сцена заканчивается сразу
+	var cs := Cutscene.new()
+	add_child(cs)
+	var done := [false]
+	cs.finished.connect(func(): done[0] = true)
+	cs.play("intro")
+	ok(cs.playing, "сцена идёт")
+	cs.skip_all()
+	ok(done[0] and not cs.playing and not cs.visible, "Esc пропускает всю сцену")
+	cs.queue_free()
 	return true

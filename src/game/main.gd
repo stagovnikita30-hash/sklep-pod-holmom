@@ -17,6 +17,8 @@ var forced_roll := 0
 
 # --- забег
 var in_run := false
+var cutscene: Cutscene
+var _cuts_seen := {}   # катсцены, уже показанные в этом забеге (не повторяются после поражения)
 var run_index := 0
 var run_hp := Balance.PLAYER_HP
 var run_burn := WordBurn.new()
@@ -71,6 +73,10 @@ func _ready() -> void:
 	hud.saves.load_requested.connect(_load_save)
 	table.line_said.connect(_on_line_said)
 	table.event_started.connect(Trace.event)
+	cutscene = Cutscene.new()
+	add_child(cutscene)
+	cutscene.frame_started.connect(_on_cut_frame)
+	table.before_event = _before_event
 	# боевая музыка: враг заметил, удар, заклинание по врагу; через 14 с без боя — плавный возврат к теме комнаты
 	table.event_shown.connect(func(ev: Dictionary):
 		if str(ev.get("type", "")) in ["alert", "attack", "shoot", "melee", "damage", "death", "hurl", "storm"]:
@@ -139,6 +145,7 @@ func _reset_stats() -> void:
 func _start_run() -> void:
 	in_run = true
 	run_index = 0
+	_cuts_seen = {}
 	run_hp = Balance.PLAYER_HP
 	run_burn = WordBurn.new()
 	_reset_stats()
@@ -209,6 +216,14 @@ func start_room() -> void:
 		get_tree().create_timer(2.5).timeout.connect(func():
 			if state == State.PLAY and not busy and not start_ev.is_empty():
 				table.play_events(start_ev, enc.board, false))
+	# сюжетная сцена перед комнатой: вступление в начале забега, поворот перед ширмой
+	var cut_id := "intro" if in_run and run_index == 0 else str(room.get("cutscene_before", ""))
+	if in_run and not _loading and cut_id != "" and not _cuts_seen.has(cut_id) and Cutscene.has_scene(cut_id):
+		busy = true
+		hud.set_input_enabled(false)
+		await _play_cut(cut_id)
+		table.recenter(enc.board.player().cell, enc.board)
+		hud.set_follow(true)
 	if in_run and not _loading:
 		get_tree().create_timer(1.2).timeout.connect(func():
 			if state == State.PLAY and not busy:
@@ -654,6 +669,7 @@ func _check_end() -> bool:
 # ---------------------------------------------------------------- финал
 
 func _show_ending() -> void:
+	await _play_cut("ending")
 	state = State.ENDING
 	hud.set_game_visible(false)
 	var story := "\n".join(PackedStringArray(Content.narration.get("ending", ["Конец."])))
@@ -1079,3 +1095,36 @@ func _fps_log() -> void:
 		for v in samples:
 			sum += v
 		print("fps %d  (мин %d, сред %.1f, окно %s)" % [int(samples[-1]), int(samples.min()), sum / samples.size(), str(get_viewport().get_visible_rect().size)])
+
+
+# ---------------------------------------------------------------- катсцены
+
+## Показать сюжетную сцену один раз за забег. Пока идёт — ввод выключен, музыка тише.
+func _play_cut(id: String) -> void:
+	if _cuts_seen.has(id) or not Cutscene.has_scene(id):
+		return
+	_cuts_seen[id] = true
+	var hud_was := hud.visible
+	hud.visible = false   # интерфейс не просвечивает в кадрах с уровнем
+	await cutscene.play(id)
+	hud.visible = hud_was
+
+
+## Перед событием на столе: выход босса со своей сценой.
+func _before_event(ev: Dictionary) -> void:
+	if str(ev.get("type", "")) == "boss_intro" and str(ev.get("cutscene", "")) != "":
+		await _play_cut(str(ev["cutscene"]))
+
+
+## Кадр сцены «scene»: камера едет по клеткам из данных за время кадра.
+func _on_cut_frame(_scene: String, _i: int, f: Dictionary) -> void:
+	var cells: Array = f.get("camera", [])
+	if cells.is_empty() or enc == null:
+		return
+	var step := maxf(1.0, float(f.get("min_sec", 4.0)) / cells.size())
+	for c in cells:
+		if not cutscene.playing:
+			return
+		table.glide_to_cell(RulesUtil.str_to_cell(str(c)), enc.board)
+		await get_tree().create_timer(step).timeout
+

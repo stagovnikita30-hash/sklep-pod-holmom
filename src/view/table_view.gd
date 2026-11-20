@@ -5,6 +5,8 @@ extends Node3D
 
 signal event_shown(ev: Dictionary)
 signal event_started(ev: Dictionary)   # перед анимацией события (для «чёрного ящика» Trace)
+## Вызывается и дожидается перед каждым событием (катсцена выхода босса). Пусто — не зовётся.
+var before_event: Callable
 ## Существо сказало слово: окно говорящего решает, показывать ли портрет (speaker — def_id, kind — вид реплики).
 signal line_said(speaker: String, text: String, kind: String)
 
@@ -118,6 +120,13 @@ func _apply_camera_offset() -> void:
 		attr.dof_blur_near_distance = 11.6 * _zoom
 		attr.dof_blur_far_transition = 4.0 * _zoom
 		attr.dof_blur_near_transition = 2.5 * _zoom
+
+
+## Плавно навести камеру на клетку (катсцены): без слежения за учеником.
+func glide_to_cell(c: Vector2i, board: BoardState) -> void:
+	follow = false
+	var p := board_view.cell_pos(c)
+	_cam_target = _clamp_pan(Vector3(p.x, 0.0, p.z))
 
 
 ## Сдвиг камеры игроком (стрелки): dir — направление на экране, x вправо, y вниз. Выключает слежение.
@@ -582,6 +591,8 @@ func _step_info(p: Vector3) -> Dictionary:
 func play_events(events: Array, board: BoardState, final_sync: bool = true) -> void:
 	_snd_board = board
 	for ev in events:
+		if before_event.is_valid():
+			await before_event.call(ev)
 		event_started.emit(ev)
 		await _play(ev, board)
 		event_shown.emit(ev)

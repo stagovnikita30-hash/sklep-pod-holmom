@@ -349,7 +349,8 @@ func boss_entrance() -> Array:
 		result = "win"
 		return ev
 	boss_id = boss.id
-	ev.append({"type": "boss_intro", "target": boss.id, "name": boss.name, "cell": boss.cell, "text": str(b.get("line", ""))})
+	ev.append({"type": "boss_intro", "target": boss.id, "name": boss.name, "cell": boss.cell, "text": str(b.get("line", "")),
+		"cutscene": str(b.get("cutscene", ""))})
 	ev.append({"type": "spawn", "target": boss.id, "cell": boss.cell, "name": boss.name, "kind": "boss"})
 	for r in b.get("retinue", []):
 		var ri: Dictionary = Dictionary(r).duplicate()

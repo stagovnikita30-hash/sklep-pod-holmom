@@ -15,6 +15,8 @@ var characters := {}
 ## Профили звуков (data/audio.json): разброс высоты и громкости, лимиты одновременных звуков, приоритеты.
 var audio_cfg := {}
 var dialogue_lines := {}
+## Катсцены (data/cutscenes.json): вступление, выходы боссов, поворот, финал.
+var cutscenes := {}
 var room_order: Array = []
 var sandbox_room := "sandbox"
 var _prompts := {}
@@ -37,6 +39,7 @@ func reload() -> void:
 	characters = load_json("res://data/characters.json")
 	audio_cfg = load_json("res://data/audio.json")
 	dialogue_lines = load_json("res://data/dialogue/lines.json")
+	cutscenes = load_json("res://data/cutscenes.json")
 	var index := load_json("res://data/rooms/index.json")
 	room_order = Array(index.get("order", []))
 	sandbox_room = str(index.get("sandbox", "sandbox"))

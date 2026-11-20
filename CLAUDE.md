@@ -37,3 +37,13 @@ Godot 4.7.2, GDScript. Игра для Dungeon GameJam SU 2026 (сдача 5 д�
 - `var x := dict.get(...)` — ошибка вывода типа из Variant; писать `var x: String = ...` или `str(...)`.
 - `max/min` возвращают Variant — использовать `maxi/mini/clampi/ceili`.
 - Ключ API не коммитить: `config/ai_secret.cfg` в `.gitignore`.
+
+## Голоса и катсцены
+
+- Записи реплик: `python tools/gen_voices.py` (поле `voice.engine` у персонажа: `gemini` — Ученик, боссы, Эхо, Мастер в катсценах;
+  `silero` — рядовые враги, локально через `tools/silero_say.py` и venv Hunyuan; без поля — голоса Windows).
+  Готовые файлы с тем же текстом и голосом пропускаются (`audio/voice/manifest.json`), квоту Gemini можно тратить по дням.
+  Скрипт ничего не удаляет — лишние файлы только перечисляет. Пробы голосов: `python tools/voice_samples.py student`.
+- Модели Gemini 3.x TTS читают вслух длинную «режиссуру»: манера идёт короткой меткой `tag` в квадратных скобках.
+- Катсцены — `data/cutscenes.json`, показ — `src/ui/cutscene.gd`; босс комнаты получает сцену полем `cutscene`,
+  комната — полем `cutscene_before`. Голос кадра — `audio/voice/cs_<сцена>_<номер>.wav`.
