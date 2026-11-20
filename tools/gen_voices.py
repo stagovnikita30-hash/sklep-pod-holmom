@@ -19,7 +19,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "audio", "voice")
 PS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "winrt_say.ps1")
 # По очереди: если у модели кончилась квота (429), пробуем следующую. Новые модели отдают WAV, старые — сырой PCM 24 кГц.
-GEMINI_MODELS = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts"]
+# Записи делаются ОДНОЙ моделью (первой), чтобы голос персонажа не менялся от реплики к реплике.
+# Поле voice.gemini_model у персонажа может выбрать другую. Порядок тот же, что в src/autoload/voice.gd.
+GEMINI_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
 _dead_models = set()
 
 
@@ -86,9 +88,15 @@ def _pcm_from_part(inline):
     return s, rate
 
 
-def gemini_tts(text, prof, key):
-    """(samples, rate) или None. Ключ не печатается никогда."""
-    for model in GEMINI_MODELS:
+def gemini_model(prof):
+    return prof.get("gemini_model", GEMINI_MODELS[0])
+
+
+def gemini_tts(text, prof, key, fallback=False):
+    """(samples, rate) или None. Ключ не печатается никогда. Без fallback — только модель персонажа:
+    кончилась квота — None (запишем завтра той же моделью). fallback=True — пробы голосов, любая модель."""
+    models = GEMINI_MODELS if fallback else [gemini_model(prof)]
+    for model in models:
         if model in _dead_models:
             continue
         got = _gemini_tts_model(model, text, prof, key)
@@ -204,7 +212,9 @@ def collect():
 def signature(text, prof):
     """Что определяет запись: если поменялся текст или голос — файл пишется заново."""
     eng = prof.get("engine", "winrt")
-    keys = {"gemini": ["gemini", "tag"], "silero": ["silero", "speed"]}.get(eng, ["speaker", "pitch", "rate", "mad"])
+    if eng == "gemini":
+        return json.dumps([text, eng, prof.get("gemini"), prof.get("tag"), gemini_model(prof)], ensure_ascii=False)
+    keys = {"silero": ["silero", "speed"]}.get(eng, ["speaker", "pitch", "rate", "mad"])
     return json.dumps([text, eng] + [prof.get(k) for k in keys], ensure_ascii=False)
 
 
@@ -277,7 +287,7 @@ def main():
         if got is None:
             print("Gemini не отвечает (квота?) — осталось %d реплик, запусти позже" % (len(gem) - n))
             break
-        done(name, sig, finish(got[0], got[1], os.path.join(OUT, name)), "Gemini %s" % prof.get("gemini"))
+        done(name, sig, finish(got[0], got[1], os.path.join(OUT, name)), "Gemini %s · %s" % (prof.get("gemini"), gemini_model(prof)))
         time.sleep(21)
     # 3) Голоса Windows — для профилей без движка
     win = [t for t in todo if t[3] not in ("gemini", "silero")]

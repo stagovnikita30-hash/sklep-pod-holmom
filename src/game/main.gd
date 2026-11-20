@@ -209,13 +209,6 @@ func start_room() -> void:
 		depth = clampf(float(maxi(idx, 0)) / maxf(1.0, float(Content.room_order.size() - 1)), 0.0, 1.0)
 	Audio.set_depth(depth)
 	hud.set_dread(depth)
-	# Ученик говорит в начале комнаты: в первых комнатах неуверенно, в последних — твёрже
-	if not bool(room.get("no_fog", false)):
-		var start_ev: Array = []
-		Effects.say(enc.board.player(), "start_late" if depth >= 0.75 else "start", start_ev)
-		get_tree().create_timer(2.5).timeout.connect(func():
-			if state == State.PLAY and not busy and not start_ev.is_empty():
-				table.play_events(start_ev, enc.board, false))
 	# сюжетная сцена перед комнатой: вступление в начале забега, поворот перед ширмой
 	var cut_id := "intro" if in_run and run_index == 0 else str(room.get("cutscene_before", ""))
 	if in_run and not _loading and cut_id != "" and not _cuts_seen.has(cut_id) and Cutscene.has_scene(cut_id):
@@ -224,6 +217,13 @@ func start_room() -> void:
 		await _play_cut(cut_id)
 		table.recenter(enc.board.player().cell, enc.board)
 		hud.set_follow(true)
+	# Ученик говорит в начале комнаты: в первых комнатах неуверенно, в последних — твёрже
+	if not bool(room.get("no_fog", false)):
+		var start_ev: Array = []
+		Effects.say(enc.board.player(), "start_late" if depth >= 0.75 else "start", start_ev)
+		get_tree().create_timer(2.5).timeout.connect(func():
+			if state == State.PLAY and not busy and not start_ev.is_empty():
+				table.play_events(start_ev, enc.board, false))
 	if in_run and not _loading:
 		get_tree().create_timer(1.2).timeout.connect(func():
 			if state == State.PLAY and not busy:

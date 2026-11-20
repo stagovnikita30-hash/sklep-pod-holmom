@@ -28,6 +28,7 @@ def main():
     out = os.path.join(gv.ROOT, "build", "voice_samples")
     os.makedirs(out, exist_ok=True)
     for name, text, prof in SAMPLES[group]:
+        prof = dict(prof, gemini_model=gv.GEMINI_MODELS[0])
         got = gv.gemini_tts(text, prof, key)
         if got is None:
             print("%s: нет ответа (квота или сеть)" % name)
