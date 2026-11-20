@@ -178,24 +178,24 @@ C:\UE\Tools\Hunyuan3D-2\.venv\Scripts\python.exe tools/process_takes.py dark_kni
 
 ## Ведьма
 
-Как: старушечьим хриплым голосом, ласково-жутко.
+Как: молодая девушка: игриво, ласково-жутко, дразнит. С улыбкой в голосе.
 
 | файл | реплика |
 |---|---|
-| `witch_alert_0` ★ | А вот и ужин. |
+| `witch_alert_0` ★ | О, гости! Поиграем? |
 | `witch_hurt_0` ★ | Как ты смеешь! |
 | `witch_death_0` ★ | Проклинаю… тебя… |
-| `witch_taunt_0` | Иди сюда, мальчик. Ближе. |
-| `witch_react_0` ★ | Голосок тонкий. Вкусный. |
+| `witch_taunt_0` | Иди сюда, красавчик. Ближе. |
+| `witch_react_0` ★ | Какой голосок! Оставлю себе. |
 | `witch_react_1` | Ах ты, мелкий словоплёт… |
 | `witch_react_2` | Верну втрое. |
 | `witch_react_3` | Дрожишь? Правильно. |
 | `witch_react_4` | Смешная магия. Детская. |
-| `witch_react_5` | Сварю тебя к ужину. |
+| `witch_react_5` | Будешь моей новой куклой. |
 
 Обработка (реплики в том же порядке, по 3 дубля):
 ```powershell
-C:\UE\Tools\Hunyuan3D-2\.venv\Scripts\python.exe tools/process_takes.py witch.wav --names=witch_alert_0,witch_hurt_0,witch_death_0,witch_taunt_0,witch_react_0,witch_react_1,witch_react_2,witch_react_3,witch_react_4,witch_react_5 --takes=3 --pitch=-1 --echo=0.2
+C:\UE\Tools\Hunyuan3D-2\.venv\Scripts\python.exe tools/process_takes.py witch.wav --names=witch_alert_0,witch_hurt_0,witch_death_0,witch_taunt_0,witch_react_0,witch_react_1,witch_react_2,witch_react_3,witch_react_4,witch_react_5 --takes=3 --pitch=0 --echo=0.2
 ```
 
 ## Ледяная чародейка
@@ -234,14 +234,14 @@ C:\UE\Tools\Hunyuan3D-2\.venv\Scripts\python.exe tools/process_takes.py ice_mage
 | `cry_scream` | крик боли | короткое «а-а!» (культист) |
 | `cry_gasp` | вдох, кашель | резкий вдох или кашель (грибной шаман) |
 | `cry_death` | предсмертный | долгий стон-выдох, затухает |
-| `cry_laugh_f` | женский смешок | ведьминское «хи-хи-хи» |
-| `cry_scream_f` | женский крик боли | короткий |
-| `cry_gasp_f` | женский вдох | резкий |
-| `cry_death_f` | женский предсмертный | стон-выдох |
+| `cry_scream_g` | девичий крик | короткий испуганный (ведьма, чародейка, Альтушка) |
+| `cry_hurt_g` | девичье «ай» | короткое, от боли |
+| `cry_gasp_g` | девичий вздох | резкий вдох, удивление |
+| `cry_death_g` | девичий предсмертный | стон-выдох |
 
 ```powershell
 C:\UE\Tools\Hunyuan3D-2\.venv\Scripts\python.exe tools/process_takes.py cries_m.wav --names=cry_laugh,cry_squeal,cry_growl,cry_grunt,cry_scream,cry_gasp,cry_death --takes=3
-C:\UE\Tools\Hunyuan3D-2\.venv\Scripts\python.exe tools/process_takes.py cries_f.wav --names=cry_laugh_f,cry_scream_f,cry_gasp_f,cry_death_f --takes=3
+C:\UE\Tools\Hunyuan3D-2\.venv\Scripts\python.exe tools/process_takes.py cries_f.wav --names=cry_scream_g,cry_hurt_g,cry_gasp_g,cry_death_g --takes=3
 ```
 
 ## Если записывать некогда: бесплатные CC0-звуки

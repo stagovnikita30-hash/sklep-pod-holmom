@@ -2306,6 +2306,9 @@ func test_cries() -> bool:
 	eq(Speech.cry_for(gob, "hurt"), "squeal", "гоблин от боли визжит")
 	var ice := EntityState.from_def("i", "ice_mage", Content.enemies["ice_mage"], "enemy", Vector2i.ZERO)
 	eq(Speech.cry_for(ice, "hurt"), "hurt_g", "ледяная чародейка — девичий голос, не поднятый мужской")
+	var wi := EntityState.from_def("w", "witch", Content.enemies["witch"], "enemy", Vector2i.ZERO)
+	eq(Speech.cry_for(wi, "hurt"), "hurt_g", "ведьма молодая — девичий голос")
+	ok(str(wi.voice["gemini"]) != str(ice.voice["gemini"]) and str(wi.voice["gemini"]) != str(Content.summons["altushka"]["voice"]["gemini"]), "у ведьмы свой голос Gemini, не как у чародейки и Альтушки")
 	var alt := EntityState.from_def("a", "altushka", Content.summons["altushka"], "ally", Vector2i.ZERO)
 	eq(Speech.cry_for(alt, "hurt"), "hurt_g", "Альтушка — девичий голос")
 	return true

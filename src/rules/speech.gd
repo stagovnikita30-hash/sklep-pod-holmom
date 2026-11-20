@@ -10,7 +10,7 @@ extends RefCounted
 ## Неречевые звуки голоса (смех, визг, рык, крик, вдох, предсмертный крик): audio/sfx/cry_<тип>.wav —
 ## их играет говорящий враг, если у реплики нет записи (вместе с текстом облачком).
 const CRIES := ["groan", "groan_f", "bones", "slime", "stone", "beast", "poof",
-	"laugh", "laugh_hi", "laugh_f", "squeal", "growl", "grunt", "scream", "scream_f", "gasp", "gasp_f", "death", "death_f",
+	"laugh", "laugh_hi", "squeal", "growl", "grunt", "scream", "gasp", "death",
 	"scream_g", "hurt_g", "gasp_g", "death_g"]
 const MAX_SPOKEN_WORDS := 10
 

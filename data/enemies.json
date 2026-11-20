@@ -1022,13 +1022,13 @@
     "model": "cultist",
     "lines": {
       "taunt": [
-        "Иди сюда, мальчик. Ближе."
+        "Иди сюда, красавчик. Ближе."
       ],
       "hurt": [
         "Как ты смеешь!"
       ],
       "alert": [
-        "А вот и ужин."
+        "О, гости! Поиграем?"
       ],
       "death": [
         "Проклинаю… тебя…"
@@ -1036,19 +1036,19 @@
     },
     "voice": {
       "speaker": "irina",
-      "pitch": -16,
-      "rate": -14,
-      "cry": "groan_f",
-      "manner": "старая ведьма: ласково-жутко, грозит сварить, «мальчик»",
+      "pitch": 0,
+      "rate": 0,
+      "cry": "hurt_g",
+      "manner": "молодая ведьма: игриво, ласково-жутко, дразнит, «красавчик»",
       "engine": "gemini",
-      "gemini": "Gacrux",
-      "tag": "old witch, low raspy voice, sweetly creepy",
+      "gemini": "Despina",
+      "tag": "young witch, playful and teasing, sweetly dangerous",
       "gemini_model": "gemini-3.8-flash-tts",
       "cries": {
-        "alert": "laugh_f",
-        "hurt": "scream_f",
-        "taunt": "laugh_f",
-        "death": "death_f"
+        "alert": "gasp_g",
+        "hurt": "hurt_g",
+        "taunt": "gasp_g",
+        "death": "death_g"
       },
       "record": [
         "alert_0",
