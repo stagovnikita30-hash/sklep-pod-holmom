@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash",
 ]
 
 
@@ -2116,4 +2116,31 @@ func test_abilities_soak() -> bool:
 		if violations > 5:
 			break
 	ok(violations == 0, "инварианты держатся во всех умениях и комнатах (%d ходов)" % turns)
+	return true
+
+
+## «Чёрный ящик»: след без отметки выхода сохраняется как след падения, с отметкой — нет; копий не больше пяти.
+func test_trace_crash() -> bool:
+	var dir := "user://test_trace"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir + "/" + f))
+	var path := dir + "/trace.log"
+	var f1 := FileAccess.open(path, FileAccess.WRITE)
+	f1.store_line("ev hand target=player")
+	f1.store_line(Trace.EXIT_MARK)
+	f1.close()
+	eq(Trace.keep_crash(path, dir), "", "нормальный выход — копии нет")
+	for i in 7:
+		var f2 := FileAccess.open(path, FileAccess.WRITE)
+		f2.store_line("ev hand target=player %d" % i)
+		f2.close()
+		ok(Trace.keep_crash(path, dir) != "", "без отметки выхода — копия следа падения")
+	var n := 0
+	for f in DirAccess.get_files_at(dir):
+		if f.begins_with("trace_crash_"):
+			n += 1
+	eq(n, Trace.MAX_CRASH, "хранится не больше %d следов падения" % Trace.MAX_CRASH)
+	for f in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir + "/" + f))
 	return true

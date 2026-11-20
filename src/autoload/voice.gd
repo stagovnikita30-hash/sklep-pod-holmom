@@ -58,6 +58,11 @@ func _reverb(room: float, wet: float) -> AudioEffectReverb:
 	return r
 
 
+## Выход из игры (не падение): «чёрный ящик» ставит отметку нормального выхода.
+func _exit_tree() -> void:
+	Trace.close()
+
+
 func _add_bus(bus_name: String, effects: Array) -> void:
 	if AudioServer.get_bus_index(bus_name) >= 0:
 		return   # шина уже есть (повторный запуск менеджера)
