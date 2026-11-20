@@ -59,6 +59,30 @@
     "spawn": {
       "emotion": "calm",
       "priority": "ambient"
+    },
+    "alert": {
+      "emotion": "angry",
+      "priority": "normal"
+    },
+    "start": {
+      "emotion": "calm",
+      "priority": "normal"
+    },
+    "start_late": {
+      "emotion": "angry",
+      "priority": "normal"
+    },
+    "low": {
+      "emotion": "scared",
+      "priority": "normal"
+    },
+    "kill": {
+      "emotion": "happy",
+      "priority": "normal"
+    },
+    "shout": {
+      "emotion": "angry",
+      "priority": "normal"
     }
   },
   "characters": {
@@ -69,14 +93,6 @@
         "en": "The Listener"
       },
       "color": "#c8a0ff"
-    },
-    "wizard": {
-      "name": {
-        "ru": "Мудрый колдун",
-        "kz": "Дана сиқыршы",
-        "en": "The Wise Wizard"
-      },
-      "color": "#7aa8ff"
     },
     "archbishop_hand": {
       "fallback": "res://art/portraits/archbishop_hand/calm.png",
@@ -111,7 +127,7 @@
             }
           ]
         },
-        "Хи-хи! Кто тут шуршит страницами? Рука нашла тебя!": {
+        "Кто шуршит страницами? Хи-хи! Нашёл!": {
           "emotion": "happy",
           "emotions": [
             {
@@ -135,8 +151,8 @@
         "scared": "res://art/portraits/goblin/scared.png"
       },
       "line_emotions": {
-        "Больно же!": "hurt",
-        "Ай-ай-ай!": "hurt",
+        "Ай!": "hurt",
+        "Нечестно!": "hurt",
         "Мой шлем! Мои уши!": "hurt",
         "Моё! Всё моё!": "happy",
         "Карманы выворачивай, малец!": "angry"
@@ -170,7 +186,7 @@
         "scared": "res://art/portraits/cultist/scared.png"
       },
       "line_emotions": {
-        "Огонь! Я боюсь огня!": "scared",
+        "Не жги! Не жги!": "scared",
         "Ай, святотатство!": "hurt",
         "Слушающий голоден! Ха-ха!": "happy",
         "Шестой палец укажет путь!": "calm"
@@ -189,7 +205,7 @@
       "line_emotions": {
         "Ты повторяешься…": "calm",
         "Эхо… эхо… эхо…": "sad",
-        "Тишина… Наконец-то я тебя слышу.": {
+        "Ну здравствуй. Я же написал: не ходи за мной.": {
           "emotion": "sad",
           "emotions": [
             {
@@ -278,7 +294,7 @@
       "line_emotions": {
         "Лат не пробить!": "calm",
         "На колени.": "angry",
-        "Тьма не торопится.": "calm"
+        "Не спеши. Я подожду.": "calm"
       }
     },
     "archbishop_mind": {
@@ -310,8 +326,8 @@
         "sadistic": "res://art/portraits/archbishop_mind/sadistic.png"
       },
       "line_emotions": {
-        "Ваши души — моя броня.": "lecturing",
-        "Пока вы живы — я бессмертен.": {
+        "Не трудись. За меня платят они.": "lecturing",
+        "Бей, бей. Больно им, не мне.": {
           "emotion": "smug",
           "emotions": [
             {
@@ -322,7 +338,7 @@
         },
         "Не меня! Их!": "whining",
         "Больно… им.": "contempt",
-        "Что ты мне сделал? Ты думаешь, ты что-то смог сделать мне? Да как ты посмел?": {
+        "Ты… меня? Меня?!": {
           "emotion": "disbelief",
           "emotions": [
             {
@@ -331,7 +347,7 @@
             }
           ]
         },
-        "Вы помешали мне. Так что я накажу вас.": {
+        "А, ученик. Наставник о тебе рассказывал. Скучно рассказывал.": {
           "emotion": "annoyed",
           "emotions": [
             {
@@ -368,7 +384,7 @@
         "sad": "res://art/portraits/witch/sad.png"
       },
       "line_emotions": {
-        "Тьма слышит меня.": "calm",
+        "Иди сюда, мальчик. Ближе.": "calm",
         "Как ты смеешь!": "angry"
       }
     },
@@ -420,6 +436,23 @@
         "Только не фотографируйте.": "surprised",
         "Ай! Мой макияж!": "hurt",
         "Вот только не по лицу!": "angry"
+      }
+    },
+    "player": {
+      "name": {
+        "ru": "Ученик",
+        "kz": "Шәкірт",
+        "en": "The Apprentice"
+      },
+      "color": "#7aa8ff",
+      "fallback": "res://art/portraits/student/calm.png",
+      "portraits": {
+        "calm": "res://art/portraits/student/calm.png",
+        "angry": "res://art/portraits/student/angry.png",
+        "happy": "res://art/portraits/student/happy.png",
+        "hurt": "res://art/portraits/student/hurt.png",
+        "scared": "res://art/portraits/student/scared.png",
+        "surprised": "res://art/portraits/student/surprised.png"
       }
     }
   }

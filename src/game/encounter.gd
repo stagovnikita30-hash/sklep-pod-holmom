@@ -17,7 +17,8 @@ var boss_id := ""
 
 ## room: data/rooms/*.json; enemy_defs и prop_defs: data/enemies.json и data/props.json.
 ## carry: {"hp": здоровье из прошлой комнаты, "burn": WordBurn забега} — оба необязательны.
-func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary, rng_seed: int = -1, carry: Dictionary = {}, summon_defs: Dictionary = {}) -> void:
+## student_def — реплики и голос Ученика (data/narration.json → student); пусто — Ученик молчит.
+func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary, rng_seed: int = -1, carry: Dictionary = {}, summon_defs: Dictionary = {}, student_def: Dictionary = {}) -> void:
 	room = room_data
 	board = BoardState.new()
 	board.defs = {"enemies": enemy_defs, "props": prop_defs, "summons": summon_defs}
@@ -48,6 +49,8 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	pl.weapon = "staff"   # посох в руке модели: стоит на земле, колдует свободная рука
 	pl.walk_amp = 0.3
 	pl.mesh_h = 1.0
+	pl.lines = Dictionary(student_def.get("lines", {})).duplicate(true)
+	pl.voice = Dictionary(student_def.get("voice", {"mute": true})).duplicate(true)
 	if carry.has("hp"):
 		pl.hp = clampi(int(carry["hp"]), 1, pl.max_hp)
 	board.add_entity(pl)
@@ -242,6 +245,12 @@ func cast(intent: Dictionary, card: Dictionary, forced_roll: int = 0) -> Diction
 	# шум заклинания и всё, что задело врагов, будит их
 	res["events"].append_array(EnemyAI.hear_noise(board))
 	var pl := board.player()
+	# враг пал от заклинания — Ученик иногда радуется вслух (не каждый раз, чтобы не надоедало)
+	for x in res["events"]:
+		if str(x.get("type", "")) == "death" and board.get_entity(str(x.get("target", ""))) != null 				and board.get_entity(str(x.get("target", ""))).kind == "enemy":
+			if pl.is_active() and board.rng.randf() < Balance.STUDENT_KILL_LINE_CHANCE:
+				Effects.say(pl, "kill", res["events"])
+			break
 	if pl.is_active():
 		res["events"].append_array(Effects.end_of_turn(board, pl))
 	res["events"].append_array(_check())
@@ -357,4 +366,5 @@ func boss_entrance() -> Array:
 		line = str(RulesUtil.pick(boss.lines.get("boss", []), boss.id))  # записанная реплика выхода из данных врага
 	if line != "" and Speech.can_speak(boss):
 		ev.append({"type": "say", "target": boss.id, "kind": "boss", "text": line})
+	Effects.say(board.player(), "boss", ev)  # Ученик отвечает боссу
 	return ev

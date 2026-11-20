@@ -200,3 +200,7 @@ static func status_name(s: String) -> String:
 
 static func surface_name(s: String) -> String:
 	return SURFACE_NAMES.get(s, s)
+
+## Реплики Ученика: как часто он комментирует удар по себе и павшего врага (0..1).
+const STUDENT_HURT_LINE_CHANCE := 0.4
+const STUDENT_KILL_LINE_CHANCE := 0.5

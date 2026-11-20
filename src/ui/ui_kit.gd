@@ -61,7 +61,7 @@ static func panel_style(bg: Color = BG, edge: Color = EDGE, radius: int = 6) -> 
 	s.content_margin_top = 12
 	s.content_margin_bottom = 12
 	s.shadow_color = Color(0, 0, 0, 0.45)
-	s.shadow_size = 8
+	s.shadow_size = 3   # лёгкая тень для читаемости поверх сцены, без свечения
 	return s
 
 

@@ -1,15 +1,23 @@
 {
   "_comment": "Таблица реплик. Ключ — ID реплики. speaker — id персонажа (data/characters.json или враг из data/enemies.json). text — строка или {ru,kz,en}. voice — путь к озвучке (WAV/OGG), можно не указывать. emotion — стартовая эмоция. emotions — смена по времени: [{\"t\": 1.5, \"emotion\": \"scared\"}]. duration — секунды; нет — считается по длине текста. priority: story (прерывает фон), normal, ambient. Запуск из кода: hud.say_line(\"<id>\"); проверка: godot -- --portraits=<id персонажа>.",
   "demo_wizard_intro": {
-    "speaker": "wizard",
-    "text": {"ru": "Слова — это ключи. Не потеряй их в темноте.", "kz": "Сөздер — кілттер. Оларды қараңғыда жоғалтпа.", "en": "Words are keys. Do not lose them in the dark."},
+    "speaker": "player",
+    "text": {
+      "ru": "Ладно. Говорить я умею. Посмотрим, умею ли колдовать.",
+      "en": "Okay. I can talk. Let's see if I can cast."
+    },
     "emotion": "calm",
-    "emotions": [{"t": 2.0, "emotion": "scared"}],
+    "emotions": [
+      {
+        "t": 2.0,
+        "emotion": "scared"
+      }
+    ],
     "priority": "story"
   },
   "demo_master_hint": {
     "speaker": "master",
-    "text": "Говори смелее, ученик: кубик любит дерзких.",
+    "text": "Говори смелее. Кубик любит наглых.",
     "emotion": "happy",
     "priority": "normal"
   }

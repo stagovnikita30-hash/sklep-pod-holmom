@@ -1488,7 +1488,7 @@ func _fx_hand(ev: Dictionary, board: BoardState) -> void:
 		hand.rotation.y = atan2(dirv.x, dirv.z)
 	add_child(hand)
 	Audio.play("levitate")
-	float_text(tpos + Vector3(0, tm.top + 0.5, 0), "НЕВИДИМАЯ РУКА", Color(0.55, 0.78, 1.0), 1.4)
+	float_text(tpos + Vector3(0, tm.top + 0.5, 0), "Невидимая рука", Color(0.55, 0.78, 1.0), 1.4)
 	var down := create_tween()
 	down.tween_property(hand, "position", tpos + Vector3(0, 0.55, 0), 0.32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	await down.finished
@@ -1654,7 +1654,7 @@ func _gore(m: MiniView, e: EntityState, col: Color, scale_: float) -> void:
 		get_tree().create_timer(0.6).timeout.connect(func():
 			_splat(Vector3(land.x, 0, land.z), col, 0.22)
 			chunk.queue_free())
-	float_text(chest + Vector3(0, 0.6, 0), "ХРЯСЬ!", Color(0.95, 0.15, 0.12), 1.2)
+	float_text(chest + Vector3(0, 0.6, 0), "Хрясь!", Color(0.95, 0.15, 0.12), 1.2)
 
 
 ## Как умирает существо — по его невербальному звуку: кости и камень рассыпаются, слизь растекается,

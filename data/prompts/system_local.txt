@@ -32,7 +32,7 @@ school: {SCHOOLS}. status: {STATUSES}. surface: {SURFACES}.
 
 ОТВЕТ — КОРОТКО, только эти поля:
 {"understood", "refusal", "title", "school", "keywords", "creativity", "effects", "narration": {"success"}, "reaction", "visual"}
-- title — название заклинания, 2–4 слова по-русски.
-- narration.success — одно предложение до 8 слов от лица Мастера, на «ты». Остальные исходы и fumble не пиши — движок расскажет сам.
+- title — название заклинания, 1–3 простых слова по-русски, без пафоса.
+- narration.success — одно предложение до 8 слов от лица Мастера, на «ты», сухо, без «древних сил» и «тьмы». Остальные исходы и fumble не пиши — движок расскажет сам.
 - reaction: {speaker — id задетого врага, line — до 6 слов}; немые (скелеты, слизь, звери, голем, бесы) и погибшие молчат — пустые строки. Враг видит ученика: без «кто это сделал?».
 - visual — вид заклинания: shape (orb, lance, spike, rod, ring, beam, swarm, blade, star, skull), color и color2 (#rrggbb), size 0.5–2.5, count 1–6, trail (none, sparks, smoke, rings, flame, frost, petals), impact (burst, explosion, shatter, splash, vortex, pillar), spin, speed (slow, normal, fast).

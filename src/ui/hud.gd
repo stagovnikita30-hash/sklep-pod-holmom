@@ -699,9 +699,9 @@ func show_splash(title: String, school: String, creativity: int, legend: bool = 
 		Audio.play("splash_%d" % mini(creativity, 3), -4.0)
 	splash_title.text = "«%s»" % title
 	splash_title.add_theme_color_override("font_color", col.lerp(Color(1, 1, 1), 0.35))
-	splash_sub.text = ["", "", "Мастер доволен: образ живой", "✦ Редкая находка — кубик с преимуществом ✦"][clampi(creativity, 0, 3)]
+	splash_sub.text = ["", "", "Мастер доволен: образ живой", "Редкая находка: кубик с преимуществом"][clampi(creativity, 0, 3)]
 	if legend:
-		splash_sub.text = "⚡ ЛЕГЕНДАРНОЕ ЗАКЛИНАНИЕ — слова древних, сила богов ⚡"
+		splash_sub.text = "Легендарное заклинание — только на двадцати"
 	for l in [splash_title, splash_sub]:
 		(l as Label).visible = (l == splash_title) or splash_sub.text != ""
 		(l as Label).modulate.a = 0.0
@@ -857,7 +857,7 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 		"surface_remove":
 			return "[color=#888]%s: %s исчез[/color]" % [RulesUtil.cell_to_str(ev["cell"]), Balance.surface_name(str(ev["surface"]))]
 		"reaction":
-			return "[color=#ffd27a]✦ %s[/color]" % UiKit.esc(str(ev["text"]))
+			return "[color=#ffd27a]%s[/color]" % UiKit.esc(str(ev["text"]))
 		"prop_use":
 			return "[color=#e0b070]%s[/color]" % UiKit.esc(str(ev["text"]))
 		"attack":
@@ -874,11 +874,11 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 			return "[color=#ffd27a]%s сбегает со стола![/color]" % n.call(ev["target"])
 		"spawn":
 			var kinds: Dictionary = {"ally": "приходит на помощь", "wall": "вырастает из пола", "object": "появляется из воздуха"}
-			return "[color=#7be07b]✦ %s %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), kinds.get(str(ev.get("kind", "ally")), "появляется")]
+			return "[color=#7be07b]%s %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), kinds.get(str(ev.get("kind", "ally")), "появляется")]
 		"link":
-			return "[color=#c9a8ff]✦ %s связывает души: урон по нему теперь делится[/color]" % n.call(ev["source"])
+			return "[color=#c9a8ff]%s связывает души: урон по нему теперь делится[/color]" % n.call(ev["source"])
 		"link_break":
-			return "[color=#c9a8ff]✦ связь оборвана: %s уязвим[/color]" % n.call(ev["target"])
+			return "[color=#c9a8ff]связь оборвана: %s уязвим[/color]" % n.call(ev["target"])
 		"link_absorb":
 			var cnt := (ev.get("targets", []) as Array).size()
 			if cnt > 0:
@@ -887,17 +887,17 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 		"alert":
 			return "[color=#ff9a5a]! %s замечает тебя[/color]" % n.call(ev["target"])
 		"boss_intro":
-			return "[color=#ffb85a]✦ Появляется %s![/color]" % UiKit.esc(str(ev.get("name", "босс")))
+			return "[color=#ffb85a]Появляется %s![/color]" % UiKit.esc(str(ev.get("name", "босс")))
 		"tpose":
 			return ""
 		"hand":
-			return "[color=#8fb8ff]✦ Невидимая рука хватает %s[/color]" % n.call(ev["target"])
+			return "[color=#8fb8ff]Невидимая рука хватает %s[/color]" % n.call(ev["target"])
 		"storm":
-			return "[color=#9cc8ff]✦ над клеткой %s собирается туча[/color]" % RulesUtil.cell_to_str(ev.get("cell", Vector2i.ZERO)) if str(ev.get("phase", "")) == "arrive" else ""
+			return "[color=#9cc8ff]над клеткой %s собирается туча[/color]" % RulesUtil.cell_to_str(ev.get("cell", Vector2i.ZERO)) if str(ev.get("phase", "")) == "arrive" else ""
 		"conjure":
-			return "[color=#ffd27a]✦ из воздуха: %s ×%d летит в %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), int(ev.get("count", 1)), RulesUtil.cell_to_str(ev.get("cell", Vector2i.ZERO))]
+			return "[color=#ffd27a]из воздуха: %s ×%d летит в %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), int(ev.get("count", 1)), RulesUtil.cell_to_str(ev.get("cell", Vector2i.ZERO))]
 		"hurl":
-			return "[color=#c9a8ff]✦ %s летит на %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), RulesUtil.cell_to_str(ev.get("to", Vector2i.ZERO))]
+			return "[color=#c9a8ff]%s летит на %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), RulesUtil.cell_to_str(ev.get("to", Vector2i.ZERO))]
 		"say":
 			return "[color=#e6d9b0]%s: «%s»[/color]" % [n.call(ev["target"]), UiKit.esc(str(ev.get("text", "")))]
 	return ""

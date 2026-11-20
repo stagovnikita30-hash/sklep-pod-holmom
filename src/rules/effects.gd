@@ -321,7 +321,13 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 				"damage": e.damage, "behavior": e.behavior, "range": e.attack_range, "speed": e.speed, "art": e.art,
 				"cell": RulesUtil.cell_to_str(e.cell), "mesh": e.mesh, "mesh_h": e.mesh_h, "mesh_yaw": e.mesh_yaw, "mesh_pose": e.mesh_pose, "walk_amp": e.walk_amp, "weapon": e.weapon})
 		_on_death(board, e, ev)
-	elif dmg >= 3 and e.kind != "player":
+	elif e.kind == "player":
+		# Ученик: «мало здоровья» — один раз, когда здоровье падает до трети; иначе изредка «ранен»
+		if e.hp <= e.max_hp / 3 and e.hp + dmg > e.max_hp / 3:
+			say(e, "low", ev)
+		elif dmg >= 3 and board.rng.randf() < Balance.STUDENT_HURT_LINE_CHANCE:
+			say(e, "hurt", ev)
+	elif dmg >= 3:
 		say(e, "hurt", ev)
 
 
@@ -354,6 +360,7 @@ static func alert(board: BoardState, e: EntityState, ev: Array, shout: bool = tr
 	e.alerted = true
 	ev.append({"type": "alert", "target": e.id})
 	if shout:
+		say(e, "alert", ev)  # заметивший кричит коротко: «Вон он!»
 		for o in board.active_enemies():
 			if not o.alerted and RulesUtil.dist(o.cell, e.cell) <= Balance.ALERT_SHOUT:
 				alert(board, o, ev, false)

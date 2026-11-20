@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines",
 ]
 
 
@@ -1280,7 +1280,7 @@ func test_boss_stage() -> bool:
 		if str(e.get("type", "")) == "say" and str(e.get("kind", "")) == "absorb":
 			said = str(e.get("text", ""))
 	ok(tpose, "босс раскидывает руки (Т-поза)")
-	ok(said.begins_with("Что ты мне сделал?"), "и говорит «Что ты мне сделал?…»")
+	ok(said == str(Content.enemies["archbishop_mind"]["lines"]["absorb"][0]), "и говорит реплику absorb из данных")
 	# фраза не на каждый удар
 	var ev2: Array = []
 	Effects.deal_damage(b, boss, 3, "force", ev2)
@@ -1848,7 +1848,7 @@ func test_dialogue_data() -> bool:
 	var l := Dialogue.from_say(Content.characters, "goblin", "Моё!", "taunt")
 	ok(l["priority"] == "story" and l["emotion"] == "angry", "taunt → сюжетная, злой")
 	ok(Dialogue.from_say(Content.characters, "goblin", "Ай", "hurt")["priority"] == "ambient", "hurt — фон")
-	var hl := Dialogue.from_say(Content.characters, "archbishop_hand", "Хи-хи! Кто тут шуршит страницами? Рука нашла тебя!", "boss")
+	var hl := Dialogue.from_say(Content.characters, "archbishop_hand", "Кто шуршит страницами? Хи-хи! Нашёл!", "boss")
 	ok(hl["emotion"] == "happy" and hl["emotions"][0]["emotion"] == "angry", "эмоция конкретной реплики Руки со сменой")
 	var hand := Dialogue.character(Content.characters, Content.enemies, "archbishop_hand")
 	for emo in hand["portraits"].keys():
@@ -2143,4 +2143,41 @@ func test_trace_crash() -> bool:
 	eq(n, Trace.MAX_CRASH, "хранится не больше %d следов падения" % Trace.MAX_CRASH)
 	for f in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir + "/" + f))
+	return true
+
+
+## Ученик говорит сам: в начале комнаты, при выходе босса, когда мало здоровья. Заметивший враг кричит.
+func test_student_lines() -> bool:
+	var st: Dictionary = Content.narration.get("student", {})
+	for kind in ["start", "start_late", "hurt", "low", "kill", "boss", "shout"]:
+		ok(not Array(st.get("lines", {}).get(kind, [])).is_empty(), "у Ученика есть реплики «%s»" % kind)
+	var enc := Encounter.new()
+	enc.setup({"player": "C4", "width": 11, "height": 8, "enemies": [{"def": "goblin", "cell": "H4", "hp": 1}],
+		"boss": {"def": "archbishop_hand", "cell": "J5"}}, Content.enemies, Content.props, 3, {}, Content.summons, st)
+	var pl := enc.board.player()
+	ok(Speech.can_speak(pl), "Ученик говорит")
+	var ev: Array = []
+	Effects.deal_damage(enc.board, pl, pl.hp - pl.max_hp / 3, "force", ev)
+	var low := false
+	for x in ev:
+		low = low or (str(x.get("type", "")) == "say" and str(x.get("kind", "")) == "low")
+	ok(low, "здоровье упало до трети — «мало здоровья»")
+	enc.board.get_entity("goblin_1").alive = false
+	var bev := enc.boss_entrance()
+	var said_boss := false
+	for x in bev:
+		said_boss = said_boss or (str(x.get("type", "")) == "say" and str(x.get("target", "")) == pl.id)
+	ok(said_boss, "Ученик отвечает боссу")
+	# тревога: гоблин заметил — кричит
+	var enc2 := Encounter.new()
+	enc2.setup({"player": "C4", "width": 11, "height": 8, "enemies": [{"def": "goblin", "cell": "F4"}]}, Content.enemies, Content.props, 3, {}, Content.summons)
+	var gob := enc2.board.get_entity("goblin_1")
+	var aev: Array = []
+	ok(EnemyAI.notice(enc2.board, gob, aev), "гоблин замечает ученика")
+	var shout := ""
+	for x in aev:
+		if str(x.get("type", "")) == "say" and str(x.get("kind", "")) == "alert":
+			shout = str(x.get("text", ""))
+	ok(Array(Content.enemies["goblin"]["lines"]["alert"]).has(shout), "заметивший кричит короткую реплику тревоги")
+	ok(not Content.characters.get("characters", {}).has("wizard"), "«мудрого колдуна» больше нет")
 	return true

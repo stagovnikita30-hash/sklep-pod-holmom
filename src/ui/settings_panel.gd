@@ -41,7 +41,7 @@ func _ready() -> void:
 	_srv_key.secret = true
 	v.add_child(HSeparator.new())
 	_voice_on = CheckBox.new()
-	_voice_on.text = "Озвучка: колдун произносит заклинания, враги кричат и стонут"
+	_voice_on.text = "Озвучка: Ученик выкрикивает заклинания, враги кричат и стонут"
 	v.add_child(_voice_on)
 	_autocast = CheckBox.new()
 	_autocast.text = "Голосовой ввод (F4): колдовать сразу после распознавания"

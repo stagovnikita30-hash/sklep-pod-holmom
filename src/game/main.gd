@@ -157,7 +157,7 @@ func _setup_encounter(carry: Dictionary) -> void:
 	if room.is_empty():
 		push_error("Комната не найдена: " + room_id)
 	enc = Encounter.new()
-	enc.setup(room, Content.enemies, Content.props, -1, carry, Content.summons)
+	enc.setup(room, Content.enemies, Content.props, -1, carry, Content.summons, Content.narration.get("student", {}))
 	table.fog_on = not bool(room.get("no_fog", false))   # галерея моделей — без тьмы
 	table.set_board(enc.board, room.get("theme", {}))
 	table.board_view.set_exit(enc.exit_cell, false)
@@ -202,6 +202,13 @@ func start_room() -> void:
 		depth = clampf(float(maxi(idx, 0)) / maxf(1.0, float(Content.room_order.size() - 1)), 0.0, 1.0)
 	Audio.set_depth(depth)
 	hud.set_dread(depth)
+	# Ученик говорит в начале комнаты: в первых комнатах неуверенно, в последних — твёрже
+	if not bool(room.get("no_fog", false)):
+		var start_ev: Array = []
+		Effects.say(enc.board.player(), "start_late" if depth >= 0.75 else "start", start_ev)
+		get_tree().create_timer(2.5).timeout.connect(func():
+			if state == State.PLAY and not busy and not start_ev.is_empty():
+				table.play_events(start_ev, enc.board, false))
 	if in_run and not _loading:
 		get_tree().create_timer(1.2).timeout.connect(func():
 			if state == State.PLAY and not busy:
@@ -623,8 +630,8 @@ func _check_end() -> bool:
 	if not win:
 		var lines: Array = Content.narration.get("room_lose", ["Ученик пал."])
 		var t := str(RulesUtil.pick(lines, str(enc.board.turn)))
-		hud.master_say(t)
-		screens.show_lose(UiKit.esc(t) + "\n\n[color=#a99]Мастер расставит фишки заново. Попробуй другие слова: окружение и слабости врагов сильнее лобовой атаки.[/color]")
+		hud.master_say("")   # фраза Мастера — только в окне поражения, без повтора внизу
+		screens.show_lose(UiKit.esc(t) + "\n\n[color=#a99]Попробуй другие слова: окружение и слабости врагов бьют сильнее лобовой атаки.[/color]")
 		return true
 	if not in_run:
 		screens.show_interlude("Комната пройдена", UiKit.esc(str(RulesUtil.pick(Content.narration.get("room_win", ["Победа."]), str(enc.board.turn)))), "Ещё раз")

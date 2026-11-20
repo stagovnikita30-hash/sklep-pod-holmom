@@ -74,9 +74,9 @@ func show_card(card: Dictionary, board: BoardState) -> void:
 	for e in card.get("effects", []):
 		lines.append("• " + describe_effect(e, board))
 	if card.get("epic", false):
-		lines.append(UiKit.colored("⚡ ЛЕГЕНДАРНОЕ: полная сила — только если выпадет 20. Иначе сработает то, что выше.", "#ffd84a"))
+		lines.append(UiKit.colored("Легендарное: полная сила — только если выпадет 20. Иначе сработает то, что выше.", "#ffd84a"))
 		for e2 in card.get("effects_epic", []):
-			lines.append(UiKit.colored("  ⚡ " + describe_effect(e2, board), "#e8d28a"))
+			lines.append(UiKit.colored("  + " + describe_effect(e2, board), "#e8d28a"))
 	_effects.text = "\n".join(lines)
 	_outcome.text = ""
 	visible = true
