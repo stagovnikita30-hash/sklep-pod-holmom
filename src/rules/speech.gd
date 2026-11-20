@@ -48,16 +48,28 @@ static func touched(events: Array, id: String) -> bool:
 
 ## Реплика-реакция на заклинание или {} если её быть не должно.
 ## Провал и дикая магия — без реакций: эффекта не было, значит и реагировать не на что.
-static func reaction(board: BoardState, intent: Dictionary, outcome: String, events: Array) -> Dictionary:
+## pool — записанные реакции по видам существ (narration.reactions). Если он передан, текст реакции берётся из него:
+## у каждой такой реплики есть файл с голосом, и ИИ не тратит на неё токены (он называет только, кто реагирует).
+## Нет ИИ-говорящего — движок сам берёт первого задетого говорящего врага.
+static func reaction(board: BoardState, intent: Dictionary, outcome: String, events: Array, pool: Dictionary = {}) -> Dictionary:
 	if outcome != "success" and outcome != "crit":
 		return {}
 	var r: Dictionary = intent.get("reaction", {})
 	var line := str(r.get("line", "")).strip_edges()
 	var id := str(r.get("speaker", ""))
-	if line == "" or id == "":
-		return {}
+	if id == "" and not pool.is_empty():
+		for raw in events:
+			var t := board.get_entity(str(Dictionary(raw).get("target", "")))
+			if t != null and t.kind == "enemy" and can_speak(t) and pool.has(t.def_id) and touched(events, t.id):
+				id = t.id
+				break
 	var e := board.get_entity(id)
-	if not can_speak(e) or not touched(events, id):
+	if id == "" or not can_speak(e) or not touched(events, id):
+		return {}
+	var recorded: Array = pool.get(e.def_id, []) if e != null else []
+	if not recorded.is_empty():
+		line = pick_fresh(recorded, "react_" + e.def_id, line + str(board.turn), 3)
+	if line == "":
 		return {}
 	if asks_who(line) and sees_caster(board, e):
 		# враг стоит перед учеником и знает, кто колдует: «кто это сделал?» — глупо; берём его собственную реплику боли

@@ -57,6 +57,16 @@ func room(id: String) -> Dictionary:
 	return r
 
 
+var _prompt_tags := {}
+
+
+## Корни слов для меток необязательных частей промпта (data/prompts/tags.json).
+func prompt_tags() -> Dictionary:
+	if _prompt_tags.is_empty():
+		_prompt_tags = load_json("res://data/prompts/tags.json")
+	return _prompt_tags
+
+
 func prompt(name: String) -> String:
 	if not _prompts.has(name):
 		_prompts[name] = read_text("res://data/prompts/%s.txt" % name)

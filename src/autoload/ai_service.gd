@@ -12,6 +12,12 @@ const SOFT_WAIT_MS := 5000
 var _servers: Array = []  # [{"section", "provider"}]
 var _fail_streak := 0
 var _cloud_off_until := 0
+## Кэш ответов ИИ: одинаковые слова в похожей сцене не тратят лимит (user://ai_cache.json, переживает перезапуск).
+const CACHE_PATH := "user://ai_cache.json"
+const CACHE_MAX := 400
+var _cache := {}
+var _cache_order: Array = []
+var cache_hits := 0
 var busy := false
 ## Только офлайн-словарь (служебный запуск, презентация без сети).
 var force_offline := false
@@ -20,6 +26,7 @@ var last_error := ""
 
 
 func _ready() -> void:
+	_load_cache()
 	Config.changed.connect(_apply_config)
 	_apply_config()
 
@@ -31,6 +38,7 @@ func _apply_config() -> void:
 	_gemini.thinking_level = str(Config.value("gemini", "thinking_level", "minimal"))
 	_gemini.temperature = float(Config.value("gemini", "temperature", 0.9))
 	_gemini.timeout = float(Config.value("gemini", "timeout_sec", 9.0))
+	_gemini.hedge = RulesUtil.to_bool(Config.value("gemini", "hedge", false), false)
 	_servers.clear()
 	for sec in SERVER_SECTIONS:
 		var sp := ProviderOpenAI.new()
@@ -63,8 +71,25 @@ func cloud_state() -> String:
 func interpret(spell: String, board: BoardState, burn: WordBurn, sel: Dictionary = {}) -> Dictionary:
 	busy = true
 	var t0 := Time.get_ticks_msec()
-	var system := SpellPrompt.system_prompt(Content.prompt("system"), Content.prompt("world") + "\n" + Content.secret_lore(), Content.summons)
-	var scene := SpellPrompt.board_description(board, burn)
+	# в запрос идут только нужные этим словам части правил и короткий мир (секретные слова джема — всегда)
+	var found: Array = []
+	for e in Array(offline(spell, board, sel).get("effects", [])):
+		found.append(str(Dictionary(e).get("type", "")))
+	var tags := SpellPrompt.prompt_tags(spell, board, Content.prompt_tags(), found)
+	var system := SpellPrompt.system_prompt(Content.prompt("system"), Content.prompt("world_brief") + "\n" + Content.secret_lore(), Content.summons, tags)
+	var scene := SpellPrompt.board_description(board, burn, tags)
+	# те же слова в той же сцене (те же существа рядом, тот же выбор) — ответ из кэша, без запроса
+	var ckey := cache_key(spell, board, sel)
+	if _cache.has(ckey) and not force_offline:
+		var cached := _to_intent({"ok": true, "text": _cache[ckey]}, board, sel)
+		if not cached.is_empty():
+			cache_hits += 1
+			busy = false
+			var cms := Time.get_ticks_msec() - t0
+			source_changed.emit("cloud", "кэш", cms)
+			print("[ИИ] кэш · запросов к Gemini за сессию: %d" % ProviderGemini.calls)
+			_finalize_epic(cached, spell)
+			return {"intent": cached, "source": "cloud", "detail": "кэш", "ms": cms, "error": ""}
 	var picked := Selection.prompt_line(board, sel)
 	if picked != "":
 		scene += "\n" + picked
@@ -97,7 +122,7 @@ func interpret(spell: String, board: BoardState, burn: WordBurn, sel: Dictionary
 	state["started"] = []
 	for i in active.size():
 		(state["started"] as Array).append(false)
-	var ctx := {"system": system, "user": user, "schema": schema, "board": board, "race": race, "state": state, "srv_on": srv_on, "servers": active, "t0": t0, "sel": sel}
+	var ctx := {"system": system, "user": user, "schema": schema, "board": board, "race": race, "state": state, "srv_on": srv_on, "servers": active, "t0": t0, "sel": sel, "cache_key": ckey}
 	if gem_on:
 		race.pending += 1
 		state["gem_pending"] = true
@@ -109,6 +134,8 @@ func interpret(spell: String, board: BoardState, burn: WordBurn, sel: Dictionary
 	elif srv_on:
 		_start_server(ctx)
 	if race.pending > 0:
+		# общий срок ответа: никакой запасной сервер не держит игру дольше (иначе — офлайн-словарь)
+		get_tree().create_timer(float(Config.value("fallback", "total_sec", 10.0))).timeout.connect(race.expire)
 		var won: Dictionary = await race.done
 		if won.get("ok", false):
 			intent = won["intent"]
@@ -127,7 +154,7 @@ func interpret(spell: String, board: BoardState, burn: WordBurn, sel: Dictionary
 	last_source = source
 	busy = false
 	source_changed.emit(source, detail, ms)
-	print("[ИИ-замер] %s · %d мс · токены %s" % [detail, ms, str(_gemini.last_usage)])
+	print("[ИИ-замер] %s · %d мс · токены %s · запросов к Gemini за сессию: %d" % [detail, ms, str(_gemini.last_usage), ProviderGemini.calls])
 	return {"intent": intent, "source": source, "detail": detail, "ms": ms, "error": last_error}
 
 
@@ -138,11 +165,17 @@ func _try_gemini(ctx: Dictionary) -> void:
 	ctx["state"]["gem_pending"] = false
 	var intent := _to_intent(r, board, ctx["sel"])
 	if not intent.is_empty():
+		_remember(ctx, r)
 		_fail_streak = 0
 		race.submit({"ok": true, "intent": intent, "source": "cloud", "detail": _gemini.display_name()})
 		return
 	_fail_streak += 1
-	if _fail_streak >= int(Config.value("fallback", "fail_streak_limit", 2)):
+	Trace.line("gemini fail: %s" % RulesUtil.clip(str(r.get("error", "")), 120))
+	if str(r.get("error", "")).contains("429"):
+		# дневной лимит кончился: облако отдыхает долго, игра молча идёт на запасных и офлайн-шаблонах
+		_cloud_off_until = Time.get_ticks_msec() + int(float(Config.value("fallback", "quota_cooldown_sec", 1800.0)) * 1000.0)
+		_fail_streak = 0
+	elif _fail_streak >= int(Config.value("fallback", "fail_streak_limit", 2)):
 		_cloud_off_until = Time.get_ticks_msec() + int(float(Config.value("fallback", "cooldown_sec", 60.0)) * 1000.0)
 		_fail_streak = 0
 	# Gemini не вышел — запасной сервер подключается сразу, не дожидаясь таймера
@@ -166,6 +199,8 @@ func _start_server(ctx: Dictionary) -> void:
 	if OS.get_cmdline_user_args().has("--dump-raw"):
 		print("[RAW] ", str(r.get("text", r.get("error", "")))) 
 	var intent := _to_intent(r, ctx["board"], ctx["sel"])
+	if not intent.is_empty() and intent.get("understood", false):
+		_remember(ctx, r)
 	# Запасные модели строже и чаще отказывают творческим фразам: их отказ не перебивает
 	# Gemini, пока тот ещё думает (если Gemini сам не ответит — игра разберёт фразу офлайн).
 	var soft_refusal: bool = not intent.is_empty() and not intent.get("understood", false) and bool(ctx["state"].get("gem_pending", false))
@@ -243,3 +278,45 @@ func test_connection() -> String:
 	_fail_streak = 0
 	_cloud_off_until = 0
 	return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- кэш ответов
+
+## Ключ кэша: слова без регистра и знаков + комната + существа и предметы в пределах дальности + выбор кликом.
+## Здоровье и статусы в ключ не входят: ответ всё равно заново проверяется по текущей доске (SpellSchema.validate).
+static func cache_key(spell: String, board: BoardState, sel: Dictionary = {}) -> String:
+	var t := spell.to_lower().strip_edges()
+	var re := RegEx.new()
+	re.compile("[^\\p{L}\\p{N} ]")
+	t = re.sub(t, " ", true)
+	t = " ".join(t.split(" ", false))
+	var near: Array = []
+	for e in board.entities.values():
+		if e.is_active() and e.kind != "player" and RulesUtil.dist(board.player().cell, e.cell) <= Balance.SPELL_RANGE:
+			near.append(e.id)
+	near.sort()
+	return ("%s|%s|%s" % [t, ",".join(PackedStringArray(near)), str(sel)]).md5_text()
+
+
+func _remember(ctx: Dictionary, r: Dictionary) -> void:
+	var key := str(ctx.get("cache_key", ""))
+	if key == "" or str(r.get("text", "")) == "" or r.get("blocked", false):
+		return
+	if not _cache.has(key):
+		_cache_order.append(key)
+	_cache[key] = str(r["text"])
+	while _cache_order.size() > CACHE_MAX:
+		_cache.erase(_cache_order.pop_front())
+	var f := FileAccess.open(CACHE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify({"order": _cache_order, "items": _cache}))
+
+
+func _load_cache() -> void:
+	if not FileAccess.file_exists(CACHE_PATH):
+		return
+	var d = JSON.parse_string(FileAccess.get_file_as_string(CACHE_PATH))
+	if typeof(d) == TYPE_DICTIONARY:
+		_cache = Dictionary(d.get("items", {}))
+		_cache_order = Array(d.get("order", _cache.keys()))
+

@@ -481,7 +481,7 @@ func _on_cast(text: String) -> void:
 	else:
 		await _play_spell(card, bool(result.get("legend", false)), rest)
 	# реакция цели — только на то, что реально произошло (успех, цель жива, говорит и задета)
-	var react := Speech.reaction(enc.board, intent, outcome, events)
+	var react := Speech.reaction(enc.board, intent, outcome, events, Content.narration.get("reactions", {}))
 	if not react.is_empty():
 		await table.play_events([{"type": "say", "target": react["speaker"], "kind": "reaction", "text": react["line"]}], enc.board)
 		await get_tree().create_timer(0.8).timeout

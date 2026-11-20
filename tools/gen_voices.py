@@ -163,6 +163,8 @@ def read_wav(path):
     return s, rate
 
 
+PIPER_PY = os.environ.get("PIPER_PY", r"C:\UE\Tools\piper\venv\Scripts\python.exe")
+PIPER_SAY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "piper_say.py")
 SILERO_PY = os.environ.get("SILERO_PY", r"C:\UE\Tools\Hunyuan3D-2\.venv\Scripts\python.exe")
 SILERO_SAY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "silero_say.py")
 MANIFEST = os.path.join(OUT, "manifest.json")
@@ -214,7 +216,7 @@ def signature(text, prof):
     eng = prof.get("engine", "winrt")
     if eng == "gemini":
         return json.dumps([text, eng, prof.get("gemini"), prof.get("tag"), gemini_model(prof)], ensure_ascii=False)
-    keys = {"silero": ["silero", "speed"]}.get(eng, ["speaker", "pitch", "rate", "mad"])
+    keys = {"silero": ["silero", "speed"], "piper": ["piper", "length", "speed"]}.get(eng, ["speaker", "pitch", "rate", "mad"])
     return json.dumps([text, eng] + [prof.get(k) for k in keys], ensure_ascii=False)
 
 
@@ -248,8 +250,8 @@ def main():
         if not force and manifest.get(name) == sig and os.path.exists(os.path.join(OUT, name)):
             continue
         todo.append((name, text, prof, eng, sig))
-    print("к записи: %d (gemini %d, silero %d, windows %d)" % (len(todo), sum(t[3] == "gemini" for t in todo),
-          sum(t[3] == "silero" for t in todo), sum(t[3] not in ("gemini", "silero") for t in todo)))
+    print("к записи: %d (gemini %d, piper %d, silero %d, windows %d)" % (len(todo), sum(t[3] == "gemini" for t in todo),
+          sum(t[3] == "piper" for t in todo), sum(t[3] == "silero" for t in todo), sum(t[3] not in ("gemini", "piper", "silero") for t in todo)))
     if dry:
         for t in todo:
             print("  %-30s %-7s %s" % (t[0], t[3], t[1]))
@@ -277,6 +279,20 @@ def main():
                 smp, rate = read_wav(raw)
                 # множитель speed: запись проигрывается быстрее/медленнее — голос выше/ниже (гоблин, огр)
                 done(name, sig, finish(smp, int(rate * float(prof.get("speed", 1.0))), os.path.join(OUT, name)), "Silero %s" % prof.get("silero"))
+    # 1б) Piper — пачкой, локально (голоса denis CC0 и dmitri CC0/CC BY — подходят для джема)
+    pip = [t for t in todo if t[3] == "piper"]
+    if pip:
+        jobs = [{"out": os.path.join(tmp, t[0]), "voice": t[2].get("piper", "dmitri"), "text": t[1], "length": float(t[2].get("length", 1.0))} for t in pip]
+        jp = os.path.join(tmp, "piper.json")
+        json.dump(jobs, open(jp, "w", encoding="utf-8"), ensure_ascii=False)
+        r = subprocess.run([PIPER_PY, "-I", PIPER_SAY, jp])
+        if r.returncode != 0:
+            print("Piper не отработал (код %d) — эти реплики пропущены" % r.returncode)
+        for name, text, prof, eng, sig in pip:
+            raw = os.path.join(tmp, name)
+            if os.path.exists(raw):
+                smp, rate = read_wav(raw)
+                done(name, sig, finish(smp, int(rate * float(prof.get("speed", 1.0))), os.path.join(OUT, name)), "Piper %s" % prof.get("piper"))
     # 2) Gemini — по одной, с паузой (около 3 запросов в минуту); квота кончилась — остальное в следующий раз
     gem = [t for t in todo if t[3] == "gemini"]
     key = gemini_key() if gem else ""
@@ -290,7 +306,7 @@ def main():
         done(name, sig, finish(got[0], got[1], os.path.join(OUT, name)), "Gemini %s · %s" % (prof.get("gemini"), gemini_model(prof)))
         time.sleep(21)
     # 3) Голоса Windows — для профилей без движка
-    win = [t for t in todo if t[3] not in ("gemini", "silero")]
+    win = [t for t in todo if t[3] not in ("gemini", "silero", "piper")]
     if win:
         jobs, rest = [], []
         for name, text, prof, eng, sig in win:

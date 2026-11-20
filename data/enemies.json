@@ -50,9 +50,10 @@
       "rate": 4,
       "cry": "groan",
       "manner": "жадный мелкий воришка: быстро, визгливо, про деньги и уши",
-      "engine": "silero",
-      "silero": "eugene",
-      "speed": 1.14
+      "engine": "piper",
+      "speed": 1.18,
+      "piper": "dmitri",
+      "length": 0.9
     },
     "mesh": "res://art/models/goblin.glb",
     "mesh_h": 0.68,
@@ -112,9 +113,10 @@
       "rate": -18,
       "cry": "beast",
       "manner": "огромный и тупой: говорит о себе в третьем лице («Огр злой»), короткими словами",
-      "engine": "silero",
-      "silero": "aidar",
-      "speed": 0.8
+      "engine": "piper",
+      "speed": 0.82,
+      "piper": "dmitri",
+      "length": 1.15
     },
     "mesh": "res://art/models/ogre.glb",
     "mesh_h": 1.4,
@@ -225,9 +227,10 @@
       "mad": true,
       "cry": "groan",
       "manner": "фанатик-неудачник: лозунги культа Шестого пальца, нервные смешки",
-      "engine": "silero",
-      "silero": "eugene",
-      "speed": 1.04
+      "engine": "piper",
+      "speed": 1.08,
+      "piper": "dmitri",
+      "length": 0.95
     },
     "mesh": "res://art/models/cultist.glb",
     "mesh_h": 1.05,
@@ -348,7 +351,7 @@
       "speaker": "pavel",
       "pitch": -18,
       "rate": -12,
-      "gemini": "Gacrux",
+      "gemini": "Charon",
       "style": "Произнеси как усталый призрачный наставник: тихо, печально, будто издалека, по-русски: ",
       "cry": "poof",
       "manner": "наставник Ольгерд, ставший голосом Мастера: сухо, устало, по-учительски",
@@ -406,9 +409,10 @@
       "rate": 6,
       "cry": "groan",
       "manner": "ворчливый работяга-гном: про бороду, бригаду и великана",
-      "engine": "silero",
-      "silero": "aidar",
-      "speed": 0.94
+      "engine": "piper",
+      "speed": 0.95,
+      "piper": "dmitri",
+      "length": 1.0
     },
     "weapon": "axe",
     "mesh": "res://art/models/gnome.glb",
@@ -464,9 +468,10 @@
       "rate": -6,
       "cry": "beast",
       "manner": "здоровяк-бык: коротко, «му», угрозы забодать",
-      "engine": "silero",
-      "silero": "aidar",
-      "speed": 0.84
+      "engine": "piper",
+      "speed": 0.85,
+      "piper": "dmitri",
+      "length": 1.05
     },
     "weapon": "fists",
     "mesh": "res://art/models/bull.glb",
@@ -569,9 +574,10 @@
       "rate": -12,
       "cry": "poof",
       "manner": "грибной шаман: кашляет спорами, ворчит про грибницу и шляпки",
-      "engine": "silero",
-      "silero": "eugene",
-      "speed": 0.9
+      "engine": "piper",
+      "speed": 0.93,
+      "piper": "dmitri",
+      "length": 1.1
     },
     "weapon": "staff",
     "walk_amp": 0.18,
@@ -628,9 +634,10 @@
       "rate": -12,
       "cry": "groan",
       "manner": "молчаливый страж: одно-два слова, холодно",
-      "engine": "silero",
-      "silero": "aidar",
-      "speed": 0.86
+      "engine": "piper",
+      "speed": 0.88,
+      "piper": "dmitri",
+      "length": 1.1
     },
     "mesh": "res://art/models/dark_knight.glb",
     "mesh_h": 1.3,
@@ -850,9 +857,9 @@
       "rate": -6,
       "cry": "groan_f",
       "manner": "холодная и скучающая: ровно, коротко, без эмоций",
-      "engine": "silero",
-      "silero": "xenia",
-      "speed": 0.97
+      "engine": "gemini",
+      "gemini": "Erinome",
+      "tag": "cold bored young woman, flat and calm"
     },
     "mesh": "res://art/models/ice_mage.glb",
     "mesh_h": 1.0,
@@ -909,9 +916,9 @@
       "rate": -14,
       "cry": "groan_f",
       "manner": "старая ведьма: ласково-жутко, грозит сварить, «мальчик»",
-      "engine": "silero",
-      "silero": "baya",
-      "speed": 0.86
+      "engine": "gemini",
+      "gemini": "Gacrux",
+      "tag": "old witch, low raspy voice, sweetly creepy"
     },
     "mesh": "res://art/models/witch.glb",
     "mesh_h": 1.0,

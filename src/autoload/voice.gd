@@ -1,23 +1,20 @@
 extends Node
-## Озвучка. Источники голоса, по порядку:
-##  1) записанные реплики героев (audio/voice/*.wav, их делает tools/gen_voices.py) — играют мгновенно;
-##  2) «на лету»: Gemini TTS (если есть ключ и квота), иначе голоса Windows OneCore через WinRT
-##     (Pavel — мужской, Irina — женский; тон понижается SSML-разметкой без ускорения),
-##     иначе старый голос Windows SAPI (Irina) — для мужчин он идёт через шину с понижением тона;
-##  3) нет ничего — игра молчит, реплика остаётся текстом.
+## Озвучка. Во время игры голос НЕ синтезируется в облаке — лимит Gemini не тратится. Источники, по порядку:
+##  1) записанные реплики (audio/voice/*.wav, их заранее делает tools/gen_voices.py) — играют мгновенно;
+##  2) кэш user://tts/ — фраза, которую уже озвучивали раньше;
+##  3) голос Windows (OneCore/SAPI) — только если включено в config/ai_config.cfg: [voice] windows_fallback=true
+##     (по умолчанию выключено: на чужом ПК русских голосов может не быть, а Павел звучит не как герои);
+##  4) иначе реплика остаётся текстом.
 ## Голос существа задаётся полем voice в data/enemies.json и data/summons.json:
 ##   {"engine": "gemini"|"silero"|"winrt", "gemini": "Fenrir", "tag": "…", "silero": "aidar", "speed": 0.9,
 ##    "speaker": "pavel"|"irina", "pitch": -20, "rate": -10, "mad": true, "mute": true, "cry": "bones"}
-## engine — чем записаны файлы (tools/gen_voices.py). «На лету» Gemini зовётся только у профилей с полем gemini
-## (Ученик, боссы, Эхо); остальным сразу голос Windows. pitch и rate — проценты SSML для голосов Windows.
+## engine — чем записаны файлы (tools/gen_voices.py): gemini, piper, silero. pitch и rate — проценты SSML для голосов Windows.
 ## Мёртвые и бессловесные (mute) не говорят никогда — это проверяет Speech.can_speak.
 ## Заклинание выкрикивает сам Ученик (data/narration.json → student). Нет сети или Gemini молчит — звучит
-## записанный короткий выкрик Ученика («Давай!»), а название остаётся текстом: ни тишины, ни зависаний.
+## Формула заклинания (её текст новый каждый раз) не синтезируется: звучит записанный выкрик Ученика («Давай!»),
+## а название остаётся текстом. Ни сети, ни зависаний.
 
 const CACHE_DIR := "user://tts/"
-## По очереди: если модель не отвечает (квота), берём следующую. Новые модели отдают WAV, старые — сырой PCM.
-const GEMINI_TTS_MODELS := ["gemini-3.1-flash-tts-preview", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"]
-const GEMINI_TIMEOUT := 8.0
 ## Голос Ученика по умолчанию (если в данных нет): тот же, что в narration.json.
 const STUDENT_DEFAULT := {"speaker": "pavel", "pitch": 0, "rate": 6, "gemini": "Puck", "tag": "young guy about 19, lively, a bit cocky, casual"}
 
@@ -28,8 +25,6 @@ var _pending := {}     # ключ -> true, пока идёт запрос
 var _sapi_keys := {}   # ключи, озвученные запасным женским голосом SAPI
 var _sapi_state := -1  # -1 не проверяли, 0 недоступен, 1 работает
 var _winrt_missing := {}  # голос -> true, если его нет в системе
-var _gem_off_until := 0
-var _gem_model := 0
 var no_disk_cache := false  # служебно: стресс-тесты не засоряют кэш игрока
 
 
@@ -72,6 +67,11 @@ func _add_bus(bus_name: String, effects: Array) -> void:
 	AudioServer.set_bus_send(idx, "Dialogue" if AudioServer.get_bus_index("Dialogue") >= 0 else "Master")   # громкость голосов — в настройках
 	for fx in effects:
 		AudioServer.add_bus_effect(idx, fx)
+
+
+## Голос Windows для фраз без записи (по умолчанию выключен).
+func windows_fallback() -> bool:
+	return RulesUtil.to_bool(Config.value("voice", "windows_fallback", false), false)
 
 
 func is_on() -> bool:
@@ -143,17 +143,9 @@ static func student_profile() -> Dictionary:
 	return p
 
 
-## Можно ли сейчас звать Gemini TTS для этого профиля (сеть, ключ, не отдыхаем после сбоя).
-func cloud_voice_ok(prof: Dictionary) -> bool:
-	return prof.has("gemini") and Config.cloud_enabled() and not AiService.force_offline and Time.get_ticks_msec() >= _gem_off_until
-
-
-## Запросить озвучку формулы заранее, чтобы к концу броска она была готова (только облако: голос Windows
-## для Ученика не годится — без сети звучит записанный выкрик).
-func prefetch_spell(text: String) -> void:
-	var prof := student_profile()
-	if is_on() and text.strip_edges() != "" and cloud_voice_ok(prof):
-		get_audio(text, prof, false)
+## Раньше здесь заранее заказывался голос формулы в облаке; теперь синтеза во время игры нет — ничего не делает.
+func prefetch_spell(_text: String) -> void:
+	pass
 
 
 ## Записанный короткий выкрик Ученика (запасной вариант без сети) или null.
@@ -202,7 +194,8 @@ static func _key(text: String, prof: Dictionary) -> String:
 		str(prof.get("mad", false)), prof.get("gemini", ""), prof.get("tag", "")]).md5_text()
 
 
-## windows_ok = false — только облако (для Ученика: вместо чужого голоса лучше записанный выкрик).
+## Звук фразы: кэш в памяти и на диске; голос Windows — только если он включён в настройках и windows_ok.
+## Облачного синтеза во время игры нет.
 func get_audio(text: String, prof: Dictionary = STUDENT_DEFAULT, windows_ok: bool = true) -> AudioStream:
 	text = RulesUtil.clip(text.replace("\n", " "), 200)
 	var key := _key(text, prof)
@@ -218,13 +211,15 @@ func get_audio(text: String, prof: Dictionary = STUDENT_DEFAULT, windows_ok: boo
 		while _pending.has(key):
 			await get_tree().process_frame
 		return _cache.get(key)
+	if not (windows_ok and windows_fallback()):
+		return null   # нет записи и кэша — реплика остаётся текстом
 	_pending[key] = true
 	Trace.line("tts start %s «%s»" % [str(prof.get("speaker", "")), RulesUtil.clip(text, 40)])
-	var out: AudioStream = await _gemini_tts(text, prof)
-	if out == null and windows_ok:
+	var out: AudioStream = null
+	if windows_ok and windows_fallback():
 		out = await _winrt_tts(text, prof)
-	if out == null and windows_ok:
-		out = await _sapi_tts(text)
+		if out == null:
+			out = await _sapi_tts(text)
 		if out != null:
 			_sapi_keys[key] = true
 	if out != null:
@@ -234,61 +229,6 @@ func get_audio(text: String, prof: Dictionary = STUDENT_DEFAULT, windows_ok: boo
 	_pending.erase(key)
 	Trace.line("tts done %s" % ("ok" if out != null else "пусто"))
 	return out
-
-
-## Gemini TTS: голос (gemini) и короткая метка манеры (tag) — из профиля. Новые модели читают вслух длинную
-## «режиссуру», поэтому манера идёт меткой в квадратных скобках. Сбой — следующая модель; все молчат — отдых 60 с.
-func _gemini_tts(text: String, prof: Dictionary) -> AudioStream:
-	if not cloud_voice_ok(prof):
-		return null
-	var spoken := ("[%s] " % str(prof["tag"]) if str(prof.get("tag", "")) != "" else "") + text
-	var body := {
-		"contents": [{"parts": [{"text": spoken}]}],
-		"generationConfig": {
-			"responseModalities": ["AUDIO"],
-			"speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": str(prof.get("gemini", "Puck"))}}},
-		},
-	}
-	for attempt in GEMINI_TTS_MODELS.size():
-		var model: String = GEMINI_TTS_MODELS[_gem_model % GEMINI_TTS_MODELS.size()]
-		var url := "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model
-		var r: Dictionary = await AiProvider.post_json(self, url, PackedStringArray(["x-goog-api-key: " + Config.gemini_key()]), body, GEMINI_TIMEOUT)
-		if r.get("ok", false):
-			var st := gemini_audio(AiProvider.parse_json(str(r.get("body", ""))))
-			if st != null:
-				return st
-		_gem_model += 1
-		if not Config.cloud_enabled() or AiService.force_offline:
-			break
-	_gem_off_until = Time.get_ticks_msec() + 60000
-	return null
-
-
-## Звук из ответа Gemini: WAV с заголовком или сырой PCM (частота — из mimeType, по умолчанию 24 кГц).
-static func gemini_audio(data) -> AudioStreamWAV:
-	if typeof(data) != TYPE_DICTIONARY:
-		return null
-	var cands: Array = data.get("candidates", [])
-	if cands.is_empty():
-		return null
-	for p in Dictionary(cands[0].get("content", {})).get("parts", []):
-		var inline: Dictionary = Dictionary(p).get("inlineData", {})
-		if not inline.has("data"):
-			continue
-		var raw := Marshalls.base64_to_raw(str(inline["data"]))
-		if raw.size() >= 4 and raw.slice(0, 4).get_string_from_ascii() == "RIFF":
-			return wav_from_bytes(raw)
-		var rate := 24000
-		var mime := str(inline.get("mimeType", ""))
-		if mime.contains("rate="):
-			rate = mime.split("rate=")[1].split(";")[0].to_int()
-		var st := AudioStreamWAV.new()
-		st.format = AudioStreamWAV.FORMAT_16_BITS
-		st.mix_rate = maxi(8000, rate)
-		st.stereo = false
-		st.data = raw.slice(0, raw.size() - raw.size() % 2)   # чётное число байт: 16 бит на отсчёт
-		return st
-	return null
 
 
 ## SSML для голосов Windows: тон и темп без ускорения; у безумных — перепады шёпот ↔ крик по фразам.

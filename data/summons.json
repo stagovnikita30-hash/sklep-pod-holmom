@@ -88,9 +88,10 @@
       "pitch": -18,
       "rate": -6,
       "cry": "poof",
-      "engine": "silero",
-      "silero": "aidar",
-      "speed": 0.92
+      "engine": "piper",
+      "speed": 0.92,
+      "piper": "dmitri",
+      "length": 1.0
     },
     "weapon": "sword",
     "mesh": "res://art/models/knight.glb",
@@ -508,9 +509,10 @@
       "pitch": -6,
       "rate": 6,
       "cry": "groan",
-      "engine": "silero",
-      "silero": "aidar",
-      "speed": 0.96
+      "engine": "piper",
+      "speed": 0.97,
+      "piper": "dmitri",
+      "length": 0.95
     },
     "weapon": "axe",
     "mesh": "res://art/models/gnome.glb",
@@ -557,9 +559,9 @@
       "pitch": 0,
       "rate": 0,
       "cry": "groan_f",
-      "engine": "silero",
-      "silero": "kseniya",
-      "speed": 1.0
+      "engine": "gemini",
+      "gemini": "Leda",
+      "tag": "young girl, bored and sarcastic, casual"
     },
     "traits": [
       "taunt"

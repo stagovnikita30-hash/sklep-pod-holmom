@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota",
 ]
 
 
@@ -1513,7 +1513,9 @@ func test_spell_range() -> bool:
 	eq(int(card["points"]), 0, "далёкий эффект не попадает в карточку")
 	# в описании сцены для ИИ далёкие помечены
 	var desc := SpellPrompt.board_description(b, WordBurn.new())
-	ok(desc.contains("далеко: 13 кл.") and desc.contains("Дальность заклинаний: 8"), "ИИ знает, кто далеко")
+	ok(desc.contains("Далеко (больше") and desc.contains("Огр") and desc.contains("Дальность заклинаний: 8"), "ИИ знает, кто далеко (дальние — одной строкой)")
+	b.player().cell = RulesUtil.str_to_cell("E4")
+	ok(SpellPrompt.board_description(b, WordBurn.new()).contains("далеко: 9 кл."), "на 9 клетках — подробно и с пометкой «далеко»")
 	return true
 
 
@@ -2183,48 +2185,19 @@ func test_student_lines() -> bool:
 	return true
 
 
-## Голоса: ответ Gemini в обоих форматах, рядовые враги не зовут Gemini на лету, у записанных Silero есть файлы,
-## без сети голос Ученика не ищется в облаке (звучит записанный выкрик).
+## Голоса: во время игры нет облачного синтеза, у реплик рядовых врагов (Piper) есть файлы.
 func test_voice_engines() -> bool:
-	var pcm := PackedByteArray()
-	pcm.resize(4801)   # нечётное число байт — должно обрезаться
-	var raw_resp := {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/l16; rate=24000; channels=1", "data": Marshalls.raw_to_base64(pcm)}}]}}]}
-	var st := Voice.gemini_audio(raw_resp)
-	ok(st != null and st.mix_rate == 24000 and st.data.size() % 2 == 0, "сырой PCM от Gemini: 24 кГц, чётные байты")
-	var wav := PackedByteArray("RIFF".to_ascii_buffer())
-	wav.append_array(PackedByteArray([0, 0, 0, 0]))
-	wav.append_array("WAVEfmt ".to_ascii_buffer())
-	var fmt := PackedByteArray()
-	fmt.resize(20)
-	fmt.encode_u32(0, 16)
-	fmt.encode_u16(4, 1)
-	fmt.encode_u16(6, 1)
-	fmt.encode_u32(8, 22050)
-	fmt.encode_u32(12, 44100)
-	fmt.encode_u16(16, 2)
-	fmt.encode_u16(18, 16)
-	wav.append_array(fmt)
-	wav.append_array("data".to_ascii_buffer())
-	var dsz := PackedByteArray()
-	dsz.resize(4)
-	dsz.encode_u32(0, 400)
-	wav.append_array(dsz)
-	var body := PackedByteArray()
-	body.resize(400)
-	wav.append_array(body)
-	var wav_resp := {"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/wav", "data": Marshalls.raw_to_base64(wav)}}]}}]}
-	var st2 := Voice.gemini_audio(wav_resp)
-	ok(st2 != null and st2.mix_rate == 22050 and st2.data.size() == 400, "WAV от Gemini разбирается по заголовку")
-	ok(Voice.gemini_audio({}) == null, "пустой ответ — без звука и без ошибки")
+	var vsrc := FileAccess.get_file_as_string("res://src/autoload/voice.gd")
+	ok(not vsrc.contains("generativelanguage"), "во время игры голос не синтезируется в облаке (нет запросов Gemini TTS)")
+	ok(not Voice.windows_fallback(), "голос Windows по умолчанию выключен: без записи — только текст")
 	var missing: Array = []
 	for src in [Content.enemies, Content.summons]:
 		for id in src.keys():
 			if typeof(src[id]) != TYPE_DICTIONARY:
 				continue
 			var vo: Dictionary = src[id].get("voice", {})
-			if str(vo.get("engine", "")) != "silero":
+			if not str(vo.get("engine", "")) in ["silero", "piper"]:
 				continue
-			ok(not vo.has("gemini"), "%s (Silero) не зовёт Gemini на лету" % id)
 			for kind in Dictionary(src[id].get("lines", {})).keys():
 				if kind == "death":
 					continue
@@ -2232,11 +2205,7 @@ func test_voice_engines() -> bool:
 					var p := "res://audio/voice/%s_%s_%d.wav" % [id, kind, i]
 					if not ResourceLoader.exists(p):
 						missing.append(p)
-	ok(missing.is_empty(), "у реплик Silero есть записи %s" % str(missing.slice(0, 3)))
-	var was := AiService.force_offline
-	AiService.force_offline = true
-	ok(not Voice.cloud_voice_ok(Voice.student_profile()), "без сети голос Ученика не ищется в облаке")
-	AiService.force_offline = was
+	ok(missing.is_empty(), "у реплик Piper есть записи %s" % str(missing.slice(0, 3)))
 	return true
 
 
@@ -2281,4 +2250,41 @@ func test_cutscenes() -> bool:
 	cs.skip_all()
 	ok(done[0] and not cs.playing and not cs.visible, "Esc пропускает всю сцену")
 	cs.queue_free()
+	return true
+
+
+## Экономия лимита Gemini: в запрос идут только нужные части правил, сцена короче, одинаковые запросы
+## кэшируются, реакции врагов берутся из записанных (ИИ их не пишет), второго параллельного запроса нет.
+func test_ai_quota() -> bool:
+	var tpl := "общее\n@summon про помощников\n@wall про стены\nконец"
+	eq(SpellPrompt.filter_tags(tpl, ["wall"]), "общее\nпро стены\nконец", "лишние части правил не уходят")
+	eq(SpellPrompt.filter_tags(tpl, null), "общее\nпро помощников\nпро стены\nконец", "без меток — все правила")
+	var enc := _custom({"player": "C4", "width": 11, "height": 8, "enemies": [{"def": "goblin", "cell": "F4"}]})
+	var b := enc.board
+	var roots := Content.prompt_tags()
+	var t1 := SpellPrompt.prompt_tags("подожги гоблина", b, roots)
+	ok(not t1.has("summon") and not t1.has("wall") and not t1.has("epic"), "«подожги гоблина» — без призыва, стен и легенд")
+	ok(SpellPrompt.prompt_tags("призови голема", b, roots).has("summon"), "«призови голема» — с призывом")
+	ok(SpellPrompt.prompt_tags("ударь его", b, roots, ["wall"]).has("wall"), "эффект из офлайн-разбора добавляет свою часть")
+	var full := SpellPrompt.system_prompt(Content.prompt("system"), "мир", Content.summons)
+	var slim := SpellPrompt.system_prompt(Content.prompt("system"), "мир", Content.summons, t1)
+	ok(slim.length() < full.length() * 0.8, "промпт простого заклинания короче полного хотя бы на 20%% (%d из %d)" % [slim.length(), full.length()])
+	ok(not full.contains("\n@"), "метки не попадают в текст промпта")
+	eq(AiService.cache_key("Подожги гоблина!", b), AiService.cache_key("подожги  гоблина", b), "кэш: регистр и знаки не важны")
+	var k1 := AiService.cache_key("подожги гоблина", b)
+	b.get_entity("goblin_1").hp -= 1
+	eq(AiService.cache_key("подожги гоблина", b), k1, "кэш: здоровье в ключ не входит")
+	b.get_entity("goblin_1").alive = false
+	ok(AiService.cache_key("подожги гоблина", b) != k1, "кэш: другой состав сцены — другой ключ")
+	# реакция берётся из записанных, даже если ИИ написал свою
+	var enc2 := _custom({"player": "C4", "width": 11, "height": 8, "enemies": [{"def": "goblin", "cell": "F4", "hp": 20}]})
+	var g := enc2.board.get_entity("goblin_1")
+	var ev: Array = []
+	Effects.deal_damage(enc2.board, g, 2, "fire", ev)
+	var pool: Dictionary = Content.narration.get("reactions", {})
+	var r := Speech.reaction(enc2.board, {"reaction": {"speaker": g.id, "line": "Совсем новая фраза"}}, "success", ev, pool)
+	ok(Array(pool["goblin"]).has(str(r.get("line", ""))), "реакция — записанная реплика (с голосом)")
+	var r2 := Speech.reaction(enc2.board, {}, "success", ev, pool)
+	eq(str(r2.get("speaker", "")), g.id, "ИИ не назвал говорящего — движок берёт задетого врага")
+	ok(not ProviderGemini.new().hedge, "второй параллельный запрос к Gemini выключен")
 	return true

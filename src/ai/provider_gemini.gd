@@ -12,6 +12,11 @@ var temperature := 0.9
 var timeout := 9.0
 ## Через сколько секунд без ответа уходит второй параллельный запрос.
 var hedge_after := 3.2
+## Второй параллельный запрос к Gemini (подстраховка от медленного ответа) тратит лимит вдвое — по умолчанию выключен.
+## Медленный ответ и так подстрахован запасными серверами (Groq и т. п.) в AiService.
+var hedge := false
+## Сколько запросов к Gemini ушло за эту сессию (для замеров расхода лимита).
+static var calls := 0
 var _format_level := {}  # модель -> уровень упрощения
 var last_model := ""
 ## Токены последнего ответа: вход / выход / «мысли» (для замеров скорости).
@@ -34,10 +39,13 @@ func request_spell(owner: Node, system: String, user: String, schema: Dictionary
 			var level := int(_format_level.get(model, 0))
 			var main := {"url": "%s/models/%s:generateContent" % [endpoint, model], "body": _body(system, user, schema, level)}
 			var alt := {}
-			if alt_model != "":
+			if alt_model != "" and hedge:
 				alt = {"url": "%s/models/%s:generateContent" % [endpoint, alt_model], "body": _body(system, user, schema, int(_format_level.get(alt_model, 0)))}
+			calls += 1
 			var r: Dictionary = await AiProvider.post_json_hedged(owner, main, alt,
-				PackedStringArray(["x-goog-api-key: " + api_key]), hedge_after, timeout)
+				PackedStringArray(["x-goog-api-key: " + api_key]), hedge_after if hedge else timeout + 1.0, timeout)
+			if hedge and r.get("tag", "main") == "alt":
+				calls += 1
 			if r["ok"]:
 				last_model = alt_model if r.get("tag", "main") == "alt" else model
 				return _extract(r["body"])

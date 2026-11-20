@@ -6,14 +6,51 @@ extends RefCounted
 const MAX_SPELL_LEN := 300
 
 
-static func system_prompt(template: String, lore: String, summons: Dictionary = {}) -> String:
-	return template \
+## tags — какие необязательные части промпта нужны (строки с префиксом «@метка »); null — все (старое поведение).
+static func system_prompt(template: String, lore: String, summons: Dictionary = {}, tags = null) -> String:
+	return filter_tags(template, tags) \
 		.replace("{SUMMONS}", summons_list(summons)) \
 		.replace("{SCHOOLS}", ", ".join(PackedStringArray(Balance.SCHOOLS))) \
 		.replace("{STATUSES}", ", ".join(PackedStringArray(Balance.STATUSES))) \
 		.replace("{SURFACES}", ", ".join(PackedStringArray(Balance.SURFACES))) \
 		.replace("{EFFECTS}", ", ".join(PackedStringArray(Balance.EFFECT_TYPES))) \
 		.replace("{LORE}", lore.strip_edges())
+
+
+## Оставляет строки «@метка текст», только если метка нужна; префикс убирается. tags == null — все строки.
+static func filter_tags(template: String, tags) -> String:
+	var out := PackedStringArray()
+	for line in template.split("\n"):
+		if line.begins_with("@"):
+			var sp := line.find(" ")
+			var tag := line.substr(1, sp - 1)
+			if tags != null and not (tags as Array).has(tag):
+				continue
+			line = line.substr(sp + 1)
+		out.append(line)
+	return "\n".join(out)
+
+
+## Какие части промпта нужны для этих слов и этой сцены: корни слов (data/prompts/tags.json), эффекты,
+## которые нашёл офлайн-разбор (found_types), помощники на столе (приказы), предметы рядом (телекинез), длина (легенда).
+static func prompt_tags(spell: String, board: BoardState, roots: Dictionary, found_types: Array = []) -> Array:
+	var t := spell.to_lower()
+	var out: Array = []
+	for tag in roots.keys():
+		if str(tag).begins_with("_"):
+			continue
+		for r in roots[tag]:
+			if t.contains(str(r)):
+				out.append(tag)
+				break
+	for ty in found_types:
+		if ty in ["teleport", "summon", "wall", "conjure", "order", "melee", "hurl"] and not out.has(ty):
+			out.append(ty)
+	if not board.active_allies().is_empty() and not out.has("order"):
+		out.append("order")
+	if t.split(" ", false).size() >= 10:
+		out.append("epic")
+	return out
 
 
 ## Список помощников для промпта: id «имя» — описание; очки; сколько можно за раз.
@@ -58,7 +95,15 @@ static func _far(board: BoardState, c: Vector2i) -> String:
 
 
 ## Описание доски для ИИ: id, клетки, здоровье, статусы, слабости, предметы, поверхности.
-static func board_description(board: BoardState, burn: WordBurn) -> String:
+## Подробно — только то, что в пределах NEAR клеток от ученика; дальние враги — одной строкой (экономия токенов).
+const NEAR := 10
+
+
+static func _near(board: BoardState, c: Vector2i) -> bool:
+	return RulesUtil.dist(board.player().cell, c) <= NEAR
+
+
+static func board_description(board: BoardState, burn: WordBurn, tags = null) -> String:
 	var lines := PackedStringArray()
 	lines.append("Доска %d×%d: столбцы A–%s слева направо, строки 1–%d сверху вниз (1 — дальний край у ширмы Мастера)." % [
 		board.width, board.height, RulesUtil.COLS[board.width - 1], board.height])
@@ -67,7 +112,11 @@ static func board_description(board: BoardState, burn: WordBurn) -> String:
 	lines.append("Ученик (id: self): клетка %s, здоровье %d/%d, щит %d, мана %d/%d, статусы: %s." % [
 		RulesUtil.cell_to_str(pl.cell), pl.hp, pl.max_hp, pl.ward, board.mana, board.max_mana, _statuses(pl)])
 	lines.append("Существа:")
+	var far := PackedStringArray()
 	for e in board.active_enemies():
+		if not _near(board, e.cell):
+			far.append(e.name)
+			continue
 		lines.append("- %s «%s»: клетка %s%s, здоровье %d/%d, статусы: %s; слабости: %s; устойчивость: %s; теги: %s." % [
 			e.id, e.name, RulesUtil.cell_to_str(e.cell), _far(board, e.cell), e.hp, e.max_hp, _statuses(e),
 			_list_names(e.weak, Balance.SCHOOL_NAMES), _list_names(e.resist, Balance.SCHOOL_NAMES),
@@ -76,17 +125,18 @@ static func board_description(board: BoardState, burn: WordBurn) -> String:
 			lines.append("  на %s не действуют статусы: %s." % [e.id, _list_names(e.immune, Balance.STATUS_NAMES)])
 		if e.traits.has("word_eater"):
 			lines.append("  %s пожирает тлеющие слова: повтор тлеющего слова лечит его." % e.id)
-		if Speech.is_mute(e):
-			lines.append("  %s немой: не говорит, реплик (reaction) от него не бывает." % e.id)
-		elif str(e.voice.get("manner", "")) != "":
-			lines.append("  манера речи %s: %s." % [e.id, str(e.voice["manner"])])
+	if not far.is_empty():
+		lines.append("Далеко (больше %d клеток, не достать): %s." % [NEAR, ", ".join(far)])
 	var allies := board.active_allies()
 	if not allies.is_empty():
 		lines.append("Помощники ученика (на его стороне):")
 		for a in allies:
 			lines.append("- %s «%s»: клетка %s, здоровье %d/%d, осталось ходов: %s." % [
 				a.id, a.name, RulesUtil.cell_to_str(a.cell), a.hp, a.max_hp, str(a.lifetime) if a.lifetime > 0 else "∞"])
-	if board.corpses.is_empty():
+	var need_summon: bool = tags == null or (tags as Array).has("summon")
+	if not need_summon:
+		pass
+	elif board.corpses.is_empty():
 		lines.append("Павших врагов нет: нежить (template risen) поднять не из кого — только обычный скелет (template skeleton).")
 	else:
 		var names := PackedStringArray()
@@ -104,6 +154,8 @@ static func board_description(board: BoardState, burn: WordBurn) -> String:
 	var listed := false
 	for p in props:
 		if p.def_id == "terrain_wall":
+			continue
+		if not _near(board, p.cell):
 			continue
 		if p.wall:
 			walls.append(RulesUtil.cell_to_str(p.cell))
@@ -126,6 +178,8 @@ static func board_description(board: BoardState, burn: WordBurn) -> String:
 	else:
 		var s := PackedStringArray()
 		for c in board.surfaces.keys():
+			if not _near(board, c):
+				continue
 			s.append("%s %s (%s, ещё %d х.)" % [RulesUtil.cell_to_str(c), board.surfaces[c]["type"], Balance.surface_name(board.surfaces[c]["type"]), int(board.surfaces[c]["turns"])])
 		lines.append("Поверхности: " + "; ".join(s) + ".")
 	var bw := burn.list()
