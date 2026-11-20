@@ -663,7 +663,7 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				await _fx_hurl(m, ev)
 		"say":
 			var se := board.get_entity(str(ev.get("target", "")))
-			if m != null and Speech.can_speak(se):
+			if m != null and se != null and (Speech.can_speak(se) or str(ev.get("kind", "")) == "death"):
 				_speech(m, str(ev.get("text", "")))
 				line_said.emit(se.def_id, str(ev.get("text", "")), str(ev.get("kind", "")))
 				if has_node("/root/Voice"):

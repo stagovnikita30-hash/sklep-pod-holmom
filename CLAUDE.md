@@ -40,10 +40,13 @@ Godot 4.7.2, GDScript. Игра для Dungeon GameJam SU 2026 (сдача 5 д�
 
 ## Голоса и катсцены
 
-- Записи реплик: `python tools/gen_voices.py` (поле `voice.engine` у персонажа: `gemini` — Ученик, боссы, Эхо, Мастер в катсценах;
-  `silero` — рядовые враги, локально через `tools/silero_say.py` и venv Hunyuan; без поля — голоса Windows).
-  Готовые файлы с тем же текстом и голосом пропускаются (`audio/voice/manifest.json`), квоту Gemini можно тратить по дням.
-  Скрипт ничего не удаляет — лишние файлы только перечисляет. Пробы голосов: `python tools/voice_samples.py student`.
+- Записи реплик — только Gemini TTS, заранее: `python tools/gen_voices.py` (`--dry` — план). Сам запускается раз в день
+  задачей Windows «Slovoplet voices» (`tools/voices_daily.bat`, лог `build/voices_daily.log`); удалить:
+  `schtasks /Delete /TN "Slovoplet voices" /F`. У персонажа `voice.gemini_model` (у каждой модели своя квота),
+  `voice.record` — какие реплики писать; остальные в игре — текст облачком + неречевой звук `voice.cries` (`audio/sfx/cry_*`).
+  Готовые файлы пропускаются (`audio/voice/manifest.json`), живые записи (`live:`) не перезаписываются никогда.
+  Скрипт ничего не удаляет. Живые записи: `docs/LIVE_VOICE_SCRIPT.md` + `tools/process_takes.py` (питон с numpy/scipy).
+  Во время игры облачного синтеза нет. Piper и Silero не используются (лицензии/качество).
 - Модели Gemini 3.x TTS читают вслух длинную «режиссуру»: манера идёт короткой меткой `tag` в квадратных скобках.
 - Катсцены — `data/cutscenes.json`, показ — `src/ui/cutscene.gd`; босс комнаты получает сцену полем `cutscene`,
   комната — полем `cutscene_before`. Голос кадра — `audio/voice/cs_<сцена>_<номер>.wav`.

@@ -7,7 +7,10 @@ extends RefCounted
 ##  - колдун произносит формулу заклинания, а не сырой текст игрока: коды клеток («H7», «Е5») вырезаются.
 
 ## Звуки по типу существа: audio/sfx/cry_<тип>.wav.
-const CRIES := ["groan", "groan_f", "bones", "slime", "stone", "beast", "poof"]
+## Неречевые звуки голоса (смех, визг, рык, крик, вдох, предсмертный крик): audio/sfx/cry_<тип>.wav —
+## их играет говорящий враг, если у реплики нет записи (вместе с текстом облачком).
+const CRIES := ["groan", "groan_f", "bones", "slime", "stone", "beast", "poof",
+	"laugh", "laugh_f", "squeal", "growl", "grunt", "scream", "scream_f", "gasp", "gasp_f", "death", "death_f"]
 const MAX_SPOKEN_WORDS := 10
 
 ## Последняя выбранная строка для каждого ключа — чтобы шаблоны не повторялись подряд.
@@ -29,6 +32,15 @@ static func is_mute(e: EntityState) -> bool:
 static func cry(e: EntityState) -> String:
 	var c := str(e.voice.get("cry", ""))
 	return c if CRIES.has(c) else "groan"
+
+
+## Неречевой звук говорящего существа для вида реплики (voice.cries: {"alert": "laugh", "hurt": "squeal", ...}).
+## Нет своего звука на этот вид — "" (молчит, остаётся только текст).
+static func cry_for(e: EntityState, kind: String) -> String:
+	var m: Dictionary = e.voice.get("cries", {})
+	var k := "taunt" if kind in ["warn", "react", "reaction"] else kind
+	var c := str(m.get(k, m.get("hurt", "") if k == "reaction" else ""))
+	return c if CRIES.has(c) else ""
 
 
 ## Задето ли существо событиями заклинания на самом деле: урон, статус, перенос, щит, лечение.

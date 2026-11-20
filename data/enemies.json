@@ -42,6 +42,9 @@
       "alert": [
         "Вон он! Хватай!",
         "Колдунишка! Сюда!"
+      ],
+      "death": [
+        "Моё… золото…"
       ]
     },
     "voice": {
@@ -50,10 +53,22 @@
       "rate": 4,
       "cry": "groan",
       "manner": "жадный мелкий воришка: быстро, визгливо, про деньги и уши",
-      "engine": "piper",
-      "speed": 1.18,
-      "piper": "dmitri",
-      "length": 0.9
+      "engine": "gemini",
+      "gemini": "Zubenelgenubi",
+      "tag": "small greedy goblin, squeaky raspy voice, fast",
+      "gemini_model": "gemini-3.8-flash-tts",
+      "cries": {
+        "alert": "laugh",
+        "hurt": "squeal",
+        "taunt": "laugh",
+        "death": "squeal"
+      },
+      "record": [
+        "alert_0",
+        "hurt_0",
+        "death_0",
+        "react_0"
+      ]
     },
     "mesh": "res://art/models/goblin.glb",
     "mesh_h": 0.68,
@@ -105,6 +120,9 @@
       ],
       "alert": [
         "Огр видит малявку."
+      ],
+      "death": [
+        "Огр… устал…"
       ]
     },
     "voice": {
@@ -113,10 +131,22 @@
       "rate": -18,
       "cry": "beast",
       "manner": "огромный и тупой: говорит о себе в третьем лице («Огр злой»), короткими словами",
-      "engine": "piper",
-      "speed": 0.82,
-      "piper": "dmitri",
-      "length": 1.15
+      "engine": "gemini",
+      "gemini": "Algenib",
+      "tag": "huge dumb ogre, very low slow voice",
+      "gemini_model": "gemini-3.8-flash-tts",
+      "cries": {
+        "alert": "growl",
+        "hurt": "growl",
+        "taunt": "growl",
+        "death": "death"
+      },
+      "record": [
+        "alert_0",
+        "hurt_0",
+        "death_0",
+        "react_0"
+      ]
     },
     "mesh": "res://art/models/ogre.glb",
     "mesh_h": 1.4,
@@ -218,6 +248,9 @@
       "alert": [
         "Чужак! Братья, сюда!",
         "Еретик! Здесь!"
+      ],
+      "death": [
+        "Шестой… палец…"
       ]
     },
     "voice": {
@@ -227,10 +260,22 @@
       "mad": true,
       "cry": "groan",
       "manner": "фанатик-неудачник: лозунги культа Шестого пальца, нервные смешки",
-      "engine": "piper",
-      "speed": 1.08,
-      "piper": "dmitri",
-      "length": 0.95
+      "engine": "gemini",
+      "gemini": "Sadachbia",
+      "tag": "nervous fanatic cultist, giggling, unhinged",
+      "gemini_model": "gemini-3.8-flash-tts",
+      "cries": {
+        "alert": "laugh",
+        "hurt": "scream",
+        "taunt": "laugh",
+        "death": "death"
+      },
+      "record": [
+        "alert_0",
+        "hurt_0",
+        "death_0",
+        "react_0"
+      ]
     },
     "mesh": "res://art/models/cultist.glb",
     "mesh_h": 1.05,
@@ -352,11 +397,11 @@
       "pitch": -18,
       "rate": -12,
       "gemini": "Charon",
-      "style": "Произнеси как усталый призрачный наставник: тихо, печально, будто издалека, по-русски: ",
       "cry": "poof",
       "manner": "наставник Ольгерд, ставший голосом Мастера: сухо, устало, по-учительски",
       "engine": "gemini",
-      "tag": "tired dry old teacher about 60, ironic, calm"
+      "tag": "tired dry old teacher about 60, ironic, calm",
+      "gemini_model": "gemini-3.1-flash-tts-preview"
     },
     "weapon": "magic",
     "walk_amp": 0.18,
@@ -401,6 +446,9 @@
       ],
       "alert": [
         "Бригада, колдун!"
+      ],
+      "death": [
+        "Бригада… без меня…"
       ]
     },
     "voice": {
@@ -409,10 +457,22 @@
       "rate": 6,
       "cry": "groan",
       "manner": "ворчливый работяга-гном: про бороду, бригаду и великана",
-      "engine": "piper",
-      "speed": 0.95,
-      "piper": "dmitri",
-      "length": 1.0
+      "engine": "gemini",
+      "gemini": "Orus",
+      "tag": "grumpy bearded dwarf worker, gruff",
+      "gemini_model": "gemini-3.8-flash-tts",
+      "cries": {
+        "alert": "grunt",
+        "hurt": "grunt",
+        "taunt": "grunt",
+        "death": "death"
+      },
+      "record": [
+        "alert_0",
+        "hurt_0",
+        "death_0",
+        "react_0"
+      ]
     },
     "weapon": "axe",
     "mesh": "res://art/models/gnome.glb",
@@ -460,6 +520,9 @@
       ],
       "alert": [
         "Му! Вижу!"
+      ],
+      "death": [
+        "Му-у…"
       ]
     },
     "voice": {
@@ -468,10 +531,22 @@
       "rate": -6,
       "cry": "beast",
       "manner": "здоровяк-бык: коротко, «му», угрозы забодать",
-      "engine": "piper",
-      "speed": 0.85,
-      "piper": "dmitri",
-      "length": 1.05
+      "engine": "gemini",
+      "gemini": "Alnilam",
+      "tag": "big brute bull-man, deep growly voice",
+      "gemini_model": "gemini-3.8-flash-tts",
+      "cries": {
+        "alert": "growl",
+        "hurt": "growl",
+        "taunt": "growl",
+        "death": "death"
+      },
+      "record": [
+        "alert_0",
+        "hurt_0",
+        "death_0",
+        "react_0"
+      ]
     },
     "weapon": "fists",
     "mesh": "res://art/models/bull.glb",
@@ -566,6 +641,9 @@
       ],
       "alert": [
         "Кхе-кхе… чужой."
+      ],
+      "death": [
+        "Прорасту… снова…"
       ]
     },
     "voice": {
@@ -574,10 +652,22 @@
       "rate": -12,
       "cry": "poof",
       "manner": "грибной шаман: кашляет спорами, ворчит про грибницу и шляпки",
-      "engine": "piper",
-      "speed": 0.93,
-      "piper": "dmitri",
-      "length": 1.1
+      "engine": "gemini",
+      "gemini": "Enceladus",
+      "tag": "old mushroom shaman, raspy whisper, coughing",
+      "gemini_model": "gemini-3.8-flash-tts",
+      "cries": {
+        "alert": "gasp",
+        "hurt": "gasp",
+        "taunt": "gasp",
+        "death": "death"
+      },
+      "record": [
+        "alert_0",
+        "hurt_0",
+        "death_0",
+        "react_0"
+      ]
     },
     "weapon": "staff",
     "walk_amp": 0.18,
@@ -626,6 +716,9 @@
       ],
       "alert": [
         "Стой."
+      ],
+      "death": [
+        "Наконец… тишина."
       ]
     },
     "voice": {
@@ -634,10 +727,22 @@
       "rate": -12,
       "cry": "groan",
       "manner": "молчаливый страж: одно-два слова, холодно",
-      "engine": "piper",
-      "speed": 0.88,
-      "piper": "dmitri",
-      "length": 1.1
+      "engine": "gemini",
+      "gemini": "Rasalgethi",
+      "tag": "cold silent knight, low voice, few words",
+      "gemini_model": "gemini-3.8-flash-tts",
+      "cries": {
+        "alert": "grunt",
+        "hurt": "grunt",
+        "taunt": "grunt",
+        "death": "death"
+      },
+      "record": [
+        "alert_0",
+        "hurt_0",
+        "death_0",
+        "react_0"
+      ]
     },
     "mesh": "res://art/models/dark_knight.glb",
     "mesh_h": 1.3,
@@ -712,11 +817,11 @@
       "pitch": -4,
       "rate": -14,
       "gemini": "Algieba",
-      "style": "Произнеси как прекрасный архиепископ в белом: мелодично, спокойно, красиво и властно, по-русски: ",
       "cry": "groan",
       "manner": "бывший казначей, нарцисс: вежливое презрение, «мальчик», за него платят другие",
       "engine": "gemini",
-      "tag": "smooth velvet baritone, arrogant aristocrat, polite contempt"
+      "tag": "smooth velvet baritone, arrogant aristocrat, polite contempt",
+      "gemini_model": "gemini-3.1-flash-tts-preview"
     },
     "mesh": "res://art/models/archbishop_mind.glb",
     "mesh_h": 1.2,
@@ -789,11 +894,11 @@
       "rate": 4,
       "mad": true,
       "gemini": "Fenrir",
-      "style": "Произнеси как безумный шут-архиепископ: хохочет, срывается с шёпота на крик, по-русски: ",
       "cry": "groan",
       "manner": "бывший шут академии: хихикает, дразнит, шёпот срывается в крик",
       "engine": "gemini",
-      "tag": "giggling mad jester, high voice, whisper suddenly breaking into shouts"
+      "tag": "giggling mad jester, high voice, whisper suddenly breaking into shouts",
+      "gemini_model": "gemini-3.1-flash-tts-preview"
     },
     "mesh": "res://art/models/archbishop_hand.glb",
     "mesh_h": 1.2,
@@ -849,6 +954,9 @@
       ],
       "alert": [
         "Нашла."
+      ],
+      "death": [
+        "Холодно…"
       ]
     },
     "voice": {
@@ -859,7 +967,20 @@
       "manner": "холодная и скучающая: ровно, коротко, без эмоций",
       "engine": "gemini",
       "gemini": "Erinome",
-      "tag": "cold bored young woman, flat and calm"
+      "tag": "cold bored young woman, flat and calm",
+      "gemini_model": "gemini-3.8-flash-tts",
+      "cries": {
+        "alert": "gasp_f",
+        "hurt": "scream_f",
+        "taunt": "gasp_f",
+        "death": "death_f"
+      },
+      "record": [
+        "alert_0",
+        "hurt_0",
+        "death_0",
+        "react_0"
+      ]
     },
     "mesh": "res://art/models/ice_mage.glb",
     "mesh_h": 1.0,
@@ -908,6 +1029,9 @@
       ],
       "alert": [
         "А вот и ужин."
+      ],
+      "death": [
+        "Проклинаю… тебя…"
       ]
     },
     "voice": {
@@ -918,7 +1042,20 @@
       "manner": "старая ведьма: ласково-жутко, грозит сварить, «мальчик»",
       "engine": "gemini",
       "gemini": "Gacrux",
-      "tag": "old witch, low raspy voice, sweetly creepy"
+      "tag": "old witch, low raspy voice, sweetly creepy",
+      "gemini_model": "gemini-3.8-flash-tts",
+      "cries": {
+        "alert": "laugh_f",
+        "hurt": "scream_f",
+        "taunt": "laugh_f",
+        "death": "death_f"
+      },
+      "record": [
+        "alert_0",
+        "hurt_0",
+        "death_0",
+        "react_0"
+      ]
     },
     "mesh": "res://art/models/witch.glb",
     "mesh_h": 1.0,

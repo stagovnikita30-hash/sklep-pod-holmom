@@ -994,11 +994,11 @@ func test_speech_reaction() -> bool:
 	var said := false
 	var cry := ""
 	for e in res3["events"]:
-		if str(e.get("type", "")) == "say" and str(e.get("target", "")) == "goblin_1":
+		if str(e.get("type", "")) == "say" and str(e.get("target", "")) == "goblin_1" and str(e.get("kind", "")) != "death":
 			said = true
 		if str(e.get("type", "")) == "death":
 			cry = str(e.get("cry", ""))
-	ok(not said, "у погибшего нет реплик")
+	ok(not said, "у погибшего нет реплик, кроме одних последних слов (death)")
 	eq(cry, "groan", "смерть гоблина — стон, а не слова")
 	# бессловесный скелет: на удар — звук, не слова; ИИ не может сделать его автором реакции
 	var enc4 := _custom({"player": "B4", "width": 9, "height": 7, "enemies": [{"def": "skeleton_archer", "cell": "E4"}]})
@@ -1026,7 +1026,7 @@ func test_speech_data() -> bool:
 			var d: Dictionary = src[id]
 			var lines: Dictionary = d.get("lines", {})
 			var v: Dictionary = d.get("voice", {})
-			ok(not lines.has("death"), "%s: мёртвые не говорят — реплик death нет" % id)
+			ok(Array(lines.get("death", [])).size() <= 1, "%s: последние слова — не больше одной реплики death" % id)
 			ok(float(v.get("pitch", 0)) <= 0.0, "%s: тон не выше обычного (без писка)" % id)
 			ok(float(v.get("pitch", 0)) == floorf(float(v.get("pitch", 0))), "%s: pitch в процентах, не множитель" % id)
 			ok(Speech.CRIES.has(str(v.get("cry", ""))), "%s: есть невербальный звук" % id)

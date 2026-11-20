@@ -258,8 +258,10 @@
       "speaker": "pavel",
       "pitch": 0,
       "rate": 6,
-      "gemini": "Puck",
-      "tag": "young guy about 19, lively, a bit cocky, casual and natural, not theatrical"
+      "gemini": "Umbriel",
+      "tag": "young guy about 19, lively, a bit cocky, casual and natural, not theatrical",
+      "gemini_model": "gemini-3.1-flash-tts-preview",
+      "engine": "gemini"
     },
     "lines": {
       "start": [

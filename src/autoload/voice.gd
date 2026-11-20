@@ -6,9 +6,10 @@ extends Node
 ##     (по умолчанию выключено: на чужом ПК русских голосов может не быть, а Павел звучит не как герои);
 ##  4) иначе реплика остаётся текстом.
 ## Голос существа задаётся полем voice в data/enemies.json и data/summons.json:
-##   {"engine": "gemini"|"silero"|"winrt", "gemini": "Fenrir", "tag": "…", "silero": "aidar", "speed": 0.9,
-##    "speaker": "pavel"|"irina", "pitch": -20, "rate": -10, "mad": true, "mute": true, "cry": "bones"}
-## engine — чем записаны файлы (tools/gen_voices.py): gemini, piper, silero. pitch и rate — проценты SSML для голосов Windows.
+##   {"engine": "gemini", "gemini": "Fenrir", "tag": "…", "gemini_model": "…", "record": ["alert_0", …],
+##    "cries": {"alert": "laugh", "hurt": "squeal", "death": "squeal"}, "mute": true, "cry": "bones"}
+## Записывает tools/gen_voices.py (только Gemini, заранее). Реплика без записи — текст облачком и неречевой звук
+## по виду реплики (cries); голос Windows — только если включён в настройках.
 ## Мёртвые и бессловесные (mute) не говорят никогда — это проверяет Speech.can_speak.
 ## Заклинание выкрикивает сам Ученик (data/narration.json → student). Нет сети или Gemini молчит — звучит
 ## Формула заклинания (её текст новый каждый раз) не синтезируется: звучит записанный выкрик Ученика («Давай!»),
@@ -91,11 +92,16 @@ static func baked_path(e: EntityState, text: String, kind: String, reactions: Di
 
 ## Реплика фишки (из события say). Есть запись — играет она; иначе голос «на лету» в профиле существа.
 func say_line(e: EntityState, text: String, kind: String) -> void:
-	if not is_on() or text == "" or kind == "death" or not Speech.can_speak(e):
+	if not is_on() or text == "" or e == null:
+		return
+	if kind != "death" and not Speech.can_speak(e):
 		return
 	var path := baked_path(e, text, kind, Content.narration.get("reactions", {}))
 	if path != "" and ResourceLoader.exists(path):
-		_play_line(load(path), "Voice", kind == "reaction")
+		_play_line(load(path), "Voice", kind == "reaction" or kind == "death")
+		return
+	if kind == "death" or not windows_fallback():
+		_nonverbal(e, kind)   # записи нет — смех, визг, рык или крик (текст уже в облачке)
 		return
 	var prof := profile(e)
 	var key := _key(Speech.spoken(text), prof)
@@ -103,6 +109,16 @@ func say_line(e: EntityState, text: String, kind: String) -> void:
 	if st != null:
 		var male := str(prof.get("speaker", "pavel")) != "irina"
 		_play_line(st, "VoiceLow" if male and _sapi_keys.has(key) else "Voice", kind == "reaction")
+
+
+## Неречевой звук вместо реплики без записи: audio/sfx/cry_<тип>.wav; нет файла — базовый звук существа.
+func _nonverbal(e: EntityState, kind: String) -> void:
+	var c := Speech.cry_for(e, kind)
+	if c == "":
+		return
+	if not ResourceLoader.exists("res://audio/sfx/cry_%s.wav" % c) and not ResourceLoader.exists("res://audio/sfx/cry_%s.ogg" % c):
+		c = Speech.cry(e)   # своих звуков ещё нет — пока общий стон
+	Audio.play("cry_" + c)
 
 
 ## Подготовить озвучку реплики заранее (пока крутится кубик).

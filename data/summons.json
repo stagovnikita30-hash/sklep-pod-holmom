@@ -88,10 +88,14 @@
       "pitch": -18,
       "rate": -6,
       "cry": "poof",
-      "engine": "piper",
-      "speed": 0.92,
-      "piper": "dmitri",
-      "length": 1.0
+      "engine": "gemini",
+      "gemini": "Iapetus",
+      "tag": "noble ghost knight, calm and steady",
+      "gemini_model": "gemini-3.8-flash-tts",
+      "record": [
+        "spawn_0",
+        "hurt_0"
+      ]
     },
     "weapon": "sword",
     "mesh": "res://art/models/knight.glb",
@@ -214,11 +218,11 @@
       "speaker": "pavel",
       "pitch": 0,
       "rate": 4,
-      "gemini": "Puck",
-      "style": "Произнеси как молодой ученик мага: бодро и с иронией, по-русски: ",
+      "gemini": "Umbriel",
       "cry": "poof",
       "engine": "gemini",
-      "tag": "young guy about 19, lively, a bit cocky, casual and natural, not theatrical"
+      "tag": "young guy about 19, lively, a bit cocky, casual and natural, not theatrical",
+      "gemini_model": "gemini-3.1-flash-tts-preview"
     },
     "weapon": "staff",
     "mesh": "res://art/models/student.glb",
@@ -509,10 +513,14 @@
       "pitch": -6,
       "rate": 6,
       "cry": "groan",
-      "engine": "piper",
-      "speed": 0.97,
-      "piper": "dmitri",
-      "length": 0.95
+      "engine": "gemini",
+      "gemini": "Orus",
+      "tag": "cheerful bearded dwarf, gruff but friendly",
+      "gemini_model": "gemini-3.8-flash-tts",
+      "record": [
+        "spawn_0",
+        "hurt_0"
+      ]
     },
     "weapon": "axe",
     "mesh": "res://art/models/gnome.glb",
@@ -561,7 +569,13 @@
       "cry": "groan_f",
       "engine": "gemini",
       "gemini": "Leda",
-      "tag": "young girl, bored and sarcastic, casual"
+      "tag": "young girl, bored and sarcastic, casual",
+      "gemini_model": "gemini-3.8-flash-tts",
+      "record": [
+        "spawn_0",
+        "spawn_1",
+        "hurt_0"
+      ]
     },
     "traits": [
       "taunt"

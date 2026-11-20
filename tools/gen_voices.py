@@ -1,17 +1,15 @@
-"""Озвучка реплик героев: берёт data/enemies.json, data/summons.json и реакции из data/narration.json
-и синтезирует каждую реплику голосом персонажа. Голос задаёт поле voice в данных:
-  speaker  — pavel (мужской) или irina (женский): голоса Windows OneCore через WinRT (tools/winrt_say.ps1);
-  pitch    — тон в процентах (SSML), только вниз или около нуля: писклявых голосов нет; длительность не меняется;
-  rate     — темп в процентах (SSML);
-  mad      — безумная манера: фразы чередуются шёпотом и криком;
-  gemini, style — голос и «режиссура» для Gemini TTS (флаг --gemini, нужна квота);
-  mute     — бессловесный: реплик и файлов нет (только звуки cry_*).
-Мёртвые не говорят: реплик вида death нет и файлы для них не создаются.
-Результат — audio/voice/<id>_<вид>_<номер>.wav (вид: hurt/taunt/spawn) и <id>_react_<номер>.wav (реакции).
-Старые файлы, которых больше нет в данных, только перечисляются — удаляет человек.
-Запуск:  python tools/gen_voices.py            (голоса Windows)
-         python tools/gen_voices.py --gemini   (сначала Gemini TTS, при ошибке или 429 — голоса Windows)
-Только стандартная библиотека Python и PowerShell.
+"""Запись реплик голосами Gemini TTS (бесплатный уровень): враги, помощники, Ученик, катсцены.
+Голос задаёт поле voice в данных: engine "gemini", gemini — голос, tag — короткая метка манеры (модели 3.x читают
+длинную «режиссуру» вслух, поэтому только метка в квадратных скобках), gemini_model — модель (у каждой своя суточная
+квота; голос персонажа всегда одной моделью). record — какие реплики писать голосом (например ["alert_0", "hurt_0"]);
+нет поля — все. Остальное в игре — текст облачком и неречевой звук (voice.cries).
+Порядок записи по важности: Ученик → боссы и Эхо → катсцены → помощники → враги. Кончилась квота модели —
+её реплики ждут следующего дня, остальные модели пишут дальше. Готовые файлы с тем же текстом, голосом и моделью
+пропускаются (audio/voice/manifest.json). Лишние файлы НЕ удаляются — только перечисляются.
+Результат — audio/voice/<id>_<вид>_<номер>.wav, <id>_react_<номер>.wav, player_<вид>_<номер>.wav, cs_<сцена>_<номер>.wav.
+Запуск:  python tools/gen_voices.py            (всё, что ещё не записано)
+         python tools/gen_voices.py --dry      (план и подсчёт, без запросов)
+Только стандартная библиотека Python. Ключ — config/ai_secret.cfg, нигде не печатается.
 """
 import array, base64, configparser, json, os, subprocess, sys, tempfile, time, urllib.request, wave
 
@@ -163,10 +161,6 @@ def read_wav(path):
     return s, rate
 
 
-PIPER_PY = os.environ.get("PIPER_PY", r"C:\UE\Tools\piper\venv\Scripts\python.exe")
-PIPER_SAY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "piper_say.py")
-SILERO_PY = os.environ.get("SILERO_PY", r"C:\UE\Tools\Hunyuan3D-2\.venv\Scripts\python.exe")
-SILERO_SAY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "silero_say.py")
 MANIFEST = os.path.join(OUT, "manifest.json")
 
 
@@ -182,13 +176,14 @@ def collect():
             prof = d.get("voice", {})
             if prof.get("mute"):
                 continue
+            rec = prof.get("record")
             for kind, lines in d.get("lines", {}).items():
-                if kind == "death":
-                    continue
                 for i, text in enumerate(lines):
-                    items.append(("%s_%s_%d.wav" % (key, kind, i), text, prof))
+                    if rec is None or "%s_%d" % (kind, i) in rec:
+                        items.append(("%s_%s_%d.wav" % (key, kind, i), text, prof))
             for i, text in enumerate(reactions.get(key, [])):
-                items.append(("%s_react_%d.wav" % (key, i), text, prof))
+                if rec is None or "react_%d" % i in rec:
+                    items.append(("%s_react_%d.wav" % (key, i), text, prof))
     st = narr.get("student", {})
     sprof = dict(st.get("voice", {}))
     sprof.setdefault("engine", "gemini")
@@ -211,17 +206,36 @@ def collect():
     return items
 
 
+def too_long(got, text):
+    """Запись намного длиннее, чем нужно для текста (около 12 букв в секунду + запас), — модель прочла лишнее."""
+    secs = len(got[0]) / float(got[1])
+    return secs > 2.0 + len(text) / 12.0 * 1.8
+
+
+def priority(name):
+    """Порядок записи: Ученик и Двойник → боссы и Эхо → катсцены → помощники → враги."""
+    if name.startswith(("player_", "clone_")):
+        return 0
+    if name.startswith(("archbishop_", "echo_")):
+        return 1
+    if name.startswith("cs_"):
+        return 2
+    if name.startswith(("knight_", "gnome_pal_", "altushka_")):
+        return 3
+    return 4
+
+
 def signature(text, prof):
     """Что определяет запись: если поменялся текст или голос — файл пишется заново."""
     eng = prof.get("engine", "winrt")
     if eng == "gemini":
         return json.dumps([text, eng, prof.get("gemini"), prof.get("tag"), gemini_model(prof)], ensure_ascii=False)
-    keys = {"silero": ["silero", "speed"], "piper": ["piper", "length", "speed"]}.get(eng, ["speaker", "pitch", "rate", "mad"])
+    keys = {}.get(eng, ["speaker", "pitch", "rate", "mad"])
     return json.dumps([text, eng] + [prof.get(k) for k in keys], ensure_ascii=False)
 
 
 def main():
-    """Ключи: --only=id1,id2 (только эти персонажи; player — Ученик), --engine=gemini|silero|winrt,
+    """Ключи: --only=id1,id2 (только эти персонажи; player — Ученик), --engine=gemini,
     --force (переписать даже готовые), --dry (только показать план). Готовые файлы с тем же текстом и голосом
     пропускаются — квоту Gemini можно тратить порциями по дням. Лишние файлы НЕ удаляются, только перечисляются."""
     os.makedirs(OUT, exist_ok=True)
@@ -249,9 +263,14 @@ def main():
         sig = signature(text, prof)
         if not force and manifest.get(name) == sig and os.path.exists(os.path.join(OUT, name)):
             continue
+        if str(manifest.get(name, "")).startswith("live:") and os.path.exists(os.path.join(OUT, name)):
+            continue   # живая запись (tools/process_takes.py) — не перезаписываем даже с --force
         todo.append((name, text, prof, eng, sig))
-    print("к записи: %d (gemini %d, piper %d, silero %d, windows %d)" % (len(todo), sum(t[3] == "gemini" for t in todo),
-          sum(t[3] == "piper" for t in todo), sum(t[3] == "silero" for t in todo), sum(t[3] not in ("gemini", "piper", "silero") for t in todo)))
+    by_model = {}
+    for t in todo:
+        m = gemini_model(t[2]) if t[3] == "gemini" else t[3]
+        by_model[m] = by_model.get(m, 0) + 1
+    print("к записи: %d (%s)" % (len(todo), ", ".join("%s %d" % kv for kv in sorted(by_model.items()))))
     if dry:
         for t in todo:
             print("  %-30s %-7s %s" % (t[0], t[3], t[1]))
@@ -264,49 +283,36 @@ def main():
             json.dump(manifest, f, ensure_ascii=False, indent=1, sort_keys=True)
         print("%-30s %.2f c  (%s)" % (name, secs, how))
 
-    # 1) Silero — пачкой, локально
-    sil = [t for t in todo if t[3] == "silero"]
-    if sil:
-        jobs = [{"out": os.path.join(tmp, t[0]), "speaker": t[2].get("silero", "aidar"), "text": t[1], "rate": 48000} for t in sil]
-        jp = os.path.join(tmp, "silero.json")
-        json.dump(jobs, open(jp, "w", encoding="utf-8"), ensure_ascii=False)
-        r = subprocess.run([SILERO_PY, "-I", SILERO_SAY, jp])
-        if r.returncode != 0:
-            print("Silero не отработал (код %d) — эти реплики пропущены" % r.returncode)
-        for name, text, prof, eng, sig in sil:
-            raw = os.path.join(tmp, name)
-            if os.path.exists(raw):
-                smp, rate = read_wav(raw)
-                # множитель speed: запись проигрывается быстрее/медленнее — голос выше/ниже (гоблин, огр)
-                done(name, sig, finish(smp, int(rate * float(prof.get("speed", 1.0))), os.path.join(OUT, name)), "Silero %s" % prof.get("silero"))
-    # 1б) Piper — пачкой, локально (голоса denis CC0 и dmitri CC0/CC BY — подходят для джема)
-    pip = [t for t in todo if t[3] == "piper"]
-    if pip:
-        jobs = [{"out": os.path.join(tmp, t[0]), "voice": t[2].get("piper", "dmitri"), "text": t[1], "length": float(t[2].get("length", 1.0))} for t in pip]
-        jp = os.path.join(tmp, "piper.json")
-        json.dump(jobs, open(jp, "w", encoding="utf-8"), ensure_ascii=False)
-        r = subprocess.run([PIPER_PY, "-I", PIPER_SAY, jp])
-        if r.returncode != 0:
-            print("Piper не отработал (код %d) — эти реплики пропущены" % r.returncode)
-        for name, text, prof, eng, sig in pip:
-            raw = os.path.join(tmp, name)
-            if os.path.exists(raw):
-                smp, rate = read_wav(raw)
-                done(name, sig, finish(smp, int(rate * float(prof.get("speed", 1.0))), os.path.join(OUT, name)), "Piper %s" % prof.get("piper"))
     # 2) Gemini — по одной, с паузой (около 3 запросов в минуту); квота кончилась — остальное в следующий раз
-    gem = [t for t in todo if t[3] == "gemini"]
+    gem = sorted([t for t in todo if t[3] == "gemini"], key=lambda t: priority(t[0]))
     key = gemini_key() if gem else ""
     if gem and not key:
         print("Нет ключа Gemini — реплики Gemini пропущены")
+    left = {}
     for n, (name, text, prof, eng, sig) in enumerate(gem if key else []):
+        model = gemini_model(prof)
+        if model in _dead_models:
+            left[model] = left.get(model, 0) + 1
+            continue
         got = gemini_tts(text, prof, key)
+        if got is not None and too_long(got, text):
+            # модель прочла вслух метку манеры — пробуем ещё раз без метки
+            print("  %s: запись слишком длинная (%.1f c), похоже, прочитана метка — повтор без неё" % (name, len(got[0]) / got[1]))
+            time.sleep(21)
+            got = gemini_tts(text, dict(prof, tag=""), key)
+            if got is not None and too_long(got, text):
+                print("  %s: снова слишком длинная — не сохраняю, попробую в следующий раз" % name)
+                left[model] = left.get(model, 0) + 1
+                continue
         if got is None:
-            print("Gemini не отвечает (квота?) — осталось %d реплик, запусти позже" % (len(gem) - n))
-            break
+            left[model] = left.get(model, 0) + 1
+            continue
         done(name, sig, finish(got[0], got[1], os.path.join(OUT, name)), "Gemini %s · %s" % (prof.get("gemini"), gemini_model(prof)))
         time.sleep(21)
-    # 3) Голоса Windows — для профилей без движка
-    win = [t for t in todo if t[3] not in ("gemini", "silero", "piper")]
+    for model, cnt in left.items():
+        print("квота %s на сегодня кончилась — %d реплик ждут следующего запуска" % (model, cnt))
+    # 3) Голоса Windows — для профилей без движка (сейчас таких нет)
+    win = [t for t in todo if t[3] != "gemini"]
     if win:
         jobs, rest = [], []
         for name, text, prof, eng, sig in win:

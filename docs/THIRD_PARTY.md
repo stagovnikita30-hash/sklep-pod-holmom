@@ -17,10 +17,10 @@
 | Google Gemini API | основной разбор заклинаний и рассказ Мастера | ключ команды; запросы бесплатного уровня Google может использовать для улучшения продуктов |
 | Groq (модель gpt-oss-120b) | запасной разбор, если Gemini не ответил | ключи команды, бесплатный уровень (лимит токенов в сутки) |
 | Cloudflare Workers AI (Llama 3.3 70B) | второй запасной разбор | токены команды, бесплатный уровень |
-| Gemini TTS (gemini-3.1-flash-tts-preview) | заранее записанные реплики Ученика, боссов, Эха, ведьмы, чародейки, Альтушки и катсцен (`tools/gen_voices.py`, файлы `audio/voice/*`). Во время игры голос в облаке не синтезируется | ключ команды, бесплатный уровень. Озвучка сгенерирована ИИ |
+| Gemini TTS (gemini-3.1-flash-tts-preview, gemini-3.8-flash-tts) | все записанные реплики в `audio/voice/*`: Ученик, боссы, Эхо, катсцены, враги и помощники (`tools/gen_voices.py`, задача Windows «Slovoplet voices» раз в день). Во время игры голос в облаке не синтезируется | ключ команды, бесплатный уровень. Озвучка сгенерирована ИИ (вопрос организаторам — `docs/ORGANIZERS_QUESTION.md`) |
 | Groq Whisper (whisper-large-v3-turbo), Cloudflare Whisper | голосовой ввод: распознавание речи игрока | те же ключи; запись микрофона уходит на распознавание только по нажатию кнопки «Голос» |
 | Голоса Windows (OneCore через WinRT: Microsoft Pavel и Irina ru-RU; System.Speech: Irina) | реакции врагов на лету (текст от ИИ, которого нет в записях); старые записи до 20.11 — в `audio/voice_old/` (в сборку не входят) на ПК с русскими голосами | системный компонент Windows |
-| Piper, голоса `ru_RU-dmitri-medium` (основной) и `ru_RU-denis-medium` (huggingface.co/rhasspy/piper-voices) | записи реплик рядовых врагов и помощников в `audio/voice/*` (`tools/piper_say.py`; темп и высота изменены) | датасет голосов — **CC0** (github.com/OHF-Voice/voice-datasets). dmitri дообучен с базы Hi-Fi TTS, чтец 92 — Cori Samuel (NVIDIA, openslr.org/109) — **CC BY 4.0**, поэтому указываем авторство: «Голос врагов: Piper dmitri; база — Hi-Fi TTS (Cori Samuel), CC BY 4.0». Карточки голосов — `docs/licenses/`. Движок piper-tts (GPL-3.0) в игру не входит — только записанные файлы |
+| Piper (dmitri, denis) | не используется: пробные записи перенесены в `audio/voice_old/piper/` (в сборку не попадают) | — |
 | Silero TTS `v5_6_ru` | больше не используется: прежние записи перенесены в `audio/voice_old/silero/` (в сборку не попадают) | CC BY-NC-SA 4.0 — не подходит под правила джема |
 
 Текст заклинания игрока уходит на эти серверы. Личных данных игра не собирает и не сохраняет; без сети работает офлайн-словарь.
@@ -53,3 +53,10 @@
 | Звук пещеры: «Dungeon Ambience» (`audio/sfx/idle_dungeon.ogg`) | yd, opengameart.org/content/dungeon-ambience | CC0 |
 | Музыка главного меню «Ashbringer» (`audio/music/menu.wav`, перекодировано в 16 бит 32 кГц) | William Hector, opengameart.org/content/ashbringer-epic-main-menu-theme | CC-BY 4.0 (автор указан внизу главного меню) |
 | Обложка главного меню (`art/menu/keyart.jpg`) | ChatGPT (изображение по коллажу листов персонажей игры) | создано для проекта |
+
+## Неречевые звуки голоса (`audio/sfx/cry_*`)
+
+| Файл | Откуда | Лицензия |
+|---|---|---|
+| `cry_groan`, `cry_groan_f`, `cry_bones`, `cry_slime`, `cry_stone`, `cry_beast`, `cry_poof` | синтезированы кодом команды (`tools/gen_audio.py`) | своя |
+| `cry_laugh`, `cry_squeal`, `cry_growl`, `cry_grunt`, `cry_scream`, `cry_gasp`, `cry_death` и женские `_f` | пока нет — играет общий стон; план: живая запись команды (`docs/LIVE_VOICE_SCRIPT.md`) или CC0-звуки, каждый файл с проверкой лицензии | — |

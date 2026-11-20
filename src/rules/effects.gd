@@ -313,7 +313,9 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 	if e.hp <= 0:
 		e.hp = 0
 		e.alive = false
-		# мёртвые не говорят: вместо слов — невербальный звук по типу существа (cry)
+		# последние слова — одна короткая реплика вида death (если есть), дальше мёртвые не говорят
+		if e.kind == "enemy" and not Speech.is_mute(e) and not Array(e.lines.get("death", [])).is_empty():
+			ev.append({"type": "say", "target": e.id, "kind": "death", "text": str(RulesUtil.pick(e.lines["death"], e.id))})
 		ev.append({"type": "death", "target": e.id, "gore": dmg >= 4 or school in ["force", "physical", "earth"] and dmg >= 3, "cry": Speech.cry(e)})
 		_unlink(board, e, ev)
 		if e.kind == "enemy":
