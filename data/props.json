@@ -140,7 +140,8 @@
       }
     },
     "mass": 4,
-    "material": "wood"
+    "material": "wood",
+    "tall": true
   },
   "brazier": {
     "name": "Жаровня",
@@ -215,7 +216,8 @@
     "material": "wood",
     "mesh": "res://art/models/wardrobe.glb",
     "mesh_h": 1.25,
-    "mesh_yaw": 0.0
+    "mesh_yaw": 0.0,
+    "tall": true
   },
   "crate": {
     "name": "Ящик",
@@ -293,7 +295,8 @@
     "material": "stone",
     "mesh": "res://art/models/dark_knight.glb",
     "mesh_h": 1.1,
-    "mesh_yaw": 0.0
+    "mesh_yaw": 0.0,
+    "tall": true
   },
   "conjured": {
     "name": "Призванный предмет",
@@ -406,5 +409,21 @@
     "mass": 0,
     "actions": {},
     "material": "stone"
+  },
+  "terrain_low": {
+    "name": "Низкая кладка",
+    "hp": 999,
+    "wall": true,
+    "blocks": true,
+    "hanging": false,
+    "lifetime": 0,
+    "weak": [],
+    "on_hit": [],
+    "roots": [],
+    "color": "#2a2630",
+    "mass": 0,
+    "actions": {},
+    "material": "stone",
+    "low": true
   }
 }

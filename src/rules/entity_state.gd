@@ -44,6 +44,8 @@ var school := ""
 var lifetime := 0
 ## Стена: предмет с запасом прочности, который можно разбить.
 var wall := false
+## Высокий предмет (статуя, шкаф): закрывает выстрел, как стена.
+var tall := false
 ## Вес предмета: чем тяжелее, тем сильнее удар, если его швырнуть.
 var mass := 0
 ## Зона: каждый ход действует на цель {"effects": [...], "who": "nearest_enemy|player|all_enemies"}.
@@ -117,7 +119,7 @@ func status_list() -> Array:
 func duplicate_state() -> EntityState:
 	var e := EntityState.new()
 	for p in ["id", "kind", "def_id", "name", "cell", "hp", "max_hp", "ward", "damage", "behavior", "speed",
-			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model", "school", "lifetime", "wall", "mass", "link_done", "linked_by", "alerted", "material", "weapon", "mesh", "mesh_h", "mesh_yaw", "mesh_pose", "squash", "walk_amp"]:
+			"attack_range", "coward", "heavy", "blocks", "hanging", "alive", "fled", "color", "art", "model", "school", "lifetime", "wall", "tall", "mass", "link_done", "linked_by", "alerted", "material", "weapon", "mesh", "mesh_h", "mesh_yaw", "mesh_pose", "squash", "walk_amp"]:
 		e.set(p, get(p))
 	e.order = order.duplicate()
 	e.weak = weak.duplicate()
@@ -171,6 +173,7 @@ static func from_def(new_id: String, def_id_: String, def: Dictionary, kind_: St
 	e.school = str(def.get("school", ""))
 	e.lifetime = RulesUtil.to_int(def.get("lifetime", 0), 0)
 	e.wall = RulesUtil.to_bool(def.get("wall", false), false)
+	e.tall = RulesUtil.to_bool(def.get("tall", false), false)
 	e.mass = RulesUtil.to_int(def.get("mass", 0), 0)
 	e.zone = Dictionary(def.get("zone", {})).duplicate(true)
 	e.lines = Dictionary(def.get("lines", {})).duplicate(true)
@@ -188,3 +191,8 @@ static func from_def(new_id: String, def_id_: String, def: Dictionary, kind_: St
 	if e.hanging:
 		e.blocks = false
 	return e
+
+
+## Часть карты: скала (terrain_wall) или низкая кладка (terrain_low). Не двигается, не гибнет, не цель.
+func is_terrain() -> bool:
+	return def_id.begins_with("terrain_")

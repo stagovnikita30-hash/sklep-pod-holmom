@@ -40,7 +40,7 @@ func get_entity(id: String) -> EntityState:
 
 func add_entity(e: EntityState) -> void:
 	entities[e.id] = e
-	if e.def_id == "terrain_wall":
+	if e.is_terrain():
 		terrain[e.cell] = e
 	else:
 		_dyn.append(e)
@@ -117,16 +117,36 @@ func new_id(prefix: String) -> String:
 	return id
 
 
-## Прямая видимость: путь не перекрывает стена (стоящие предметы не мешают).
+## Прямая видимость: путь не перекрывает высокое препятствие — скала, колонна, наколдованная стена,
+## высокий предмет (статуя, шкаф). Низкие (кладка, бочки, ящики) выстрел пропускают.
 func line_clear(a: Vector2i, b: Vector2i) -> bool:
 	var cells := RulesUtil.line_cells(a, b)
 	for i in range(1, cells.size() - 1):
-		if terrain.has(cells[i]):
+		var t: EntityState = terrain.get(cells[i])
+		if t != null and t.def_id == "terrain_wall":
 			return false
 		for e in entities_at(cells[i]):
-			if e.kind == "prop" and e.wall:
+			if e.kind == "prop" and not e.is_terrain() and (e.wall or e.tall):
 				return false
 	return true
+
+
+## Клетки низкой кладки (рисуются отдельно от скал).
+func low_walls() -> Array:
+	var out: Array = []
+	for c in terrain.keys():
+		if terrain[c].def_id == "terrain_low":
+			out.append(c)
+	return out
+
+
+## Клетки скал.
+func high_walls() -> Array:
+	var out: Array = []
+	for c in terrain.keys():
+		if terrain[c].def_id == "terrain_wall":
+			out.append(c)
+	return out
 
 
 ## Что видит ученик: круг радиуса SIGHT_RADIUS вокруг него — сквозь стены (как туман войны в стратегиях).

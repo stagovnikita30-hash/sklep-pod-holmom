@@ -230,7 +230,8 @@ func set_grid_all(on: bool) -> void:
 # ---------------------------------------------------------------- скалы, колонны, факелы, декор
 
 ## Скалы карты, кольцо скал вокруг поля, колонны, факелы и декор биома.
-func set_terrain(cells: Array) -> void:
+## cells — скалы, low — низкая кладка (не пройти, но выстрел пропускает: рисуется кирпичной оградкой по пояс).
+func set_terrain(cells: Array, low: Array = []) -> void:
 	if _terrain != null:
 		_terrain.queue_free()
 		_terrain = null
@@ -312,6 +313,8 @@ func set_terrain(cells: Array) -> void:
 	_terrain.add_child(mi)
 	for c in pillars:
 		_pillar(c, rcols, rng)
+	for c in low:
+		_low_wall(c, low, rng)
 	_torches_and_decor(rock, all_walls, rng)
 	# останки прежних искателей: в каждом тупике и ещё у стен по пути — чем глубже, тем больше
 	var spots: Array = _nooks.duplicate()
@@ -384,6 +387,44 @@ func _pillar(c: Vector2i, rcols: Array, rng: RandomNumberGenerator) -> void:
 		cap.material_override = m
 		cap.position = p + Vector3(0, yy, 0)
 		_terrain.add_child(cap)
+
+
+## Низкая кладка: два ряда светлых тёсаных камней по пояс фигурке, сверху плоская плита — видно, что поверх стреляют.
+func _low_wall(c: Vector2i, low: Array, rng: RandomNumberGenerator) -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("#8a7a66")
+	m.albedo_texture = _stone_texture()
+	m.uv1_triplanar = true
+	m.roughness = 0.9
+	var p := cell_pos(c)
+	# кладка тянется к соседней кладке, чтобы ряд выглядел одной стенкой
+	var along_x := low.has(c + Vector2i(1, 0)) or low.has(c + Vector2i(-1, 0)) or not (low.has(c + Vector2i(0, 1)) or low.has(c + Vector2i(0, -1)))
+	for row in 2:
+		for k in 2:
+			var b := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			var lx := TILE * rng.randf_range(0.46, 0.52)
+			bm.size = Vector3(lx, 0.17, TILE * 0.42) if along_x else Vector3(TILE * 0.42, 0.17, lx)
+			b.mesh = bm
+			var col := m.duplicate() as StandardMaterial3D
+			col.albedo_color = m.albedo_color * rng.randf_range(0.85, 1.12)
+			col.albedo_color.a = 1.0
+			b.material_override = col
+			var shift := (k - 0.5) * TILE * 0.5 + (TILE * 0.12 if row == 1 else 0.0) - TILE * 0.06
+			var off := Vector3(shift, 0, 0) if along_x else Vector3(0, 0, shift)
+			b.position = p + off + Vector3(0, FLOOR_Y + 0.09 + row * 0.18, 0)
+			b.rotation.y = rng.randf_range(-0.05, 0.05)
+			_terrain.add_child(b)
+	var cap := MeshInstance3D.new()
+	var cm := BoxMesh.new()
+	cm.size = Vector3(TILE * 1.0, 0.06, TILE * 0.5) if along_x else Vector3(TILE * 0.5, 0.06, TILE * 1.0)
+	cap.mesh = cm
+	var capm := m.duplicate() as StandardMaterial3D
+	capm.albedo_color = Color("#a49480")
+	cap.material_override = capm
+	cap.position = p + Vector3(0, FLOOR_Y + 0.39, 0)
+	_terrain.add_child(cap)
+	_wall_h[c] = 0.4
 
 
 ## Факелы — на задних и боковых стенах, лицом к полу; декор биома — у стен; паутина — в углах; капли.

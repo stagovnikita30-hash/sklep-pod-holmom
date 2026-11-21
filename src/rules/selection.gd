@@ -29,7 +29,7 @@ static func pick_at(board: BoardState, c: Vector2i) -> Dictionary:
 	var cs := RulesUtil.cell_to_str(c)
 	var best: EntityState = null
 	for e in board.entities_at(c):
-		if e.def_id == "terrain_wall":
+		if e.is_terrain():
 			continue
 		if best == null or (e.is_creature() and not best.is_creature()):
 			best = e

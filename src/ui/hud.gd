@@ -588,13 +588,19 @@ static func _names(arr: Array, names: Dictionary) -> String:
 static func entity_tip(e: EntityState, intent: String, dist: int = -1) -> String:
 	var lines := PackedStringArray()
 	if e.def_id == "terrain_wall":
-		return "[b][color=#b8b8c8]Каменная стена[/color][/b]\nне пройти и не прострелить"
+		return "[b][color=#b8b8c8]Каменная стена[/color][/b]\nвысокая: не пройти и не прострелить"
+	if e.def_id == "terrain_low":
+		return "[b][color=#c8b8a0]Низкая кладка[/color][/b]\nне пройти, но можно прострелить"
 	if e.kind == "prop" and e.wall:
 		lines.append("[b][color=#b8c8d8]%s[/color][/b]   прочность %d" % [UiKit.esc(e.name), e.hp])
 		lines.append("[color=#d8ccb4]преграждает путь и стрельбу; враги ломают её; ещё ходов: %d[/color]" % e.lifetime)
 		return "\n".join(lines)
 	if e.kind == "prop":
 		lines.append("[b][color=#e0b070]%s[/color][/b]" % UiKit.esc(e.name))
+		if e.tall:
+			lines.append("[color=#b8b8c8]высокий: закрывает выстрел[/color]")
+		elif e.blocks and not e.hanging:
+			lines.append("[color=#c8b8a0]низкий: не пройти, но можно прострелить[/color]")
 		if e.mass > 0 and not e.hanging:
 			lines.append("[color=#c9a8ff]вес %d — можно поднять и швырнуть во врага[/color]" % e.mass)
 		var act: Dictionary = e.actions.get("use", {})

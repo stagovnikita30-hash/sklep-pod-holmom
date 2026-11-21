@@ -185,7 +185,7 @@ static func wall(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Array)
 
 ## Удар по стене: она трескается и рассыпается. Лёд и шипы боятся огня.
 static func wall_hit(board: BoardState, w: EntityState, amount: int, school: String, ev: Array) -> void:
-	if not w.is_active() or w.def_id == "terrain_wall":
+	if not w.is_active() or w.is_terrain():
 		return
 	var dmg := maxi(1, amount)
 	if w.weak.has(school):

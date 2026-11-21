@@ -55,7 +55,7 @@ func set_board(board: BoardState, theme: Dictionary = {}) -> void:
 	elif board_view.floor_sig != BoardView.signature(board, theme):
 		board_view.rebuild(board, theme)
 	rebuild_minis(board)
-	board_view.set_terrain(board.terrain.keys())
+	board_view.set_terrain(board.high_walls(), board.low_walls())
 	# мерцают факелы на стенах этой пещеры
 	_candles = board_view.torches.duplicate()
 	# ширма Мастера — за дальней стеной пещеры
@@ -233,8 +233,8 @@ func rebuild_minis(board: BoardState) -> void:
 	minis.clear()
 	clear_blood()
 	for e in board.entities.values():
-		if e.def_id == "terrain_wall":
-			continue  # стены карты рисует BoardView одним мешем
+		if e.is_terrain():
+			continue  # стены карты и кладку рисует BoardView
 		var m := MiniView.new()
 		add_child(m)
 		m.setup(e)

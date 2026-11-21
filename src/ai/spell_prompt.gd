@@ -153,7 +153,7 @@ static func board_description(board: BoardState, burn: WordBurn, tags = null) ->
 	var walls := PackedStringArray()
 	var listed := false
 	for p in props:
-		if p.def_id == "terrain_wall":
+		if p.is_terrain():
 			continue
 		if not _near(board, p.cell):
 			continue

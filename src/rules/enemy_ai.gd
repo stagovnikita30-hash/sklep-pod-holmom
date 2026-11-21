@@ -411,7 +411,7 @@ static func _move_towards(board: BoardState, e: EntityState, goal: Vector2i, goa
 static func _breach(board: BoardState, e: EntityState, ev: Array) -> bool:
 	for d in DIRS:
 		for w in board.entities_at(e.cell + d):
-			if w.kind == "prop" and w.wall and w.def_id != "terrain_wall":
+			if w.kind == "prop" and w.wall and not w.is_terrain():
 				ev.append({"type": "attack", "source": e.id, "target": w.id})
 				Effects.deal_damage(board, w, maxi(1, e.damage), "physical", ev)
 				return true
@@ -421,7 +421,7 @@ static func _breach(board: BoardState, e: EntityState, ev: Array) -> bool:
 ## Путь от start (без неё) до первой клетки на расстоянии goal_range от goal.
 static func _wall_at(board: BoardState, c: Vector2i) -> bool:
 	for w in board.entities_at(c):
-		if w.kind == "prop" and w.wall and w.def_id != "terrain_wall":
+		if w.kind == "prop" and w.wall and not w.is_terrain():
 			return true
 	return false
 

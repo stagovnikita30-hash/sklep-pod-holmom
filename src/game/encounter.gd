@@ -22,7 +22,7 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	room = room_data
 	board = BoardState.new()
 	board.defs = {"enemies": enemy_defs, "props": prop_defs, "summons": summon_defs}
-	# карта символами: «#» — скала (непроходимо), «.» — пол; размер берётся из неё
+	# карта символами: «#» — скала, «=» — низкая кладка (не пройти, можно стрелять), «.» — пол; размер берётся из неё
 	var rows: Array = room_data.get("map", [])
 	var map_w := 0
 	for r in rows:
@@ -84,6 +84,8 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 		for x in line.length():
 			if line[x] == "#":
 				tcount = _block(RulesUtil.cell_to_str(Vector2i(x, y)), prop_defs, tcount)
+			elif line[x] == "=":
+				tcount = _block(RulesUtil.cell_to_str(Vector2i(x, y)), prop_defs, tcount, "terrain_low")
 	for item in room_data.get("allies", []):
 		_spawn(item, summon_defs, "ally", counters)
 	for s in room_data.get("surfaces", []):
@@ -95,9 +97,10 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	reset_moves()   # пока никто не заметил — разведка, шаги длинные
 
 
-## Стены карты: «H1» или прямоугольник «H1-K4». Непроходимы и не пропускают стрелы; разрушить нельзя.
-func _block(spec: String, prop_defs: Dictionary, n: int) -> int:
-	if not prop_defs.has("terrain_wall"):
+## Стены карты: «H1» или прямоугольник «H1-K4». Непроходимы; разрушить нельзя. Скала (terrain_wall) не пропускает
+## выстрел, низкая кладка (terrain_low, «=» в карте) пропускает.
+func _block(spec: String, prop_defs: Dictionary, n: int, def_id: String = "terrain_wall") -> int:
+	if not prop_defs.has(def_id):
 		return n
 	var parts := spec.split("-")
 	var a := _cell(parts[0], RulesUtil.INVALID)
@@ -109,7 +112,7 @@ func _block(spec: String, prop_defs: Dictionary, n: int) -> int:
 			var c := Vector2i(x, y)
 			if board.inside(c) and board.blocker_at(c) == null:
 				n += 1
-				board.add_entity(EntityState.from_def("terrain_%d" % n, "terrain_wall", prop_defs["terrain_wall"], "prop", c))
+				board.add_entity(EntityState.from_def("terrain_%d" % n, def_id, prop_defs[def_id], "prop", c))
 	return n
 
 
