@@ -39,7 +39,9 @@
     },
     {
       "def": "skeleton_archer",
-      "cell": "P13"
+      "cell": "P13",
+      "hp": 3,
+      "damage": 1
     },
     {
       "def": "skeleton_archer",
