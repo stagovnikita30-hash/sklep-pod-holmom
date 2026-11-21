@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds",
 ]
 
 
@@ -348,6 +348,22 @@ func test_explosions() -> bool:
 			left += 1
 	ok(left < 7, "бочки разлетелись")
 	ok(SpellSchema.burn_words().can_burn("взрыв"), "взрыв — смысловое слово")
+	return true
+
+
+## Звуки попаданий: у каждого типа удара свой, по три варианта; промах и удар о стену.
+func test_hit_sounds() -> bool:
+	for s in ["fire", "frost", "earth", "lightning", "water", "force", "blast", "physical"]:
+		var ev := TableView.hit_sound(s)
+		ok(ev.begins_with("hit_"), "звук попадания для " + s)
+		ok(Audio._variants(ev).size() >= 3, "три варианта: " + ev)
+	for ev2 in ["explosion", "miss", "hit_wall"]:
+		ok(Audio._variants(ev2).size() >= 3, "три варианта: " + ev2)
+	var enc := make({"player": "A1", "map": ["....", "...."], "enemies": [{"def": "goblin", "cell": "D1"}]})
+	var gob: EntityState = enc.board.active_enemies()[0]
+	var ev3: Array = []
+	Effects.push(enc.board, gob, Vector2i(1, 0), 2, ev3)
+	ok(ev3.any(func(x): return x["type"] == "reaction" and x.get("wall", false)), "удар о стену помечен для звука")
 	return true
 
 

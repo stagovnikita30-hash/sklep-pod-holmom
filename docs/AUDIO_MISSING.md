@@ -42,3 +42,13 @@
 
 ## 4. Озвучка диалогов (окно говорящего)
 Исходники: WAV 48 кГц моно. В билд лучше OGG Vorbis (качество 5–6). Путь пиши в `data/dialogue/lines.json` → `voice`. Озвучка идёт в шину «Диалоги» и на время реплики приглушает музыку и эффекты.
+
+## 4. Звуки попаданий (22.11) — сейчас синтез `tools/gen_hits.py`, можно заменить записями
+Файлы по 3 варианта (`<имя>.wav`, `_v2`, `_v3`), положить в `audio/sfx/` с теми же именами — код менять не надо:
+`hit_fire`, `hit_ice`, `hit_stone`, `hit_lightning`, `hit_water`, `hit_physical`, `explosion`, `miss`, `hit_wall`.
+Источники только CC0:
+- Kenney «Impact Sounds» — https://kenney.nl/assets/impact-sounds (камень, дерево, металл, глухие удары → `hit_stone`, `hit_physical`, `hit_wall`)
+- Kenney «RPG Audio» — https://kenney.nl/assets/rpg-audio (взмахи, удары → `miss`, `hit_physical`)
+- Kenney «Sci-fi Sounds» — https://kenney.nl/assets/sci-fi-sounds (взрывы `explosionCrunch_*`, разряды → `explosion`, `hit_lightning`)
+- Freesound, фильтр «только CC0»: https://freesound.org/search/?q=fire+impact&f=license:%22Creative+Commons+0%22
+  (заменить `fire+impact` на `ice+shatter`, `water+splash`, `electric+zap`, `explosion`)

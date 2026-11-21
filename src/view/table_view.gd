@@ -573,6 +573,22 @@ func _occluded_at(p: Vector3) -> bool:
 
 
 ## Звук из точки мира: затухает с расстоянием, панорамируется по камере, глохнет за стеной.
+## Звук попадания по стихии удара: у огня, льда, камня, молнии, воды свой; остальное — физический удар.
+static func hit_sound(school: String) -> String:
+	match school:
+		"fire":
+			return "hit_fire"
+		"frost":
+			return "hit_ice"
+		"earth", "blast":
+			return "hit_stone"   # у взрыва сам грохот звучит отдельно (событие explosion)
+		"lightning":
+			return "hit_lightning"
+		"water":
+			return "hit_water"
+	return "hit_physical"
+
+
 func _snd(event: String, at: Vector3, vol: float = 0.0, pitch: float = 1.0) -> void:
 	Audio.play_at(event, to_global(at), vol, pitch, _occluded_at(at))
 
@@ -615,7 +631,7 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				var e := board.get_entity(m.entity_id)
 				if e != null and m.kind != "prop":
 					m.hp_label.text = "%s  ♥%d" % [e.name, int(ev.get("hp", e.hp))]
-				_snd("hit", m.position, -3.0)
+				_snd(hit_sound(school), m.position, -3.0)
 				burst(m.position + Vector3(0, m.top * 0.6, 0), col.lerp(Color(1, 0.35, 0.3), 0.4), 12)
 				_bleed(m, e, amt, school, bool(ev.get("gore", false)))
 				if m.kind == "player":
@@ -815,6 +831,8 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 			await _wait(0.35)
 		"reaction":
 			var c: Vector2i = ev.get("cell", Vector2i(3, 2))
+			if ev.get("wall", false):
+				_snd("hit_wall", pos(c))
 			float_text(pos(c) + Vector3(0, 1.6, 0), str(ev.get("text", "")), Color(1, 0.85, 0.4), 1.6)
 			Audio.play("reaction")
 			await _wait(0.5)
@@ -842,6 +860,7 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 		"miss":
 			if m != null:
 				float_text(m.position + Vector3(0, m.top, 0), "мимо", Color(0.8, 0.8, 0.8))
+				_snd("miss", m.position)
 				await _wait(0.3)
 		"skip":
 			if m != null:

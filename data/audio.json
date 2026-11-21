@@ -406,6 +406,131 @@
       "max": 2,
       "gap": 0.15,
       "priority": 1
+    },
+    "hit_fire": {
+      "pitch": [
+        0.88,
+        1.12
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.04,
+      "priority": 1,
+      "dist": "close"
+    },
+    "hit_ice": {
+      "pitch": [
+        0.88,
+        1.12
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.04,
+      "priority": 1,
+      "dist": "close"
+    },
+    "hit_stone": {
+      "pitch": [
+        0.88,
+        1.12
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.04,
+      "priority": 1,
+      "dist": "close"
+    },
+    "hit_lightning": {
+      "pitch": [
+        0.88,
+        1.12
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.04,
+      "priority": 1,
+      "dist": "close"
+    },
+    "hit_water": {
+      "pitch": [
+        0.88,
+        1.12
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.04,
+      "priority": 1,
+      "dist": "close"
+    },
+    "hit_physical": {
+      "pitch": [
+        0.88,
+        1.12
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.04,
+      "priority": 1,
+      "dist": "close"
+    },
+    "hit_wall": {
+      "pitch": [
+        0.88,
+        1.12
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.04,
+      "priority": 1,
+      "dist": "close"
+    },
+    "miss": {
+      "pitch": [
+        0.88,
+        1.12
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.04,
+      "priority": 1,
+      "dist": "close"
+    },
+    "explosion": {
+      "pitch": [
+        0.85,
+        1.08
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.04,
+      "priority": 2
     }
   },
   "groups": {
