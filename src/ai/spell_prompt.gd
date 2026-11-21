@@ -91,7 +91,7 @@ static func _statuses(e: EntityState) -> String:
 ## Пометка для целей дальше дальности заклинаний.
 static func _far(board: BoardState, c: Vector2i) -> String:
 	var d := RulesUtil.dist(board.player().cell, c)
-	if d > Balance.SPELL_RANGE:
+	if d > board.spell_range():
 		return " (далеко: %d кл. — не достать)" % d
 	return " (за стеной: прямо не попасть)" if not board.line_clear(board.player().cell, c) else ""
 
@@ -110,7 +110,7 @@ static func board_description(board: BoardState, burn: WordBurn, tags = null) ->
 	lines.append("Доска %d×%d: столбцы A–%s слева направо, строки 1–%d сверху вниз (1 — дальний край у ширмы Мастера)." % [
 		board.width, board.height, RulesUtil.COLS[board.width - 1], board.height])
 	var pl := board.player()
-	lines.append("Дальность заклинаний: %d клеток от ученика." % Balance.SPELL_RANGE)
+	lines.append("Дальность заклинаний: %d клеток от ученика." % board.spell_range())
 	lines.append("Ученик (id: self): клетка %s, здоровье %d/%d, щит %d, мана %d/%d, статусы: %s." % [
 		RulesUtil.cell_to_str(pl.cell), pl.hp, pl.max_hp, pl.ward, board.mana, board.max_mana, _statuses(pl)])
 	lines.append("Существа:")

@@ -5,7 +5,7 @@ extends RefCounted
 
 const DEFAULT_REFUSAL := "Слушающий молчит. Эти слова не имеют силы."
 const EMPTY_REFUSAL := "Слушающий не нашёл, к чему приложить эти слова. Назови цель и действие."
-const TOO_FAR := "Слишком далеко: слова слышны только на 8 клеток. Подойди ближе — правая кнопка мыши, шаг по пещере."
+const TOO_FAR := "Слишком далеко: слова слышны только на %d клеток. Подойди ближе — правая кнопка мыши, шаг по пещере."
 const TOO_FAR_MELEE := "Не дотянуться: враг не вплотную. Подойди к нему (правая кнопка мыши — шаг) или ударь магией."
 const WALL_BLOCKS := "Стена мешает: прямо не долетит. Опиши, как заклинание обойдёт преграду, — или подойди так, чтобы цель была видна."
 const NO_CORPSES := "Некого поднимать: в этой комнате ещё никто не пал. Сначала победи врага — или призови обычного скелета."
@@ -59,7 +59,7 @@ static func validate(raw, board: BoardState, sel: Dictionary = {}) -> Dictionary
 	if out["understood"] and (out["effects"] as Array).is_empty():
 		out["understood"] = false
 		if too_far:
-			out["refusal"] = TOO_FAR
+			out["refusal"] = TOO_FAR % board.spell_range()
 		elif walled:
 			out["refusal"] = WALL_BLOCKS
 		elif _wants_type(d.get("effects", []), "melee"):

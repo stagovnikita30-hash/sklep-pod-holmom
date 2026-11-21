@@ -504,7 +504,10 @@ static func explode(board: BoardState, center: Vector2i, radius: int, power: int
 						e.alive = false
 						ev.append({"type": "remove", "target": e.id, "material": e.material, "break": true})
 				continue
-			deal_damage(board, e, p, "blast", ev)
+			var pe := p
+			if e.kind == "player" and board.mod("blast_safe") > 0:
+				pe = ceili(p / 2.0)   # «Закалка»
+			deal_damage(board, e, pe, "blast", ev)
 			if e.is_active() and e.is_creature() and not e.heavy and c != center:
 				push(board, e, RulesUtil.sign_dir(center, c), Balance.EXPLODE_PUSH, ev)
 	for b in later:

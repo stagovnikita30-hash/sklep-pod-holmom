@@ -4,6 +4,8 @@ extends RefCounted
 
 var burning := {}  # основа -> {"word": как показать, "turns": int}
 var seen := {}  # основа -> true: слова, уже звучавшие в забеге
+## На сколько ходов быстрее остывают слова (улучшение «Холодная голова»).
+var cut := 0
 
 
 func _stems(keywords: Array) -> Array:
@@ -49,7 +51,7 @@ func commit(keywords: Array) -> void:
 		var s := RulesUtil.stem(str(k))
 		if s == "":
 			continue
-		burning[s] = {"word": RulesUtil.norm_word(str(k)), "turns": Balance.BURN_TURNS}
+		burning[s] = {"word": RulesUtil.norm_word(str(k)), "turns": maxi(1, Balance.BURN_TURNS - cut)}
 		seen[s] = true
 
 

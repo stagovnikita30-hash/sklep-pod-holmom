@@ -11,6 +11,22 @@ var surfaces := {}  # Vector2i -> {"type": String, "turns": int}
 var player_id := PLAYER_ID
 var mana := Balance.PLAYER_MANA
 var max_mana := Balance.PLAYER_MANA
+## Модификаторы забега (RunState.mods): пройденные комнаты, улучшения из сундуков.
+var mods := {}
+
+
+func mod(key: String) -> int:
+	return int(mods.get(key, 0))
+
+
+## Дальность заклинаний с улучшением «Громкий голос».
+func spell_range() -> int:
+	return Balance.SPELL_RANGE + 2 * mod("range")
+
+
+## Сколько маны можно вложить сверх цены: растёт по мере забега и с «Щедрой рукой».
+func boost_cap() -> int:
+	return Balance.MANA_BOOST_MAX + mod("rooms") / Balance.BOOST_PER_ROOMS + mod("boost_more")
 var turn := 1
 ## Шагов ученика, оставшихся в этом ходу.
 var moves_left := Balance.MOVE_POINTS

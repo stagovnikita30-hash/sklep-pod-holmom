@@ -49,7 +49,9 @@ func _ready() -> void:
 			if isolated:
 				hp = Balance.PLAYER_HP
 			var enc := Encounter.new()
-			enc.setup(Content.room(str(order[i])), Content.enemies, Content.props, rng.randi(), {"hp": hp, "burn": burn}, Content.summons)
+			var rs := RunState.new()
+			rs.rooms_done = i   # мана +5 за каждую пройденную комнату (улучшений из сундука бот не берёт)
+			enc.setup(Content.room(str(order[i])), Content.enemies, Content.props, rng.randi(), {"hp": hp, "burn": burn, "mods": rs.mods()}, Content.summons)
 			var t := 0
 			while enc.result == "" and t < 60:
 				t += 1
@@ -57,6 +59,11 @@ func _ready() -> void:
 				_approach(enc)
 				var intent := _choose(enc, word, rng)
 				var card := enc.prepare(intent)
+				if skill == "smart" and not card.get("effects", []).is_empty():
+					# лишняя мана — в силу: оставляет запас на лечение, остальное вкладывает (как живой игрок кнопкой «+»)
+					var spare := enc.board.mana - int(card["cost"]) - 4
+					if spare > 0:
+						card = enc.prepare(intent, mini(spare, enc.board.boost_cap()))
 				if trace and str(card.get("refusal", "")) != "":
 					print("  отказ: ", card["refusal"])
 				enc.cast(intent, card)
@@ -117,7 +124,9 @@ func _choose(enc: Encounter, word: int, rng: RandomNumberGenerator) -> Dictionar
 	else:
 		school = Balance.SCHOOLS[word % Balance.SCHOOLS.size()]
 	var power := 3 if b.mana >= 3 else 2
-	return {"keywords": kw, "creativity": creativity, "school": school,
+	# цель за стеной: умный бот бросает навесом (+2 к сложности), простой — только прямо
+	var path := "arc" if skill == "smart" and not b.line_clear(pl.cell, target.cell) else "direct"
+	return {"keywords": kw, "creativity": creativity, "school": school, "path": path,
 		"effects": [{"type": "damage", "target": target.id, "power": power, "radius": 0, "school": school}]}
 
 
@@ -131,7 +140,7 @@ func _approach(enc: Encounter) -> void:
 		# врагов нет — идём к открытому выходу (комната кончается проходом)
 		if enc.exit_open and enc.exit_cell != RulesUtil.INVALID:
 			path = EnemyAI.find_path(b, pl.cell, enc.exit_cell, 0, true)
-	elif RulesUtil.dist(pl.cell, target.cell) <= Balance.SPELL_RANGE and b.line_clear(pl.cell, target.cell):
+	elif RulesUtil.dist(pl.cell, target.cell) <= b.spell_range() and (skill == "smart" or b.line_clear(pl.cell, target.cell)):
 		return
 	else:
 		path = EnemyAI.find_path(b, pl.cell, target.cell, Balance.SPELL_RANGE, true, true)

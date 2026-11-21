@@ -40,7 +40,9 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	pl.kind = "player"
 	pl.def_id = "player"
 	pl.name = str(room_data.get("player_name", "Ученик"))
-	pl.max_hp = RulesUtil.to_int(room_data.get("player_hp", Balance.PLAYER_HP), Balance.PLAYER_HP)
+	var mods: Dictionary = carry.get("mods", {})
+	board.mods = mods.duplicate()
+	pl.max_hp = RulesUtil.to_int(room_data.get("player_hp", Balance.PLAYER_HP), Balance.PLAYER_HP) + int(mods.get("max_hp", 0))
 	pl.hp = pl.max_hp
 	pl.cell = _cell(room_data.get("player", "A3"), Vector2i(0, 2))
 	pl.color = "#5b7cfa"
@@ -54,7 +56,8 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 	if carry.has("hp"):
 		pl.hp = clampi(int(carry["hp"]), 1, pl.max_hp)
 	board.add_entity(pl)
-	board.max_mana = RulesUtil.to_int(room_data.get("player_mana", Balance.PLAYER_MANA), Balance.PLAYER_MANA)
+	board.max_mana = RulesUtil.to_int(room_data.get("player_mana", Balance.PLAYER_MANA), Balance.PLAYER_MANA) + int(mods.get("max_mana", 0))
+	burn.cut = int(mods.get("burn_short", 0))
 	board.mana = board.max_mana
 	var counters := {}
 	_counters = counters
@@ -295,7 +298,7 @@ func next_turn() -> Array:
 		return ev
 	ev.append_array(Effects.end_of_round(board))
 	board.turn += 1
-	var gain := mini(Balance.MANA_REGEN, board.max_mana - board.mana)
+	var gain := mini(Balance.MANA_REGEN + board.mod("mana_regen"), board.max_mana - board.mana)
 	if gain > 0:
 		board.mana += gain
 		ev.append({"type": "mana", "amount": gain, "mana": board.mana, "reason": "regen"})

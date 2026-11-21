@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression",
 ]
 
 
@@ -364,6 +364,55 @@ func test_hit_sounds() -> bool:
 	var ev3: Array = []
 	Effects.push(enc.board, gob, Vector2i(1, 0), 2, ev3)
 	ok(ev3.any(func(x): return x["type"] == "reaction" and x.get("wall", false)), "удар о стену помечен для звука")
+	return true
+
+
+## Забег: база маны 15, +5 за каждую комнату; сундук — три разных улучшения; улучшения работают в правилах.
+func test_run_progression() -> bool:
+	var rs := RunState.new()
+	rs.rooms_done = 3
+	var room := {"player": "A1", "map": ["........", "........"], "enemies": [{"def": "ogre", "cell": "D1"}]}
+	var enc := Encounter.new()
+	enc.setup(room, Content.enemies, Content.props, 42, {"mods": rs.mods()}, Content.summons)
+	eq(enc.board.max_mana, Balance.PLAYER_MANA + 15, "после трёх комнат +15 маны")
+	ok(enc.board.boost_cap() > Balance.MANA_BOOST_MAX, "вкладывать можно больше")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var offer := RunState.offer(Content.upgrades, rs, rng)
+	eq(offer.size(), 3, "сундук: три на выбор")
+	var ids := {}
+	for c in offer:
+		ids[str(c["id"])] = true
+		ok(not str(c["name"]).contains("{school}"), "стихия подставлена в название")
+	eq(ids.size(), 3, "три разных улучшения")
+	ok(Content.upgrades.size() >= 14, "все улучшения из списка в данных")
+	# улучшения в правилах
+	rs.take({"id": "school_power", "key": "school_power:fire"})
+	rs.take({"id": "school_cheap", "key": "school_cheap:fire"})
+	rs.take({"id": "max_hp", "key": "max_hp"})
+	rs.take({"id": "mana_regen", "key": "mana_regen"})
+	rs.take({"id": "range", "key": "range"})
+	var enc2 := Encounter.new()
+	enc2.setup(room, Content.enemies, Content.props, 42, {"mods": rs.mods()}, Content.summons)
+	var enc0 := make(room)
+	var oid := str(enc2.board.active_enemies()[0].id)
+	var spell := {"keywords": [], "creativity": 0, "school": "fire", "effects": [{"type": "damage", "target": oid, "power": 3, "radius": 0, "school": "fire"}]}
+	var c_up := enc2.prepare(spell)
+	var c_base := enc0.prepare(spell)
+	eq(int(c_up["effects"][0]["power"]), 4, "«Сильнее: огонь» +1 к силе")
+	eq(int(c_up["cost"]), maxi(Balance.COST_MIN, int(c_base["cost"]) - 1), "«Дешевле: огонь» −1 мана")
+	eq(enc2.board.player().max_hp, Balance.PLAYER_HP + Balance.UPGRADE_HP, "«Крепкая кожа» +4 здоровья")
+	eq(enc2.board.spell_range(), Balance.SPELL_RANGE + 2, "«Громкий голос» +2 к дальности")
+	# сохранение забега
+	var back := RunState.from_dict(rs.to_dict())
+	eq(back.mods(), rs.mods(), "забег сохраняется и загружается")
+	eq(RunState.from_dict({}, 4).rooms_done, 4, "старое сохранение: комнаты по этажу")
+	# предел «max» — взятое до упора больше не предлагается
+	var rs2 := RunState.new()
+	rs2.picks["crit19"] = 1
+	for k in 30:
+		for c2 in RunState.offer(Content.upgrades, rs2, rng):
+			ok(str(c2["id"]) != "crit19", "взятое до предела не повторяется")
 	return true
 
 
@@ -1723,14 +1772,14 @@ func test_spell_range() -> bool:
 	# ответ ИИ про далёкого огра: отказ «Слишком далеко», мана не тратится
 	var far := SpellSchema.validate({"title": "Удар", "effects": [{"type": "damage", "target": "ogre_1", "power": 2}]}, b)
 	ok(not far["understood"], "далёкая цель — заклинание не сплетается")
-	eq(str(far["refusal"]), SpellSchema.TOO_FAR, "понятный отказ «подойди ближе»")
+	eq(str(far["refusal"]), SpellSchema.TOO_FAR % Balance.SPELL_RANGE, "понятный отказ «подойди ближе»")
 	# смешанное: далёкий эффект отброшен, ближний остался
 	var mix := SpellSchema.validate({"title": "Двойной", "effects": [{"type": "damage", "target": "ogre_1", "power": 2}, {"type": "damage", "target": "goblin_1", "power": 2}]}, b)
 	eq((mix["effects"] as Array).size(), 1, "остался только ближний удар")
 	eq(str(mix["effects"][0]["target"]), "goblin_1", "по гоблину")
 	# офлайн «ударь огра» издалека — отказ; подошёл — сработало
 	var off := SpellSchema.validate(OfflineInterpreter.interpret("ударь огра силой", b, pack), b)
-	ok(not off["understood"] and str(off["refusal"]) == SpellSchema.TOO_FAR, "офлайн: огр далеко — отказ")
+	ok(not off["understood"] and str(off["refusal"]) == SpellSchema.TOO_FAR % Balance.SPELL_RANGE, "офлайн: огр далеко — отказ")
 	b.player().cell = RulesUtil.str_to_cell("F4")
 	var near := SpellSchema.validate(OfflineInterpreter.interpret("ударь огра силой", b, pack), b)
 	ok(near["understood"], "подошёл на 8 клеток — сплетается")
@@ -2597,7 +2646,7 @@ func test_selected_near_target() -> bool:
 	var far_sel := Selection.context(b, [RulesUtil.str_to_cell("S4")])
 	var fv := SpellSchema.validate({"understood": true, "title": "Шар", "school": "fire",
 		"effects": [{"type": "damage", "target": "", "power": 3, "school": "fire"}]}, b, far_sel)
-	eq(str(fv.get("refusal", "")), SpellSchema.TOO_FAR, "выбрана далёкая ведьма — «Слишком далеко»")
+	eq(str(fv.get("refusal", "")), SpellSchema.TOO_FAR % Balance.SPELL_RANGE, "выбрана далёкая ведьма — «Слишком далеко»")
 	ok(SpellPrompt.board_description(b, WordBurn.new()).contains("Далеко (больше") and SpellPrompt.board_description(b, WordBurn.new()).contains("S4"),
 		"далёкие враги в описании сцены — с id и клеткой, без путаницы с ближними")
 	return true

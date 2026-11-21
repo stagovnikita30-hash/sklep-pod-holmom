@@ -22,6 +22,10 @@ var _cuts_seen := {}   # катсцены, уже показанные в это
 var run_index := 0
 var run_hp := Balance.PLAYER_HP
 var run_burn := WordBurn.new()
+## Забег: пройденные комнаты (мана +5 за каждую), улучшения из сундуков, предметы.
+var run_state := RunState.new()
+## Три улучшения на выбор в сундуке после комнаты.
+var _chest: Array = []
 var _burn_at_room_start := WordBurn.new()
 var stats := {}
 var _hover := RulesUtil.INVALID
@@ -148,6 +152,7 @@ func _start_run() -> void:
 	_cuts_seen = {}
 	run_hp = Balance.PLAYER_HP
 	run_burn = WordBurn.new()
+	run_state = RunState.new()
 	_reset_stats()
 	_play_room(str(Content.room_order[0]))
 
@@ -179,7 +184,7 @@ func start_room() -> void:
 	state = State.PLAY
 	var carry := {}
 	if in_run:
-		carry = {"hp": run_hp, "burn": run_burn}
+		carry = {"hp": run_hp, "burn": run_burn, "mods": run_state.mods()}
 	_setup_encounter(carry)
 	var room := enc.room
 	hud.set_game_visible(true)
@@ -311,6 +316,9 @@ func _on_screen_action(id: String) -> void:
 			_retry()
 		"next_room":
 			_next_room()
+		_:
+			if id.begins_with("upgrade:"):
+				_take_upgrade(int(id.trim_prefix("upgrade:")))
 
 
 # ---------------------------------------------------------------- сохранения
@@ -328,7 +336,7 @@ func _snapshot(auto: bool) -> Dictionary:
 			dead.append(e.id)
 	return {
 		"version": 1, "auto": auto, "room_id": room_id, "room_name": str(enc.room.get("name", room_id)),
-		"in_run": in_run, "run_index": run_index, "floor": run_index + 1, "run_hp": run_hp,
+		"in_run": in_run, "run_index": run_index, "floor": run_index + 1, "run_hp": run_hp, "run": run_state.to_dict(),
 		"burn": {"burning": run_burn.burning if in_run else enc.burn.burning, "seen": run_burn.seen if in_run else enc.burn.seen},
 		"stats": stats,
 		"state": {"cell": RulesUtil.cell_to_str(pl.cell), "hp": pl.hp, "mana": b.mana, "turn": b.turn, "dead": dead, "exit_open": enc.exit_open},
@@ -351,6 +359,7 @@ func _load_save(d: Dictionary) -> void:
 	in_run = bool(d.get("in_run", false))
 	run_index = int(d.get("run_index", 0))
 	run_hp = int(d.get("run_hp", Balance.PLAYER_HP))
+	run_state = RunState.from_dict(d.get("run", {}), run_index)
 	var bd: Dictionary = d.get("burn", {})
 	run_burn = WordBurn.new()
 	run_burn.burning = Dictionary(bd.get("burning", {})).duplicate(true)
@@ -668,13 +677,38 @@ func _check_end() -> bool:
 		return true
 	var healed := mini(Balance.ROOM_HEAL, pl.max_hp - pl.hp)
 	run_hp = pl.hp + healed
+	run_state.rooms_done = run_index + 1
 	var outro := str(enc.room.get("outro", ""))
 	hud.master_say(outro)
 	var next_name := str(Content.room(str(Content.room_order[run_index + 1])).get("name", ""))
-	screens.show_interlude("Комната пройдена",
-		"%s\n\n[color=#7be07b]Передышка: +%d здоровья (теперь %d из %d).[/color]  [color=#a99]Тлеющие слова остаются с тобой.[/color]\n[color=#ffd27a]Дальше: %s[/color]" % [
-			UiKit.esc(outro), healed, run_hp, pl.max_hp, UiKit.esc(next_name)])
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	_chest = RunState.offer(Content.upgrades, run_state, rng)
+	var body := "%s\n\n[color=#7be07b]Передышка: +%d здоровья (теперь %d из %d).[/color]  [color=#8fb8ff]Запас маны +%d (теперь %d).[/color]\n[color=#a99]Тлеющие слова остаются с тобой.[/color]  [color=#ffd27a]Дальше: %s[/color]" % [
+			UiKit.esc(outro), healed, run_hp, pl.max_hp, Balance.ROOM_MANA_BONUS, Balance.PLAYER_MANA + int(run_state.mods()["max_mana"]), UiKit.esc(next_name)]
+	if _chest.is_empty():
+		screens.show_interlude("Комната пройдена", body)
+		return true
+	body += "\n\n[font_size=26][color=#ffb85a]Сундук Ольгерда: возьми одно[/color][/font_size]"
+	for c in _chest:
+		body += "\n[color=#ffd27a]%s[/color] — %s" % [UiKit.esc(str(c["name"])), UiKit.esc(str(c["desc"]))]
+	screens.show_chest("Комната пройдена", body, _chest)
 	return true
+
+
+## Выбор из сундука: улучшение в забег, затем следующая комната.
+func _take_upgrade(i: int) -> void:
+	if i < 0 or i >= _chest.size():
+		_next_room()
+		return
+	var c: Dictionary = _chest[i]
+	run_state.take(c)
+	if str(c.get("id", "")) == "max_hp":
+		run_hp += Balance.UPGRADE_HP
+	hud.add_log("[color=#ffd27a]Из сундука: %s — %s[/color]" % [UiKit.esc(str(c["name"])), UiKit.esc(str(c["desc"]))])
+	Audio.play("ui_quill", -4.0)
+	_chest = []
+	_next_room()
 
 
 # ---------------------------------------------------------------- финал
@@ -901,7 +935,7 @@ func _pause(show_menu: bool) -> void:
 ## Служебный запуск для проверки и скриншотов:
 ## godot --path . -- --offline --roll=17 --spell="поджечь гоблина" --shot=C:/tmp/s.png --shot-at=6
 ## Заклинания плетутся по очереди, скриншот снимается через shot-at секунд после последнего, затем выход.
-## Ещё: --room=<id>, --run (забег без меню), --fps, --restart, --shots=<файл сцен>.
+## Ещё: --room=<id>, --run (забег без меню), --win (комната пройдена — сундук), --fps, --restart, --shots=<файл сцен>.
 func _dev_script() -> void:
 	var spells: Array = []
 	var shot := ""
@@ -960,6 +994,10 @@ func _dev_script() -> void:
 			enc.boss_pending = {}
 			await table.play_events(enc._check(), enc.board)
 			_refresh()
+		if a == "--win":
+			# служебно: комната пройдена сразу — экран между комнатами (сундук в забеге: -- --run --win)
+			enc.result = "win"
+			await _check_end()
 		if a.begins_with("--boost="):
 			hud.set_boost(a.trim_prefix("--boost=").to_int())
 		if a.begins_with("--pick="):
@@ -1112,8 +1150,8 @@ func _fps_log() -> void:
 
 ## Показать сюжетную сцену один раз за забег. Пока идёт — ввод выключен, музыка тише.
 func _play_cut(id: String) -> void:
-	if _cuts_seen.has(id) or not Cutscene.has_scene(id):
-		return
+	if _cuts_seen.has(id) or not Cutscene.has_scene(id) or OS.get_cmdline_user_args().has("--no-cuts"):
+		return   # --no-cuts — служебно, без катсцен
 	_cuts_seen[id] = true
 	var hud_was := hud.visible
 	hud.visible = false   # интерфейс не просвечивает в кадрах с уровнем

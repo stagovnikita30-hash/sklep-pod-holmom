@@ -361,6 +361,14 @@ func show_interlude(title: String, bb: String, button: String = "Дальше") 
 	_open("interlude", title, bb, [[button, "next_room"]], Vector2(980, 480))
 
 
+## Между комнатами с сундуком: три кнопки-улучшения (действие «upgrade:<номер>»).
+func show_chest(title: String, bb: String, choices: Array) -> void:
+	var btns: Array = []
+	for i in choices.size():
+		btns.append([str(choices[i].get("name", "?")), "upgrade:%d" % i])
+	_open("interlude", title, bb, btns, Vector2(1100, 620))
+
+
 func show_lose(bb: String) -> void:
 	var btns: Array = []
 	if not SaveGame.latest().is_empty():

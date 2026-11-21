@@ -15,7 +15,7 @@ static func in_range(board: BoardState, eff: Dictionary) -> bool:
 		var c := board.target_cell(board.resolve_target(s))
 		if not board.inside(c):
 			c = RulesUtil.str_to_cell(s)
-		return not board.inside(c) or RulesUtil.dist(pl.cell, c) <= Balance.SPELL_RANGE
+		return not board.inside(c) or RulesUtil.dist(pl.cell, c) <= board.spell_range()
 	match str(eff.get("type", "")):
 		"teleport":
 			return near.call(eff.get("target", "")) and near.call(eff.get("cell", ""))
@@ -121,7 +121,9 @@ static func detail_boost(board: BoardState, effects: Array, detail: int, school:
 
 ## Форма удара применяется к главному (первому) удару: насквозь, крестом или серией.
 ## Насквозь — только по прямой (непрямой полёт не пробивает); серия — если силы хватает хотя бы на два удара.
-static func apply_form(effects: Array, form: String, hits: int, path: String) -> Array:
+static func apply_form(effects: Array, form: String, hits: int, path: String, board: BoardState = null) -> Array:
+	var series_more := board.mod("series_hits") if board != null else 0
+	var pierce_more := 2 * board.mod("pierce_len") if board != null else 0
 	if form == "single" or not Balance.FORMS.has(form):
 		return effects
 	var out: Array = []
@@ -135,15 +137,15 @@ static func apply_form(effects: Array, form: String, hits: int, path: String) ->
 		match form:
 			"pierce":
 				if path == "direct":
-					d["pierce"] = Balance.PIERCE_LEN
+					d["pierce"] = Balance.PIERCE_LEN + pierce_more
 				out.append(d)
 			"cross":
 				d["cross"] = Balance.CROSS_ARM + int(d.get("radius", 0))
 				d["radius"] = 0
 				out.append(d)
 			"series":
-				var total := roundi(int(d.get("power", 1)) * Balance.SERIES_TOTAL)
-				var n := clampi(mini(hits, total), 1, Balance.SERIES_MAX)
+				var total := roundi(int(d.get("power", 1)) * Balance.SERIES_TOTAL) + series_more
+				var n := clampi(mini(hits + series_more, total), 1, Balance.SERIES_MAX + series_more)
 				if n < Balance.SERIES_MIN:
 					out.append(d)
 					continue
@@ -153,6 +155,22 @@ static func apply_form(effects: Array, form: String, hits: int, path: String) ->
 					h["series"] = i + 1
 					h["series_of"] = n
 					out.append(h)
+	return out
+
+
+## Улучшения забега: +сила стихии («Сильнее: огонь»), +радиус взрывной магии. Бесплатно — это награда.
+static func run_boost(board: BoardState, effects: Array) -> Array:
+	if board.mods.is_empty():
+		return effects
+	var out: Array = []
+	for e in effects:
+		var d: Dictionary = Dictionary(e).duplicate(true)
+		if str(d.get("type", "")) == "damage":
+			var s := str(d.get("school", "force"))
+			d["power"] = int(d.get("power", 1)) + board.mod("school_power:" + s)
+			if s == "blast":
+				d["radius"] = maxi(1, int(d.get("radius", 1))) + board.mod("blast_radius")
+		out.append(d)
 	return out
 
 
@@ -224,7 +242,7 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 	var in_reach: Array = reachable_effects(board, intent.get("effects", []))
 	var indirect := indirect_used(board, in_reach, path)
 	var form := str(intent.get("form", "single"))
-	var effects: Array = apply_form(volley(visible_effects(board, in_reach, path)), form, int(intent.get("hits", 3)), path)
+	var effects: Array = apply_form(volley(visible_effects(board, in_reach, path)), form, int(intent.get("hits", 3)), path, board)
 	var pierce_dc := Balance.PIERCE_DC if effects.any(func(x): return int(x.get("pierce", 0)) > 0) else 0
 	var keywords: Array = intent.get("keywords", [])
 	var p := points(effects, board.player_id)
@@ -237,9 +255,9 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 	var fresh := burn.has_fresh(keywords)
 	var st_pen := status_penalty(board)
 	var dc := Balance.DC_BASE + p + burn_pen + st_pen - dc_bonus - (Balance.FRESH_BONUS if fresh else 0) \
-		+ (Balance.INDIRECT_DC if indirect else 0) + pierce_dc
+		+ (maxi(0, Balance.INDIRECT_DC - board.mod("indirect_cheap")) if indirect else 0) + pierce_dc
 	dc = clampi(dc, Balance.DC_MIN, Balance.DC_MAX)
-	var cost := cost_for(p)
+	var cost := maxi(Balance.COST_MIN, cost_for(p) - board.mod("school_cheap:" + str(intent.get("school", "force"))))
 	var all_melee := not effects.is_empty()
 	for e in effects:
 		if str(e.get("type", "")) != "melee" or str(e.get("school", "")) != "":
@@ -263,7 +281,7 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 		"burning_words": burn.burning_in(keywords),
 		"fresh": fresh,
 		"status_penalty": st_pen,
-		"effects": detail_boost(board, effects, detail, str(intent.get("school", "force"))),
+		"effects": run_boost(board, detail_boost(board, effects, detail, str(intent.get("school", "force")))),
 		"keywords": keywords,
 		"path": path,
 		"indirect": indirect,
@@ -309,24 +327,25 @@ static func volley(effects: Array) -> Array:
 ## каждая единица — +1 к силе урона, лечения, щита и брошенного предмета, +1 ход статусу и поверхности.
 static func boost(board: BoardState, card: Dictionary, extra: int) -> Dictionary:
 	var room := maxi(0, board.mana - int(card.get("cost", 0)))
-	extra = clampi(extra, 0, mini(Balance.MANA_BOOST_MAX, room))
+	var bcap := board.boost_cap()
+	extra = clampi(extra, 0, mini(bcap, room))
 	var out := card.duplicate(true)
 	# залп: сила добавляется каждому выстрелу, поэтому и мана — за каждый (дороже, зато в полную силу)
 	var per := maxi(1, int(card.get("shots", 0)))
-	extra = clampi(extra, 0, mini(Balance.MANA_BOOST_MAX, room / per))
+	extra = clampi(extra, 0, mini(bcap, room / per))
 	out["boost"] = extra
 	if extra <= 0:
 		return out
 	out["cost"] = int(card.get("cost", 0)) + extra * per
-	var cap := Balance.POWER_MAX + Balance.MANA_BOOST_MAX
+	var cap := Balance.POWER_MAX + bcap
 	for e in out["effects"]:
 		var t := str(e.get("type", ""))
 		if t in ["damage", "heal", "ward", "conjure"] and e.has("power"):
 			e["power"] = mini(int(e["power"]) + extra, cap)
 		elif t == "status":
-			e["turns"] = mini(int(e.get("turns", 1)) + extra, Balance.STATUS_MAX_TURNS + Balance.MANA_BOOST_MAX)
+			e["turns"] = mini(int(e.get("turns", 1)) + extra, Balance.STATUS_MAX_TURNS + bcap)
 		elif t == "surface":
-			e["turns"] = mini(int(e.get("turns", 1)) + extra, Balance.SURFACE_MAX_TURNS + Balance.MANA_BOOST_MAX)
+			e["turns"] = mini(int(e.get("turns", 1)) + extra, Balance.SURFACE_MAX_TURNS + bcap)
 	return out
 
 
@@ -336,7 +355,9 @@ static func execute(board: BoardState, intent: Dictionary, card: Dictionary, bur
 	var natural := int(roll["natural"])
 	var dc := int(card["dc"])
 	var outcome := Dice.outcome(natural, dc)
-	var legend: bool = bool(card.get("epic", false)) and outcome == "crit"
+	if natural == 19 and board.mod("crit19") > 0 and outcome != "fumble":
+		outcome = "crit"   # «Счастливая кость»
+	var legend: bool = bool(card.get("epic", false)) and natural >= 20
 	var ev: Array = []
 	ev.append({"type": "roll", "rolls": roll["rolls"], "natural": natural, "total": natural + Balance.ROLL_BONUS, "dc": dc, "outcome": outcome, "advantage": roll["advantage"], "legend": legend, "epic": bool(card.get("epic", false))})
 

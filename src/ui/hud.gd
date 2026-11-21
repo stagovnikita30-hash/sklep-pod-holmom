@@ -276,7 +276,7 @@ func _build_bottom() -> void:
 		b.custom_minimum_size = Vector2(38, 34)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 22)
-		b.tooltip_text = "Вложить больше маны: каждая сверх цены — +1 к силе (урон, лечение, щит) или +1 ход (статус, поверхность). До +%d." % Balance.MANA_BOOST_MAX if d > 0 else "Вложить меньше маны"
+		b.tooltip_text = "Вложить больше маны: каждая сверх цены — +1 к силе (урон, лечение, щит) или +1 ход (статус, поверхность). Предел растёт по мере забега." if d > 0 else "Вложить меньше маны"
 		b.pressed.connect(func(): set_boost(mana_boost + d))
 		brow.add_child(b)
 	bbox.add_child(brow)
@@ -431,7 +431,9 @@ func update_player(board: BoardState) -> void:
 	hp_label.text = "Здоровье %d / %d%s" % [pl.hp, pl.max_hp, ("   щит %d" % pl.ward) if pl.ward > 0 else ""]
 	mana_bar.max_value = board.max_mana
 	mana_bar.value = board.mana
-	mana_label.text = "Мана %d / %d   (+%d в начале хода)" % [board.mana, board.max_mana, Balance.MANA_REGEN]
+	mana_label.text = "Мана %d / %d   (+%d в начале хода)" % [board.mana, board.max_mana, Balance.MANA_REGEN + board.mod("mana_regen")]
+	boost_cap = board.boost_cap()
+	Hud.spell_range = board.spell_range()
 	var parts := PackedStringArray()
 	for s in pl.status_list():
 		var pen := int(Balance.PLAYER_STATUS_DC.get(s, 0))
@@ -621,8 +623,8 @@ static func entity_tip(e: EntityState, intent: String, dist: int = -1) -> String
 		lines.append("[color=#c9a8ff]связан душами: весь урон по нему делится между %d существами — убей их, и он станет уязвим[/color]" % e.link_ids.size())
 	if e.linked_by != "":
 		lines.append("[color=#c9a8ff]принимает на себя урон архиепископа[/color]")
-	if e.kind != "player" and dist > Balance.SPELL_RANGE:
-			lines.append("[color=#ff9a6a]далеко: %d клеток — заклинание не достанет (дальность %d). Подойди ближе[/color]" % [dist, Balance.SPELL_RANGE])
+	if e.kind != "player" and dist > spell_range:
+			lines.append("[color=#ff9a6a]далеко: %d клеток — заклинание не достанет (дальность %d). Подойди ближе[/color]" % [dist, spell_range])
 	if e.kind == "enemy" and not e.alerted:
 		lines.append("[color=#9cc8ff]ещё не заметил тебя: стоит на месте. Заметит, если увидит (до %d клеток по прямой) или услышит заклинание[/color]" % Balance.SIGHT_RANGE)
 	if e.kind == "enemy" or e.kind == "ally":
@@ -909,8 +911,13 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 	return ""
 
 
-## Вложенная мана: 0..MANA_BOOST_MAX; надпись над кнопками.
+## Предел вложенной маны (BoardState.boost_cap) и дальность заклинаний — обновляются вместе с полосой маны.
+var boost_cap := Balance.MANA_BOOST_MAX
+static var spell_range := Balance.SPELL_RANGE
+
+
+## Вложенная мана: 0..boost_cap; надпись над кнопками.
 func set_boost(v: int) -> void:
-	mana_boost = clampi(v, 0, Balance.MANA_BOOST_MAX)
+	mana_boost = clampi(v, 0, boost_cap)
 	if boost_lbl != null:
 		boost_lbl.text = "мана +%d" % mana_boost if mana_boost > 0 else "мана +0"
