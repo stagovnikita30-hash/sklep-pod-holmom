@@ -253,6 +253,9 @@ static func hurl(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Array)
 	var mass := maxi(1, prop.mass)
 	var power := mini(mass + 1, 7)
 	power = ceili(float(power) * float(ctx.get("mult", 1.0)))
+	var thrower := board.get_entity(str(ctx.get("caster", "")))
+	if thrower != null and thrower.kind == "enemy":
+		power = mini(power, Balance.ENEMY_HURL_MAX)
 	ev.append({"type": "hurl", "target": prop.id, "from": from, "to": dest, "name": prop.name})
 	prop.cell = dest
 	var victims := board.targets_in_cells([dest])

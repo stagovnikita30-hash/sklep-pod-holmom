@@ -28,6 +28,9 @@ var run_state := RunState.new()
 var _chest: Array = []
 ## Сумка на начало комнаты: переиграть комнату — вернуть выпитое и найденное в ней.
 var _items_at_room_start := {}
+## Подсказки новичку: промахи подряд и одна подсказка при выходе босса.
+var hints := Hints.new()
+var _boss_hint := ""
 var _burn_at_room_start := WordBurn.new()
 var stats := {}
 var _hover := RulesUtil.INVALID
@@ -183,6 +186,8 @@ func _setup_encounter(carry: Dictionary) -> void:
 ## Начать (или переиграть) текущую комнату.
 func start_room() -> void:
 	Trace.line("room %s" % room_id)
+	hints = Hints.new()
+	_boss_hint = ""
 	screens.hide_all()
 	table.visible = true
 	state = State.PLAY
@@ -286,6 +291,9 @@ func _refresh() -> void:
 	_show_picks()
 	hud.update_player(enc.board)
 	hud.update_burn(enc.burn)
+	if _boss_hint != "":
+		_hint(_boss_hint)
+		_boss_hint = ""
 	_collect_loot()
 	hud.set_items(run_state.items, Content.items)
 	table.show_intents(enc.intents())
@@ -474,7 +482,11 @@ func _on_cast(text: String) -> void:
 	Trace.line("ai %s %d мс" % [res["source"], int(res["ms"])])
 	var intent: Dictionary = res["intent"]
 	if not intent.get("understood", false):
-		hud.master_say(str(intent.get("refusal", SpellSchema.DEFAULT_REFUSAL)))
+		var refusal := str(intent.get("refusal", SpellSchema.DEFAULT_REFUSAL))
+		hud.master_say(refusal)
+		var hk := hints.note(Hints.miss_kind(refusal, "", {}, [], enc.board))
+		if hk != "":
+			_hint(hk)
 		Audio.play("refusal")
 		stats["refused"] = int(stats["refused"]) + 1
 		busy = false
@@ -532,6 +544,9 @@ func _on_cast(text: String) -> void:
 		await table.play_events([{"type": "say", "target": react["speaker"], "kind": "reaction", "text": react["line"]}], enc.board)
 		await get_tree().create_timer(0.8).timeout
 	hud.card.hide_card()
+	var hk2 := hints.note(Hints.miss_kind("", outcome, card, events, enc.board))
+	if hk2 != "":
+		_hint(hk2)
 	_refresh()
 	if await _check_end():
 		return
@@ -1198,8 +1213,21 @@ func _play_cut(id: String) -> void:
 
 ## Перед событием на столе: выход босса со своей сценой.
 func _before_event(ev: Dictionary) -> void:
+	if str(ev.get("type", "")) == "boss_intro":
+		_boss_hint = "boss"   # подсказка Мастера — после выхода босса, когда ход закончится
 	if str(ev.get("type", "")) == "boss_intro" and str(ev.get("cutscene", "")) != "":
 		await _play_cut(str(ev["cutscene"]))
+
+
+## Подсказка Мастера новичку (data/narration.json → hints): в окне Мастера и в журнале, без пафоса.
+func _hint(kind: String) -> void:
+	var lines: Array = Content.narration.get("hints", {}).get(kind, [])
+	if lines.is_empty():
+		return
+	var t := str(lines[randi() % lines.size()])
+	hud.master_say(t)
+	hud.add_log("[color=#ffd27a]Мастер: %s[/color]" % UiKit.esc(t))
+	Trace.line("hint %s" % kind)
 
 
 ## Кадр сцены «scene»: камера едет по клеткам из данных за время кадра.

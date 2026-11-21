@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints",
 ]
 
 
@@ -455,6 +455,33 @@ func test_items_potions() -> bool:
 	var rs := RunState.new()
 	rs.items["potion_mana"] = 3
 	eq(int(RunState.from_dict(rs.to_dict()).items["potion_mana"]), 3, "сумка сохраняется")
+	return true
+
+
+## Подсказки новичку: три промаха подряд — подсказка по причине, потом пауза; попадание сбрасывает счёт.
+func test_newbie_hints() -> bool:
+	var enc := make({"player": "A1", "map": ["......", "......"], "enemies": [{"def": "goblin", "cell": "D1"}]})
+	var b := enc.board
+	eq(Hints.miss_kind(SpellSchema.WALL_BLOCKS, "", {}, [], b), "wall", "отказ «стена» — промах")
+	eq(Hints.miss_kind(SpellSchema.TOO_FAR % 8, "", {}, [], b), "far", "«далеко» — промах")
+	eq(Hints.miss_kind("Слушающий молчит.", "", {}, [], b), "", "непонятые слова — не промах")
+	eq(Hints.miss_kind("", "fail", {}, [], b), "fail", "провал броска — промах")
+	var gid := str(b.active_enemies()[0].id)
+	var card := {"effects": [{"type": "damage", "target": gid, "power": 2}]}
+	eq(Hints.miss_kind("", "success", card, [{"type": "damage", "target": gid, "amount": 0}], b), "weak", "удар без урона — промах")
+	eq(Hints.miss_kind("", "success", card, [{"type": "damage", "target": gid, "amount": 2}], b), "", "попал — не промах")
+	var h := Hints.new()
+	eq(h.note("wall"), "", "один промах — молчит")
+	eq(h.note("wall"), "", "два — молчит")
+	eq(h.note("wall"), "wall", "три подряд — подсказка про стену")
+	eq(h.note("fail") + h.note("fail") + h.note("fail"), "", "после подсказки — пауза")
+	var h2 := Hints.new()
+	h2.note("fail")
+	h2.note("fail")
+	h2.note("")
+	eq(h2.note("fail"), "", "попадание сбрасывает счёт")
+	for k in ["boss", "wall", "far", "fail", "weak"]:
+		ok(not Array(Content.narration.get("hints", {}).get(k, [])).is_empty(), "есть текст подсказки: " + k)
 	return true
 
 

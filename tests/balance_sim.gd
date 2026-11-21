@@ -3,6 +3,7 @@ extends Node
 ## Запуск: Godot..._console.exe --headless --path . res://tests/balance_sim.tscn -- [--games=300] [--skill=plain|smart]
 ## plain — новичок: бьёт ближайшего врага уроном 3, лечится при низком здоровье, слова не повторяет.
 ## smart — пользуется слабостями, предметами над врагами и иногда контролем.
+## medium — средний игрок: как plain, но примерно в половине ходов вкладывает лишнюю ману в силу.
 
 var games := 300
 var skill := "plain"
@@ -40,6 +41,7 @@ func _ready() -> void:
 	for g in games:
 		var hp := Balance.PLAYER_HP
 		var burn := WordBurn.new()
+		var bag: Dictionary = Balance.START_ITEMS.duplicate()   # сумка забега: стартовое зелье + добыча
 		var word := 0
 		var alive := true
 		for i in order.size():
@@ -48,6 +50,7 @@ func _ready() -> void:
 			reached[i] += 1
 			if isolated:
 				hp = Balance.PLAYER_HP
+				bag = Balance.START_ITEMS.duplicate()
 			var enc := Encounter.new()
 			var rs := RunState.new()
 			rs.rooms_done = i   # мана +5 за каждую пройденную комнату (улучшений из сундука бот не берёт)
@@ -57,9 +60,16 @@ func _ready() -> void:
 				t += 1
 				word += 1
 				_approach(enc)
+				for it in enc.board.loot:
+					bag[it] = int(bag.get(it, 0)) + 1
+				enc.board.loot.clear()
+				# средний и умный пьют зелье лечения, когда здоровья мало (простой о сумке не знает)
+				if skill != "plain" and enc.board.player().hp <= 6 and int(bag.get("potion_heal", 0)) > 0:
+					Items.use(enc.board, "potion_heal", bag, Content.items)
 				var intent := _choose(enc, word, rng)
 				var card := enc.prepare(intent)
-				if skill == "smart" and not card.get("effects", []).is_empty():
+				var boosts := skill == "smart" or (skill == "medium" and rng.randf() < 0.5)
+				if boosts and not card.get("effects", []).is_empty():
 					# лишняя мана — в силу: оставляет запас на лечение, остальное вкладывает (как живой игрок кнопкой «+»)
 					var spare := enc.board.mana - int(card["cost"]) - 4
 					if spare > 0:
@@ -67,7 +77,14 @@ func _ready() -> void:
 				if trace and str(card.get("refusal", "")) != "":
 					print("  отказ: ", card["refusal"])
 				enc.cast(intent, card)
-				enc.enemy_phase()
+				var eev := enc.enemy_phase()
+				if trace:
+					var last := ""
+					for x in eev:
+						if str(x.get("type", "")) in ["hand", "hurl", "attack", "shoot", "conjure", "reaction"]:
+							last = "%s %s" % [x["type"], str(x.get("text", x.get("source", x.get("name", ""))))]
+						if str(x.get("type", "")) == "damage" and str(x.get("target", "")) == enc.board.player_id:
+							print("    урон ученику %d (%s) ← %s" % [int(x.get("amount", 0)), str(x.get("school", "")), last])
 				enc.next_turn()
 				if trace:
 					var line := "ход %d: ученик %s ♥%d |" % [t, RulesUtil.cell_to_str(enc.board.player().cell), enc.board.player().hp]

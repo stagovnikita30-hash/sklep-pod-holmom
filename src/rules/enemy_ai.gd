@@ -119,11 +119,11 @@ static func _ability(board: BoardState, e: EntityState, ev: Array) -> bool:
 		# сначала предупреждение вслух («Моя рука длинная!»), потом удар — игрок успевает понять, что сейчас будет
 		Effects.say(e, "warn", ev)
 		ev.append({"type": "hand", "source": e.id, "target": pl.id, "cell": pl.cell})
-		Effects.deal_damage(board, pl, 2, "force", ev)
-		if pl.is_active():
+		Effects.deal_damage(board, pl, Balance.HAND_DAMAGE, "force", ev)
+		if pl.is_active() and Balance.HAND_PUSH > 0:
 			var dir := RulesUtil.sign_dir(e.cell, pl.cell)
 			if dir != Vector2i.ZERO:
-				Effects.push(board, pl, dir, 2, ev)
+				Effects.push(board, pl, dir, Balance.HAND_PUSH, ev)
 		return true
 	if _ready_ability(e, "rocks") and RulesUtil.dist(e.cell, pl.cell) <= 8:
 		e.cooldowns["rocks"] = 2

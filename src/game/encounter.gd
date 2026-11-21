@@ -355,6 +355,8 @@ func boss_entrance() -> Array:
 		result = "win"
 		return ev
 	boss_id = boss.id
+	if Balance.BOSS_TK_DELAY > 0 and boss.abilities.has("telekinesis"):
+		boss.cooldowns["telekinesis"] = Balance.BOSS_TK_DELAY   # первый бросок не сразу: игрок успевает оглядеться
 	if not boss.traits.has("boss"):
 		boss.traits.append("boss")   # босс всегда роняет зелье лечения
 	ev.append({"type": "boss_intro", "target": boss.id, "name": boss.name, "cell": boss.cell, "text": str(b.get("line", "")),

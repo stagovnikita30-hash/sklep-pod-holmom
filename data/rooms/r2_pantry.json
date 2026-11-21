@@ -31,11 +31,15 @@
     },
     {
       "def": "goblin",
-      "cell": "I12"
+      "cell": "I12",
+      "hp": 4,
+      "damage": 1
     },
     {
       "def": "goblin",
-      "cell": "T11"
+      "cell": "T11",
+      "hp": 4,
+      "damage": 1
     },
     {
       "def": "goblin",
