@@ -33,6 +33,8 @@ var moves_left := Balance.MOVE_POINTS
 var rng := RandomNumberGenerator.new()
 ## Павшие враги этой комнаты: из них можно поднять нежить. {def_id, name, model, color, max_hp, damage, behavior, range, speed}
 var corpses: Array = []
+## Что выпало из павших врагов за комнату и ещё не забрано в сумку забега (main забирает после каждого хода).
+var loot: Array = []
 ## Таблицы из data/: summons, props, enemies. Заполняет Encounter.setup.
 var defs := {}
 var _next_id := 1

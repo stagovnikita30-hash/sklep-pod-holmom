@@ -7,6 +7,8 @@ var props := {}
 var summons := {}
 ## Улучшения из сундука (data/upgrades.json → list).
 var upgrades: Array = []
+## Предметы забега (data/items.json → items).
+var items := {}
 var lexicon := {}
 var narration := {}
 var secret_words := {}
@@ -35,6 +37,7 @@ func reload() -> void:
 	props = load_json("res://data/props.json")
 	summons = load_json("res://data/summons.json")
 	upgrades = Array(load_json("res://data/upgrades.json").get("list", []))
+	items = Dictionary(load_json("res://data/items.json").get("items", {}))
 	lexicon = load_json("res://data/lexicon.json")
 	narration = load_json("res://data/narration.json")
 	secret_words = load_json("res://data/secret_words.json")

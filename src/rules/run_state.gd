@@ -6,8 +6,8 @@ extends RefCounted
 var rooms_done := 0
 ## Ключ улучшения («max_mana», «school_power:fire») → сколько раз взято.
 var picks := {}
-## Предметы забега (этап 8): id → количество.
-var items := {}
+## Сумка забега: id предмета → количество (data/items.json). Забег начинается с Balance.START_ITEMS.
+var items := Balance.START_ITEMS.duplicate()
 
 
 func mods() -> Dictionary:
@@ -69,5 +69,5 @@ static func from_dict(d: Dictionary, fallback_rooms: int = 0) -> RunState:
 	var rs := RunState.new()
 	rs.rooms_done = int(d.get("rooms_done", fallback_rooms))
 	rs.picks = Dictionary(d.get("picks", {})).duplicate()
-	rs.items = Dictionary(d.get("items", {})).duplicate()
+	rs.items = Dictionary(d.get("items", Balance.START_ITEMS)).duplicate()
 	return rs

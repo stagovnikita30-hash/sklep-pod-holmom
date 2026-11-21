@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions",
 ]
 
 
@@ -413,6 +413,48 @@ func test_run_progression() -> bool:
 	for k in 30:
 		for c2 in RunState.offer(Content.upgrades, rs2, rng):
 			ok(str(c2["id"]) != "crit19", "взятое до предела не повторяется")
+	return true
+
+
+## Сумка и зелья: команда словами без ИИ, лечение и мана до полного, босс роняет зелье, забег начинается с зелья.
+func test_items_potions() -> bool:
+	var defs: Dictionary = Content.items
+	var bag := {"potion_heal": 1, "potion_mana": 2}
+	eq(Items.command("выпей зелье маны", defs, bag), "potion_mana", "«выпей зелье маны»")
+	eq(Items.command("Выпить зелье лечения", defs, bag), "potion_heal", "«выпить зелье лечения»")
+	eq(Items.command("подожги гоблина", defs, bag), "", "заклинание — не команда сумки")
+	eq(Items.command("выпей зелье", defs, {"potion_mana": 1}), "potion_mana", "одно зелье в сумке — его и пьём")
+	eq(Items.command("выпей зелье", defs, bag), "?", "два вида — переспросить")
+	eq(Items.command("брось зелье лечения в огненного голема и пусть он взорвётся огромным шаром пламени над всеми врагами", defs, bag), "", "длинная фраза — заклинание")
+	var enc := make({"player": "A1", "map": ["....", "...."], "enemies": [{"def": "goblin", "cell": "D2"}]})
+	var b := enc.board
+	var pl := b.player()
+	pl.hp = 3
+	b.mana = 1
+	Items.use(b, "potion_heal", bag, defs)
+	eq(pl.hp, pl.max_hp, "зелье лечения — всё здоровье")
+	eq(int(bag["potion_heal"]), 0, "зелье выпито")
+	Items.use(b, "potion_mana", bag, defs)
+	eq(b.mana, b.max_mana, "зелье маны — вся мана")
+	pl.hp = 2
+	var ev := Items.use(b, "potion_heal", bag, defs)
+	eq(pl.hp, 2, "пустая сумка — ничего")
+	ok(ev.size() == 1 and ev[0]["type"] == "reaction", "пустая сумка — подсказка")
+	# добыча
+	var gob: EntityState = b.active_enemies()[0]
+	gob.traits.append("boss")
+	var ev2: Array = []
+	Effects.deal_damage(b, gob, 99, "fire", ev2)
+	ok(b.loot.has("potion_heal"), "босс роняет зелье лечения")
+	ok(ev2.any(func(x): return x["type"] == "loot"), "событие добычи для стола")
+	eq(int(RunState.new().items.get("potion_heal", 0)), 1, "забег начинается с зелья лечения")
+	var full := {"potion_heal": 1}
+	pl.hp = pl.max_hp
+	Items.use(b, "potion_heal", full, defs)
+	eq(int(full["potion_heal"]), 1, "здоровье полное — зелье не тратится")
+	var rs := RunState.new()
+	rs.items["potion_mana"] = 3
+	eq(int(RunState.from_dict(rs.to_dict()).items["potion_mana"]), 3, "сумка сохраняется")
 	return true
 
 

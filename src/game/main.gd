@@ -26,6 +26,8 @@ var run_burn := WordBurn.new()
 var run_state := RunState.new()
 ## Три улучшения на выбор в сундуке после комнаты.
 var _chest: Array = []
+## Сумка на начало комнаты: переиграть комнату — вернуть выпитое и найденное в ней.
+var _items_at_room_start := {}
 var _burn_at_room_start := WordBurn.new()
 var stats := {}
 var _hover := RulesUtil.INVALID
@@ -69,6 +71,7 @@ func _ready() -> void:
 		hud.root.remove_child(panel)
 		layer.add_child(panel)
 	hud.cast_requested.connect(_on_cast)
+	hud.item_requested.connect(_use_item)
 	hud.mic_requested.connect(_on_mic)
 	hud.pass_requested.connect(_on_pass)
 	hud.selection_cleared.connect(clear_picks)
@@ -160,6 +163,7 @@ func _start_run() -> void:
 func _play_room(id: String) -> void:
 	room_id = id
 	_burn_at_room_start = run_burn.duplicate_state()
+	_items_at_room_start = run_state.items.duplicate()
 	start_room()
 
 
@@ -282,8 +286,34 @@ func _refresh() -> void:
 	_show_picks()
 	hud.update_player(enc.board)
 	hud.update_burn(enc.burn)
+	_collect_loot()
+	hud.set_items(run_state.items, Content.items)
 	table.show_intents(enc.intents())
 	table.face_all(enc.board)
+
+
+## Добыча из павших врагов — в сумку забега.
+func _collect_loot() -> void:
+	if enc == null or enc.board.loot.is_empty():
+		return
+	for it in enc.board.loot:
+		run_state.items[it] = int(run_state.items.get(it, 0)) + 1
+		hud.add_log("[color=#ffd27a]В сумку: %s[/color]" % UiKit.esc(str(Content.items.get(it, {}).get("name", it))))
+	enc.board.loot.clear()
+
+
+## Выпить зелье (кнопка в сумке или «выпей зелье маны»): ход не тратит.
+func _use_item(id: String) -> void:
+	if busy or state != State.PLAY or enc.result != "":
+		return
+	if id == "?":
+		hud.master_say("Мастер: «Какое зелье? Лечения или маны?»")
+		return
+	busy = true
+	var ev := Items.use(enc.board, id, run_state.items, Content.items)
+	await table.play_events(ev, enc.board)
+	busy = false
+	_refresh()
 
 
 func _on_screen_action(id: String) -> void:
@@ -401,6 +431,7 @@ func _retry() -> void:
 		# Мастер жалеет ученика: после поражения здоровья не меньше 14
 		run_hp = maxi(run_hp, 14)
 		run_burn = _burn_at_room_start.duplicate_state()
+		run_state.items = _items_at_room_start.duplicate()
 	start_room()
 
 
@@ -421,6 +452,12 @@ func _on_cast(text: String) -> void:
 	Audio.poke()
 	Trace.line("cast «%s»" % RulesUtil.clip(text, 60))
 	if busy or enc.result != "" or state != State.PLAY:
+		return
+	var potion := Items.command(text, Content.items, run_state.items)
+	if potion != "":
+		hud.add_log("[color=#d8ccb4]» %s[/color]" % UiKit.esc(text))
+		hud.input.text = ""
+		await _use_item(potion)
 		return
 	busy = true
 	hud.set_input_enabled(false)

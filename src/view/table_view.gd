@@ -820,6 +820,14 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 			if ev["type"] == "surface_add":
 				_snd("surface_" + str(ev.get("surface", "")), pos(ev.get("cell", Vector2i(0, 0))))
 			await _wait(0.06)
+		"loot":
+			var lc: Vector3 = pos(ev.get("cell", Vector2i(0, 0))) + Vector3(0, 0.6, 0)
+			var it: Dictionary = Content.items.get(str(ev.get("item", "")), {})
+			var lcol := Color(str(it.get("color", "#ffd27a")))
+			burst(lc, lcol, 18)
+			float_text(lc + Vector3(0, 0.8, 0), str(it.get("name", "Находка")) + " — в сумку", lcol, 1.6)
+			Audio.play("ui_quill", -6.0)
+			await _wait(0.3)
 		"explosion":
 			var xc: Vector3 = pos(ev.get("cell", Vector2i(0, 0))) + Vector3(0, 0.45, 0)
 			var xcol := Color(Balance.SCHOOL_COLORS["blast"])

@@ -3,6 +3,8 @@ extends CanvasLayer
 ## Интерфейс поверх стола. На экране всегда три вещи: доска, строка ввода и слова Мастера.
 
 signal cast_requested(text: String)
+## Игрок нажал на предмет в сумке.
+signal item_requested(id: String)
 signal mic_requested
 signal pass_requested
 ## Игрок снял выбор цели кнопкой «✕» на плашке.
@@ -151,6 +153,38 @@ func _build_burn_panel() -> void:
 	burn_text = UiKit.rich(20)
 	burn_text.custom_minimum_size = Vector2(260, 0)
 	v.add_child(burn_text)
+	v.add_child(UiKit.label("Сумка", 22, Color(1.0, 0.82, 0.48)))
+	bag_box = VBoxContainer.new()
+	v.add_child(bag_box)
+
+
+var bag_box: VBoxContainer
+
+
+## Сумка: кнопка на каждый предмет («Зелье лечения ×2»); нажать — выпить. Пусто — подсказка.
+func set_items(bag: Dictionary, defs: Dictionary) -> void:
+	if bag_box == null:
+		return
+	for c in bag_box.get_children():
+		c.queue_free()
+	var any := false
+	for id in defs.keys():
+		var n := int(bag.get(id, 0))
+		if n <= 0:
+			continue
+		any = true
+		var d: Dictionary = defs[id]
+		var b := Button.new()
+		b.text = "%s ×%d" % [str(d.get("name", id)), n]
+		b.tooltip_text = "%s. Нажми — выпить (или напиши «выпей %s»)." % [str(d.get("desc", "")), str(d.get("name", id)).to_lower()]
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_color_override("font_color", Color(str(d.get("color", "#ffffff"))))
+		var item_id := str(id)
+		b.pressed.connect(func(): item_requested.emit(item_id))
+		bag_box.add_child(b)
+	if not any:
+		bag_box.add_child(UiKit.label("пусто — зелья выпадают из врагов", 15, UiKit.DIM))
 
 
 func _build_log_panel() -> void:
