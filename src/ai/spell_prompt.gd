@@ -115,7 +115,7 @@ static func board_description(board: BoardState, burn: WordBurn, tags = null) ->
 	var far := PackedStringArray()
 	for e in board.active_enemies():
 		if not _near(board, e.cell):
-			far.append(e.name)
+			far.append("%s «%s» %s" % [e.id, e.name, RulesUtil.cell_to_str(e.cell)])
 			continue
 		lines.append("- %s «%s»: клетка %s%s, здоровье %d/%d, статусы: %s; слабости: %s; устойчивость: %s; теги: %s." % [
 			e.id, e.name, RulesUtil.cell_to_str(e.cell), _far(board, e.cell), e.hp, e.max_hp, _statuses(e),

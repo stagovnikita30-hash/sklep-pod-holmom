@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target",
 ]
 
 
@@ -2341,4 +2341,36 @@ func test_no_keys_in_build() -> bool:
 	ok(h2.size() == 1, "прямые запросы (не к посреднику) не трогаются")
 	AiProvider.proxy_prefix = was_prefix
 	AiProvider.proxy_headers = was_headers
+	return true
+
+
+## Баг 22.11: две ведьмы (далёкая S4 и рядом T24), выбрана ближняя — ИИ называл цель по имени или виду,
+## движок брал первую по списку (далёкую) и отвечал «Слишком далеко». Теперь — выбранная, иначе ближайшая.
+func test_selected_near_target() -> bool:
+	var enc := _custom({"player": "T25", "width": 24, "height": 30, "enemies": [{"def": "witch", "cell": "S4"}, {"def": "witch", "cell": "T24"}]})
+	var b := enc.board
+	var near_w: EntityState = null
+	for e in b.active_enemies():
+		if RulesUtil.cell_to_str(e.cell) == "T24":
+			near_w = e
+	for dist_cell in ["T25", "T26", "T27"]:   # враг в 1–3 клетках
+		b.player().cell = RulesUtil.str_to_cell(dist_cell)
+		var sel := Selection.context(b, [near_w.cell])
+		for tgt in [near_w.id, near_w.name, "witch", "ведьма", ""]:
+			var v := SpellSchema.validate({"understood": true, "title": "Огненный шар", "school": "fire",
+				"effects": [{"type": "damage", "target": tgt, "power": 3, "school": "fire"}]}, b, sel)
+			ok(v["understood"] and str(v["effects"][0]["target"]) == near_w.id,
+				"ученик %s, выбрана ведьма T24, цель «%s» — заклинание доходит до неё" % [dist_cell, tgt])
+		var o := SpellSchema.validate(OfflineInterpreter.interpret("огненный шар", b, Content.offline_pack(), sel), b, sel)
+		ok(o["understood"] and str(o["effects"][0]["target"]) == near_w.id, "офлайн: «огненный шар» в выбранную ведьму с %s" % dist_cell)
+	# без выбора: имя двух фишек — ближайшая к ученику
+	b.player().cell = RulesUtil.str_to_cell("T26")
+	eq(b.resolve_target("Чёрная ведьма"), near_w.id, "без выбора по имени — ближайшая ведьма")
+	# по-прежнему: если выбрана далёкая, а слов нет — честный отказ «далеко»
+	var far_sel := Selection.context(b, [RulesUtil.str_to_cell("S4")])
+	var fv := SpellSchema.validate({"understood": true, "title": "Шар", "school": "fire",
+		"effects": [{"type": "damage", "target": "", "power": 3, "school": "fire"}]}, b, far_sel)
+	eq(str(fv.get("refusal", "")), SpellSchema.TOO_FAR, "выбрана далёкая ведьма — «Слишком далеко»")
+	ok(SpellPrompt.board_description(b, WordBurn.new()).contains("Далеко (больше") and SpellPrompt.board_description(b, WordBurn.new()).contains("S4"),
+		"далёкие враги в описании сцены — с id и клеткой, без путаницы с ближними")
 	return true

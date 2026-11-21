@@ -238,7 +238,10 @@ func nearest_free(c: Vector2i) -> Vector2i:
 
 
 ## Найти фишку по id, имени или клетке. Пустая строка, если не нашли.
-func resolve_target(v) -> String:
+## Цель по ссылке ИИ: id («witch_2»), имя («Чёрная ведьма»), вид («witch»), часть имени («ведьма») или клетка.
+## Если под имя подходят несколько фишек (две ведьмы), берётся prefer (выбранная кликом), иначе ближайшая
+## к ученику. Раньше бралась первая по списку — и заклинание улетало в дальнюю ведьму («Слишком далеко»).
+func resolve_target(v, prefer: String = "") -> String:
 	var s := str(v).strip_edges()
 	if s == "":
 		return ""
@@ -248,18 +251,39 @@ func resolve_target(v) -> String:
 	var e: EntityState = entities.get(s)
 	if e != null and e.is_active():
 		return s
+	var exact: Array = []
 	for id in entities.keys():
 		var x: EntityState = entities[id]
-		if x.is_active() and (str(id).to_lower() == low or x.name.to_lower() == low):
-			return id
+		if x.is_active() and (str(id).to_lower() == low or x.name.to_lower() == low or x.def_id.to_lower() == low):
+			exact.append(id)
+	if not exact.is_empty():
+		return _best_of(exact, prefer)
 	var c := RulesUtil.str_to_cell(s)
 	if c != RulesUtil.INVALID:
 		return RulesUtil.cell_to_str(c)
+	var loose: Array = []
 	for id in entities.keys():
 		var x: EntityState = entities[id]
-		if x.is_active() and str(id).to_lower().begins_with(low):
-			return id
-	return ""
+		if x.is_active() and (str(id).to_lower().begins_with(low) or (low.length() >= 4 and x.name.to_lower().contains(low))):
+			loose.append(id)
+	return _best_of(loose, prefer) if not loose.is_empty() else ""
+
+
+## Из нескольких подходящих: выбранная кликом, иначе ближайшая к ученику.
+func _best_of(ids: Array, prefer: String) -> String:
+	if prefer != "" and ids.has(prefer):
+		return prefer
+	var pl := player()
+	var best := str(ids[0])
+	if pl == null:
+		return best
+	var bd := 1 << 30
+	for id in ids:
+		var d := RulesUtil.dist(pl.cell, (entities[id] as EntityState).cell)
+		if d < bd:
+			bd = d
+			best = str(id)
+	return best
 
 
 ## Клетка цели: клетка фишки или разобранная строка «C3».

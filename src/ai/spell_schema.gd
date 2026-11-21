@@ -180,7 +180,7 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 	var pmax := Balance.EPIC_POWER_MAX if epic else Balance.POWER_MAX
 	var rmax := Balance.EPIC_RADIUS_MAX if epic else Balance.RADIUS_MAX
 	var raw_target := str(item.get("target", "")).strip_edges()
-	var target := board.resolve_target(raw_target)
+	var target := board.resolve_target(raw_target, sel_target)
 	if is_fumble:
 		target = board.player_id
 	elif raw_target != "" and target == "":
