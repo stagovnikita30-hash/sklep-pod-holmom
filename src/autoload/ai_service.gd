@@ -171,7 +171,11 @@ func _try_gemini(ctx: Dictionary) -> void:
 		return
 	_fail_streak += 1
 	Trace.line("gemini fail: %s" % RulesUtil.clip(str(r.get("error", "")), 120))
-	if str(r.get("error", "")).contains("429"):
+	if str(r.get("error", "")).contains("player_limit"):
+		# лимит посредника на игрока (в минуту) — короткая пауза, а не получасовой отдых
+		_cloud_off_until = Time.get_ticks_msec() + 60000
+		_fail_streak = 0
+	elif str(r.get("error", "")).contains("429"):
 		# дневной лимит кончился: облако отдыхает долго, игра молча идёт на запасных и офлайн-шаблонах
 		_cloud_off_until = Time.get_ticks_msec() + int(float(Config.value("fallback", "quota_cooldown_sec", 1800.0)) * 1000.0)
 		_fail_streak = 0

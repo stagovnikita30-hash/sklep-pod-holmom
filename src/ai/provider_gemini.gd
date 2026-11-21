@@ -54,6 +54,8 @@ func request_spell(owner: Node, system: String, user: String, schema: Dictionary
 			if code == 400 and level < 2 and not _is_key_error(r.get("body", "")):
 				_format_level[model] = level + 1
 				continue
+			if code == 503 and AiProvider.proxy_prefix != "" and endpoint.begins_with(AiProvider.proxy_prefix):
+				return {"ok": false, "error": last_error}   # посредник выключен — другие модели тоже не ответят
 			if code == 0:
 				# тайм-аут или нет сети — следующий уровень, а не следующая модель
 				return {"ok": false, "error": last_error}

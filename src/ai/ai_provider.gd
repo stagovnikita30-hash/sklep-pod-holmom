@@ -33,6 +33,25 @@ static func parse_json(text: String) -> Variant:
 	return j.data
 
 
+## Посредник (Cloudflare Worker): запросы на адреса, начинающиеся с proxy_prefix, получают proxy_headers
+## (метка игры и анонимный id игрока для лимита). Ключей посредник от игры не ждёт — свои держит сам.
+static var proxy_prefix := ""
+static var proxy_headers := PackedStringArray()
+
+
+static func _with_proxy(url: String, headers: PackedStringArray) -> PackedStringArray:
+	if proxy_prefix == "" or not url.begins_with(proxy_prefix):
+		return headers
+	var h := PackedStringArray()
+	for x in headers:
+		var low := x.to_lower()
+		if low.begins_with("authorization:") or low.begins_with("x-goog-api-key:"):
+			continue   # заглушки ключей посреднику не нужны
+		h.append(x)
+	h.append_array(proxy_headers)
+	return h
+
+
 ## Каждый запрос — свой HTTPRequest. По сроку запрос бросается, а не отменяется:
 ## cancel_request() ждёт сетевой поток и может подвесить игру на десятки секунд.
 static func post_json(owner: Node, url: String, headers: PackedStringArray, body: Dictionary, timeout: float) -> Dictionary:
@@ -42,7 +61,7 @@ static func post_json(owner: Node, url: String, headers: PackedStringArray, body
 	# зависший сетевой поток и останавливает игру. Срок держит Waiter ниже.
 	http.timeout = 0.0
 	owner.add_child(http)
-	var h := headers.duplicate()
+	var h := _with_proxy(url, headers)
 	h.append("Content-Type: application/json")
 	var t0 := Time.get_ticks_msec()
 	var err := http.request(url, h, HTTPClient.METHOD_POST, JSON.stringify(body))
@@ -76,7 +95,7 @@ static func post_raw(owner: Node, url: String, headers: PackedStringArray, body:
 	http.use_threads = true
 	http.timeout = 0.0
 	owner.add_child(http)
-	var err := http.request_raw(url, headers, HTTPClient.METHOD_POST, body)
+	var err := http.request_raw(url, _with_proxy(url, headers), HTTPClient.METHOD_POST, body)
 	if err != OK:
 		http.queue_free()
 		return {"ok": false, "code": 0, "error": "запрос не ушёл (%s)" % error_string(err), "body": ""}

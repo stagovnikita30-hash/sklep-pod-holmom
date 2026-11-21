@@ -50,3 +50,12 @@ Godot 4.7.2, GDScript. Игра для Dungeon GameJam SU 2026 (сдача 5 д�
 - Модели Gemini 3.x TTS читают вслух длинную «режиссуру»: манера идёт короткой меткой `tag` в квадратных скобках.
 - Катсцены — `data/cutscenes.json`, показ — `src/ui/cutscene.gd`; босс комнаты получает сцену полем `cutscene`,
   комната — полем `cutscene_before`. Голос кадра — `audio/voice/cs_<сцена>_<номер>.wav`.
+
+## Ключи и сборка
+
+- В `.exe` ключей нет: `config/ai_secret.cfg` исключён из экспорта, `tools/build.bat` проверяет сборку
+  `tools/check_build_secrets.py` и падает, если нашёл ключ. Облака в сборке — через Cloudflare Worker
+  (`worker/ai-proxy.js`, адрес в `config/ai_config.cfg → [proxy] url`, инструкция `docs/AI_PROXY.md`).
+- Проверить игру как у жюри: `-- --proxy` (или `-- --proxy=http://127.0.0.1:8787` с `python tools/ai_proxy_local.py`).
+- **6 декабря 2026 — отозвать ключи джема и выключить Worker** (`docs/AI_PROXY.md`, шаг 8).
+

@@ -117,9 +117,9 @@ func transcribe(wav: PackedByteArray) -> Dictionary:
 		var base := str(Config.value(sec, "base_url", ""))
 		var keys := str(Config.value(sec, "api_key", "")).split(",", false)
 		var r := {}
-		if base.contains("groq.com"):
+		if base.contains("groq.com") or base.contains("/groq/"):
 			r = await _groq(base, keys, wav)
-		elif base.contains("api.cloudflare.com"):
+		elif base.contains("/accounts/"):
 			r = await _cloudflare(base, keys, wav)
 		else:
 			continue
@@ -169,7 +169,7 @@ func _cloudflare(base: String, keys: PackedStringArray, wav: PackedByteArray) ->
 	if not base.contains("/accounts/") or keys.is_empty():
 		return {"ok": false, "error": "нет Account ID"}
 	var acct := base.split("/accounts/")[1].split("/")[0]
-	var url := "https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s" % [acct, CF_MODEL]
+	var url := "%s/accounts/%s/ai/run/%s" % [base.split("/accounts/")[0], acct, CF_MODEL]
 	var body := {"audio": Marshalls.raw_to_base64(wav), "language": "ru"}
 	var r: Dictionary = await AiProvider.post_json(self, url, PackedStringArray(["Authorization: Bearer " + keys[0].strip_edges()]), body, 25.0)
 	if not r.get("ok", false):
@@ -184,7 +184,7 @@ func _cloudflare(base: String, keys: PackedStringArray, wav: PackedByteArray) ->
 
 func _gemini(wav: PackedByteArray) -> Dictionary:
 	var model := str(Config.gemini_models()[0])
-	var url := "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model
+	var url := "%s/models/%s:generateContent" % [Config.gemini_endpoint(), model]
 	var body := {"contents": [{"parts": [
 		{"text": "Дословно запиши речь на русском. Верни только сам текст, без пояснений и кавычек."},
 		{"inline_data": {"mime_type": "audio/wav", "data": Marshalls.raw_to_base64(wav)}},

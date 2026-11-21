@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build",
 ]
 
 
@@ -2311,4 +2311,34 @@ func test_cries() -> bool:
 	ok(str(wi.voice["gemini"]) != str(ice.voice["gemini"]) and str(wi.voice["gemini"]) != str(Content.summons["altushka"]["voice"]["gemini"]), "у ведьмы свой голос Gemini, не как у чародейки и Альтушки")
 	var alt := EntityState.from_def("a", "altushka", Content.summons["altushka"], "ally", Vector2i.ZERO)
 	eq(Speech.cry_for(alt, "hurt"), "hurt_g", "Альтушка — девичий голос")
+	return true
+
+
+## Ключи не попадают в сборку: ai_secret.cfg исключён из экспорта; без него облака идут через посредника,
+## который получает заглушки вместо ключей и метку игры с id игрока.
+func test_no_keys_in_build() -> bool:
+	var ep := FileAccess.get_file_as_string("res://export_presets.cfg")
+	var excl := ""
+	for line in ep.split("
+"):
+		if line.begins_with("exclude_filter="):
+			excl = line
+	ok(excl.contains("config/ai_secret.cfg"), "ai_secret.cfg исключён из экспорта")
+	ok(excl.contains("worker/*") and excl.contains("tools/*"), "код посредника и инструменты не попадают в сборку")
+	var layer := Config.proxy_layer("https://w.example", false)
+	eq(str(layer.get_value("gemini", "api_key")), Config.PROXY_KEY, "через посредника ключ Gemini — заглушка")
+	eq(str(layer.get_value("gemini", "endpoint")), "https://w.example/gemini/v1beta", "Gemini — путь посредника")
+	ok(str(layer.get_value("server", "base_url")).begins_with("https://w.example/groq/"), "Groq — путь посредника")
+	ok(not Config.proxy_layer("https://w.example", true).has_section_key("gemini", "api_key"), "свой ключ из F1 идёт напрямую в Google")
+	var was_prefix := AiProvider.proxy_prefix
+	var was_headers := AiProvider.proxy_headers
+	AiProvider.proxy_prefix = "https://w.example"
+	AiProvider.proxy_headers = PackedStringArray(["X-Slovoplet-App: 1"])
+	var h := AiProvider._with_proxy("https://w.example/groq/openai/v1/chat/completions", PackedStringArray(["Authorization: Bearer proxy", "Accept: x"]))
+	ok(not "
+".join(h).to_lower().contains("authorization") and h.has("X-Slovoplet-App: 1"), "посреднику не уходят заголовки ключей, уходит метка игры")
+	var h2 := AiProvider._with_proxy("https://api.groq.com/openai/v1/chat/completions", PackedStringArray(["Authorization: Bearer x"]))
+	ok(h2.size() == 1, "прямые запросы (не к посреднику) не трогаются")
+	AiProvider.proxy_prefix = was_prefix
+	AiProvider.proxy_headers = was_headers
 	return true

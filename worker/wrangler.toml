@@ -1,0 +1,17 @@
+# Необязательно: развёртывание из командной строки (npx wrangler deploy). Проще — вставить ai-proxy.js в редактор
+# Worker'а в панели Cloudflare (docs/AI_PROXY.md). Секреты задаются в панели или: npx wrangler secret put GEMINI_KEY
+name = "slovoplet-ai"
+main = "ai-proxy.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+ENABLED = "on"
+PER_MINUTE = "20"
+
+[ai]
+binding = "AI"
+
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }
