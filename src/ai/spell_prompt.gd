@@ -91,7 +91,9 @@ static func _statuses(e: EntityState) -> String:
 ## Пометка для целей дальше дальности заклинаний.
 static func _far(board: BoardState, c: Vector2i) -> String:
 	var d := RulesUtil.dist(board.player().cell, c)
-	return " (далеко: %d кл. — не достать)" % d if d > Balance.SPELL_RANGE else ""
+	if d > Balance.SPELL_RANGE:
+		return " (далеко: %d кл. — не достать)" % d
+	return " (за стеной: прямо не попасть)" if not board.line_clear(board.player().cell, c) else ""
 
 
 ## Описание доски для ИИ: id, клетки, здоровье, статусы, слабости, предметы, поверхности.

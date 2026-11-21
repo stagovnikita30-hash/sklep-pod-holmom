@@ -32,6 +32,93 @@ static func in_range(board: BoardState, eff: Dictionary) -> bool:
 	return near.call(eff.get("target", ""))
 
 
+## Снаряд от ученика (группа A): урон, толчок, брошенный наколдованный предмет, швырок предмета.
+## Остальное (статусы, поверхности, призыв, стены, лечение, приказы) — «магия по области», прямая линия не нужна.
+static func needs_line(eff: Dictionary) -> bool:
+	match str(eff.get("type", "")):
+		"damage", "push", "hurl":
+			return true
+		"conjure":
+			return str(eff.get("mode", "throw")) == "throw"
+	return false
+
+
+## Откуда и куда летит снаряд эффекта: [от, до] или [] (цель — сам ученик или неизвестна).
+static func shot_line(board: BoardState, eff: Dictionary) -> Array:
+	var pl := board.player()
+	if pl == null:
+		return []
+	var from := pl.cell
+	var to_raw = eff.get("target", "")
+	if str(eff.get("type", "")) == "hurl":
+		var prop := board.get_entity(board.resolve_target(eff.get("target", "")))
+		if prop != null:
+			from = prop.cell
+		to_raw = eff.get("at", "")
+	var s := str(to_raw)
+	if s == "" or s == board.player_id or s == "self":
+		return []
+	var c := board.target_cell(board.resolve_target(s))
+	if not board.inside(c):
+		c = RulesUtil.str_to_cell(s)
+	if not board.inside(c) or c == from:
+		return []
+	return [from, c]
+
+
+## Прямой выстрел этого эффекта упирается в высокое препятствие.
+static func line_blocked(board: BoardState, eff: Dictionary) -> bool:
+	if not needs_line(eff):
+		return false
+	var ln := shot_line(board, eff)
+	return not ln.is_empty() and not board.line_clear(ln[0], ln[1])
+
+
+## Прямой полёт — только эффекты, до цели которых видна линия; непрямой (навесом, сверху...) — все.
+static func visible_effects(board: BoardState, effects: Array, path: String) -> Array:
+	if path != "direct":
+		return effects
+	var out: Array = []
+	for e in effects:
+		if not line_blocked(board, e):
+			out.append(e)
+	return out
+
+
+## Непрямой полёт действительно нужен: хоть одна цель снаряда закрыта стеной.
+static func indirect_used(board: BoardState, effects: Array, path: String) -> bool:
+	if path == "direct":
+		return false
+	for e in effects:
+		if line_blocked(board, e):
+			return true
+	return false
+
+
+## Подробное описание: +1 к силе главного удара (лечения, щита) и, с тройки, статус стихии на цель на 1 ход.
+static func detail_boost(board: BoardState, effects: Array, detail: int, school: String) -> Array:
+	if detail < Balance.DETAIL_POWER_AT or effects.is_empty():
+		return effects
+	var out: Array = []
+	var done := false
+	var side_target := ""
+	for e in effects:
+		var e2: Dictionary = (e as Dictionary).duplicate(true)
+		if not done and str(e2.get("type", "")) in ["damage", "heal", "ward"] and e2.has("power"):
+			e2["power"] = int(e2["power"]) + 1
+			e2["detail_bonus"] = true
+			done = true
+			if str(e2["type"]) == "damage":
+				side_target = str(e2.get("target", ""))
+		out.append(e2)
+	if detail >= Balance.DETAIL_SIDE_AT and side_target != "":
+		var t := board.get_entity(board.resolve_target(side_target))
+		var st := str(Balance.DETAIL_SIDE_STATUS.get(school, "marked"))
+		if t != null and t.kind == "enemy" and not t.immune.has(st):
+			out.append({"type": "status", "target": t.id, "status": st, "turns": 1, "radius": 0, "detail_side": true})
+	return out
+
+
 ## Только эффекты в пределах дальности.
 static func reachable_effects(board: BoardState, effects: Array) -> Array:
 	var out: Array = []
@@ -93,16 +180,24 @@ static func status_penalty(board: BoardState) -> int:
 ## Карточка заклинания: цена, сложность и всё, из чего они сложились.
 static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Dictionary:
 	# дальше SPELL_RANGE слова не долетают (защита для всех путей, не только для ответа ИИ)
-	var effects: Array = volley(reachable_effects(board, intent.get("effects", [])))
+	var path := str(intent.get("path", "direct"))
+	if not Balance.PATHS.has(path):
+		path = "direct"
+	var in_reach: Array = reachable_effects(board, intent.get("effects", []))
+	var indirect := indirect_used(board, in_reach, path)
+	var effects: Array = volley(visible_effects(board, in_reach, path))
 	var keywords: Array = intent.get("keywords", [])
 	var p := points(effects, board.player_id)
-	var epic_effects: Array = reachable_effects(board, intent.get("effects_epic", [])) if bool(intent.get("epic", false)) else []
+	var epic_effects: Array = visible_effects(board, reachable_effects(board, intent.get("effects_epic", [])), path) if bool(intent.get("epic", false)) else []
 	var epic := not epic_effects.is_empty()
 	var creativity := clampi(int(intent.get("creativity", 0)), 0, 3)
+	var detail := clampi(int(intent.get("detail", 0)), 0, 3)
+	var dc_bonus := mini(int(Balance.CREATIVITY_DC[creativity]) + int(Balance.DETAIL_DC[detail]), Balance.DC_BONUS_MAX)
 	var burn_pen := burn.penalty(keywords)
 	var fresh := burn.has_fresh(keywords)
 	var st_pen := status_penalty(board)
-	var dc := Balance.DC_BASE + p + burn_pen + st_pen - int(Balance.CREATIVITY_DC[creativity]) - (Balance.FRESH_BONUS if fresh else 0)
+	var dc := Balance.DC_BASE + p + burn_pen + st_pen - dc_bonus - (Balance.FRESH_BONUS if fresh else 0) \
+		+ (Balance.INDIRECT_DC if indirect else 0)
 	dc = clampi(dc, Balance.DC_MIN, Balance.DC_MAX)
 	var cost := cost_for(p)
 	var all_melee := not effects.is_empty()
@@ -128,8 +223,12 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 		"burning_words": burn.burning_in(keywords),
 		"fresh": fresh,
 		"status_penalty": st_pen,
-		"effects": effects,
+		"effects": detail_boost(board, effects, detail, str(intent.get("school", "force"))),
 		"keywords": keywords,
+		"path": path,
+		"indirect": indirect,
+		"detail": detail,
+		"dc_bonus": dc_bonus,
 		"shots": shots(effects),
 		"visual": intent.get("visual", {}),
 	}

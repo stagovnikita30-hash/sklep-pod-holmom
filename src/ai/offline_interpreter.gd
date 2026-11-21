@@ -35,7 +35,34 @@ static func interpret(text: String, board: BoardState, content: Dictionary, sel:
 		var vis := visual_words(text)
 		if not vis.is_empty():
 			res["visual"] = vis
+		res["path"] = path_words(text, content.get("lexicon", {}))
+		res["detail"] = detail_words(text)
 	return res
+
+
+## Траектория без сети — грубо, по корням (lexicon.json → paths). В сети её определяет ИИ по смыслу.
+static func path_words(text: String, lex: Dictionary) -> String:
+	var t := " " + RulesUtil.norm_word(text) + " "
+	var paths: Dictionary = lex.get("paths", {})
+	for p in ["below", "above", "arc", "around"]:
+		for r in paths.get(p, []):
+			if t.contains(str(r)):
+				return p
+	return "direct"
+
+
+## Образность без сети: сколько разных деталей образа (форма, цвет, след, попадание, размер, движение).
+static func detail_words(text: String) -> int:
+	var vis := visual_words(text)
+	var kinds := 0
+	for k in ["shape", "color", "trail", "impact", "size"]:
+		if vis.has(k):
+			kinds += 1
+	if vis.has("spin") or vis.has("speed"):
+		kinds += 1
+	if vis.get("shape", "") == "orb" and not RulesUtil.norm_word(text).contains("шар") and not RulesUtil.norm_word(text).contains("сфер"):
+		kinds -= 1   # шар по умолчанию (только цвет) — не деталь формы
+	return clampi(kinds - 1, 0, 3)
 
 
 ## Приказ помощнику по словам: назван помощник (по виду или по имени) и есть глагол приказа.

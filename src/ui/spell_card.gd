@@ -62,9 +62,12 @@ func show_card(card: Dictionary, board: BoardState) -> void:
 		parts.append(UiKit.colored("тлеющие +%d (%s)" % [int(card["burn_penalty"]), ", ".join(PackedStringArray(card.get("burning_words", [])))], "#ff6a5a"))
 	if int(card["status_penalty"]) > 0:
 		parts.append("статусы +%d" % int(card["status_penalty"]))
-	var crd := int(Balance.CREATIVITY_DC[cr])
-	if crd > 0:
-		parts.append(UiKit.colored("выдумка −%d" % crd, "#ffd27a"))
+	var dcb := int(card.get("dc_bonus", Balance.CREATIVITY_DC[cr]))
+	if dcb > 0:
+		var why := "выдумка" if int(card.get("detail", 0)) == 0 else ("образность" if cr == 0 else "выдумка и образность")
+		parts.append(UiKit.colored("%s −%d" % [why, dcb], "#ffd27a"))
+	if card.get("indirect", false):
+		parts.append(UiKit.colored("%s в обход стены +%d" % [Balance.PATH_NAMES.get(str(card.get("path", "")), ""), Balance.INDIRECT_DC], "#ffb86b"))
 	if card.get("fresh", false):
 		parts.append(UiKit.colored("свежее слово −1", "#9be59b"))
 	if card.get("advantage", false):

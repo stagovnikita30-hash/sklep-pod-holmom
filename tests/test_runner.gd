@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus",
 ]
 
 
@@ -176,6 +176,68 @@ func test_low_high_obstacles() -> bool:
 	ok(not b2.high_walls().has(Vector2i(2, 0)), "кладка не скала")
 	ok(Hud.entity_tip(b2.terrain[Vector2i(2, 0)], "").contains("можно прострелить"), "подсказка кладки")
 	ok(Selection.pick_at(b2, Vector2i(2, 0)).is_empty() or str(Selection.pick_at(b2, Vector2i(2, 0)).get("id", "")) == "", "кладку не выбрать целью")
+	return true
+
+
+## Снаряд (урон, толчок) летит по прямой — сквозь скалу нельзя; по смыслу «навесом / сверху» можно, но +2 к сложности.
+func test_path_line_of_sight() -> bool:
+	var enc := make({"player": "A2", "map": ["......", "..#...", "......"], "enemies": [{"def": "goblin", "cell": "F2"}]})
+	var b := enc.board
+	var gid := str(b.active_enemies()[0].id)
+	var hit := {"understood": true, "school": "fire", "effects": [{"type": "damage", "target": gid, "power": 2}]}
+	var v := SpellSchema.validate(hit, b)
+	ok(not v["understood"], "прямо сквозь стену — отказ")
+	eq(v["refusal"], SpellSchema.WALL_BLOCKS, "отказ «стена мешает», а не «далеко»")
+	var arc := hit.duplicate(true)
+	arc["path"] = "arc"
+	var va := SpellSchema.validate(arc, b)
+	ok(va["understood"] and va["path"] == "arc", "навесом — пролетает")
+	var c_direct := enc.prepare({"keywords": [], "creativity": 0, "path": "direct", "effects": [{"type": "status", "target": gid, "status": "slowed", "turns": 1, "radius": 0}]})
+	eq(c_direct["effects"].size(), 1, "статус — магия по области, стена не мешает")
+	var c_arc := enc.prepare({"keywords": [], "creativity": 0, "path": "arc", "effects": [{"type": "damage", "target": gid, "power": 2, "radius": 0}]})
+	ok(c_arc["indirect"], "непрямой полёт учтён")
+	var c_open := make({"player": "A1", "map": ["......", "......"], "enemies": [{"def": "goblin", "cell": "F1"}]})
+	var gid2 := str(c_open.board.active_enemies()[0].id)
+	var p_dir := c_open.prepare({"keywords": [], "creativity": 0, "path": "direct", "effects": [{"type": "damage", "target": gid2, "power": 2, "radius": 0}]})
+	var p_arc := c_open.prepare({"keywords": [], "creativity": 0, "path": "arc", "effects": [{"type": "damage", "target": gid2, "power": 2, "radius": 0}]})
+	eq(int(p_arc["dc"]), int(p_dir["dc"]), "цель видна — навесом без штрафа")
+	ok(not p_arc["indirect"], "цель видна — не непрямой")
+	eq(int(c_arc["dc"]) - Balance.INDIRECT_DC, int(enc.prepare({"keywords": [], "creativity": 0, "effects": [{"type": "status", "target": gid, "status": "slowed", "turns": 1, "radius": 0}]})["dc"]) + int(c_arc["points"]) - int(c_direct["points"]), "+2 к сложности за непрямой")
+	var bad := hit.duplicate(true)
+	bad["path"] = "teleport_through_everything"
+	eq(SpellSchema.validate(bad, b)["path"], "direct", "неизвестная траектория — прямо")
+	# без сети траектория — грубо по корням
+	eq(OfflineInterpreter.path_words("огненный шар навесом в гоблина", Content.lexicon), "arc", "офлайн: навесом")
+	eq(OfflineInterpreter.path_words("молния с неба", Content.lexicon), "above", "офлайн: с неба")
+	eq(OfflineInterpreter.path_words("шипы из-под земли", Content.lexicon), "below", "офлайн: из-под земли")
+	eq(OfflineInterpreter.path_words("огонь в гоблина", Content.lexicon), "direct", "офлайн: прямо")
+	return true
+
+
+## Образность: −1 к сложности, с двойки +1 к силе, с тройки статус стихии; вместе с выдумкой скидка не больше 3.
+func test_detail_bonus() -> bool:
+	var enc := make({"player": "A1", "map": ["......", "......"], "enemies": [{"def": "ogre", "cell": "D1"}]})
+	var oid := str(enc.board.active_enemies()[0].id)
+	var base := {"keywords": [], "creativity": 0, "school": "fire", "effects": [{"type": "damage", "target": oid, "power": 2, "radius": 0, "school": "fire"}]}
+	var c0 := enc.prepare(base)
+	var d1 := base.duplicate(true)
+	d1["detail"] = 1
+	eq(int(enc.prepare(d1)["dc"]), int(c0["dc"]) - 1, "образность 1: сложность −1")
+	var d2 := base.duplicate(true)
+	d2["detail"] = 2
+	var c2 := enc.prepare(d2)
+	eq(int(c2["effects"][0]["power"]), 3, "образность 2: +1 к силе")
+	eq(int(c2["cost"]), int(c0["cost"]), "сила за образность — без доплаты маны")
+	var d3 := base.duplicate(true)
+	d3["detail"] = 3
+	var c3 := enc.prepare(d3)
+	ok(c3["effects"].size() == 2 and str(c3["effects"][1].get("status", "")) == "burning", "образность 3: огонь поджигает цель")
+	var both := d3.duplicate(true)
+	both["creativity"] = 3
+	eq(int(enc.prepare(both)["dc_bonus"]), Balance.DC_BONUS_MAX, "скидка не больше трёх")
+	eq(OfflineInterpreter.detail_words("огонь"), 0, "офлайн: одно слово — 0")
+	ok(OfflineInterpreter.detail_words("раскалённый шар, который взрывается снопом искр") >= 1, "офлайн: живой образ — больше 0")
+	eq(OfflineInterpreter.detail_words("огонь огонь огонь огонь огонь огонь огонь огонь огонь огонь огонь"), 0, "офлайн: повторы не детали")
 	return true
 
 

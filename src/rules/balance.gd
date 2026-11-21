@@ -77,6 +77,24 @@ const CRIT_EXTRA_TURNS := 1
 const CRIT_MANA_REFUND := 2
 const FUMBLE_SELF_DAMAGE_MAX := 3
 
+# --- Траектория и образность (по смыслу описания, решает ИИ; офлайн — по корням) ---
+## Как летит снаряд: прямо или в обход прямой видимости (навесом, сверху, из-под земли, в обход).
+const PATHS := ["direct", "arc", "above", "below", "around"]
+const PATH_NAMES := {"direct": "прямо", "arc": "навесом", "above": "сверху", "below": "из-под земли", "around": "в обход"}
+## Непрямой полёт к цели, которую не видно, — сложнее на столько.
+const INDIRECT_DC := 2
+## Образность 0–3: 1 — сложность −1; 2 — ещё +1 к силе главного удара; 3 — ещё побочный эффект стихии на цель.
+const DETAIL_DC := [0, 1, 1, 1]
+const DETAIL_POWER_AT := 2
+const DETAIL_SIDE_AT := 3
+## Выдумка и образность вместе снижают сложность не больше чем на столько.
+const DC_BONUS_MAX := 3
+## Побочный эффект подробного описания: статус стихии на 1 ход.
+const DETAIL_SIDE_STATUS := {
+	"fire": "burning", "frost": "slowed", "water": "wet", "lightning": "marked", "earth": "slowed",
+	"wind": "marked", "light": "blinded", "shadow": "feared", "nature": "poisoned", "mind": "feared", "force": "marked",
+}
+
 # --- Тлеющие слова и выдумка ---
 const BURN_TURNS := 3
 const BURN_PENALTY := 2

@@ -7,6 +7,7 @@ const DEFAULT_REFUSAL := "Слушающий молчит. Эти слова н�
 const EMPTY_REFUSAL := "Слушающий не нашёл, к чему приложить эти слова. Назови цель и действие."
 const TOO_FAR := "Слишком далеко: слова слышны только на 8 клеток. Подойди ближе — правая кнопка мыши, шаг по пещере."
 const TOO_FAR_MELEE := "Не дотянуться: враг не вплотную. Подойди к нему (правая кнопка мыши — шаг) или ударь магией."
+const WALL_BLOCKS := "Стена мешает: прямо не долетит. Опиши, как заклинание обойдёт преграду, — или подойди так, чтобы цель была видна."
 const NO_CORPSES := "Некого поднимать: в этой комнате ещё никто не пал. Сначала победи врага — или призови обычного скелета."
 ## Эффекты, у которых цель по умолчанию — сам ученик (или не нужна вовсе).
 const TARGETLESS := ["heal", "ward", "teleport", "summon", "wall"]
@@ -29,6 +30,9 @@ static func validate(raw, board: BoardState, sel: Dictionary = {}) -> Dictionary
 	out["title"] = title if title != "" else "Безымянное плетение"
 	out["keywords"] = _keywords(d.get("keywords", []), board)
 	out["creativity"] = clampi(RulesUtil.to_int(d.get("creativity", 0), 0), 0, 3)
+	out["detail"] = clampi(RulesUtil.to_int(d.get("detail", 0), 0), 0, 3)
+	var path := str(d.get("path", "direct")).to_lower()
+	out["path"] = path if Balance.PATHS.has(path) else "direct"
 	out["effects"] = _post(_effects(d.get("effects", []), board, school, false, false, sel), board)
 	out["fumble"] = _effects(d.get("fumble", []), board, school, true, false)
 	# Легендарная версия (только на 20): те же эффекты с широкими пределами. Нужна ли она — решает AiService.
@@ -44,10 +48,17 @@ static func validate(raw, board: BoardState, sel: Dictionary = {}) -> Dictionary
 	out["effects"] = SpellResolver.reachable_effects(board, out["effects"])
 	out["effects_epic"] = SpellResolver.reachable_effects(board, out["effects_epic"])
 	var too_far := before > 0 and (out["effects"] as Array).is_empty()
+	# прямая видимость: снаряд по прямой не пролетит сквозь высокую стену
+	var before_los := (out["effects"] as Array).size()
+	out["effects"] = SpellResolver.visible_effects(board, out["effects"], out["path"])
+	out["effects_epic"] = SpellResolver.visible_effects(board, out["effects_epic"], out["path"])
+	var walled := before_los > 0 and (out["effects"] as Array).is_empty()
 	if out["understood"] and (out["effects"] as Array).is_empty():
 		out["understood"] = false
 		if too_far:
 			out["refusal"] = TOO_FAR
+		elif walled:
+			out["refusal"] = WALL_BLOCKS
 		elif _wants_type(d.get("effects", []), "melee"):
 			out["refusal"] = TOO_FAR_MELEE
 		elif _wants_risen(d.get("effects", [])) and board.corpses.is_empty():
@@ -519,6 +530,8 @@ static func response_schema() -> Dictionary:
 			"school": {"type": "STRING", "enum": Balance.SCHOOLS},
 			"keywords": {"type": "ARRAY", "items": s},
 			"creativity": i,
+			"detail": i,
+			"path": {"type": "STRING", "enum": Balance.PATHS},
 			"epic": {"type": "BOOLEAN"},
 			"effects": {"type": "ARRAY", "items": effect},
 			"fumble": {"type": "ARRAY", "items": effect},
@@ -545,5 +558,5 @@ static func response_schema() -> Dictionary:
 			},
 		},
 		"required": ["understood", "refusal", "title", "school", "keywords", "creativity", "effects", "fumble", "narration", "incantation"],
-		"propertyOrdering": ["understood", "refusal", "title", "school", "keywords", "creativity", "epic", "effects", "fumble", "narration", "reaction", "incantation", "visual"],
+		"propertyOrdering": ["understood", "refusal", "title", "school", "keywords", "creativity", "detail", "path", "epic", "effects", "fumble", "narration", "reaction", "incantation", "visual"],
 	}
