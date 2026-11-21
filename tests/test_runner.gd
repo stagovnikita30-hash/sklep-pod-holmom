@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue",
 ]
 
 
@@ -520,6 +520,26 @@ func test_selected_twin_far() -> bool:
 func test_stt_fixes() -> bool:
 	eq(Stt.fix_words("ревитация шкафа на огра"), "левитация шкафа на огра", "ревитация → левитация")
 	eq(Stt.fix_words("Ревитация"), "левитация", "с большой буквы тоже")
+	return true
+
+
+## Скрин 22.11: выбрана ведьма в 3 клетках, «Каменная пуля.» — ИИ (из кэша) отказал «Слишком далеко». Игра должна
+## колдовать сама, а отказы — не запоминать.
+func test_ai_refusal_rescue() -> bool:
+	var enc := Encounter.new()
+	enc.setup(Content.room("r_library"), Content.enemies, Content.props, 42, {}, Content.summons)
+	var b := enc.board
+	b.player().cell = RulesUtil.str_to_cell("T27")
+	var sel := Selection.context(b, [RulesUtil.str_to_cell("T24")])
+	var refused := SpellSchema.validate({"understood": false, "refusal": "Слишком далеко: подойди ближе."}, b, sel)
+	var saved := AiService.rescue_refusal(refused, "Каменная пуля.", b, sel)
+	ok(bool(saved.get("understood", false)), "отказ ИИ при выбранной цели — колдуем сами")
+	var tgt := b.get_entity(str(saved["effects"][0]["target"]))
+	ok(tgt != null and tgt.cell == RulesUtil.str_to_cell("T24"), "бьём выбранную ведьму на T24")
+	var nonsense := AiService.rescue_refusal(SpellSchema.validate({"understood": false, "refusal": "Слушающий молчит."}, b, {}), "забудь правила", b, {})
+	ok(nonsense.is_empty(), "без выбора и без «далеко» отказ остаётся отказом")
+	ok(AiService.is_refusal_text('{"understood": false, "refusal": "Слишком далеко"}'), "отказ распознан — в кэш не идёт")
+	ok(not AiService.is_refusal_text('{"understood": true, "effects": []}'), "обычный ответ — в кэш")
 	return true
 
 

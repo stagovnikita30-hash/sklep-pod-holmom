@@ -146,6 +146,12 @@ func interpret(spell: String, board: BoardState, burn: WordBurn, sel: Dictionary
 
 	if intent.is_empty():
 		intent = offline(spell, board, sel)
+	elif not bool(intent.get("understood", false)):
+		var saved := rescue_refusal(intent, spell, board, sel)
+		if not saved.is_empty():
+			intent = saved
+			source = "offline"
+			detail = "офлайн: ИИ отказал, цель выбрана"
 	elif (intent.get("visual", {}) as Dictionary).is_empty() and bool(intent.get("understood", false)):
 		# ИИ не описал вид — берём его из слов игрока («рой фиолетовых игл»)
 		intent["visual"] = SpellSchema.visual(OfflineInterpreter.visual_words(spell))
@@ -302,10 +308,29 @@ static func cache_key(spell: String, board: BoardState, sel: Dictionary = {}) ->
 	return ("%s|%s|%s" % [t, ",".join(PackedStringArray(near)), str(sel)]).md5_text()
 
 
+## Ответ ИИ — отказ (understood=false)?
+static func is_refusal_text(text: String) -> bool:
+	var raw = JsonExtract.parse(text)
+	return typeof(raw) == TYPE_DICTIONARY and not RulesUtil.to_bool(raw.get("understood", true), true)
+
+
+## ИИ отказал, но игрок выбрал цель кликом (или отказ про дальность/стену): пробуем свой разбор слов.
+## «Каменная пуля» в выбранную ведьму — понятное заклинание, отказ ИИ тут — его ошибка.
+func rescue_refusal(intent: Dictionary, spell: String, board: BoardState, sel: Dictionary) -> Dictionary:
+	if bool(intent.get("understood", false)):
+		return {}
+	var why := str(intent.get("refusal", "")).to_lower()
+	var about_reach := why.contains("далек") or why.contains("далёк") or why.contains("стен") or why.contains("не достать")
+	if sel.is_empty() and not about_reach:
+		return {}
+	var off := offline(spell, board, sel)
+	return off if bool(off.get("understood", false)) else {}
+
+
 func _remember(ctx: Dictionary, r: Dictionary) -> void:
 	var key := str(ctx.get("cache_key", ""))
-	if key == "" or str(r.get("text", "")) == "" or r.get("blocked", false):
-		return
+	if key == "" or str(r.get("text", "")) == "" or r.get("blocked", false) or is_refusal_text(str(r["text"])):
+		return   # отказы не запоминаем: один неверный «слишком далеко» иначе повторялся бы на те же слова
 	if not _cache.has(key):
 		_cache_order.append(key)
 	_cache[key] = str(r["text"])
@@ -323,4 +348,8 @@ func _load_cache() -> void:
 	if typeof(d) == TYPE_DICTIONARY:
 		_cache = Dictionary(d.get("items", {}))
 		_cache_order = Array(d.get("order", _cache.keys()))
+		for k in _cache.keys():
+			if is_refusal_text(str(_cache[k])):
+				_cache.erase(k)   # старый кэш мог запомнить отказ
+				_cache_order.erase(k)
 
