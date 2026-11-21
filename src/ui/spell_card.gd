@@ -66,6 +66,8 @@ func show_card(card: Dictionary, board: BoardState) -> void:
 	if dcb > 0:
 		var why := "выдумка" if int(card.get("detail", 0)) == 0 else ("образность" if cr == 0 else "выдумка и образность")
 		parts.append(UiKit.colored("%s −%d" % [why, dcb], "#ffd27a"))
+	if int(card.get("pierce_dc", 0)) > 0:
+		parts.append(UiKit.colored("насквозь +%d" % int(card["pierce_dc"]), "#ffb86b"))
 	if card.get("indirect", false):
 		parts.append(UiKit.colored("%s, цель за стеной +%d" % [Balance.PATH_NAMES.get(str(card.get("path", "")), ""), Balance.INDIRECT_DC], "#ffb86b"))
 	if card.get("fresh", false):
@@ -124,7 +126,14 @@ static func describe_effect(e: Dictionary, board: BoardState) -> String:
 	match t:
 		"damage":
 			var s := str(e.get("school", "force"))
-			return "%s %d → %s%s" % [UiKit.colored("урон: " + Balance.school_name(s), Balance.SCHOOL_COLORS.get(s, "#fff")), int(e.get("power", 1)), who, area]
+			var form_txt := ""
+			if int(e.get("pierce", 0)) > 0:
+				form_txt = UiKit.colored("  насквозь: ещё до %d кл. за целью" % int(e["pierce"]), "#ffb86b")
+			elif int(e.get("cross", 0)) > 0:
+				form_txt = UiKit.colored("  крестом, лучи %d кл." % int(e["cross"]), "#ffb86b")
+			elif int(e.get("series", 0)) > 0:
+				form_txt = UiKit.colored("  удар %d из %d" % [int(e["series"]), int(e.get("series_of", 1))], "#ffb86b")
+			return "%s %d → %s%s%s" % [UiKit.colored("урон: " + Balance.school_name(s), Balance.SCHOOL_COLORS.get(s, "#fff")), int(e.get("power", 1)), who, area, form_txt]
 		"status":
 			return "статус «%s» на %d х. → %s%s" % [Balance.status_name(str(e.get("status", ""))), int(e.get("turns", 1)), who, area]
 		"push":

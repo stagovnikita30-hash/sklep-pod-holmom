@@ -119,6 +119,43 @@ static func detail_boost(board: BoardState, effects: Array, detail: int, school:
 	return out
 
 
+## Форма удара применяется к главному (первому) удару: насквозь, крестом или серией.
+## Насквозь — только по прямой (непрямой полёт не пробивает); серия — если силы хватает хотя бы на два удара.
+static func apply_form(effects: Array, form: String, hits: int, path: String) -> Array:
+	if form == "single" or not Balance.FORMS.has(form):
+		return effects
+	var out: Array = []
+	var done := false
+	for e in effects:
+		var d: Dictionary = Dictionary(e).duplicate(true)
+		if done or str(d.get("type", "")) != "damage" or str(d.get("target", "")) in ["self", BoardState.PLAYER_ID]:
+			out.append(d)
+			continue
+		done = true
+		match form:
+			"pierce":
+				if path == "direct":
+					d["pierce"] = Balance.PIERCE_LEN
+				out.append(d)
+			"cross":
+				d["cross"] = Balance.CROSS_ARM + int(d.get("radius", 0))
+				d["radius"] = 0
+				out.append(d)
+			"series":
+				var total := roundi(int(d.get("power", 1)) * Balance.SERIES_TOTAL)
+				var n := clampi(mini(hits, total), 1, Balance.SERIES_MAX)
+				if n < Balance.SERIES_MIN:
+					out.append(d)
+					continue
+				for i in n:
+					var h := d.duplicate(true)
+					h["power"] = total / n + (1 if i < total % n else 0)
+					h["series"] = i + 1
+					h["series_of"] = n
+					out.append(h)
+	return out
+
+
 ## Только эффекты в пределах дальности.
 static func reachable_effects(board: BoardState, effects: Array) -> Array:
 	var out: Array = []
@@ -133,7 +170,8 @@ static func effect_points(eff: Dictionary, player_id: String = BoardState.PLAYER
 	var radius := int(eff.get("radius", 0))
 	match str(eff.get("type", "")):
 		"damage":
-			return int(eff.get("power", 1)) + 2 * radius
+			return int(eff.get("power", 1)) + 2 * radius + (Balance.PIERCE_PTS if int(eff.get("pierce", 0)) > 0 else 0) \
+				+ 2 * int(eff.get("cross", 0))
 		"status":
 			var sev := int(Balance.STATUS_SEVERITY.get(str(eff.get("status", "")), 1))
 			return sev + int(eff.get("turns", 1)) - 1 + 2 * radius
@@ -185,7 +223,9 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 		path = "direct"
 	var in_reach: Array = reachable_effects(board, intent.get("effects", []))
 	var indirect := indirect_used(board, in_reach, path)
-	var effects: Array = volley(visible_effects(board, in_reach, path))
+	var form := str(intent.get("form", "single"))
+	var effects: Array = apply_form(volley(visible_effects(board, in_reach, path)), form, int(intent.get("hits", 3)), path)
+	var pierce_dc := Balance.PIERCE_DC if effects.any(func(x): return int(x.get("pierce", 0)) > 0) else 0
 	var keywords: Array = intent.get("keywords", [])
 	var p := points(effects, board.player_id)
 	var epic_effects: Array = visible_effects(board, reachable_effects(board, intent.get("effects_epic", [])), path) if bool(intent.get("epic", false)) else []
@@ -197,7 +237,7 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 	var fresh := burn.has_fresh(keywords)
 	var st_pen := status_penalty(board)
 	var dc := Balance.DC_BASE + p + burn_pen + st_pen - dc_bonus - (Balance.FRESH_BONUS if fresh else 0) \
-		+ (Balance.INDIRECT_DC if indirect else 0)
+		+ (Balance.INDIRECT_DC if indirect else 0) + pierce_dc
 	dc = clampi(dc, Balance.DC_MIN, Balance.DC_MAX)
 	var cost := cost_for(p)
 	var all_melee := not effects.is_empty()
@@ -229,6 +269,8 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 		"indirect": indirect,
 		"detail": detail,
 		"dc_bonus": dc_bonus,
+		"form": form if Balance.FORMS.has(form) else "single",
+		"pierce_dc": pierce_dc,
 		"shots": shots(effects),
 		"visual": intent.get("visual", {}),
 	}

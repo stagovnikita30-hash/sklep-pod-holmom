@@ -33,6 +33,9 @@ static func validate(raw, board: BoardState, sel: Dictionary = {}) -> Dictionary
 	out["detail"] = clampi(RulesUtil.to_int(d.get("detail", 0), 0), 0, 3)
 	var path := str(d.get("path", "direct")).to_lower()
 	out["path"] = path if Balance.PATHS.has(path) else "direct"
+	var form := str(d.get("form", "single")).to_lower()
+	out["form"] = form if Balance.FORMS.has(form) else "single"
+	out["hits"] = clampi(RulesUtil.to_int(d.get("hits", 3), 3), Balance.SERIES_MIN, Balance.SERIES_MAX)
 	out["effects"] = _post(_effects(d.get("effects", []), board, school, false, false, sel), board)
 	out["fumble"] = _effects(d.get("fumble", []), board, school, true, false)
 	# Легендарная версия (только на 20): те же эффекты с широкими пределами. Нужна ли она — решает AiService.
@@ -532,6 +535,8 @@ static func response_schema() -> Dictionary:
 			"creativity": i,
 			"detail": i,
 			"path": {"type": "STRING", "enum": Balance.PATHS},
+			"form": {"type": "STRING", "enum": Balance.FORMS},
+			"hits": i,
 			"epic": {"type": "BOOLEAN"},
 			"effects": {"type": "ARRAY", "items": effect},
 			"fumble": {"type": "ARRAY", "items": effect},
@@ -558,5 +563,5 @@ static func response_schema() -> Dictionary:
 			},
 		},
 		"required": ["understood", "refusal", "title", "school", "keywords", "creativity", "effects", "fumble", "narration", "incantation"],
-		"propertyOrdering": ["understood", "refusal", "title", "school", "keywords", "creativity", "detail", "path", "epic", "effects", "fumble", "narration", "reaction", "incantation", "visual"],
+		"propertyOrdering": ["understood", "refusal", "title", "school", "keywords", "creativity", "detail", "path", "form", "hits", "epic", "effects", "fumble", "narration", "reaction", "incantation", "visual"],
 	}

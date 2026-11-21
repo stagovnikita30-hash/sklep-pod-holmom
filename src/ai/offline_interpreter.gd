@@ -37,7 +37,28 @@ static func interpret(text: String, board: BoardState, content: Dictionary, sel:
 			res["visual"] = vis
 		res["path"] = path_words(text, content.get("lexicon", {}))
 		res["detail"] = detail_words(text)
+		var fh := form_words(text, content.get("lexicon", {}))
+		res["form"] = fh[0]
+		res["hits"] = fh[1]
 	return res
+
+
+## Форма удара без сети — по корням (lexicon.json → forms); в сети её определяет ИИ по смыслу. [форма, сколько ударов]
+static func form_words(text: String, lex: Dictionary) -> Array:
+	var t := " " + RulesUtil.norm_word(text) + " "
+	var forms: Dictionary = lex.get("forms", {})
+	var hits := 3
+	for w in NUMERALS_2:
+		if t.contains(" " + w + " "):
+			hits = 2
+	for w in ["четыре", "четырьмя", "четырех"]:
+		if t.contains(" " + w):
+			hits = 4
+	for f in ["pierce", "cross", "series"]:
+		for r in forms.get(f, []):
+			if t.contains(str(r)):
+				return [f, hits]
+	return ["single", hits]
 
 
 ## Траектория без сети — грубо, по корням (lexicon.json → paths). В сети её определяет ИИ по смыслу.

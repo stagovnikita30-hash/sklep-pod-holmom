@@ -53,7 +53,49 @@ static func _area(board: BoardState, eff: Dictionary) -> Array:
 	var center := board.target_cell(str(eff.get("target", "")))
 	if not board.inside(center):
 		return []
+	if int(eff.get("cross", 0)) > 0:
+		return cross_cells(board, center, int(eff["cross"]))
 	return RulesUtil.cells_in_radius(center, int(eff.get("radius", 0)), board.width, board.height)
+
+
+## Крест: клетка цели и лучи в четыре стороны; луч обрывается о высокую стену.
+static func cross_cells(board: BoardState, center: Vector2i, arm: int) -> Array:
+	var out: Array = [center]
+	for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		for k in range(1, arm + 1):
+			var c: Vector2i = center + d * k
+			if not board.inside(c) or not board.line_clear(center, c) or _high_wall(board, c):
+				break
+			out.append(c)
+	return out
+
+
+static func _high_wall(board: BoardState, c: Vector2i) -> bool:
+	var t: EntityState = board.terrain.get(c)
+	return t != null and t.def_id == "terrain_wall"
+
+
+## Пробивание: клетки за целью по линии «колдун → цель», до len клеток или до высокой стены.
+static func pierce_cells(board: BoardState, from: Vector2i, center: Vector2i, length: int) -> Array:
+	var out: Array = []
+	var dv := center - from
+	if dv == Vector2i.ZERO:
+		return out
+	var far := center + dv * (length + 2)
+	var line := RulesUtil.line_cells(from, far)
+	var past := false
+	for c in line:
+		if c == center:
+			past = true
+			continue
+		if not past:
+			continue
+		if not board.inside(c) or _high_wall(board, c) or not board.line_clear(center, c):
+			break
+		out.append(c)
+		if out.size() >= length:
+			break
+	return out
 
 
 # ---------------------------------------------------------------- урон
@@ -87,6 +129,16 @@ static func _damage_effect(board: BoardState, eff: Dictionary, ctx: Dictionary, 
 		deal_damage(board, e, power, school, ev)
 		if e.is_active() and e.is_creature():
 			_school_aftermath(board, e, caster, power, school, was_wet, ev)
+	# насквозь: снаряд летит дальше и ранит стоящих в линию за целью, каждого слабее на 1
+	if int(eff.get("pierce", 0)) > 0 and caster != null:
+		var p2 := power
+		for c in pierce_cells(board, caster.cell, board.target_cell(str(eff.get("target", ""))), int(eff["pierce"])):
+			for e in board.targets_in_cells([c]):
+				if e.is_terrain() or e == caster or targets.has(e) or not e.is_creature():
+					continue
+				p2 = maxi(1, p2 - 1)
+				ev.append({"type": "reaction", "text": "Насквозь — и дальше, в " + e.name, "cell": c})
+				deal_damage(board, e, p2, school, ev)
 
 
 ## Что стихия делает с выжившей целью помимо урона: ветер сдувает, земля мешает идти, природа опутывает.

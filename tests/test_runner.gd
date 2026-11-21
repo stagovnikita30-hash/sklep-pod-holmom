@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms",
 ]
 
 
@@ -238,6 +238,64 @@ func test_detail_bonus() -> bool:
 	eq(OfflineInterpreter.detail_words("огонь"), 0, "офлайн: одно слово — 0")
 	ok(OfflineInterpreter.detail_words("раскалённый шар, который взрывается снопом искр") >= 1, "офлайн: живой образ — больше 0")
 	eq(OfflineInterpreter.detail_words("огонь огонь огонь огонь огонь огонь огонь огонь огонь огонь огонь"), 0, "офлайн: повторы не детали")
+	return true
+
+
+## Формы удара: насквозь ранит стоящих в линию за целью; крестом — лучи от цели; серия — несколько ударов, вместе чуть сильнее.
+func test_attack_forms() -> bool:
+	var enc := make({"player": "A1", "map": ["........", "........", "........"],
+		"enemies": [{"def": "ogre", "cell": "C1"}, {"def": "ogre", "cell": "E1"}, {"def": "ogre", "cell": "C2"}]})
+	var b := enc.board
+	var ids: Array = []
+	for e in b.active_enemies():
+		ids.append(e.id)
+	var first := b.get_entity(ids[0])
+	var behind := b.get_entity(ids[1])
+	var below := b.get_entity(ids[2])
+	var hp_b := behind.hp
+	var dmg := {"keywords": [], "creativity": 0, "school": "force", "effects": [{"type": "damage", "target": first.id, "power": 3, "radius": 0, "school": "force"}]}
+	var single := enc.prepare(dmg)
+	var pi := dmg.duplicate(true)
+	pi["form"] = "pierce"
+	var cp := enc.prepare(pi)
+	ok(int(cp["effects"][0].get("pierce", 0)) > 0, "насквозь помечен")
+	ok(int(cp["cost"]) >= int(single["cost"]) and int(cp["dc"]) > int(single["dc"]), "насквозь дороже и сложнее")
+	enc.cast(pi, cp, 15)
+	ok(behind.hp < hp_b, "насквозь задел огра за целью")
+	var arc := pi.duplicate(true)
+	arc["path"] = "arc"
+	ok(int(enc.prepare(arc)["effects"][0].get("pierce", 0)) == 0, "навесом насквозь не бьёт")
+	# крест
+	var enc2 := make({"player": "A1", "map": ["........", "........", "........"],
+		"enemies": [{"def": "ogre", "cell": "D2"}, {"def": "ogre", "cell": "D1"}, {"def": "ogre", "cell": "E1"}]})
+	var e2: Array = enc2.board.active_enemies()
+	var hp_arm: int = e2[1].hp
+	var hp_diag: int = e2[2].hp
+	var cr := {"keywords": [], "creativity": 0, "school": "force", "form": "cross", "effects": [{"type": "damage", "target": e2[0].id, "power": 2, "radius": 0, "school": "force"}]}
+	enc2.cast(cr, enc2.prepare(cr), 15)
+	ok(e2[1].hp < hp_arm, "крест: луч задел соседа сверху")
+	eq(e2[2].hp, hp_diag, "крест: по диагонали не бьёт")
+	# серия
+	var se := dmg.duplicate(true)
+	se["form"] = "series"
+	se["hits"] = 3
+	var cs := enc.prepare(se)
+	var n := 0
+	var total := 0
+	for x in cs["effects"]:
+		if str(x["type"]) == "damage":
+			n += 1
+			total += int(x["power"])
+			ok(int(x["power"]) < 3, "каждый удар серии слабее одиночного")
+	eq(n, 3, "серия из трёх ударов")
+	ok(total > 3 and total <= 4, "серия вместе чуть сильнее одиночного")
+	var weak := dmg.duplicate(true)
+	weak["form"] = "series"
+	weak["effects"][0]["power"] = 1
+	eq(enc.prepare(weak)["effects"].size(), 1, "силы 1 на серию не хватает — один удар")
+	eq(OfflineInterpreter.form_words("пронзи огра насквозь", Content.lexicon)[0], "pierce", "офлайн: насквозь")
+	eq(OfflineInterpreter.form_words("шквал ледяных игл", Content.lexicon)[0], "series", "офлайн: шквал")
+	eq(OfflineInterpreter.form_words("огонь крестом", Content.lexicon)[0], "cross", "офлайн: крестом")
 	return true
 
 

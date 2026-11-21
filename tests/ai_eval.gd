@@ -56,7 +56,7 @@ func _ready() -> void:
 			var eff := PackedStringArray()
 			for e in intent["effects"]:
 				eff.append(_plain(SpellCard.describe_effect(e, enc.board)))
-			what = "**%s** (%s, выдумка %d): %s" % [intent["title"], Balance.school_name(intent["school"]), int(intent["creativity"]), "; ".join(eff)]
+			what = "**%s** (%s, выдумка %d, образность %d, полёт %s, форма %s): %s" % [intent["title"], Balance.school_name(intent["school"]), int(intent["creativity"]), int(intent.get("detail", 0)), str(intent.get("path", "")), str(intent.get("form", "")), "; ".join(eff)]
 			nums = "%d / %d" % [int(card["cost"]), int(card["dc"])]
 			var kw := ", ".join(PackedStringArray(intent.get("keywords", [])))
 			what += "<br>слова: " + kw + "<br>успех: " + _cell(str(intent["narration"].get("success", "")))

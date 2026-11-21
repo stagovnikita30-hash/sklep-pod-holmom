@@ -95,6 +95,23 @@ const DETAIL_SIDE_STATUS := {
 	"wind": "marked", "light": "blinded", "shadow": "feared", "nature": "poisoned", "mind": "feared", "force": "marked",
 }
 
+# --- Форма удара (поле form от ИИ, по смыслу описания) ---
+## single — один удар; pierce — насквозь, задевает стоящих в линию за целью; cross — расходится крестом от цели;
+## series — серия ударов подряд, каждый слабее одиночного, вместе чуть сильнее.
+const FORMS := ["single", "pierce", "cross", "series"]
+const FORM_NAMES := {"single": "одиночный", "pierce": "насквозь", "cross": "крестом", "series": "серия"}
+## Пробивание: снаряд летит дальше цели на столько клеток (до высокой стены), каждый следующий враг получает на 1 меньше.
+const PIERCE_LEN := 4
+## Пробивание дороже: очков (мана) и сложности.
+const PIERCE_PTS := 2
+const PIERCE_DC := 1
+## Крест: длина лучей от цели (радиус удара добавляется к ней); каждая клетка луча стоит как радиус.
+const CROSS_ARM := 1
+## Серия: 2–4 удара; вместе сила × SERIES_TOTAL (одиночный 3 → серия 2+1+1).
+const SERIES_MIN := 2
+const SERIES_MAX := 4
+const SERIES_TOTAL := 1.25
+
 # --- Тлеющие слова и выдумка ---
 const BURN_TURNS := 3
 const BURN_PENALTY := 2

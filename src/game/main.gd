@@ -541,6 +541,17 @@ func _shoot_effect(eff: Dictionary, card_school: String, vis: Dictionary = {}, p
 		await SpellFx.quagmire(table, table.pos(c), int(eff.get("radius", 1)))
 		return
 	await table.bolt(enc.board.player_id, table.pos(c), sch, vis, path if SpellResolver.needs_line(eff) else "direct")
+	var col := Color(Balance.SCHOOL_COLORS.get(sch, "#ffffff"))
+	if int(eff.get("pierce", 0)) > 0:
+		var cells := Effects.pierce_cells(enc.board, enc.board.player().cell, c, int(eff["pierce"]))
+		if not cells.is_empty():
+			await SpellFx.missile(table, table.pos(c) + Vector3(0, 0.45, 0), table.pos(cells[-1]) + Vector3(0, 0.45, 0), sch, col, vis)
+	elif int(eff.get("cross", 0)) > 0:
+		for cc in Effects.cross_cells(enc.board, c, int(eff["cross"])):
+			if cc != c:
+				table.burst(table.pos(cc) + Vector3(0, 0.3, 0), col, 14)
+	elif int(eff.get("series", 0)) > 0:
+		await get_tree().create_timer(0.08).timeout   # серия: короткая пауза между ударами
 
 
 func _finish_turn() -> void:
