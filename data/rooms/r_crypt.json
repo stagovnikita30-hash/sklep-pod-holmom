@@ -38,7 +38,8 @@
     },
     {
       "def": "skeleton_archer",
-      "cell": "J17"
+      "cell": "J17",
+      "hp": 4
     },
     {
       "def": "skeleton_archer",

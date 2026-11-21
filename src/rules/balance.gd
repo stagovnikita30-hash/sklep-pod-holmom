@@ -78,12 +78,12 @@ const WALL_BASE_TURNS := 5
 const CONJURE_MAX := 3
 const HURL_MASS_DAMAGE := 2
 ## Босс с телекинезом бросает первый предмет не раньше, чем через столько ходов после выхода (0 — сразу).
-const BOSS_TK_DELAY := 0
+const BOSS_TK_DELAY := 2
 ## Предел урона от предмета, который бросил враг (у ученика — без предела, кроме общего 7).
-const ENEMY_HURL_MAX := 7
+const ENEMY_HURL_MAX := 3
 ## Невидимая рука босса: урон и на сколько клеток отбрасывает (о стену — +PUSH_WALL_DAMAGE за каждую несделанную клетку).
 const HAND_DAMAGE := 2
-const HAND_PUSH := 2
+const HAND_PUSH := 1
 const POISON_TICK := 1
 const BLEED_TICK := 1
 

@@ -40,7 +40,9 @@
     },
     {
       "def": "lava_slug",
-      "cell": "Q16"
+      "cell": "Q16",
+      "hp": 5,
+      "damage": 1
     },
     {
       "def": "lava_slug",
