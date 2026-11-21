@@ -132,10 +132,13 @@ func reset_moves() -> void:
 	board.moves_left = n
 
 
-## Разведка: ни один живой враг ещё не заметил ученика (или врагов не осталось) — ходить можно далеко, ход не кончается.
+## Разведка: рядом (в круге обзора) нет врага, который заметил ученика, — ходить можно далеко, ход не кончается.
 func exploring() -> bool:
+	var pl := board.player()
+	var r := board.sight_radius() + 0.5
 	for e in board.active_enemies():
-		if e.alerted:
+		# бой — только пока заметивший ученика враг виден (в круге обзора); убил ближних, остальные далеко — гуляй
+		if e.alerted and Vector2(e.cell - pl.cell).length() <= r:
 			return false
 	return true
 

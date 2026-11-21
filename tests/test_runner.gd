@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen",
 ]
 
 
@@ -540,6 +540,23 @@ func test_ai_refusal_rescue() -> bool:
 	ok(nonsense.is_empty(), "без выбора и без «далеко» отказ остаётся отказом")
 	ok(AiService.is_refusal_text('{"understood": false, "refusal": "Слишком далеко"}'), "отказ распознан — в кэш не идёт")
 	ok(not AiService.is_refusal_text('{"understood": true, "effects": []}'), "обычный ответ — в кэш")
+	return true
+
+
+## Убил ближних врагов, а заметивший где-то далеко (вне обзора) — ходить снова можно свободно, не по клетке.
+func test_free_walk_when_unseen() -> bool:
+	var row := ".".repeat(20)
+	var enc := make({"player": "A1", "map": [row, row, row], "enemies": [{"def": "goblin", "cell": "T1"}], "alerted": true})
+	var b := enc.board
+	var gob: EntityState = b.active_enemies()[0]
+	ok(gob.alerted, "враг заметил ученика")
+	ok(enc.exploring(), "заметивший враг далеко, его не видно — свободная ходьба")
+	enc.reset_moves()
+	eq(b.moves_left, Balance.EXPLORE_STEPS, "шагов много, как в начале")
+	gob.cell = Vector2i(4, 0)
+	ok(not enc.exploring(), "враг в обзоре — бой, по клетке")
+	enc.reset_moves()
+	eq(b.moves_left, Balance.MOVE_POINTS, "в бою — один шаг")
 	return true
 
 
@@ -1275,7 +1292,7 @@ func test_bosses() -> bool:
 # ---------------------------------------------------------------- ходьба и стены карты
 
 func test_movement() -> bool:
-	var enc := _custom({"player": "A4", "width": 14, "height": 8, "blocked": ["D1-D3", "D5-D8"], "enemies": [{"def": "goblin", "cell": "N4"}]})
+	var enc := _custom({"player": "A4", "width": 14, "height": 8, "blocked": ["D1-D3", "D5-D8"], "enemies": [{"def": "goblin", "cell": "H4"}]})
 	var b := enc.board
 	ok(not b.is_free(Vector2i(3, 0)), "стена карты занимает клетки")
 	ok(b.is_free(Vector2i(3, 3)), "проход в стене свободен")
