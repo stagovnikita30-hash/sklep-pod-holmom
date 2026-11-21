@@ -97,3 +97,17 @@ CC0 (общественное достояние). Исходники лежат
 
 Из «Dying Voices» взяты только куски без слов (проверено распознаванием речи); остальные 51 файл — английские фразы,
 не используются. Временные женские звуки, поднятые по тону из мужских (`cry_*_f`), удалены 21.11.2026.
+
+## Звуки попаданий (`audio/sfx/hit_*`, `explosion*`, `miss*`) — с 22.11.2026
+
+Наборы Kenney скачаны 22.11.2026 с kenney.nl, лицензия CC0 1.0 подтверждена файлом `License.txt` в каждом архиве
+(«License: (Creative Commons Zero, CC0)»). Архивы и распаковка — `audio_src/cc0/kenney_dl_1122/` (в сборку не входят).
+Нарезка: `tools/import_kenney_hits.py` — моно 44,1 кГц, тишина по краям обрезана, громкость выровнена, затухание в конце.
+
+| Набор | Страница | Лицензия | Файлы набора → звуки игры |
+|---|---|---|---|
+| Impact Sounds (1.0) | https://kenney.nl/assets/impact-sounds | CC0 | `impactPunch_medium_000–002` → `hit_physical`; `impactMining_000–002` → `hit_stone`; `impactSoft_heavy_000–002` → `hit_wall`; `impactGlass_light_000–002` → `hit_ice` |
+| Sci-fi Sounds | https://kenney.nl/assets/sci-fi-sounds | CC0 | `thrusterFire_000–002` → `hit_fire`; `explosionCrunch_000–002` → `explosion` |
+| RPG Audio | https://kenney.nl/assets/rpg-audio | CC0 | `knifeSlice`, `knifeSlice2`, `drawKnife3` → `miss` |
+
+Свои (синтез кодом, `tools/gen_hits.py`): `hit_lightning`, `hit_water` — подходящих записей в наборах нет.

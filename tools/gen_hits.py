@@ -7,6 +7,8 @@ import os, wave
 import numpy as np
 
 SR = 22050
+## С 22.11 синтез только для молнии и воды: остальные звуки попаданий — записи Kenney (tools/import_kenney_hits.py).
+SYNTH_ONLY = {"hit_lightning", "hit_water"}
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "audio", "sfx")
 
 
@@ -139,6 +141,8 @@ def main():
     for v in range(1, 4):
         rng = np.random.default_rng(100 + v)
         for name, x in gen(rng, v).items():
+            if name not in SYNTH_ONLY:
+                continue   # остальные — записи Kenney (CC0), tools/import_kenney_hits.py
             save(name if v == 1 else "%s_v%d" % (name, v), x)
 
 
