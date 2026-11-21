@@ -75,6 +75,14 @@
     {
       "def": "oil_barrel",
       "cell": "F12"
+    },
+    {
+      "def": "powder_barrel",
+      "cell": "N2"
+    },
+    {
+      "def": "powder_barrel",
+      "cell": "O7"
     }
   ],
   "surfaces": [

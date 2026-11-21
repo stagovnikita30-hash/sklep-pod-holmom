@@ -77,6 +77,14 @@
     {
       "def": "wardrobe",
       "cell": "E8"
+    },
+    {
+      "def": "powder_barrel",
+      "cell": "L4"
+    },
+    {
+      "def": "powder_barrel",
+      "cell": "L17"
     }
   ],
   "surfaces": [

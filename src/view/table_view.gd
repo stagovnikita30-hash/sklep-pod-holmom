@@ -804,6 +804,15 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 			if ev["type"] == "surface_add":
 				_snd("surface_" + str(ev.get("surface", "")), pos(ev.get("cell", Vector2i(0, 0))))
 			await _wait(0.06)
+		"explosion":
+			var xc: Vector3 = pos(ev.get("cell", Vector2i(0, 0))) + Vector3(0, 0.45, 0)
+			var xcol := Color(Balance.SCHOOL_COLORS["blast"])
+			SpellFx._impact(self, xc, Vector3.UP, "explosion", xcol, Color(1.0, 0.95, 0.6), 1.0 + 0.6 * int(ev.get("radius", 1)))
+			burst(xc, xcol, 40 + 12 * int(ev.get("radius", 1)))
+			_flash(xc + Vector3(0, 0.6, 0), xcol, 9.0)
+			_snd("explosion", xc)
+			shake(0.16 + 0.04 * int(ev.get("radius", 1)))
+			await _wait(0.35)
 		"reaction":
 			var c: Vector2i = ev.get("cell", Vector2i(3, 2))
 			float_text(pos(c) + Vector3(0, 1.6, 0), str(ev.get("text", "")), Color(1, 0.85, 0.4), 1.6)

@@ -695,6 +695,28 @@ func _try_mesh(e: EntityState, stone: bool = false) -> bool:
 		mat.emission_enabled = true   # в полумраке пещеры камень всё равно читается
 		mat.emission_texture = null
 		mat.emission = Color(0.16, 0.16, 0.15)
+	if e.def_id == "powder_barrel":
+		# пороховая бочка (заглушка на модели масляной): красная, с тлеющим фитилём сверху — видно, что взорвётся
+		mat.albedo_color = Color(1.0, 0.45, 0.35)
+		mat.emission = Color(0.35, 0.05, 0.02)
+		var fuse := MeshInstance3D.new()
+		var fm := CylinderMesh.new()
+		fm.top_radius = 0.015
+		fm.bottom_radius = 0.02
+		fm.height = 0.18
+		fuse.mesh = fm
+		var fmat := StandardMaterial3D.new()
+		fmat.albedo_color = Color(0.15, 0.1, 0.05)
+		fuse.material_override = fmat
+		fuse.position = Vector3(0.05, e.mesh_h * 1.2 + 0.12, 0)
+		fuse.rotation.z = 0.35
+		holder.add_child(fuse)
+		var spark := OmniLight3D.new()
+		spark.light_color = Color(1.0, 0.55, 0.15)
+		spark.light_energy = 0.9
+		spark.omni_range = 0.6
+		spark.position = fuse.position + Vector3(0.04, 0.1, 0)
+		holder.add_child(spark)
 	_paint_vertex_colors(inst, mat)
 	_mesh_pivot = holder
 	var sk := _find_skeleton(inst) if e.kind != "prop" else null

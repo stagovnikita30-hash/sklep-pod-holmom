@@ -425,5 +425,44 @@
     "actions": {},
     "material": "stone",
     "low": true
+  },
+  "powder_barrel": {
+    "name": "Пороховая бочка",
+    "hp": 2,
+    "blocks": true,
+    "hanging": false,
+    "on_hit": [
+      "fire",
+      "blast",
+      "lightning"
+    ],
+    "roots": [
+      "порох",
+      "пороховую",
+      "пороховая",
+      "взрывоопасн",
+      "красную бочк",
+      "бочку с порох"
+    ],
+    "color": "#a8321e",
+    "actions": {
+      "use": {
+        "text": "Бочка с порохом взрывается!",
+        "hint": "огонь, молния или взрыв — бочка взрывается (радиус 1, урон 3), соседние бочки — цепочкой",
+        "effects": [
+          {
+            "type": "explode",
+            "radius": 1,
+            "power": 3
+          }
+        ]
+      }
+    },
+    "mass": 3,
+    "material": "wood",
+    "mesh": "res://art/models/oil_barrel.glb",
+    "mesh_h": 0.6,
+    "mesh_yaw": 0.0,
+    "tint": "#c0402a"
   }
 }

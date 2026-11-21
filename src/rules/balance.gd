@@ -112,6 +112,14 @@ const SERIES_MIN := 2
 const SERIES_MAX := 4
 const SERIES_TOTAL := 1.25
 
+# --- Взрывы ---
+## Взрыв: урон всем в радиусе (и ученику, если рядом), на кольцо дальше — на 1 слабее; отбрасывает на клетку;
+## ломает лёгкие предметы (масса не больше EXPLODE_BREAK_MASS). Взрывная магия (стихия blast) всегда с радиусом ≥ 1.
+const EXPLODE_PUSH := 1
+const EXPLODE_BREAK_MASS := 3
+## Цепочка взрывов (бочка подрывает бочку) — не длиннее стольких звеньев.
+const EXPLODE_CHAIN_MAX := 4
+
 # --- Тлеющие слова и выдумка ---
 const BURN_TURNS := 3
 const BURN_PENALTY := 2
@@ -155,16 +163,16 @@ const PLAYER_STATUS_DC := {
 const PLAYER_STATUS_DC_MAX := 4
 
 ## Стихии, которые игрок видит в списке слов (physical — только оружие врагов).
-const SCHOOLS := ["fire", "frost", "water", "lightning", "earth", "wind", "light", "shadow", "nature", "mind", "force"]
+const SCHOOLS := ["fire", "frost", "water", "lightning", "earth", "wind", "light", "shadow", "nature", "mind", "force", "blast"]
 const SCHOOL_NAMES := {
 	"fire": "огонь", "frost": "холод", "water": "вода", "lightning": "молния",
 	"earth": "земля", "wind": "ветер", "light": "свет", "shadow": "тень",
-	"nature": "природа", "mind": "разум", "force": "сила", "physical": "оружие",
+	"nature": "природа", "mind": "разум", "force": "сила", "blast": "взрыв", "physical": "оружие",
 }
 const SCHOOL_COLORS := {
 	"fire": "#ff7a33", "frost": "#8fd8ff", "water": "#3f8cff", "lightning": "#f4e04d",
 	"earth": "#b08850", "wind": "#c9f0d8", "light": "#fff3b0", "shadow": "#9a6bd6",
-	"nature": "#6fcf5a", "mind": "#ff8fd0", "force": "#d9d9d9", "physical": "#cccccc",
+	"nature": "#6fcf5a", "mind": "#ff8fd0", "force": "#d9d9d9", "blast": "#ffa23a", "physical": "#cccccc",
 }
 
 const STATUSES := ["burning", "wet", "frozen", "stunned", "slowed", "rooted", "charmed", "feared", "blinded", "asleep", "oiled", "marked", "poisoned", "bleeding"]

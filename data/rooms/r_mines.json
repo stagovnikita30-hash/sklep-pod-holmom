@@ -83,6 +83,18 @@
     {
       "def": "oil_barrel",
       "cell": "R14"
+    },
+    {
+      "def": "powder_barrel",
+      "cell": "J4"
+    },
+    {
+      "def": "powder_barrel",
+      "cell": "K4"
+    },
+    {
+      "def": "powder_barrel",
+      "cell": "M12"
     }
   ],
   "surfaces": [

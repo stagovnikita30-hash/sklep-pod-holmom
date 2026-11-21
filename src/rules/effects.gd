@@ -37,6 +37,10 @@ static func apply(board: BoardState, eff: Dictionary, ctx: Dictionary) -> Array:
 			EffectsExt.order(board, eff, ev)
 		"melee":
 			EffectsExt.melee(board, eff, ctx, ev)
+		"explode":
+			var c := board.target_cell(str(eff.get("target", "")))
+			if board.inside(c):
+				explode(board, c, int(eff.get("radius", 1)), _scaled(int(eff.get("power", 3)), ctx), ev)
 	return ev
 
 
@@ -103,6 +107,11 @@ static func pierce_cells(board: BoardState, from: Vector2i, center: Vector2i, le
 static func _damage_effect(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Array) -> void:
 	var school := str(eff.get("school", ctx.get("school", "force")))
 	var power := _scaled(int(eff.get("power", 1)), ctx)
+	if school == "blast" and int(eff.get("cross", 0)) == 0:
+		var bc := board.target_cell(str(eff.get("target", "")))
+		if board.inside(bc):
+			explode(board, bc, maxi(1, int(eff.get("radius", 1))), power, ev)
+		return
 	var cells := _area(board, eff)
 	if cells.is_empty():
 		return
@@ -458,6 +467,56 @@ static func _on_death(board: BoardState, e: EntityState, ev: Array) -> void:
 	eff["target"] = RulesUtil.cell_to_str(e.cell)
 	ev.append({"type": "reaction", "text": str(eff.get("text", e.name + " оставляет след")), "cell": e.cell})
 	ev.append_array(apply(board, eff, {"caster": e.id, "mult": 1.0, "extra_turns": 0, "school": str(eff.get("school", "force"))}))
+
+
+## Глубина текущей цепочки взрывов (бочка подрывает бочку).
+static var _chain := 0
+
+
+## Взрыв в клетке: вспышка и звук, урон всем в радиусе (ученику тоже), отбрасывание, лёгкие предметы ломаются,
+## пороховые бочки рядом взрываются цепочкой (не длиннее EXPLODE_CHAIN_MAX), масло и лианы вспыхивают.
+static func explode(board: BoardState, center: Vector2i, radius: int, power: int, ev: Array) -> void:
+	radius = clampi(radius, 1, Balance.EPIC_RADIUS_MAX)
+	ev.append({"type": "explosion", "cell": center, "radius": radius, "power": power})
+	_chain += 1
+	var cells: Array = []
+	for c in RulesUtil.cells_in_radius(center, radius, board.width, board.height):
+		if c == center or board.line_clear(center, c) and not _high_wall(board, c):
+			cells.append(c)
+	var later: Array = []   # пороховые бочки рядом — после основного удара
+	for c in cells:
+		school_hits_cell(board, c, "fire", ev)
+		var ring := maxi(absi(c.x - center.x), absi(c.y - center.y))
+		var p := maxi(1, power - ring)
+		for e in board.targets_in_cells([c]):
+			if not e.is_active() or e.is_terrain():
+				continue
+			if e.kind == "prop":
+				if e.hanging or e.wall:
+					continue
+				if e.on_hit.has("blast"):
+					later.append(e)
+				elif e.mass > 0 and e.mass <= Balance.EXPLODE_BREAK_MASS:
+					if e.actions.has("use") and (e.on_hit.has("fire") or e.on_hit.has("force")):
+						trigger_prop(board, e, ev)   # бочка масла лопается — масло, и оно тут же вспыхивает
+						school_hits_cell(board, e.cell, "fire", ev)
+					else:
+						e.alive = false
+						ev.append({"type": "remove", "target": e.id, "material": e.material, "break": true})
+				continue
+			deal_damage(board, e, p, "blast", ev)
+			if e.is_active() and e.is_creature() and not e.heavy and c != center:
+				push(board, e, RulesUtil.sign_dir(center, c), Balance.EXPLODE_PUSH, ev)
+	for b in later:
+		if not b.is_active():
+			continue
+		if _chain >= Balance.EXPLODE_CHAIN_MAX:
+			b.alive = false   # цепочка оборвалась: бочка просто разлетается
+			ev.append({"type": "remove", "target": b.id, "material": b.material, "break": true})
+			continue
+		ev.append({"type": "reaction", "text": b.name + " детонирует", "cell": b.cell})
+		trigger_prop(board, b, ev)
+	_chain -= 1
 
 
 ## Удар по предмету: если стихия подходит — предмет срабатывает и ломается.

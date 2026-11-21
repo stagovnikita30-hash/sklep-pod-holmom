@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions",
 ]
 
 
@@ -296,6 +296,58 @@ func test_attack_forms() -> bool:
 	eq(OfflineInterpreter.form_words("пронзи огра насквозь", Content.lexicon)[0], "pierce", "офлайн: насквозь")
 	eq(OfflineInterpreter.form_words("шквал ледяных игл", Content.lexicon)[0], "series", "офлайн: шквал")
 	eq(OfflineInterpreter.form_words("огонь крестом", Content.lexicon)[0], "cross", "офлайн: крестом")
+	return true
+
+
+## Взрыв: урон всем в радиусе (и ученику), отбрасывание, лёгкие предметы ломаются; пороховые бочки — цепочкой, не бесконечно.
+func test_explosions() -> bool:
+	var enc := make({"player": "B2", "map": ["........", "........", "........", "........"],
+		"enemies": [{"def": "goblin", "cell": "D2"}, {"def": "ogre", "cell": "C3"}], "props": [{"def": "crate", "cell": "D3"}, {"def": "statue", "cell": "C1"}]})
+	var b := enc.board
+	var pl := b.player()
+	var gob: EntityState = b.active_enemies()[0]
+	var hp_pl := pl.hp
+	var ev: Array = []
+	Effects.explode(b, Vector2i(2, 1), 1, 3, ev)   # взрыв в C2: ученик B2, гоблин D2, огр C3 — все рядом
+	ok(ev.any(func(x): return x["type"] == "explosion"), "событие взрыва для стола")
+	ok(pl.hp < hp_pl, "ученика рядом тоже ранит")
+	ok(gob.cell != Vector2i(3, 1) or not gob.is_active(), "гоблина отбросило или убило")
+	var crate: EntityState = null
+	var statue: EntityState = null
+	for p2 in b.entities.values():
+		if p2.def_id == "crate":
+			crate = p2
+		if p2.def_id == "statue":
+			statue = p2
+	ok(not crate.is_active(), "ящик разлетелся")
+	ok(statue.is_active(), "статуя устояла")
+	# взрывная магия: радиус не меньше 1, хоть ИИ и забыл
+	var enc2 := make({"player": "A1", "map": ["........", "........", "........"], "enemies": [{"def": "ogre", "cell": "E2"}, {"def": "goblin", "cell": "F2"}]})
+	var e2: Array = enc2.board.active_enemies()
+	var hp_g: int = e2[1].hp
+	var bl := {"keywords": [], "creativity": 0, "school": "blast", "effects": [{"type": "damage", "target": e2[0].id, "power": 2, "radius": 0, "school": "blast"}]}
+	enc2.cast(bl, enc2.prepare(bl), 15)
+	ok(e2[1].hp < hp_g or not e2[1].is_active(), "взрыв задел соседа цели")
+	# цепочка бочек: огонь в первую — взрываются соседние, но не больше EXPLODE_CHAIN_MAX подряд
+	var props: Array = []
+	for x in 7:
+		props.append({"def": "powder_barrel", "cell": RulesUtil.cell_to_str(Vector2i(x + 1, 0))})
+	var enc3 := make({"player": "A3", "map": ["..........", "..........", ".........."], "enemies": [{"def": "goblin", "cell": "J3"}], "props": props})
+	var first: EntityState = null
+	for p3 in enc3.board.entities.values():
+		if p3.def_id == "powder_barrel" and p3.cell == Vector2i(1, 0):
+			first = p3
+	var ev3: Array = []
+	Effects.deal_damage(enc3.board, first, 1, "fire", ev3)
+	var booms := ev3.filter(func(x): return x["type"] == "explosion").size()
+	ok(booms >= 2, "бочка подорвала соседнюю")
+	ok(booms <= Balance.EXPLODE_CHAIN_MAX, "цепочка не бесконечна")
+	var left := 0
+	for p4 in enc3.board.entities.values():
+		if p4.def_id == "powder_barrel" and p4.is_active():
+			left += 1
+	ok(left < 7, "бочки разлетелись")
+	ok(SpellSchema.burn_words().can_burn("взрыв"), "взрыв — смысловое слово")
 	return true
 
 
