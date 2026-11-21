@@ -523,13 +523,13 @@ func _play_spell(card: Dictionary, legend: bool, rest: Array) -> void:
 				await table.play_events(batch, enc.board, false)
 				batch = []
 			shown[i] = true
-			await _shoot_effect(effs[i], school, card.get("visual", {}))
+			await _shoot_effect(effs[i], school, card.get("visual", {}), str(card.get("path", "direct")))
 		batch.append(ev)
 	await table.play_events(batch, enc.board)   # в конце — фигурки в конечное состояние
 
 
 ## Выстрел одного эффекта: снаряд стихии в цель; трясина расползается; призыв, перенос, стены и лечение — без снаряда.
-func _shoot_effect(eff: Dictionary, card_school: String, vis: Dictionary = {}) -> void:
+func _shoot_effect(eff: Dictionary, card_school: String, vis: Dictionary = {}, path: String = "direct") -> void:
 	var t := str(eff.get("type", ""))
 	if t in ["teleport", "conjure", "hurl", "summon", "wall", "heal", "ward", "use", "order", "melee"]:
 		return
@@ -540,7 +540,7 @@ func _shoot_effect(eff: Dictionary, card_school: String, vis: Dictionary = {}) -
 	if t == "surface" and str(eff.get("surface", "")) == "bog":
 		await SpellFx.quagmire(table, table.pos(c), int(eff.get("radius", 1)))
 		return
-	await table.bolt(enc.board.player_id, table.pos(c), sch, vis)
+	await table.bolt(enc.board.player_id, table.pos(c), sch, vis, path if SpellResolver.needs_line(eff) else "direct")
 
 
 func _finish_turn() -> void:

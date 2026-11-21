@@ -1823,7 +1823,8 @@ func _projectile(from: Vector3, to: Vector3, col: Color = Color(0.9, 0.9, 0.8), 
 
 ## Заклинание в сцене: фигурка плетёт, сгусток стихии летит к цели, вспышка и искры.
 ## Один выстрел стихии от колдуна в точку (без новой позы колдовства): снаряд, вспышка, искры.
-func bolt(caster_id: String, at: Vector3, school: String, vis: Dictionary = {}) -> void:
+## path — траектория (Balance.PATHS): сверху падает с потолка, из-под земли бьёт снизу, навесом и в обход — через точку.
+func bolt(caster_id: String, at: Vector3, school: String, vis: Dictionary = {}, path: String = "direct") -> void:
 	var col := Color(Balance.SCHOOL_COLORS.get(school, "#ffffff"))
 	var caster: MiniView = minis.get(caster_id)
 	var from := at + Vector3(0, 2.2, 0)
@@ -1832,6 +1833,21 @@ func bolt(caster_id: String, at: Vector3, school: String, vis: Dictionary = {}) 
 		from = caster.position + Vector3(0, caster.top * 0.9, 0)
 	Audio.play("magic_" + school, -3.0)
 	var target := at + Vector3(0, 0.45, 0)
+	match path:
+		"above":
+			from = at + Vector3(randf_range(-0.6, 0.6), 6.5, randf_range(-0.6, 0.6))
+		"below":
+			from = at + Vector3(0, -0.9, 0)
+			burst(at + Vector3(0, 0.1, 0), Color("#6a5a48"), 18)   # земля трескается
+		"arc", "around":
+			var mid := from.lerp(target, 0.5)
+			if path == "arc":
+				mid += Vector3(0, 2.6 + from.distance_to(target) * 0.15, 0)
+			else:
+				var side := (target - from).cross(Vector3.UP).normalized()
+				mid += side * maxf(1.6, from.distance_to(target) * 0.35) + Vector3(0, 0.4, 0)
+			await SpellFx.missile(self, from, mid, school, col, vis)
+			from = mid
 	if from.distance_to(target) > 0.6:
 		await SpellFx.missile(self, from, target, school, col, vis)
 	if not vis.has("shape"):
