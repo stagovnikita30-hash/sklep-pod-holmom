@@ -105,7 +105,18 @@ static func _school_from_effects(effects) -> String:
 	return "force"
 
 
-## Ключевые слова — слова магии; имена существ и предметов не тлеют.
+## Какие слова могут тлеть (по data/lexicon.json); грузится при первом заклинании.
+static var _burn_words: BurnWords = null
+
+
+static func burn_words() -> BurnWords:
+	if _burn_words == null:
+		var lex = JSON.parse_string(FileAccess.get_file_as_string("res://data/lexicon.json"))
+		_burn_words = BurnWords.from_lexicon(lex if typeof(lex) == TYPE_DICTIONARY else {})
+	return _burn_words
+
+
+## Ключевые слова — только смысловые слова магии (BurnWords); имена существ и предметов не тлеют.
 static func _keywords(v, board: BoardState) -> Array:
 	var out: Array = []
 	if typeof(v) != TYPE_ARRAY:
@@ -116,7 +127,7 @@ static func _keywords(v, board: BoardState) -> Array:
 			names[RulesUtil.stem(t)] = true
 	for k in v:
 		var w := RulesUtil.norm_word(str(k))
-		if w != "" and w.length() <= 24 and not out.has(w) and not names.has(RulesUtil.stem(w)):
+		if w != "" and w.length() <= 24 and not out.has(w) and not names.has(RulesUtil.stem(w)) and burn_words().can_burn(w):
 			out.append(w)
 		if out.size() >= 3:
 			break

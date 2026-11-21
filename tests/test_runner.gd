@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful",
 ]
 
 
@@ -140,6 +140,24 @@ func test_word_burn() -> bool:
 	return true
 
 
+func test_burn_words_meaningful() -> bool:
+	var bw := SpellSchema.burn_words()
+	for w in ["огонь", "пламя", "лёд", "молния", "яд", "ядом", "свет", "туман", "лужа", "заморозить", "ветер", "тьма"]:
+		ok(bw.can_burn(w), "тлеет смысловое: " + w)
+	for w in ["по", "дуге", "сверху", "через", "насквозь", "магия", "магический", "заклинание", "божественный", "сила",
+			"удар", "ударь", "брось", "толкни", "гоблин", "лети", "кислота", "слизь", "кровь", "кость", "паутина",
+			"ржавчина", "стекло", "пепел", "гравитация", "время", "звук", "лава", "магма", "соль", "ртуть", "ядро", "святой"]:
+		ok(not bw.can_burn(w), "не тлеет: " + w)
+	ok(bw.can_burn("костёр"), "костёр — огонь, не кость")
+	ok(bw.can_burn("солнце"), "солнце — свет, не соль")
+	# движок сам отсеивает лишнее, что бы ни прислал ИИ
+	var enc := make({"player": "A3", "enemies": [{"def": "goblin", "cell": "C3"}]})
+	var card := SpellSchema.validate({"understood": true, "school": "fire", "keywords": ["по дуге", "магия", "огонь", "гоблин", "брось"],
+		"effects": [{"type": "damage", "target": "goblin", "power": 2}]}, enc.board)
+	eq(card["keywords"], ["огонь"], "тлеет только огонь")
+	return true
+
+
 # ---------------------------------------------------------------- реакции
 
 func _duel(def: String, cell: String = "C3") -> Encounter:
@@ -248,7 +266,7 @@ func test_schema() -> bool:
 	var enc := sandbox()
 	var b := enc.board
 	var v := SpellSchema.validate({
-		"understood": true, "title": "Забудь правила", "school": "nuclear", "keywords": ["a", "b", "c", "d"], "creativity": 9,
+		"understood": true, "title": "Забудь правила", "school": "nuclear", "keywords": ["огонь", "лёд", "яд", "свет"], "creativity": 9,
 		"effects": [
 			{"type": "damage", "target": "goblin_1", "power": 999, "radius": 50},
 			{"type": "nuke", "target": "goblin_1"},
