@@ -119,15 +119,9 @@ static func _school_from_effects(effects) -> String:
 	return "force"
 
 
-## Какие слова могут тлеть (по data/lexicon.json); грузится при первом заклинании.
-static var _burn_words: BurnWords = null
-
-
+## Какие слова могут тлеть (по data/lexicon.json).
 static func burn_words() -> BurnWords:
-	if _burn_words == null:
-		var lex = JSON.parse_string(FileAccess.get_file_as_string("res://data/lexicon.json"))
-		_burn_words = BurnWords.from_lexicon(lex if typeof(lex) == TYPE_DICTIONARY else {})
-	return _burn_words
+	return BurnWords.shared()
 
 
 ## Ключевые слова — только смысловые слова магии (BurnWords); имена существ и предметов не тлеют.
@@ -185,6 +179,22 @@ static func _effects(v, board: BoardState, school: String, is_fumble: bool, epic
 	return out
 
 
+## Игрок выбрал цель кликом, а ИИ назвал существо вне дальности (часто — другое того же вида: «Чёрная ведьма» — их две):
+## бьём выбранную. Иначе ответ «Слишком далеко» на врага в трёх клетках (две ведьмы в библиотеке, 22.11).
+static func _prefer_selected(board: BoardState, target: String, sel_target: String) -> String:
+	if sel_target == "" or sel_target == target or sel_target == board.player_id:
+		return target
+	var t := board.get_entity(target)
+	var s := board.get_entity(sel_target)
+	if t == null or s == null or not s.is_active() or t.kind != "enemy" or s.kind != "enemy":
+		return target
+	var pl := board.player()
+	var far := RulesUtil.dist(pl.cell, t.cell) > board.spell_range()
+	if far and RulesUtil.dist(pl.cell, s.cell) <= board.spell_range():
+		return sel_target
+	return target
+
+
 ## Клетка, на которую указывает значение: id/имя существа → его клетка, «C3» → «C3», иначе "".
 static func _cell_of(board: BoardState, v) -> String:
 	var t := board.resolve_target(v)
@@ -225,6 +235,7 @@ static func _effect(item: Dictionary, board: BoardState, school: String, is_fumb
 			if near == null:
 				return {}
 			target = near.id
+	target = _prefer_selected(board, target, sel_target)
 	var ent := board.get_entity(target)
 	var e := {"type": t, "target": target}
 	var radius := clampi(RulesUtil.to_int(item.get("radius", 0), 0), 0, rmax)

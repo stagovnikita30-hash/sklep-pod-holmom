@@ -5,7 +5,17 @@ extends Node
 
 const GROQ_MODEL := "whisper-large-v3-turbo"
 const CF_MODEL := "@cf/openai/whisper-large-v3-turbo"
-const PROMPT := "Заклинание на русском: огонь, лёд, молния, ветер, земля, призови голема, стена, исцели меня, телепорт."
+const PROMPT := "Заклинание на русском: огонь, лёд, молния, ветер, земля, призови голема, стена, исцели меня, телепорт, левитация."
+## Частые ошибки распознавания: начало слова → как правильно («ревитация» вместо «левитация»).
+const FIXES := {"ревитац": "левитац", "ревитир": "левитир"}
+
+
+## Исправить частые ошибки распознавания речи в услышанной фразе.
+static func fix_words(text: String) -> String:
+	var out := text
+	for k in FIXES.keys():
+		out = out.replacen(k, FIXES[k])
+	return out
 
 var recording := false
 var last_error := ""

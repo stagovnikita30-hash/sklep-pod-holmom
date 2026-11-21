@@ -49,8 +49,8 @@ func commit(keywords: Array) -> void:
 	tick()
 	for k in keywords:
 		var s := RulesUtil.stem(str(k))
-		if s == "":
-			continue
+		if s == "" or not BurnWords.shared().can_burn(str(k)):
+			continue   # тлеют только смысловые слова — что бы ни пришло (старое сохранение, любой путь)
 		burning[s] = {"word": RulesUtil.norm_word(str(k)), "turns": maxi(1, Balance.BURN_TURNS - cut)}
 		seen[s] = true
 
@@ -59,6 +59,13 @@ func tick() -> void:
 	for s in burning.keys():
 		burning[s]["turns"] = int(burning[s]["turns"]) - 1
 		if int(burning[s]["turns"]) <= 0:
+			burning.erase(s)
+
+
+## Убрать то, что тлеть не должно (сохранения до 22.11 могли принести «бросок», «призыв», «голем»).
+func prune() -> void:
+	for s in burning.keys():
+		if not BurnWords.shared().can_burn(str(burning[s]["word"])):
 			burning.erase(s)
 
 

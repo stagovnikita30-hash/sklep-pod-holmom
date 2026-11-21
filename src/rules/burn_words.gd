@@ -9,6 +9,15 @@ const SKIP_SCHOOLS := ["force"]
 
 var _allow: Array = []   # корни, которые могут тлеть
 var _never: Array = []   # корни, которые не тлеют никогда
+## Общий экземпляр по data/lexicon.json (грузится при первом обращении).
+static var _shared: BurnWords = null
+
+
+static func shared() -> BurnWords:
+	if _shared == null:
+		var lex = JSON.parse_string(FileAccess.get_file_as_string("res://data/lexicon.json"))
+		_shared = from_lexicon(lex if typeof(lex) == TYPE_DICTIONARY else {})
+	return _shared
 
 
 static func from_lexicon(lex: Dictionary) -> BurnWords:
@@ -25,7 +34,7 @@ static func from_lexicon(lex: Dictionary) -> BurnWords:
 				if s != "" and not s.contains(" ") and not bw._allow.has(s):
 					bw._allow.append(s)
 	var burn: Dictionary = lex.get("burn", {})
-	for r in burn.get("never", []):
+	for r in burn.get("never", []) + burn.get("verbs", []):
 		bw._never.append(RulesUtil.norm_word(str(r)))
 	return bw
 
@@ -45,6 +54,9 @@ func can_burn(word: String) -> bool:
 	var w := RulesUtil.norm_word(word)
 	if w.length() < 2:
 		return false
+	for end in ["ть", "ться", "чь", "чься"]:
+		if w.length() > end.length() + 2 and w.ends_with(end):
+			return false   # глагол действия в начальной форме («поджечь», «заморозить»)
 	for r in _never:
 		if _match(w, r):
 			return false

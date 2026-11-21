@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes",
 ]
 
 
@@ -135,18 +135,25 @@ func test_word_burn() -> bool:
 	b.commit(["земля"])
 	ok(not b.is_burning("огонь"), "через три хода остыло")
 	var c := WordBurn.new()
-	c.commit(["а1", "б2", "в3", "г4"])
-	eq(c.penalty(["а1", "б2", "в3", "г4"]), Balance.BURN_PENALTY_MAX, "штраф не больше +6")
+	c.commit(["огонь", "лёд", "яд", "свет"])
+	eq(c.penalty(["огонь", "лёд", "яд", "свет"]), Balance.BURN_PENALTY_MAX, "штраф не больше +6")
+	var d := WordBurn.new()
+	d.commit(["бросок", "призыв", "поджечь", "голем", "клон", "огонь"])
+	eq(d.list().size(), 1, "тлеет только «огонь»: действия, призыв и цели — нет")
+	d.burning["приз"] = {"word": "призыв", "turns": 3}   # как из старого сохранения
+	d.prune()
+	ok(not d.is_burning("призыв"), "старое сохранение: лишние слова убираются")
 	return true
 
 
 func test_burn_words_meaningful() -> bool:
 	var bw := SpellSchema.burn_words()
-	for w in ["огонь", "пламя", "лёд", "молния", "яд", "ядом", "свет", "туман", "лужа", "заморозить", "ветер", "тьма"]:
+	for w in ["огонь", "пламя", "лёд", "молния", "яд", "ядом", "свет", "туман", "лужа", "мороз", "ветер", "тьма"]:
 		ok(bw.can_burn(w), "тлеет смысловое: " + w)
 	for w in ["по", "дуге", "сверху", "через", "насквозь", "магия", "магический", "заклинание", "божественный", "сила",
 			"удар", "ударь", "брось", "толкни", "гоблин", "лети", "кислота", "слизь", "кровь", "кость", "паутина",
-			"ржавчина", "стекло", "пепел", "гравитация", "время", "звук", "лава", "магма", "соль", "ртуть", "ядро", "святой"]:
+			"ржавчина", "стекло", "пепел", "гравитация", "время", "звук", "лава", "магма", "соль", "ртуть", "ядро", "святой",
+			"поджечь", "подожги", "заморозить", "заморозь", "облей", "усыпи", "бросок", "призыв", "голем", "клон", "левитация"]:
 		ok(not bw.can_burn(w), "не тлеет: " + w)
 	ok(bw.can_burn("костёр"), "костёр — огонь, не кость")
 	ok(bw.can_burn("солнце"), "солнце — свет, не соль")
@@ -485,6 +492,37 @@ func test_newbie_hints() -> bool:
 	return true
 
 
+## Библиотека: две «Чёрные ведьмы» (S4 далеко, T24 рядом). Выбрана ближняя, ИИ назвал id дальней — бить выбранную,
+## а не «Слишком далеко».
+func test_selected_twin_far() -> bool:
+	var enc := Encounter.new()
+	enc.setup(Content.room("r_library"), Content.enemies, Content.props, 42, {}, Content.summons)
+	var b := enc.board
+	b.player().cell = RulesUtil.str_to_cell("T27")
+	var near := ""
+	var far := ""
+	for e in b.active_enemies():
+		if e.def_id == "witch":
+			if e.cell == RulesUtil.str_to_cell("T24"):
+				near = e.id
+			else:
+				far = e.id
+	ok(near != "" and far != "", "две ведьмы на карте")
+	var sel := Selection.context(b, [RulesUtil.str_to_cell("T24")])
+	var v := SpellSchema.validate({"understood": true, "school": "earth", "effects": [{"type": "damage", "target": far, "power": 2}]}, b, sel)
+	ok(v["understood"], "не «Слишком далеко»")
+	eq(str(v["effects"][0]["target"]), near, "бьём выбранную ведьму")
+	var v2 := SpellSchema.validate({"understood": true, "school": "earth", "effects": [{"type": "damage", "target": far, "power": 2}]}, b, {})
+	eq(str(v2["refusal"]), SpellSchema.TOO_FAR % Balance.SPELL_RANGE, "без выбора дальняя цель — честно «далеко»")
+	return true
+
+
+func test_stt_fixes() -> bool:
+	eq(Stt.fix_words("ревитация шкафа на огра"), "левитация шкафа на огра", "ревитация → левитация")
+	eq(Stt.fix_words("Ревитация"), "левитация", "с большой буквы тоже")
+	return true
+
+
 # ---------------------------------------------------------------- реакции
 
 func _duel(def: String, cell: String = "C3") -> Encounter:
@@ -608,8 +646,8 @@ func test_schema() -> bool:
 	ok(v["understood"], "понято")
 	eq(v["school"], "force", "неизвестная стихия → сила")
 	eq(v["keywords"].size(), 3, "не больше трёх ключевых слов")
-	var kw := SpellSchema.validate({"keywords": ["поджечь", "гоблина", "люстра"], "effects": [{"type": "use", "target": "chandelier_1"}]}, b)
-	eq(kw["keywords"], ["поджечь"], "имена целей не становятся ключевыми словами")
+	var kw := SpellSchema.validate({"keywords": ["огонь", "гоблина", "люстра"], "effects": [{"type": "use", "target": "chandelier_1"}]}, b)
+	eq(kw["keywords"], ["огонь"], "имена целей не становятся ключевыми словами")
 	eq(v["creativity"], 3, "выдумка обрезана до 3")
 	ok(v["effects"].size() <= Balance.MAX_EFFECTS and v["effects"].size() == 4, "неверные эффекты отброшены, не больше допустимого числа")
 	eq(v["effects"][0]["power"], Balance.POWER_MAX, "999 урона → 5")

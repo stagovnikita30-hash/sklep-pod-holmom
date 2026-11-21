@@ -402,6 +402,7 @@ func _load_save(d: Dictionary) -> void:
 	run_burn = WordBurn.new()
 	run_burn.burning = Dictionary(bd.get("burning", {})).duplicate(true)
 	run_burn.seen = Dictionary(bd.get("seen", {})).duplicate(true)
+	run_burn.prune()
 	_burn_at_room_start = run_burn.duplicate_state()
 	var st0: Dictionary = d.get("stats", {})
 	if not st0.is_empty():
@@ -658,7 +659,7 @@ func _on_mic() -> void:
 	if not r.get("ok", false):
 		hud.master_say("Не расслышал: " + str(r.get("error", "")))
 		return
-	var heard := str(r["text"])
+	var heard := Stt.fix_words(str(r["text"]))
 	hud.input.text = heard
 	hud._on_text_changed(heard)
 	hud.master_say("Услышано (%s): «%s»" % [r.get("via", ""), heard])
