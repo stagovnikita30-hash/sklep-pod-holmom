@@ -56,7 +56,10 @@ func _ready() -> void:
 				word += 1
 				_approach(enc)
 				var intent := _choose(enc, word, rng)
-				enc.cast(intent, enc.prepare(intent))
+				var card := enc.prepare(intent)
+				if trace and str(card.get("refusal", "")) != "":
+					print("  отказ: ", card["refusal"])
+				enc.cast(intent, card)
 				enc.enemy_phase()
 				enc.next_turn()
 				if trace:
@@ -123,9 +126,15 @@ func _approach(enc: Encounter) -> void:
 	var b := enc.board
 	var pl := b.player()
 	var target := b.nearest_enemy_to(pl.cell)
-	if target == null or RulesUtil.dist(pl.cell, target.cell) <= Balance.SPELL_RANGE:
+	var path: Array = []
+	if target == null:
+		# врагов нет — идём к открытому выходу (комната кончается проходом)
+		if enc.exit_open and enc.exit_cell != RulesUtil.INVALID:
+			path = EnemyAI.find_path(b, pl.cell, enc.exit_cell, 0, true)
+	elif RulesUtil.dist(pl.cell, target.cell) <= Balance.SPELL_RANGE and b.line_clear(pl.cell, target.cell):
 		return
-	var path := EnemyAI.find_path(b, pl.cell, target.cell, Balance.SPELL_RANGE, true)
+	else:
+		path = EnemyAI.find_path(b, pl.cell, target.cell, Balance.SPELL_RANGE, true, true)
 	if path.is_empty():
 		return
 	var steps := mini(b.moves_left, path.size())
