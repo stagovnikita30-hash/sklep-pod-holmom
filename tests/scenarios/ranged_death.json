@@ -1,0 +1,28 @@
+{
+  "_comment": "Этап 2: стрелы лучника — блок щитом, попадание, уклонение перекатом; смерть героя и возрождение у точки.",
+  "steps": [
+    {"at": 0.5, "enemy": {"name": "Лучник", "freeze": true, "teleport": [-12.0, 0.6, -16.0]}},
+    {"at": 0.6, "teleport": [-12.0, 0.5, -6.0], "yaw": 0},
+    {"at": 0.7, "enemy": {"name": "Лучник", "face_player": true}},
+    {"at": 1.0, "hold": ["block"]},
+    {"at": 1.5, "enemy": {"name": "Лучник", "do": "attack"}},
+    {"at": 2.6, "shot": "01_arrow_blocked"},
+    {"at": 3.2, "expect": {"defense": "block", "hp": 10}},
+    {"at": 3.3, "release": ["block"]},
+    {"at": 5.0, "enemy": {"name": "Лучник", "face_player": true, "do": "attack"}},
+    {"at": 7.0, "expect": {"defense": "hit", "hp": 9}},
+    {"at": 8.5, "enemy": {"name": "Лучник", "face_player": true, "do": "attack"}},
+    {"at": 9.58, "press": "roll"},
+    {"at": 10.6, "expect": {"hp": 9}},
+
+    {"at": 11.0, "player": {"hp": 1}},
+    {"at": 11.1, "enemy": {"name": "Рубака", "freeze": true, "teleport": [-12.0, 0.6, -7.6], "face_player": true}},
+    {"at": 11.2, "teleport": [-12.0, 0.5, -6.0], "yaw": 0},
+    {"at": 11.5, "enemy": {"name": "Рубака", "do": "attack"}},
+    {"at": 12.2, "expect": {"state": "dead", "hp": 0}},
+    {"at": 12.6, "shot": "02_dead"},
+    {"at": 15.5, "expect": {"state": "move", "hp": 10, "z_min": 5.0}},
+    {"at": 15.6, "shot": "03_respawn"},
+    {"at": 16.0, "end": true}
+  ]
+}

@@ -11,6 +11,9 @@ const GRASS_CHUNK := 16.0
 
 var terrain := TerrainGen.new()
 var player: Player
+var tokens: AttackTokens
+var combat := {}            # data/combat.json
+var enemies: Array = []
 var camera_rig: CameraRig
 var hud: PlayHud
 var env: Environment
@@ -30,6 +33,10 @@ func build() -> TestArena:
 	_build_landmark()
 	_build_dummies()
 	_build_player()
+	combat = Content.load_json("res://data/combat.json")
+	tokens = AttackTokens.new(combat.get("tokens", {}))
+	spawn_enemies()
+	Fx.prewarm(self)
 	return self
 
 
@@ -434,6 +441,61 @@ func _build_dummies() -> void:
 		dummy.look_at(Vector3(SPAWN.x, dummy.position.y, SPAWN.z), Vector3.UP)
 
 
+## Лагерь врагов на западе: два гоблина-рубаки и скелет-лучник. Спят, пока герой не подойдёт.
+const CAMP := [
+	["swordsman", "Рубака", Vector3(-22.0, 0, 8.0)],
+	["swordsman", "Рубака-2", Vector3(-25.0, 0, 12.0)],
+	["archer", "Лучник", Vector3(-30.0, 0, 2.0)],
+]
+
+
+func spawn_enemies() -> void:
+	for e in enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	enemies.clear()
+	tokens.clear()
+	for c in CAMP:
+		var p: Vector3 = c[2]
+		spawn_enemy(str(c[0]), str(c[1]), Vector3(p.x, terrain.height(p.x, p.z) + 0.1, p.z))
+
+
+func spawn_enemy(kind: String, title: String, pos: Vector3) -> Enemy:
+	var e := Enemy.new()
+	e.position = pos
+	add_child(e)
+	e.setup(kind, combat.get("enemies", {}), tokens, title)
+	e.facing_yaw = PlayerRules.yaw_of(Vector3(SPAWN.x, 0, SPAWN.z) - Vector3(pos.x, 0, pos.z))
+	e.died.connect(_on_enemy_died)
+	enemies.append(e)
+	return e
+
+
+func enemy_named(title: String) -> Enemy:
+	for e in enemies:
+		if is_instance_valid(e) and str(e.name) == title:
+			return e
+	return null
+
+
+func _on_enemy_died(_e: Enemy) -> void:
+	for e in enemies:
+		if is_instance_valid(e) and not e.is_dead():
+			return
+	# все повержены — через 6 с новая волна (для отработки)
+	get_tree().create_timer(6.0, false).timeout.connect(func():
+		if is_inside_tree():
+			spawn_enemies())
+
+
+func _on_player_died() -> void:
+	await get_tree().create_timer(float(combat.get("player", {}).get("respawn_sec", 2.5)), false).timeout
+	if not is_inside_tree():
+		return
+	Fx.reset()
+	player.respawn(Vector3(SPAWN.x, terrain.height(SPAWN.x, SPAWN.z) + 0.1, SPAWN.z), 0.0)
+
+
 func _build_player() -> void:
 	player = Player.new()
 	player.name = "Hero"
@@ -443,6 +505,7 @@ func _build_player() -> void:
 	camera_rig.name = "CameraRig"
 	add_child(camera_rig)
 	camera_rig.setup(player)
+	player.died.connect(_on_player_died)
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)

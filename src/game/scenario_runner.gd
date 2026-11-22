@@ -13,6 +13,10 @@ extends Node
 ##   {"at": 3.0, "shot": "имя"}                         — снимок <out>/<имя>.png (только в окне)
 ##   {"at": 3.1, "expect": {"state": "roll", "locked": true, "speed_min": 4, "y_min": 1.0}}
 ##   {"at": 5.0, "end": true}
+##   {"at": 4.0, "enemy": {"name": "Гоблин", "freeze": true, "teleport": [x, y, z], "face_player": true, "do": "attack"}}
+##                                                       — управление врагом: замереть (ИИ не решает сам), поставить, ударить сейчас
+##   {"at": 4.5, "expect_enemy": {"name": "Гоблин", "state": "stunned", "hp_max": 1}} — проверка врага или манекена
+##   {"at": 4.6, "player": {"hp": 1}}                    — поправить героя (здоровье)
 ## Журнал состояния героя — <out>/trace.jsonl (каждые 0,1 с и на шагах). В конце «SCENARIO PASS/FAIL» и код выхода.
 
 signal finished(passed: bool)
@@ -94,13 +98,55 @@ func _run(s: Dictionary) -> void:
 		p.reset_physics_interpolation()
 		if arena.camera_rig != null:
 			arena.camera_rig.snap()
+	if s.has("enemy"):
+		_enemy_step(s["enemy"])
+	if s.has("player"):
+		var pl: Dictionary = s["player"]
+		if pl.has("hp"):
+			p.hp = int(pl["hp"])
+			p.hp_changed.emit(p.hp, p.max_hp)
 	if s.has("expect"):
 		_check(s["expect"], p.debug_state())
+	if s.has("expect_enemy"):
+		var ee: Dictionary = (s["expect_enemy"] as Dictionary).duplicate()
+		var node := _actor(str(ee.get("name", "")))
+		ee.erase("name")
+		if node == null or not node.has_method("debug_state"):
+			_fails.append("t=%.2f: нет врага %s" % [_t, str(s["expect_enemy"].get("name", ""))])
+		else:
+			_check(ee, node.call("debug_state"))
 	_write({"t": snappedf(_t, 0.01), "step": s}.merged(p.debug_state()))
 	if s.has("shot"):
 		await _shot(str(s["shot"]))
 	if bool(s.get("end", false)):
 		_finish()
+
+
+func _actor(nm: String) -> Node:
+	for n in arena.get_children():
+		if str(n.name) == nm:
+			return n
+	return null
+
+
+func _enemy_step(e: Dictionary) -> void:
+	var node := _actor(str(e.get("name", "")))
+	if node == null:
+		_fails.append("t=%.2f: нет врага %s" % [_t, str(e.get("name", ""))])
+		return
+	if e.has("freeze") and "frozen" in node:
+		node.set("frozen", bool(e["freeze"]))
+	if e.has("teleport"):
+		var tp: Array = e["teleport"]
+		(node as Node3D).global_position = Vector3(float(tp[0]), float(tp[1]), float(tp[2]))
+		if node is CharacterBody3D:
+			(node as CharacterBody3D).velocity = Vector3.ZERO
+		(node as Node3D).reset_physics_interpolation()
+	if bool(e.get("face_player", false)) and "facing_yaw" in node:
+		node.set("facing_yaw", PlayerRules.yaw_of(arena.player.global_position - (node as Node3D).global_position))
+	match str(e.get("do", "")):
+		"attack":
+			node.call("start_attack_now")
 
 
 ## Проверка состояния: ключ как есть — равенство; <ключ>_min / _max — числовые границы; <ключ>_not — неравенство.
@@ -128,7 +174,7 @@ func _check(exp: Dictionary, st: Dictionary) -> void:
 			base = key.substr(0, key.length() - 4)
 			good = s.has(base) and str(s[base]) != str(want)
 		else:
-			good = s.has(key) and str(s[key]) == str(want)
+			good = s.has(key) and _same(s[key], want)
 		if not good:
 			var msg := "t=%.2f: %s ожидалось %s, есть %s" % [_t, key, str(want), str(s.get(base, s))]
 			_fails.append(msg)
@@ -136,6 +182,13 @@ func _check(exp: Dictionary, st: Dictionary) -> void:
 
 
 ## Снимок: на время снимка игра стоит на паузе, чтобы шаги сценария не сдвигались по времени.
+func _same(a, b) -> bool:
+	var num := [TYPE_INT, TYPE_FLOAT]
+	if typeof(a) in num and typeof(b) in num:
+		return is_equal_approx(float(a), float(b))
+	return str(a) == str(b)
+
+
 func _shot(nm: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return

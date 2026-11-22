@@ -1,19 +1,28 @@
 class_name Player
 extends CharacterBody3D
-## Герой: ходьба, бег, спринт, перекат с неуязвимостью, автопрыжок с края, захват цели.
-## Ввод читается опросом в _physics_process (так его можно подать сценарием через Input.action_press).
-## Числа — data/player.json, чистая логика — PlayerRules и LockRules.
+## Герой: ходьба, бег, спринт, перекат, автопрыжок с края, захват цели — и бой:
+## связка из трёх ударов, зарядка и сильный удар (держать ЛКМ), щит (ПКМ), парирование щитом в момент удара
+## → враг ошеломлён → контратака (ЛКМ), захват (F) ошеломлённого или мелкого врага и бросок (F или ЛКМ),
+## здоровье, неуязвимость после попадания, смерть и возрождение.
+## Ввод читается опросом в _physics_process (сценарий подаёт его через Input.action_press).
+## Числа — data/player.json и data/combat.json; чистая логика — PlayerRules, LockRules, CombatRules.
 
 signal state_changed(state: String)
 signal lock_changed(target: Node3D)
+signal hp_changed(hp: int, max_hp: int)
+signal died
+signal combat_event(kind: String)
 
-enum State { MOVE, ROLL, AIR }
-const STATE_NAMES := {State.MOVE: "move", State.ROLL: "roll", State.AIR: "air"}
+enum State { MOVE, ROLL, AIR, ATTACK, CHARGE, BLOCK, PARRY, HURT, GRAB, THROW, DEAD }
+const STATE_NAMES := {State.MOVE: "move", State.ROLL: "roll", State.AIR: "air", State.ATTACK: "attack",
+	State.CHARGE: "charge", State.BLOCK: "block", State.PARRY: "parry", State.HURT: "hurt", State.GRAB: "grab",
+	State.THROW: "throw", State.DEAD: "dead"}
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
 const LAYER_ACTORS := 4
 
 var cfg := {}
+var ccfg := {}            # data/combat.json → player
 var view: ActorView
 var camera_rig: CameraRig
 var state := State.MOVE
@@ -22,15 +31,35 @@ var facing_yaw := 0.0
 var lock_target: Node3D
 var invulnerable := false
 var buffer: InputBuffer
+var hp := 10
+var max_hp := 10
+var attack_id := ""
+var last_defense := ""      # parry / block / hit / dodged — для сценариев
+var hits_landed := 0
+var grabbed: Node3D
 var _now := 0.0
 var _roll_dir := Vector3.FORWARD
 var _was_on_floor := true
 var _unseen := 0.0
 var _land_lock := 0.0
+var _atk := {}
+var _atk_hit := {}
+var _atk_press_at := -INF
+var _guard_at := -INF
+var _prev_guard_at := -INF
+var _hurt_until := -INF
+var _counter_target: Node3D
+var _counter_until := -INF
+var _knock := Vector3.ZERO
+var _was_pressed := {}      # действие → было ли нажато в прошлом кадре (свой «только что нажал»)
+var _atk_held := 0.0        # сколько держат кнопку удара
 
 
 func _ready() -> void:
 	cfg = Content.load_json("res://data/player.json")
+	ccfg = Content.load_json("res://data/combat.json").get("player", {})
+	max_hp = int(ccfg.get("hp", 10))
+	hp = max_hp
 	buffer = InputBuffer.new(float(cfg.get("buffer_sec", 0.15)))
 	collision_layer = LAYER_PLAYER
 	collision_mask = LAYER_WORLD | LAYER_ACTORS
@@ -47,6 +76,9 @@ func _ready() -> void:
 	view.name = "View"
 	add_child(view)
 	view.setup(str(cfg.get("model", "")), float(cfg.get("model_height", 1.75)), float(cfg.get("model_yaw_deg", 0.0)))
+	Gear.hide_bone(view, "weapon_r")
+	Gear.attach_sword(view)
+	Gear.attach_shield(view)
 	facing_yaw = rotation.y
 	add_to_group("player")
 
@@ -54,21 +86,34 @@ func _ready() -> void:
 func _physics_process(dt: float) -> void:
 	_now += dt
 	state_time += dt
-	if Input.is_action_just_pressed("roll"):
-		buffer.push("roll", _now)
-	if Input.is_action_just_pressed("lock"):
-		_toggle_lock()
+	_read_buttons()
 	_update_lock(dt)
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var cam_yaw := camera_rig.yaw if camera_rig != null else 0.0
 	var wish := PlayerRules.cam_relative(input, cam_yaw)
 	match state:
 		State.MOVE:
-			_move(dt, input, wish)
+			_move(dt, input, wish, 1.0)
 		State.ROLL:
 			_roll(dt)
 		State.AIR:
 			_air(dt, input, wish)
+		State.ATTACK:
+			_attack(dt, input, wish)
+		State.CHARGE:
+			_charge(dt, input, wish)
+		State.BLOCK:
+			_block(dt, input, wish)
+		State.PARRY:
+			_parry(dt)
+		State.HURT:
+			_hurt(dt)
+		State.GRAB:
+			_grab(dt, input, wish)
+		State.THROW:
+			_throw(dt)
+		State.DEAD:
+			_dead(dt)
 	velocity.y = maxf(velocity.y - float(cfg.get("gravity", 24.0)) * dt, -float(cfg.get("max_fall_speed", 40.0)))
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = -0.5
@@ -77,24 +122,77 @@ func _physics_process(dt: float) -> void:
 	rotation.y = facing_yaw
 
 
-func _move(dt: float, input: Vector2, wish: Vector3) -> void:
+## Нажатие = переход «не нажато → нажато» между кадрами физики; щелчок, нажатый и отпущенный внутри одного кадра,
+## ловится штатным just_pressed. Одно нажатие засчитывается ровно один раз, в каком бы порядке ни обрабатывались узлы.
+func _pressed_now(action: String) -> bool:
+	var down := Input.is_action_pressed(action)
+	var was: bool = _was_pressed.get(action, false)
+	_was_pressed[action] = down
+	if down:
+		return not was
+	return not was and Input.is_action_just_pressed(action)
+
+
+func _read_buttons() -> void:
+	var dt := get_physics_process_delta_time()
+	_atk_held = _atk_held + dt if Input.is_action_pressed("attack") else 0.0
+	var roll := _pressed_now("roll")
+	var atk := _pressed_now("attack")
+	var grab := _pressed_now("grab")
+	var blk := _pressed_now("block")
+	var lock := _pressed_now("lock")
+	if state == State.DEAD:
+		return
+	if roll:
+		buffer.push("roll", _now)
+	if atk:
+		buffer.push("attack", _now)
+		_atk_press_at = _now
+	if grab:
+		buffer.push("grab", _now)
+	if blk:
+		_prev_guard_at = _guard_at
+		_guard_at = _now
+	if lock:
+		_toggle_lock()
+
+
+# ---------------------------------------------------------------- передвижение
+
+func _move(dt: float, input: Vector2, wish: Vector3, speed_mul: float) -> void:
 	_land_lock = maxf(0.0, _land_lock - dt)
+	_steer(dt, input, wish, speed_mul, Input.is_action_pressed("sprint") and lock_target == null and state == State.MOVE)
+	if state != State.MOVE:
+		return
+	if buffer.consume("roll", _now):
+		_start_roll(wish if input.length() > 0.2 else _forward())
+		return
+	if _try_attack():
+		return
+	if buffer.consume("grab", _now):
+		_try_grab()
+		if state != State.MOVE:
+			return
+	if Input.is_action_pressed("block"):
+		_set_state(State.BLOCK)
+		view.play(str(ccfg.get("block", {}).get("clip", "Spell_Simple_Idle")), 0.08)
+		return
+	_play_locomotion(Vector2(velocity.x, velocity.z).length())
+
+
+## Скорость и поворот по вводу (общая часть ходьбы, щита, переноски).
+func _steer(dt: float, input: Vector2, wish: Vector3, speed_mul: float, sprint: bool) -> void:
 	var horiz := Vector3(velocity.x, 0.0, velocity.z)
 	var target := Vector3.ZERO
 	if input.length() > 0.05:
-		target = wish.normalized() * PlayerRules.target_speed(input.length(), Input.is_action_pressed("sprint") and lock_target == null, cfg)
+		target = wish.normalized() * PlayerRules.target_speed(input.length(), sprint, cfg) * speed_mul
 	horiz = PlayerRules.approach(horiz, target, dt, cfg, true)
 	velocity.x = horiz.x
 	velocity.z = horiz.z
-	# лицом: при захвате — к цели, иначе — по ходу
 	if lock_target != null:
 		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(lock_target.global_position - global_position), float(cfg.get("turn_rate", 14.0)), dt)
 	elif horiz.length() > 0.3:
 		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(horiz), float(cfg.get("turn_rate", 14.0)), dt)
-	if buffer.consume("roll", _now):
-		_start_roll(wish if input.length() > 0.2 else _forward())
-		return
-	_play_locomotion(horiz.length())
 
 
 func _start_roll(dir: Vector3) -> void:
@@ -103,6 +201,7 @@ func _start_roll(dir: Vector3) -> void:
 		_roll_dir = _forward()
 	if lock_target == null:
 		facing_yaw = PlayerRules.yaw_of(_roll_dir)
+	_release_grab(false)
 	_set_state(State.ROLL)
 	var length := view.clip_length("Roll")
 	view.restart("Roll", 0.06, length / maxf(0.1, float(cfg.get("roll_time", 0.55))) if length > 0.0 else 1.0)
@@ -120,6 +219,9 @@ func _roll(_dt: float) -> void:
 			var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 			var cam_yaw := camera_rig.yaw if camera_rig != null else 0.0
 			_start_roll(PlayerRules.cam_relative(input, cam_yaw) if input.length() > 0.2 else _roll_dir)
+		elif buffer.peek(_now) == "attack":
+			_set_state(State.MOVE)
+			_try_attack()
 		else:
 			_set_state(State.MOVE)
 
@@ -159,9 +261,335 @@ func _play_locomotion(speed: float) -> void:
 	view.play(str(lc[0]), 0.18, float(lc[1]))
 
 
-func _set_state(s: State) -> void:
-	if s == state and s != State.ROLL:
+# ---------------------------------------------------------------- удары
+
+func _attacks() -> Dictionary:
+	return ccfg.get("attacks", {})
+
+
+## Нажата атака (в буфере): контратака после парирования, иначе первый удар связки.
+func _try_attack() -> bool:
+	if not buffer.consume("attack", _now):
+		return false
+	if _counter_until >= _now and is_instance_valid(_counter_target) and _counter_target.has_method("is_stunned") \
+			and _counter_target.call("is_stunned") and global_position.distance_to(_counter_target.global_position) < 4.0:
+		facing_yaw = PlayerRules.yaw_of(_counter_target.global_position - global_position)
+		_start_attack("counter")
+		_counter_until = -INF
+		return true
+	_start_attack(CombatRules.next_attack("", 0.0, _attacks(), 99.0))
+	return true
+
+
+func _start_attack(id: String) -> void:
+	var atk: Dictionary = _attacks().get(id, {})
+	if atk.is_empty():
 		return
+	attack_id = id
+	_atk = atk
+	_atk_hit.clear()
+	_set_state(State.ATTACK)
+	var spd := float(atk.get("clip_speed", 1.0))
+	view.play_from(str(atk.get("clip", "Sword_Attack")), float(atk.get("clip_from", 0.0)), spd, 0.05)
+	Audio.play_at(str(atk.get("sound", "whoosh")), global_position, -4.0, randf_range(0.95, 1.1))
+	Trace.line("player attack " + id)
+	combat_event.emit("attack_" + id)
+
+
+func _attack(dt: float, input: Vector2, wish: Vector3) -> void:
+	var ph := CombatRules.phase(state_time, _atk)
+	var fwd := _forward()
+	var horiz := Vector3(velocity.x, 0.0, velocity.z)
+	if ph == "startup":
+		_aim(dt)
+		var k := 1.0 - state_time / maxf(0.01, float(_atk.get("startup", 0.2)))
+		horiz = fwd * float(_atk.get("lunge", 0.0)) * clampf(k + 0.3, 0.0, 1.0)
+	else:
+		horiz = horiz.move_toward(Vector3.ZERO, float(cfg.get("decel", 20.0)) * dt)
+	velocity.x = horiz.x
+	velocity.z = horiz.z
+	if ph == "active":
+		_hit_check()
+	# зарядка: держит кнопку с самого нажатия — после удара переходит в зарядку сильного
+	var holding := _atk_held >= float(ccfg.get("heavy_hold", 0.32)) and attack_id in ["light1", "light2", "light3"]
+	if ph == "recovery" or ph == "done":
+		if buffer.peek(_now) == "roll":
+			buffer.consume("roll", _now)
+			_start_roll(wish if input.length() > 0.2 else fwd)
+			return
+		if holding and ph != "startup":
+			_set_state(State.CHARGE)
+			view.play("Sword_Idle", 0.12)
+			return
+		if CombatRules.can_chain(state_time, _atk) and buffer.peek(_now) == "attack":
+			buffer.consume("attack", _now)
+			var nxt := CombatRules.next_attack(attack_id, 0.0, _attacks(), 99.0)
+			if nxt != "":
+				_start_attack(nxt)
+				return
+		if Input.is_action_pressed("block") and ph == "recovery":
+			attack_id = ""
+			_set_state(State.BLOCK)
+			view.play(str(ccfg.get("block", {}).get("clip", "Spell_Simple_Idle")), 0.08)
+			return
+	if ph == "done":
+		attack_id = ""
+		_set_state(State.MOVE)
+
+
+## В замахе — довернуть к цели: захваченной, иначе к ближайшему врагу впереди (мягкое наведение).
+func _aim(dt: float) -> void:
+	var t := lock_target
+	if t == null:
+		t = _nearest_hurtable(3.2, 100.0)
+	if t != null:
+		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(t.global_position - global_position), float(ccfg.get("attack_turn_rate", 18.0)), dt)
+
+
+## Проверка попаданий сферой перед героем; каждый противник получает удар один раз за взмах.
+func _hit_check() -> void:
+	var center := global_position + _forward() * float(_atk.get("reach", 1.2)) + Vector3.UP * 1.0
+	var r := float(_atk.get("radius", 0.9))
+	var first := _atk_hit.is_empty()
+	var landed := false
+	for n in get_tree().get_nodes_in_group("hurtable"):
+		var node := n as Node3D
+		if node == null or _atk_hit.has(node.get_instance_id()) or not node.has_method("hurtbox"):
+			continue
+		var hb: Dictionary = node.call("hurtbox")
+		if not CombatRules.sphere_hits_capsule(center, r, hb["base"], float(hb["height"]), float(hb["radius"])):
+			continue
+		_atk_hit[node.get_instance_id()] = true
+		var res := str(node.call("take_hit", {
+			"source": self, "damage": int(_atk.get("damage", 1)), "poise": float(_atk.get("poise", 1)),
+			"knockback": float(_atk.get("knockback", 2.0)), "kind": attack_id, "pos": center,
+		}))
+		if res != "ignored":
+			landed = true
+			hits_landed += 1
+	if landed and first:
+		Fx.hitstop(float(_atk.get("hitstop", 0.05)))
+		Fx.shake(float(_atk.get("trauma", 0.3)))
+
+
+func _charge(dt: float, input: Vector2, wish: Vector3) -> void:
+	_steer(dt, input, wish, 0.4, false)
+	view.play("Sword_Idle", 0.12)
+	if not Input.is_action_pressed("attack"):
+		_start_attack("heavy")
+	elif buffer.consume("roll", _now):
+		_start_roll(wish if input.length() > 0.2 else _forward())
+
+
+# ---------------------------------------------------------------- щит и парирование
+
+func _block(dt: float, input: Vector2, wish: Vector3) -> void:
+	var blk: Dictionary = ccfg.get("block", {})
+	_steer(dt, input, wish, float(blk.get("speed_mul", 0.45)), false)
+	view.play(str(blk.get("clip", "Spell_Simple_Idle")), 0.08)
+	if not Input.is_action_pressed("block"):
+		_set_state(State.MOVE)
+		return
+	if buffer.consume("roll", _now):
+		_start_roll(wish if input.length() > 0.2 else _forward())
+	elif _counter_until >= _now and buffer.peek(_now) == "attack":
+		_set_state(State.MOVE)
+		_try_attack()
+
+
+func _parry(dt: float) -> void:
+	velocity.x = move_toward(velocity.x, 0.0, 20.0 * dt)
+	velocity.z = move_toward(velocity.z, 0.0, 20.0 * dt)
+	if buffer.peek(_now) == "attack" and state_time > 0.05:
+		_set_state(State.MOVE)
+		_try_attack()
+		return
+	if state_time >= 0.3:
+		_set_state(State.BLOCK if Input.is_action_pressed("block") else State.MOVE)
+
+
+## Удар по герою. hit: {source, damage, knockback, kind ("melee"/"arrow"), pos}.
+## Ответ: "dodged" (перекат), "ignored" (неуязвим после попадания, мёртв), "parry", "block", "hit".
+func receive_hit(hit: Dictionary) -> String:
+	if state == State.DEAD or _now < _hurt_until:
+		return "ignored"
+	if invulnerable:
+		last_defense = "dodged"
+		return "dodged"
+	var src := hit.get("source") as Node3D
+	var src_pos: Vector3 = src.global_position if is_instance_valid(src) else hit.get("pos", global_position)
+	var blk: Dictionary = ccfg.get("block", {})
+	var guarding := state in [State.BLOCK, State.PARRY]
+	var arc := CombatRules.in_guard_arc(global_position, _forward(), src_pos, float(blk.get("guard_deg", 120.0)))
+	var res := CombatRules.defend(_now, guarding, _guard_at, _prev_guard_at, arc, blk)
+	last_defense = res
+	var hit_pos: Vector3 = hit.get("pos", global_position + Vector3.UP)
+	match res:
+		"parry":
+			_set_state(State.PARRY)
+			view.restart(str(blk.get("parry_clip", "Spell_Simple_Shoot")), 0.04, 1.4)
+			if str(hit.get("kind", "melee")) == "melee" and is_instance_valid(src):
+				_counter_target = src
+				_counter_until = _now + 1.3
+			Fx.hitstop(float(blk.get("parry_hitstop", 0.12)))
+			Fx.shake(float(blk.get("parry_trauma", 0.45)))
+			Fx.spark(get_parent(), hit_pos, "parry")
+			Audio.play_at("break_metal", global_position, -2.0, randf_range(1.05, 1.2))
+		"block":
+			var push := CombatRules.knockback(src_pos, global_position, float(blk.get("block_push", 2.5)))
+			velocity.x = push.x
+			velocity.z = push.z
+			Fx.hitstop(float(blk.get("block_hitstop", 0.04)))
+			Fx.shake(0.2)
+			Fx.spark(get_parent(), hit_pos, "block")
+			Audio.play_at("hit_wall", global_position, -3.0, randf_range(0.9, 1.05))
+		_:
+			hp = maxi(0, hp - int(hit.get("damage", 1)))
+			hp_changed.emit(hp, max_hp)
+			_knock = CombatRules.knockback(src_pos, global_position, float(hit.get("knockback", 3.0)))
+			_hurt_until = _now + float(ccfg.get("hurt_iframes", 0.6))
+			_release_grab(false)
+			Fx.hitstop(0.07)
+			Fx.shake(0.5)
+			Fx.spark(get_parent(), hit_pos, "blood")
+			Audio.play_at("hit_physical", global_position, 0.0, randf_range(0.85, 0.95))
+			if hp <= 0:
+				_die()
+			else:
+				_set_state(State.HURT)
+				view.restart("Hit_Chest", 0.04, 1.0)
+	Trace.line("player defend " + res)
+	combat_event.emit(res)
+	return res
+
+
+func _hurt(dt: float) -> void:
+	_knock = _knock.move_toward(Vector3.ZERO, 14.0 * dt)
+	velocity.x = _knock.x
+	velocity.z = _knock.z
+	if state_time >= float(ccfg.get("hit_stun", 0.35)):
+		_set_state(State.MOVE)
+
+
+func _die() -> void:
+	_set_state(State.DEAD)
+	_set_lock(null)
+	view.hold_end("Death01", 0.1, 1.2)
+	Audio.play_at("death", global_position)
+	Trace.line("player died")
+	died.emit()
+
+
+func _dead(dt: float) -> void:
+	_knock = _knock.move_toward(Vector3.ZERO, 10.0 * dt)
+	velocity.x = _knock.x
+	velocity.z = _knock.z
+
+
+## Возрождение у точки (уровень решает, где).
+func respawn(pos: Vector3, yaw: float) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	facing_yaw = yaw
+	rotation.y = yaw
+	hp = max_hp
+	hp_changed.emit(hp, max_hp)
+	_hurt_until = _now + 1.0
+	buffer.clear()
+	_set_state(State.MOVE)
+	view.play("Idle", 0.0)
+	reset_physics_interpolation()
+	if camera_rig != null:
+		camera_rig.yaw = yaw
+		camera_rig.snap()
+
+
+func heal(n: int) -> void:
+	hp = mini(max_hp, hp + n)
+	hp_changed.emit(hp, max_hp)
+
+
+# ---------------------------------------------------------------- захват и бросок
+
+func _try_grab() -> void:
+	var g: Dictionary = ccfg.get("grab", {})
+	var best: Node3D = null
+	var best_d := INF
+	for n in get_tree().get_nodes_in_group("hurtable"):
+		var node := n as Node3D
+		if node == null or not node.has_method("can_be_grabbed") or not node.call("can_be_grabbed"):
+			continue
+		var to := node.global_position - global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > float(g.get("range", 1.8)) or d < 0.01:
+			continue
+		if _forward().angle_to(to.normalized()) > deg_to_rad(float(g.get("cone_deg", 70.0))) * 0.5:
+			continue
+		if d < best_d:
+			best_d = d
+			best = node
+	if best == null:
+		return
+	grabbed = best
+	grabbed.call("on_grabbed", self)
+	_set_state(State.GRAB)
+	view.play(str(g.get("hold_clip", "Push")), 0.1, 0.0)
+	Audio.play_at("push", global_position, -4.0)
+	Trace.line("player grab " + str(best.name))
+	combat_event.emit("grab")
+
+
+## Где держать пойманного: перед грудью.
+func hold_point() -> Vector3:
+	return global_position + _forward() * 0.9 + Vector3.UP * 0.35
+
+
+func _grab(dt: float, input: Vector2, wish: Vector3) -> void:
+	var g: Dictionary = ccfg.get("grab", {})
+	if not is_instance_valid(grabbed):
+		_set_state(State.MOVE)
+		return
+	_steer(dt, input, wish, float(g.get("carry_speed_mul", 0.55)), false)
+	view.play(str(g.get("hold_clip", "Push")), 0.1, 0.0)
+	if buffer.consume("grab", _now) or buffer.consume("attack", _now):
+		_set_state(State.THROW)
+		view.play_from(str(g.get("throw_clip", "Punch_Cross")), 0.05, 1.4, 0.04)
+		return
+	if state_time >= float(g.get("hold_max", 3.0)):
+		_release_grab(true)
+		_set_state(State.MOVE)
+
+
+func _throw(_dt: float) -> void:
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if state_time >= 0.12 and is_instance_valid(grabbed):
+		var g: Dictionary = ccfg.get("grab", {})
+		var v := _forward() * float(g.get("throw_speed", 9.0)) + Vector3.UP * float(g.get("throw_up", 3.5))
+		grabbed.call("on_thrown", self, v, int(g.get("throw_damage", 2)))
+		Audio.play_at("whoosh", global_position, -2.0, 0.8)
+		Trace.line("player throw " + str(grabbed.name))
+		combat_event.emit("throw")
+		grabbed = null
+	if state_time >= 0.4:
+		_set_state(State.MOVE)
+
+
+## Отпустить пойманного (break_free — он вырвался сам).
+func _release_grab(break_free: bool) -> void:
+	if is_instance_valid(grabbed):
+		grabbed.call("on_released", break_free)
+	grabbed = null
+
+
+# ---------------------------------------------------------------- общее
+
+func _set_state(s: State) -> void:
+	if s == state and s != State.ROLL and s != State.ATTACK:
+		return
+	if state == State.ROLL:
+		invulnerable = false
 	state = s
 	state_time = 0.0
 	state_changed.emit(STATE_NAMES[s])
@@ -169,6 +597,26 @@ func _set_state(s: State) -> void:
 
 func _forward() -> Vector3:
 	return Vector3(-sin(facing_yaw), 0.0, -cos(facing_yaw))
+
+
+func _nearest_hurtable(max_d: float, cone_deg: float) -> Node3D:
+	var best: Node3D = null
+	var best_d := INF
+	for n in get_tree().get_nodes_in_group("hurtable"):
+		var node := n as Node3D
+		if node == null or (node.has_method("is_dead") and node.call("is_dead")):
+			continue
+		var to := node.global_position - global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > max_d or d < 0.01:
+			continue
+		if _forward().angle_to(to.normalized()) > deg_to_rad(cone_deg) * 0.5:
+			continue
+		if d < best_d:
+			best_d = d
+			best = node
+	return best
 
 
 # ---------------------------------------------------------------- захват цели
@@ -198,6 +646,8 @@ func switch_lock(side: int) -> void:
 
 
 func _set_lock(t: Node3D) -> void:
+	if t == lock_target:
+		return
 	lock_target = t
 	_unseen = 0.0
 	lock_changed.emit(t)
@@ -256,6 +706,12 @@ func debug_state() -> Dictionary:
 		"pelvis_h": snappedf(_bone_height("pelvis"), 0.01),
 		"head_h": snappedf(_bone_height("head"), 0.01),
 		"low_h": snappedf(_lowest_bone_height(), 0.01),
+		"hp": hp,
+		"attack": attack_id,
+		"defense": last_defense,
+		"hits": hits_landed,
+		"grabbed": str(grabbed.name) if is_instance_valid(grabbed) else "",
+		"counter_ready": _counter_until >= _now,
 	}
 
 
@@ -275,5 +731,7 @@ func _lowest_bone_height() -> float:
 	var lo := INF
 	var sk := view.skeleton
 	for i in sk.get_bone_count():
+		if sk.get_bone_name(i).begins_with("weapon"):
+			continue
 		lo = minf(lo, (sk.global_transform * sk.get_bone_global_pose(i)).origin.y - global_position.y)
 	return lo

@@ -12,6 +12,7 @@ const TESTS := [
 	"test_audio_data", "test_trace_crash",
 	"test_input_setup", "test_player_rules", "test_lock_rules", "test_input_buffer", "test_player_data",
 	"test_actor_view_anim",
+	"test_combat_phases", "test_combat_defend", "test_combat_misc", "test_attack_tokens", "test_combat_data", "test_hitstop",
 ]
 
 
@@ -20,7 +21,7 @@ func _ready() -> void:
 	for t in TESTS:
 		_current = t
 		var before := failed
-		var r = call(t)
+		var r = await call(t)
 		if r != true:
 			failed += 1
 			printerr("FAIL %s: тест не дошёл до конца (ошибка скрипта)" % t)
@@ -304,6 +305,101 @@ func test_actor_view_anim() -> bool:
 	var dir := (lower.origin - g.origin).normalized()
 	ok(dir.y < -0.5, "в стойке рука опущена, а не в стороны (направление %s)" % str(dir))
 	v.queue_free()
+	return true
+
+
+func test_combat_phases() -> bool:
+	var atk := {"startup": 0.14, "active": 0.1, "recovery": 0.3, "chain_from": 0.35}
+	ok(absf(CombatRules.total(atk) - 0.54) < 0.0001, "длительность удара")
+	eq(CombatRules.phase(0.0, atk), "startup", "начало — замах")
+	eq(CombatRules.phase(0.15, atk), "active", "удар")
+	eq(CombatRules.phase(0.3, atk), "recovery", "восстановление")
+	eq(CombatRules.phase(0.6, atk), "done", "конец")
+	ok(not CombatRules.can_chain(0.3, atk), "в начале восстановления связки нет")
+	ok(CombatRules.can_chain(0.36, atk), "с 35% восстановления — можно следующий удар")
+	var attacks := {"light1": {"next": "light2"}, "light2": {"next": "light3"}, "light3": {"next": ""}, "heavy": {}}
+	eq(CombatRules.next_attack("", 0.1, attacks, 0.32), "light1", "короткое нажатие — первый удар")
+	eq(CombatRules.next_attack("", 0.4, attacks, 0.32), "heavy", "держал кнопку — сильный")
+	eq(CombatRules.next_attack("light1", 0.0, attacks, 0.32), "light2", "связка 1 → 2")
+	eq(CombatRules.next_attack("light3", 0.0, attacks, 0.32), "", "после третьего — пауза")
+	return true
+
+
+func test_combat_defend() -> bool:
+	var blk := {"parry_window": 0.22, "parry_spam_window": 0.117, "spam_gap": 0.5}
+	# щит поднят за 0,1 с до удара — парирование; за 0,5 с — блок; без щита — попадание
+	eq(CombatRules.defend(10.0, true, 9.9, 0.0, true, blk), "parry", "щит только что поднят — парирование")
+	eq(CombatRules.defend(10.0, true, 9.5, 0.0, true, blk), "block", "щит держат давно — блок")
+	eq(CombatRules.defend(10.0, false, 9.9, 0.0, true, blk), "hit", "без щита — попадание")
+	eq(CombatRules.defend(10.0, true, 9.9, 0.0, false, blk), "hit", "удар сзади щит не держит")
+	# частое нажатие: окно 117 мс вместо 220
+	eq(CombatRules.defend(10.0, true, 9.85, 9.6, true, blk), "block", "дёргал щит — 150 мс уже блок, не парирование")
+	eq(CombatRules.defend(10.0, true, 9.92, 9.6, true, blk), "parry", "дёргал щит — 80 мс ещё парирование")
+	ok(CombatRules.in_guard_arc(Vector3.ZERO, Vector3(0, 0, -1), Vector3(0.5, 0, -2), 120.0), "спереди-сбоку в дуге щита")
+	ok(not CombatRules.in_guard_arc(Vector3.ZERO, Vector3(0, 0, -1), Vector3(0, 0, 2), 120.0), "сзади — вне дуги")
+	ok(not CombatRules.in_guard_arc(Vector3.ZERO, Vector3(0, 0, -1), Vector3(2, 0, 0.2), 120.0), "сбоку под 95° — вне дуги 120°")
+	return true
+
+
+func test_combat_misc() -> bool:
+	var p := CombatRules.poise_hit(3.0, 1.0, 3.0)
+	ok(not p["broken"] and p["left"] == 2.0, "равновесие уменьшается")
+	p = CombatRules.poise_hit(1.0, 2.0, 3.0)
+	ok(p["broken"] and p["left"] == 3.0, "равновесие сбито — ошеломлён, шкала заново")
+	var kb := CombatRules.knockback(Vector3.ZERO, Vector3(0, 5, -3), 4.0)
+	ok(absf(kb.length() - 4.0) < 0.001 and kb.y == 0.0 and kb.z < 0.0, "отброс горизонтальный, от атакующего")
+	ok(CombatRules.sphere_hits_capsule(Vector3(0, 1, -1.0), 0.9, Vector3(0, 0, -1.6), 1.7, 0.35), "сфера удара задевает капсулу рядом")
+	ok(not CombatRules.sphere_hits_capsule(Vector3(0, 1, -1.0), 0.9, Vector3(0, 0, -3.5), 1.7, 0.35), "далёкую — нет")
+	ok(not CombatRules.sphere_hits_capsule(Vector3(0, 1, -1.0), 0.5, Vector3(0, 3.0, -1.0), 1.7, 0.35), "над головой — нет")
+	return true
+
+
+func test_attack_tokens() -> bool:
+	var t := AttackTokens.new({"melee": 1, "ranged": 2})
+	ok(t.request(1, "melee"), "первый ближний получает жетон")
+	ok(not t.request(2, "melee"), "второй ближний ждёт")
+	ok(t.request(1, "melee"), "повторный запрос держателя — да")
+	ok(t.request(3, "ranged") and t.request(4, "ranged") and not t.request(5, "ranged"), "дальних — двое")
+	t.release(1)
+	ok(t.request(2, "melee"), "отдал — следующий получил")
+	eq(t.count("ranged"), 2, "счёт дальних")
+	return true
+
+
+## Все удары и враги в data/combat.json заданы полностью и клипы есть в библиотеке.
+func test_combat_data() -> bool:
+	var c := Content.load_json("res://data/combat.json")
+	ok(not c.is_empty(), "data/combat.json читается")
+	var lib := AnimLib.get_lib()
+	var attacks: Dictionary = c.get("player", {}).get("attacks", {})
+	for id in ["light1", "light2", "light3", "heavy", "counter"]:
+		ok(attacks.has(id), "есть удар " + id)
+		var a: Dictionary = attacks.get(id, {})
+		for k in ["clip", "startup", "active", "recovery", "damage", "reach", "radius", "hitstop"]:
+			ok(a.has(k), "%s.%s задано" % [id, k])
+		ok(lib.anims.has(str(a.get("clip", ""))), "клип удара %s есть: %s" % [id, a.get("clip", "")])
+		ok(float(a.get("hitstop", 0)) <= 0.15, "%s: стоп-кадр не дольше 0,15 с" % id)
+	var blk: Dictionary = c["player"]["block"]
+	ok(float(blk["parry_window"]) >= 0.15 and float(blk["parry_window"]) <= 0.25, "окно парирования 150–250 мс")
+	for e in c.get("enemies", {}).keys():
+		var d: Dictionary = c["enemies"][e]
+		ok(ResourceLoader.exists(str(d.get("model", ""))), "модель врага %s есть" % e)
+		var tele := float(d.get("attack", d.get("shoot", {})).get("telegraph", d.get("shoot", {}).get("draw", 0.0)))
+		ok(tele >= 0.34, "%s: замах не короче 340 мс (%.2f)" % [e, tele])
+	return true
+
+
+## Стоп-кадр: два подряд через 30 мс — время возвращается к 1 после более позднего.
+func test_hitstop() -> bool:
+	Fx.hitstop(0.08)
+	await get_tree().create_timer(0.03, true, false, true).timeout
+	Fx.hitstop(0.1)   # кончится на 0,13 с — позже первого (0,08)
+	ok(Engine.time_scale < 0.5, "во время стоп-кадра время замедлено")
+	await get_tree().create_timer(0.065, true, false, true).timeout
+	ok(Engine.time_scale < 0.5, "первый таймер не вернул время раньше второго")
+	await get_tree().create_timer(0.08, true, false, true).timeout
+	ok(is_equal_approx(Engine.time_scale, 1.0), "после последнего стоп-кадра время нормальное")
+	Fx.reset()
 	return true
 
 

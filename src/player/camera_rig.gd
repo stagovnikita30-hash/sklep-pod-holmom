@@ -20,6 +20,11 @@ var _captured_at := 0
 var _last_mode := -1
 var _pivot := Vector3.ZERO
 var _sphere := SphereShape3D.new()
+## Тряска: «травма» 0..1 спадает по реальному времени (и во время стоп-кадра), смещение = травма².
+var trauma := 0.0
+var _shake_t := 0.0
+const SHAKE_DECAY := 1.4
+const SHAKE_ROT := Vector3(0.035, 0.035, 0.05)   # радианы: наклон, поворот, крен
 
 
 func setup(p: Player) -> void:
@@ -40,6 +45,11 @@ func setup(p: Player) -> void:
 	snap()
 	camera.current = true
 	p.camera_rig = self
+	Fx.trauma_added.connect(add_trauma)
+
+
+func add_trauma(amount: float) -> void:
+	trauma = clampf(trauma + amount, 0.0, 1.0)
 
 
 ## Сразу встать на место без сглаживания (начало уровня, телепорт).
@@ -126,6 +136,7 @@ func _process(dt: float) -> void:
 		var hv := Vector2(player.velocity.x, player.velocity.z)
 		if hv.length() > 3.0:
 			yaw = PlayerRules.turn_toward(yaw, player.facing_yaw, float(cfg.get("auto_rate", 1.2)), dt)
+	_shake(dt)
 	_dist = lerpf(_dist, want_dist, PlayerRules.smooth(4.0, dt))
 	_pivot = _pivot.lerp(_pivot_target(), PlayerRules.smooth(float(cfg.get("follow_rate", 14.0)), dt))
 	_apply(dt)
@@ -165,6 +176,15 @@ func _apply(dt: float) -> void:
 			want = maxf(0.4, _dist * r[0] - 0.1)
 	var cur := camera.position.z
 	camera.position = Vector3(0.0, 0.0, want if want < cur or dt >= 1.0 else lerpf(cur, want, PlayerRules.smooth(6.0, dt)))
+
+
+## Тряска поворотом камеры (тело и прицел не трогает); суммы синусов — плавно, без «дребезга».
+func _shake(dt: float) -> void:
+	var real_dt := dt / maxf(Engine.time_scale, 0.0001)
+	trauma = maxf(0.0, trauma - SHAKE_DECAY * real_dt)
+	var k := trauma * trauma * float(Prefs.get_value("shake")) if Prefs.v.has("shake") else trauma * trauma
+	_shake_t += real_dt * 30.0
+	camera.rotation = Vector3(SHAKE_ROT.x * k * sin(_shake_t * 1.7), SHAKE_ROT.y * k * sin(_shake_t * 2.3 + 1.0), SHAKE_ROT.z * k * sin(_shake_t * 1.1 + 2.0))
 
 
 func forward() -> Vector3:

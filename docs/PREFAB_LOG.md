@@ -99,3 +99,7 @@
 | `src/view/anim_baker.gd`, `src/view/actor_view.gd` | запекание клипов Quaternius UAL1 (CC0) на скелет наших моделей, показ модели | 2026-11-23 | Claude Code |
 | `src/world/test_arena.gd`, `terrain_gen.gd`, `training_dummy.gd`, `art/shaders/{terrain,grass,water}.gdshader` | тестовая арена и образец вида: рельеф, трава с ветром, вода, деревья-заглушки, ориентир, уступы, манекены | 2026-11-23 | Claude Code |
 | `src/game/scenario_runner.gd`, `tests/scenarios/*.json`, `tools/scenarios.bat`, `src/ui/play_hud.gd` | сценарии нажатий со снимками и журналом, метка захвата цели | 2026-11-23 | Claude Code |
+| `data/combat.json`, `src/combat/*` (правила боя, очередь атак), `src/core/fx.gd` (стоп-кадр, тряска, искры) | бой этапа 2: удары, связки, щит, парирование, контратака, захват и бросок, отклик | 2026-11-23 | Claude Code |
+| `src/player/player.gd` (дополнение), `src/view/gear.gd` | бой героя, меч и щит из примитивов | 2026-11-23 | Claude Code |
+| `src/enemies/enemy.gd`, `arrow.gd`, `src/world/test_arena.gd` (лагерь), `src/ui/play_hud.gd` (здоровье) | враги-рубаки и лучник, стрелы, лагерь, возрождение, интерфейс здоровья | 2026-11-23 | Claude Code |
+| `tests/scenarios/{combat,ranged_death,brawl}.json`, `tools/clip_probe.gd` | сценарии боя, замер махов в клипах | 2026-11-23 | Claude Code |

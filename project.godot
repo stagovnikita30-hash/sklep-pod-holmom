@@ -26,6 +26,7 @@ run/flush_stdout_on_print=true
 Content="*res://src/autoload/content.gd"
 Audio="*res://src/autoload/audio.gd"
 Prefs="*res://src/autoload/prefs.gd"
+Fx="*res://src/core/fx.gd"
 
 [debug]
 

@@ -69,6 +69,25 @@ func restart(clip: String, blend: float = 0.08, speed: float = 1.0) -> void:
 	player.seek(0.0, true)
 
 
+## Проиграть клип с места from (секунды клипа) со скоростью speed — кусок клипа как отдельный приём.
+func play_from(clip: String, from: float, speed: float = 1.0, blend: float = 0.06) -> void:
+	if player == null or not player.has_animation(clip):
+		return
+	current = clip
+	player.speed_scale = speed
+	player.play(clip, blend)
+	player.seek(clampf(from, 0.0, player.get_animation(clip).length), true)
+
+
+## Застыть на последнем кадре клипа (смерть).
+func hold_end(clip: String, blend: float = 0.1, speed: float = 1.0) -> void:
+	if player == null or not player.has_animation(clip):
+		return
+	current = clip
+	player.speed_scale = speed
+	player.play(clip, blend)
+
+
 func clip_length(clip: String) -> float:
 	return player.get_animation(clip).length if has_clip(clip) else 0.0
 

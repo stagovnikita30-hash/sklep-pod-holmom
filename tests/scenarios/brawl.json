@@ -1,0 +1,22 @@
+{
+  "_comment": "Этап 2: свободная драка с лагерем — враги со своим поведением (без заморозки): замечают, бегут, кружат по очереди, бьют, лучник стреляет. Проверяем, что всё живо и без ошибок.",
+  "steps": [
+    {"at": 0.5, "teleport": [-15.0, 0.5, 7.0], "yaw": 90},
+    {"at": 2.5, "expect_enemy": {"name": "Рубака", "state_not": "idle"}},
+    {"at": 3.0, "press": "lock"},
+    {"at": 3.1, "expect": {"locked": true}},
+    {"at": 3.5, "shot": "01_engage"},
+    {"at": 4.0, "hold": ["block"]},
+    {"at": 6.0, "shot": "02_guard"},
+    {"at": 6.5, "release": ["block"]},
+    {"at": 6.6, "press": "attack"},
+    {"at": 7.0, "press": "attack"},
+    {"at": 7.4, "press": "attack"},
+    {"at": 7.6, "shot": "03_swing"},
+    {"at": 8.5, "press": "roll"},
+    {"at": 9.5, "hold": ["block"]},
+    {"at": 11.0, "shot": "04_brawl"},
+    {"at": 12.0, "expect": {"state_not": "dead"}},
+    {"at": 12.5, "end": true}
+  ]
+}
