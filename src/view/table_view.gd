@@ -173,6 +173,11 @@ func set_first_person(on: bool) -> void:
 	if attr != null:
 		attr.dof_blur_far_enabled = not on   # от первого лица без размытия: всё в фокусе
 		attr.dof_blur_near_enabled = not on
+	# фигурка ученика — на своём слое 2, камера от первого лица его не рисует: анимации попаданий включают
+	# видимость фигурки на кадр, и раньше она мелькала перед глазами
+	camera.cull_mask = (0xFFFFF & ~2) if on else 0xFFFFF
+	if _player_mini != null and is_instance_valid(_player_mini):
+		_set_layers(_player_mini, 2 if on else 1)
 	if on:
 		_top_fov = camera.fov
 		camera.fov = 72.0
@@ -186,6 +191,13 @@ func set_first_person(on: bool) -> void:
 		if _player_mini != null and is_instance_valid(_player_mini):
 			_player_mini.visible = true
 		_apply_camera_offset()
+
+
+func _set_layers(n: Node, layer: int) -> void:
+	if n is VisualInstance3D:
+		(n as VisualInstance3D).layers = layer
+	for ch in n.get_children():
+		_set_layers(ch, layer)
 
 
 func fp_look(rel: Vector2) -> void:
@@ -213,7 +225,7 @@ func fp_step(fw: int, rt: int) -> Vector2i:
 func _fp_update(delta: float) -> void:
 	if _player_mini == null or not is_instance_valid(_player_mini):
 		return
-	_player_mini.visible = false
+	_set_layers(_player_mini, 2)   # новые части (статусы, эффекты на фигурке) — тоже на скрытый слой
 	_fp_yaw = lerp_angle(_fp_yaw, _fp_yaw_target, minf(1.0, delta * 10.0))
 	camera.position = _player_mini.global_position + Vector3(0, _player_mini.top * 0.82, 0)
 	camera.rotation = Vector3(_fp_pitch, _fp_yaw, 0)
