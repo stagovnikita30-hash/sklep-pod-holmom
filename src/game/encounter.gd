@@ -216,6 +216,8 @@ func _spawn(item: Dictionary, defs: Dictionary, kind: String, counters: Dictiona
 		e.speed = RulesUtil.to_int(item["speed"], e.speed)
 	if item.has("range"):
 		e.attack_range = RulesUtil.to_int(item["range"], e.attack_range)
+	if item.has("behavior"):
+		e.behavior = str(item["behavior"])   # «melee» — культисты Связующего сбегаются врукопашную
 	if item.has("name"):
 		e.name = str(item["name"])
 	if item.has("lifetime"):

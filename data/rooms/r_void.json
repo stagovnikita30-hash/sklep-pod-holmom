@@ -103,32 +103,44 @@
       {
         "def": "cultist",
         "hp": 3,
-        "damage": 1
+        "damage": 1,
+        "behavior": "melee",
+        "range": 1
       },
       {
         "def": "cultist",
         "hp": 3,
-        "damage": 1
+        "damage": 1,
+        "behavior": "melee",
+        "range": 1
       },
       {
         "def": "cultist",
         "hp": 3,
-        "damage": 1
+        "damage": 1,
+        "behavior": "melee",
+        "range": 1
       },
       {
         "def": "cultist",
         "hp": 3,
-        "damage": 1
+        "damage": 1,
+        "behavior": "melee",
+        "range": 1
       },
       {
         "def": "cultist",
         "hp": 3,
-        "damage": 1
+        "damage": 1,
+        "behavior": "melee",
+        "range": 1
       },
       {
         "def": "cultist",
         "hp": 3,
-        "damage": 1
+        "damage": 1,
+        "behavior": "melee",
+        "range": 1
       }
     ]
   },

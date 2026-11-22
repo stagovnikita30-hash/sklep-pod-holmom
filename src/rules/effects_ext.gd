@@ -276,7 +276,8 @@ static func hurl(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Array)
 			if ev[i].get("type", "") == "damage" and ev[i].get("target", "") == v.id:
 				ev[i]["gore"] = mass >= 3
 				break
-		if v.is_active() and dir != Vector2i.ZERO and not v.heavy:
+		# отбрасывает только бросок ученика; брошенное врагом бьёт, но не швыряет ученика о стену (двойной урон)
+		if v.is_active() and dir != Vector2i.ZERO and not v.heavy and (thrower == null or thrower.kind != "enemy"):
 			Effects.push(board, v, dir, 1 if mass < 4 else 2, ev)
 
 
