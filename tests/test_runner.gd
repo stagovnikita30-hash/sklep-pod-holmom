@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123", "test_target_count",
 ]
 
 
@@ -578,6 +578,27 @@ func test_balance_1123() -> bool:
 	ok(int(four["cost"]) > int(one["cost"]) + 3, "многоходовка заметно дороже")
 	eq(SpellPrompt.first_sentences("Раз. Два! Три? Четыре. Пять.", 3), "Раз. Два! Три?", "больше трёх предложений — обрезается")
 	ok(int(Content.summons["golem"]["cost"]) >= 7 and int(Content.summons["cloud"]["cost"]) >= 7, "голем и туча дорогие")
+	return true
+
+
+## «В двух клякс» — бьёт по двум ближайшим того же вида, «всех» — по всем видимым в дальности.
+func test_target_count() -> bool:
+	eq(SpellSchema.target_count("огнём в двух клякс"), 2, "в двух")
+	eq(SpellSchema.target_count("молния по обеим ведьмам"), 2, "по обеим")
+	eq(SpellSchema.target_count("лёд в обоих"), 2, "в обоих")
+	eq(SpellSchema.target_count("ветер по всех"), 99, "всех")
+	eq(SpellSchema.target_count("огонь в кляксу"), 0, "не сказано")
+	var enc := make({"player": "A1", "map": ["..........", ".........."], "enemies": [{"def": "ink_blot", "cell": "C1"}, {"def": "goblin", "cell": "C2"}, {"def": "ink_blot", "cell": "E1"}, {"def": "ink_blot", "cell": "J2"}]})
+	var b := enc.board
+	var blots: Array = b.active_enemies().filter(func(e): return e.def_id == "ink_blot")
+	var one := SpellSchema.validate({"understood": true, "school": "fire", "detail": 1, "effects": [{"type": "damage", "target": blots[0].id, "power": 2}]}, b)
+	var two := SpellSchema.spread_targets(one, b, 2)
+	eq(two["effects"].size(), 2, "два удара")
+	var t2 := b.get_entity(str(two["effects"][1]["target"]))
+	eq(t2.def_id, "ink_blot", "вторая цель — тоже клякса, а не гоблин рядом")
+	eq(t2.cell, Vector2i(4, 0), "ближайшая из клякс")
+	var all := SpellSchema.spread_targets(one, b, 99)
+	eq(all["effects"].size(), 3, "всех — по всем видимым в дальности (клякса на J2 дальше 8 клеток)")
 	return true
 
 

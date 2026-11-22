@@ -195,6 +195,50 @@ static func _prefer_selected(board: BoardState, target: String, sel_target: Stri
 	return target
 
 
+## Сколько целей просит игрок: «в двух клякс», «обоих» — 2, «трёх» — 3, «всех», «каждого» — все видимые; 0 — не сказано.
+static func target_count(text: String) -> int:
+	var t := " " + RulesUtil.norm_word(text).replace(",", " ").replace(".", " ") + " "
+	for w in [" всех ", " каждого ", " каждую ", " всем ", " всю толпу "]:
+		if t.contains(w):
+			return 99
+	for w in [" трех ", " троих ", " три ", " трем "]:
+		if t.contains(w):
+			return 3
+	for w in [" двух ", " двоих ", " обоих ", " обеих ", " оба ", " обе ", " два ", " две ", " двум ", " обоим ", " обеим "]:
+		if t.contains(w):
+			return 2
+	return 0
+
+
+## Игрок сказал «в двух», а удар один — добавить такие же удары по ближайшим видимым врагам (сначала того же вида), до n.
+static func spread_targets(intent: Dictionary, board: BoardState, n: int) -> Dictionary:
+	if n < 2 or not bool(intent.get("understood", false)):
+		return intent
+	var dmg: Array = (intent.get("effects", []) as Array).filter(func(e): return str(e.get("type", "")) == "damage")
+	if dmg.size() != 1:
+		return intent
+	var first: Dictionary = dmg[0]
+	var t0 := board.get_entity(str(first.get("target", "")))
+	if t0 == null or t0.kind != "enemy":
+		return intent
+	var pl := board.player()
+	var cand: Array = board.active_enemies().filter(func(e): return e != t0 and RulesUtil.dist(pl.cell, e.cell) <= board.spell_range() and board.seen_by_player(e))
+	cand.sort_custom(func(a, b):
+		var sa := 0 if a.def_id == t0.def_id else 1
+		var sb := 0 if b.def_id == t0.def_id else 1
+		if sa != sb:
+			return sa < sb
+		return RulesUtil.dist(pl.cell, a.cell) < RulesUtil.dist(pl.cell, b.cell))
+	var out := intent.duplicate(true)
+	var effs: Array = out["effects"]
+	for e in cand.slice(0, mini(n, 1 + cand.size()) - 1):
+		var copy: Dictionary = first.duplicate(true)
+		copy["target"] = e.id
+		effs.append(copy)
+	out["effects"] = effs.slice(0, Balance.MAX_EFFECTS)
+	return out
+
+
 ## Клетка, на которую указывает значение: id/имя существа → его клетка, «C3» → «C3», иначе "".
 static func _cell_of(board: BoardState, v) -> String:
 	var t := board.resolve_target(v)

@@ -89,6 +89,7 @@ func interpret(spell: String, board: BoardState, burn: WordBurn, sel: Dictionary
 			source_changed.emit("cloud", "кэш", cms)
 			print("[ИИ] кэш · запросов к Gemini за сессию: %d" % ProviderGemini.calls)
 			_finalize_epic(cached, spell)
+			cached = SpellSchema.spread_targets(cached, board, SpellSchema.target_count(spell))
 			return {"intent": cached, "source": "cloud", "detail": "кэш", "ms": cms, "error": ""}
 	var picked := Selection.prompt_line(board, sel)
 	if picked != "":
@@ -156,6 +157,7 @@ func interpret(spell: String, board: BoardState, burn: WordBurn, sel: Dictionary
 		# ИИ не описал вид — берём его из слов игрока («рой фиолетовых игл»)
 		intent["visual"] = SpellSchema.visual(OfflineInterpreter.visual_words(spell))
 	_finalize_epic(intent, spell)
+	intent = SpellSchema.spread_targets(intent, board, SpellSchema.target_count(spell))   # «в двух клякс» — по двум
 	var ms := Time.get_ticks_msec() - t0
 	last_source = source
 	busy = false
