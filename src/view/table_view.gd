@@ -441,10 +441,24 @@ func _master_screen() -> void:
 	_screen_root.add_child(glow)
 
 
+## Стены не закрывают фигурки: ученик и все видимые существа — «окна» в стенах перед ними.
+func _update_cutouts() -> void:
+	var pts := PackedVector3Array()
+	if _player_mini != null and is_instance_valid(_player_mini):
+		pts.append(_player_mini.global_position)
+	for m in minis.values():
+		if pts.size() >= BoardView.MAX_CUTS:
+			break
+		if is_instance_valid(m) and m.visible and m != _player_mini and m.kind != "prop":
+			pts.append(m.global_position)
+	board_view.set_cutouts(pts)
+
+
 func _process(delta: float) -> void:
 	# круг обзора тумана плывёт вместе с фигуркой ученика
 	if fog_on and _player_mini != null and is_instance_valid(_player_mini):
 		board_view.set_fog_center(_player_mini.global_position)
+	_update_cutouts()
 	_time += delta
 	if _storm_node != null and is_instance_valid(_storm_node):
 		_storm_node.rotation.y += delta * 0.18
@@ -512,7 +526,8 @@ func update_fog(board: BoardState) -> void:
 		var m: MiniView = minis[id]
 		if e == null or not e.is_active() or e.kind in ["player", "ally"]:
 			continue
-		m.visible = board_view.is_visible_cell(e.cell) or e.kind == "prop"   # предметы видны под серой пеленой, враги — только в поле зрения
+		# предметы видны под серой пеленой там, где ученик уже был (в непроглядной тьме — нет), враги — только в поле зрения
+		m.visible = board_view.is_visible_cell(e.cell) or (e.kind == "prop" and board_view.is_seen_cell(e.cell))
 
 
 var fog_on := true

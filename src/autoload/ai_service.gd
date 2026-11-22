@@ -307,7 +307,17 @@ static func cache_key(spell: String, board: BoardState, sel: Dictionary = {}) ->
 		if e.is_active() and e.kind != "player" and RulesUtil.dist(board.player().cell, e.cell) <= Balance.SPELL_RANGE:
 			near.append(e.id)
 	near.sort()
-	return ("%s|%s|%s" % [t, ",".join(PackedStringArray(near)), str(sel)]).md5_text()
+	return ("%s|%s|%s|%s" % [t, ",".join(PackedStringArray(near)), str(sel), prompt_version()]).md5_text()
+
+
+## Версия промпта: поменялся промпт (новые поля ответа) — старые ответы из кэша на диске больше не подходят.
+static var _prompt_ver := ""
+
+
+static func prompt_version() -> String:
+	if _prompt_ver == "":
+		_prompt_ver = FileAccess.get_file_as_string("res://data/prompts/system.txt").md5_text().substr(0, 8)
+	return _prompt_ver
 
 
 ## Ответ ИИ — отказ (understood=false)?

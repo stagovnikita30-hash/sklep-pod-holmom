@@ -154,6 +154,8 @@ func biome(theme: Dictionary) -> Dictionary:
 	var id := str(theme.get("biome", "gate"))
 	var b: Dictionary = Dictionary(biomes.get(id, biomes.get("gate", {}))).duplicate(true)
 	b["id"] = id
+	if theme.has("walls"):
+		b["walls"] = str(theme["walls"])   # «brick» — кирпичная кладка, иначе скала
 	if (theme.get("floor", []) as Array).size() >= 2:
 		b["floor"] = theme["floor"]
 		b["checker"] = true

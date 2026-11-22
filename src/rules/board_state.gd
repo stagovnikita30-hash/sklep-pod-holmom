@@ -138,6 +138,12 @@ func new_id(prefix: String) -> String:
 ## Прямая видимость: путь не перекрывает высокое препятствие — скала, колонна, наколдованная стена,
 ## высокий предмет (статуя, шкаф). Низкие (кладка, бочки, ящики) выстрел пропускают.
 func line_clear(a: Vector2i, b: Vector2i) -> bool:
+	# взгляд взаимный: «он меня видит — я его вижу». Линия по клеткам из A в B и из B в A идёт по разным клеткам,
+	# поэтому видно, если свободна хотя бы одна из них.
+	return _line_clear_dir(a, b) or _line_clear_dir(b, a)
+
+
+func _line_clear_dir(a: Vector2i, b: Vector2i) -> bool:
 	var cells := RulesUtil.line_cells(a, b)
 	for i in range(1, cells.size() - 1):
 		var t: EntityState = terrain.get(cells[i])
@@ -176,12 +182,13 @@ func sight_radius() -> int:
 	return Balance.SIGHT_RADIUS
 
 
-## Видит ли ученик это существо (круг обзора, как туман на столе). Невидимые враги молчат.
+## Видит ли ученик это существо: в круге обзора и не за стеной (как туман на столе). Невидимые враги молчат,
+## от невидимых можно ходить свободно.
 func seen_by_player(e: EntityState) -> bool:
 	if e == null or e.kind != "enemy":
 		return true
 	var pl := player()
-	return pl == null or Vector2(e.cell - pl.cell).length() <= sight_radius() + 0.5
+	return pl == null or (Vector2(e.cell - pl.cell).length() <= sight_radius() + 0.5 and line_clear(pl.cell, e.cell))
 
 
 func visible_cells(from: Vector2i, radius: int = -1) -> Dictionary:
@@ -193,6 +200,8 @@ func visible_cells(from: Vector2i, radius: int = -1) -> Dictionary:
 			var c := Vector2i(x, y)
 			if not inside(c) or Vector2(c - from).length() > radius + 0.5:
 				continue
+			if not line_clear(from, c):
+				continue   # за стеной — темнота: видно только то, до чего прямая линия взгляда
 			out[c] = true
 	return out
 

@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123", "test_target_count", "test_hurl_breaks_first", "test_binder_entrance", "test_student_replies",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123", "test_target_count", "test_hurl_breaks_first", "test_binder_entrance", "test_student_replies", "test_sight_behind_walls",
 ]
 
 
@@ -665,6 +665,25 @@ func test_student_replies() -> bool:
 	b.turn += Balance.REPLY_EVERY
 	eq(enc.add_replies([{"type": "say", "target": far.id, "kind": "alert", "text": "Кто там?"}]).size(), 1, "невидимому не отвечает")
 	eq(enc.add_replies([{"type": "say", "target": near.id, "kind": "hurt", "text": "Ай!"}]).size(), 1, "на «больно» не отвечает")
+	return true
+
+
+## За стеной — темнота: видно только по прямой линии взгляда, и взгляд взаимный. Враг за стеной не мешает ходить.
+func test_sight_behind_walls() -> bool:
+	var enc := make({"player": "A2", "map": ["........", "..#.....", "..#.....", "........"], "enemies": [{"def": "goblin", "cell": "E2"}], "alerted": true})
+	var b := enc.board
+	var gob: EntityState = b.active_enemies()[0]
+	var vis := b.visible_cells(b.player().cell)
+	ok(not vis.has(Vector2i(4, 1)), "клетка за стеной не видна")
+	ok(vis.has(Vector2i(2, 1)), "сама стена видна")
+	ok(not b.seen_by_player(gob), "враг за стеной не виден")
+	ok(enc.exploring(), "заметивший враг за стеной — ходить свободно")
+	for a in [Vector2i(0, 0), Vector2i(1, 3), Vector2i(0, 2)]:
+		for c in [Vector2i(5, 2), Vector2i(4, 0), Vector2i(7, 3)]:
+			eq(b.line_clear(a, c), b.line_clear(c, a), "взгляд взаимный %s ↔ %s" % [a, c])
+	gob.cell = Vector2i(1, 3)
+	ok(b.seen_by_player(gob), "враг без стены между — виден")
+	ok(not enc.exploring(), "виден — бой")
 	return true
 
 

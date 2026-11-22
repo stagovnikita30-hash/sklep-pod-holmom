@@ -26,6 +26,11 @@ var _biome := {}
 var torches: Array = []
 var _wall_h := {}
 const STEP := 0.2   # высота уступа
+## Высота стен (все одинаковые: высокое препятствие выглядит высоким).
+const WALL_H := 1.25
+## Материал стен: кладка или скала (тема комнаты, поле walls), «окна» вокруг фигурок.
+var _wall_mat: ShaderMaterial = null
+const MAX_CUTS := 24
 var _heights := {}
 var _nooks: Array = []
 var _torch_nodes: Array = []
@@ -38,6 +43,8 @@ var _seen := {}
 var _vis := {}
 var _fog_box: MeshInstance3D
 var _seen_img: Image
+var _vis_img: Image
+var _vis_tex: ImageTexture
 var _seen_tex: ImageTexture  # клетка стены → высота скалы (в долях TILE), чтобы факел и паутина не висели над низкой скалой
 
 
@@ -70,10 +77,7 @@ func build(board: BoardState, theme: Dictionary = {}) -> void:
 	_build_floor()
 	_build_ledges()
 	_build_grid()
-	for x in w:
-		_label(COLS[x], Vector3(cx(x), FLOOR_Y + 0.02, cz(h - 1) + TILE * 0.5 + 0.42))
-	for y in h:
-		_label(str(y + 1), Vector3(cx(0) - TILE * 0.5 - 0.42, FLOOR_Y + 0.02, cz(y)))
+	# буквы и цифры по краю поля не рисуем (капитан 23.11): код клетки виден в подсказке при наведении
 	# подсветка клетки под курсором
 	_hover = MeshInstance3D.new()
 	var hp := PlaneMesh.new()
@@ -259,57 +263,47 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = w * 977 + h * 31 + cells.size()
 	var rcols := _cols("rock", ["#2f2a26", "#3d352d"])
-	var xforms: Array = []
-	var colors: Array = []
 	var pillars: Array = []
 	var all_walls := rock.duplicate()
 	for c in ring.keys():
 		all_walls[c] = true
+	# стены — ровные блоки одной высоты, впритык друг к другу (как кладка, а не россыпь булыжников);
+	# все высокие: что закрывает выстрел, то и выглядит высоким. Ближние к камере не срезаются —
+	# вокруг фигурок они становятся решётчато-прозрачными (шейдер, set_cutouts).
+	var blocks: Array = []
 	for c in all_walls.keys():
-		var is_ring := ring.has(c) and not rock.has(c)
-		var floor_n := _floor(rock, c + Vector2i(0, -1))  # пол «за» скалой (дальше от камеры)
-		var floor_s := _floor(rock, c + Vector2i(0, 1))   # пол перед скалой (ближе к камере)
-		var lonely := rock.has(c) and not is_ring
+		var lonely := rock.has(c) and not ring.has(c)
 		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			if all_walls.has(c + d):
 				lonely = false
 		if lonely:
 			pillars.append(c)
 			continue
-		# передняя стена (за ней пол) — низкая, чтобы не закрывать клетки; задняя — высокая
-		var tall := rng.randf_range(1.05, 1.9) * (1.25 if is_ring and int(ring.get(c, 1)) == 2 else 1.0)
-		var hh := rng.randf_range(0.28, 0.42) if floor_n else tall
-		if floor_s and not floor_n:
-			hh = maxf(hh, 1.2)
-		_wall_h[c] = hh
-		var n := 1 if hh < 0.5 else 2
-		for j in n:
-			var sx := TILE * rng.randf_range(1.05, 1.3) * (1.0 if j == 0 else 0.6)
-			var sy := hh * TILE * (1.0 if j == 0 else rng.randf_range(0.45, 0.8)) / 0.62
-			var sz := TILE * rng.randf_range(1.05, 1.3) * (1.0 if j == 0 else 0.6)
-			var off := Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.12, 0.12)) * (1.0 if j == 0 else 2.5)
-			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sx, sy, sz))
-			xforms.append(Transform3D(basis, Vector3(cx(c.x), FLOOR_Y - 0.02 + 0.12 * sy, cz(c.y)) + off))
-			var col: Color = (rcols[0] as Color).lerp(rcols[1], rng.randf()) * rng.randf_range(0.85, 1.12)
-			col.a = 1.0
-			colors.append(col)
+		_wall_h[c] = WALL_H / TILE
+		blocks.append(c)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = rock_mesh(11)
-	mm.instance_count = xforms.size()
-	for i in xforms.size():
-		mm.set_instance_transform(i, xforms[i])
-		mm.set_instance_color(i, colors[i])
+	var bm := BoxMesh.new()
+	bm.size = Vector3(TILE, WALL_H, TILE)
+	mm.mesh = bm
+	mm.instance_count = blocks.size()
+	for i in blocks.size():
+		var c: Vector2i = blocks[i]
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cx(c.x), FLOOR_Y - 0.02 + WALL_H * 0.5, cz(c.y))))
+		var col: Color = (rcols[0] as Color).lerp(rcols[1], rng.randf()) * rng.randf_range(0.94, 1.06)
+		col.a = 1.0
+		mm.set_instance_color(i, col)
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = _stone_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3(1.4, 1.4, 1.4)
-	mat.roughness = 0.92
-	mi.material_override = mat
+	_wall_mat = ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = WALL_SHADER
+	_wall_mat.shader = sh
+	_wall_mat.set_shader_parameter("tex", _stone_texture())
+	_wall_mat.set_shader_parameter("brick", 1.0 if str(_biome.get("walls", "rock")) == "brick" else 0.0)
+	_wall_mat.set_shader_parameter("tile", TILE)
+	mi.material_override = _wall_mat
 	_terrain.add_child(mi)
 	for c in pillars:
 		_pillar(c, rcols, rng)
@@ -586,6 +580,7 @@ func _torch_flame(col: Color) -> Node3D:
 func _torch(c: Vector2i, d: Vector2i, shadow: bool) -> void:
 	var col := Color(str(_biome.get("torch", "#ffa04a")))
 	var holder := Node3D.new()   # весь факел одним узлом: в непроглядной тьме его прячет туман
+	holder.set_meta("cell", c + d)
 	holder.set_meta("wall", c)
 	_terrain.add_child(holder)
 	var base := _face_point(c, d, 0.56) + Vector3(0, 0.62, 0)
@@ -954,6 +949,17 @@ func set_fog(visible: Dictionary, from: Vector2i = Vector2i(-99, -99)) -> void:
 		if cc.x >= 0 and cc.y >= 0 and cc.x < w and cc.y < h:
 			_seen_img.set_pixel(cc.x, cc.y, Color(1, 1, 1, 1))
 	_seen_tex.update(_seen_img)
+	# маска «видно сейчас»: только то, до чего прямая линия взгляда (за стенами — темнота)
+	_vis_img.fill(Color(0, 0, 0, 1))
+	for c in visible.keys():
+		var vc: Vector2i = c
+		if vc.x >= 0 and vc.y >= 0 and vc.x < w and vc.y < h:
+			_vis_img.set_pixel(vc.x, vc.y, Color(1, 1, 1, 1))
+	_vis_tex.update(_vis_img)
+	# факелы и декор там, где ученик ещё не был, не светятся сквозь тьму и не выдают планировку
+	for n in _torch_nodes + _fog_nodes:
+		if is_instance_valid(n) and n.has_meta("cell"):
+			n.visible = _seen.has(n.get_meta("cell"))
 	if from.x > -50:
 		set_fog_center(to_global(cell_pos(from)))
 
@@ -979,6 +985,9 @@ func _build_fog_box() -> void:
 	_seen_img = Image.create(maxi(1, w), maxi(1, h), false, Image.FORMAT_L8)
 	_seen_img.fill(Color(0, 0, 0, 1))
 	_seen_tex = ImageTexture.create_from_image(_seen_img)
+	_vis_img = Image.create(maxi(1, w), maxi(1, h), false, Image.FORMAT_L8)
+	_vis_img.fill(Color(0, 0, 0, 1))
+	_vis_tex = ImageTexture.create_from_image(_vis_img)
 	var sh := Shader.new()
 	sh.code = FOG_SHADER
 	var m := ShaderMaterial.new()
@@ -989,6 +998,7 @@ func _build_fog_box() -> void:
 	m.set_shader_parameter("radius", (Balance.SIGHT_RADIUS + 0.5) * TILE)
 	m.set_shader_parameter("soft", 1.3 * TILE)
 	m.set_shader_parameter("seen_tex", _seen_tex)
+	m.set_shader_parameter("vis_tex", _vis_tex)
 	var bm := BoxMesh.new()
 	bm.size = Vector3((w + 8) * TILE, 6.0, (h + 8) * TILE)
 	_fog_box = MeshInstance3D.new()
@@ -1007,12 +1017,81 @@ func is_seen_cell(c: Vector2i) -> bool:
 	return _seen.is_empty() or _seen.has(c)
 
 
+## Фигурки, которые стены не должны закрывать (ученик и видимые существа): стена между ними и камерой
+## становится решётчато-прозрачной. points — мировые позиции ног.
+func set_cutouts(points: PackedVector3Array) -> void:
+	if _wall_mat == null:
+		return
+	var arr := PackedVector4Array()
+	for i in mini(points.size(), MAX_CUTS):
+		var p := points[i]
+		arr.append(Vector4(p.x, p.y, p.z, 1.0))
+	while arr.size() < MAX_CUTS:
+		arr.append(Vector4(0, -100, 0, 0))
+	_wall_mat.set_shader_parameter("cuts", arr)
+
+
+const WALL_SHADER := """
+shader_type spatial;
+render_mode cull_back;
+uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform float brick = 0.0;
+uniform float tile = 0.86;
+uniform vec4 cuts[24];
+varying vec3 wpos;
+varying vec3 wnorm;
+varying vec3 tint;
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	tint = COLOR.rgb;
+}
+void fragment() {
+	// окно вокруг фигурки: стена ближе к камере (больше z) и выше пола — частая решётка дыр
+	for (int i = 0; i < 24; i++) {
+		vec4 c = cuts[i];
+		if (c.w < 0.5) { continue; }
+		vec3 d = wpos - c.xyz;
+		if (d.z > 0.05 && d.z < tile * 2.2 && abs(d.x) < tile * 0.95 + d.z * 0.25 && d.y > 0.18) {
+			vec2 g = floor(FRAGCOORD.xy * 0.5);
+			if (mod(g.x + g.y, 2.0) < 1.0 || d.y > 0.55) { discard; }
+		}
+	}
+	vec3 bw = abs(wnorm);
+	bw /= (bw.x + bw.y + bw.z);
+	float n = texture(tex, wpos.zy * 0.9).r * bw.x + texture(tex, wpos.xz * 0.9).r * bw.y + texture(tex, wpos.xy * 0.9).r * bw.z;
+	vec3 col = tint * mix(0.78, 1.18, n) * (brick > 0.5 ? 1.0 : 1.35);   // скала светлее, чтобы читалась фактура
+	if (brick < 0.5 && bw.y < 0.5) {
+		// скала: крупные тёсаные блоки неровной ширины, швы темнее
+		float hcoord = bw.x > bw.z ? wpos.z : wpos.x;
+		float row = floor(wpos.y / 0.31);
+		float u = hcoord / (0.5 + 0.13 * sin(row * 3.1)) + fract(sin(row * 12.7) * 43.7);
+		float seam = step(fract(u), 0.05) + step(fract(wpos.y / 0.31), 0.07);
+		float shade = 0.85 + 0.3 * fract(sin(floor(u) * 7.3 + row * 3.7) * 91.1);
+		col = mix(col * shade, col * 0.4, clamp(seam, 0.0, 1.0));
+	}
+	if (brick > 0.5 && bw.y < 0.5) {
+		// кирпич: ряды по 0.16, сдвиг через ряд, тёмные швы
+		float hcoord = bw.x > bw.z ? wpos.z : wpos.x;
+		float row = floor(wpos.y / 0.16);
+		float u = hcoord / 0.32 + mod(row, 2.0) * 0.5;
+		float seam = step(fract(u), 0.07) + step(fract(wpos.y / 0.16), 0.1);
+		col = mix(col * vec3(1.12, 0.95, 0.88), col * 0.45, clamp(seam, 0.0, 1.0));
+	}
+	if (wnorm.y > 0.9) { col *= 0.5; }   // верх стены — тёмный срез
+	ALBEDO = col;
+	ROUGHNESS = 0.92;
+}
+"""
+
+
 const FOG_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_back, depth_draw_never, depth_test_disabled, shadows_disabled;
+render_mode unshaded, cull_front, depth_draw_never, depth_test_disabled, shadows_disabled;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D seen_tex : filter_linear;
+uniform sampler2D vis_tex : filter_linear;
 uniform vec3 center = vec3(0.0);
 uniform float radius = 6.0;
 uniform float soft = 1.0;
@@ -1022,12 +1101,17 @@ void fragment() {
 	vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	view.xyz /= view.w;
 	vec3 world = (INV_VIEW_MATRIX * vec4(view.xyz, 1.0)).xyz;
-	float f = smoothstep(radius - soft, radius + soft, length(world.xz - center.xz));
-	vec2 uv = clamp((world.xz - rect.xy) / rect.zw, vec2(0.0), vec2(1.0));
-	float seen = texture(seen_tex, uv).r;
+	vec2 uv = (world.xz - rect.xy) / rect.zw;
+	bool outside = uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0;
+	uv = clamp(uv, vec2(0.0), vec2(1.0));
+	float seen = outside ? 0.0 : texture(seen_tex, uv).r;
+	float vis = outside ? 0.0 : texture(vis_tex, uv).r;
+	// круг обзора ещё и мягко гасит дальний край, линия взгляда — стены
+	float f = max(1.0 - vis, smoothstep(radius - soft, radius + soft, length(world.xz - center.xz)));
 	vec3 c = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;
 	float g = dot(c, vec3(0.299, 0.587, 0.114));
-	vec3 grey = mix(c, vec3(g), mix(0.8, 0.6, seen)) * mix(0.66, 0.82, seen);
+	// где был — тёмно-серое, где не был — почти чёрная тьма
+	vec3 grey = mix(vec3(g) * 0.07, mix(c, vec3(g), 0.6) * 0.55, seen);
 	ALBEDO = mix(c, grey, f);
 	ALPHA = 1.0;
 }
