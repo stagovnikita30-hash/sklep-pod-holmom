@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123", "test_target_count", "test_hurl_breaks_first",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123", "test_target_count", "test_hurl_breaks_first", "test_binder_entrance",
 ]
 
 
@@ -619,6 +619,33 @@ func test_hurl_breaks_first() -> bool:
 			i_dmg = i
 	ok(i_break >= 0 and i_dmg >= 0, "ящик разбился, гоблин ранен")
 	ok(i_break < i_dmg, "сначала ящик разлетается, потом урон")
+	return true
+
+
+## Связующий (Чертог Пустоты): выходит рядом с учеником, шесть культистов сбегаются со всех сторон; пали связанные — пугается.
+func test_binder_entrance() -> bool:
+	var enc := Encounter.new()
+	enc.setup(Content.room("r_void"), Content.enemies, Content.props, 42, {}, Content.summons)
+	var b := enc.board
+	for e in b.active_enemies():
+		e.alive = false
+	b.player().cell = RulesUtil.str_to_cell("F13")   # зачистил зал — стоит у входа в тронную часть
+	var ev := enc.boss_entrance()
+	var pl := b.player().cell
+	var boss := b.get_entity(enc.boss_id)
+	ok(boss != null and RulesUtil.dist(boss.cell, pl) <= 5, "босс рядом с учеником")
+	var cult: Array = b.active_enemies().filter(func(e): return e.def_id == "cultist")
+	eq(cult.size(), 6, "шесть культистов")
+	var near := cult.filter(func(e): return RulesUtil.dist(e.cell, pl) <= 7).size()
+	ok(near >= 4, "культисты окружили, а не стоят вдали (рядом %d из 6)" % near)
+	ok(ev.filter(func(x): return x["type"] == "move").size() >= 4, "они подбегают, а не появляются на месте")
+	ok(ev.filter(func(x): return x["type"] == "spawn" and x.get("kind", "") == "enemy").size() == 6, "появление каждого")
+	# связь и страх
+	boss.link_ids = [cult[0].id]
+	var ev2: Array = []
+	Effects.deal_damage(b, cult[0], 99, "fire", ev2)
+	ok(ev2.any(func(x): return x["type"] == "say" and x.get("kind", "") == "fear"), "связанные пали — босс боится")
+	ok(not boss.lines.has("taunt"), "больше не глумится")
 	return true
 
 

@@ -90,21 +90,44 @@
     "Каменные стены не пробить и не прострелить: прячься за ними от стрелков. «Конец хода» — подождать.",
     "Когда зал опустеет, с трона встанет Архиепископ Связующий, и слизь станет его бронёй: пока она жива, урон по нему делится. Убей слизь."
   ],
-  "boss": {"cutscene": "mind_throne", "line": "А, ученик. Наставник о тебе рассказывал. Скучно рассказывал.", 
+  "boss": {
+    "cutscene": "mind_throne",
+    "line": "А, ученик. Наставник о тебе рассказывал. Скучно рассказывал.",
     "def": "archbishop_mind",
     "cell": "V12",
     "hp": 10,
     "damage": 2,
-    "retinue": [
+    "near_player": true,
+    "surround": [
       {
-        "def": "ink_blot",
-        "cell": "U8",
-        "hp": 3
+        "def": "cultist",
+        "hp": 3,
+        "damage": 1
       },
       {
-        "def": "ink_blot",
-        "cell": "U17",
-        "hp": 3
+        "def": "cultist",
+        "hp": 3,
+        "damage": 1
+      },
+      {
+        "def": "cultist",
+        "hp": 3,
+        "damage": 1
+      },
+      {
+        "def": "cultist",
+        "hp": 3,
+        "damage": 1
+      },
+      {
+        "def": "cultist",
+        "hp": 3,
+        "damage": 1
+      },
+      {
+        "def": "cultist",
+        "hp": 3,
+        "damage": 1
       }
     ]
   },

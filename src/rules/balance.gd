@@ -87,6 +87,9 @@ const BOSS_TK_DELAY := 2
 const ENEMY_HURL_MAX := 3
 ## Невидимая рука босса: урон и на сколько клеток отбрасывает (о стену — +PUSH_WALL_DAMAGE за каждую несделанную клетку).
 const HAND_DAMAGE := 2
+## Связующий: культисты появляются вне обзора на этом расстоянии и сбегаются на это кольцо вокруг ученика.
+const RUN_FROM := 9
+const RUN_TO := 5
 const HAND_PUSH := 1
 const POISON_TICK := 1
 const BLEED_TICK := 1

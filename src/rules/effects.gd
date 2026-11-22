@@ -447,6 +447,11 @@ static func _unlink(board: BoardState, dead: EntityState, ev: Array) -> void:
 				b.link_ids = []
 				ev.append({"type": "link_break", "target": b.id})
 				ev.append({"type": "reaction", "text": "Связь оборвана — %s уязвим!" % b.name, "cell": b.cell})
+				# все, кем он прикрывался, пали: босс напуган, спесь слетает — больше не глумится
+				say(b, "fear", ev)
+				b.lines.erase("taunt")
+				b.lines.erase("absorb")
+				b.abilities.erase("link")
 
 
 ## Реплика существа (озвучка и пузырёк над фишкой): kind = hurt / spawn / taunt.

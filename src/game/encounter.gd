@@ -340,6 +340,82 @@ func _check() -> Array:
 	return ev
 
 
+## Свободная клетка примерно в dist от ученика, со стороны toward (если можно) и с прямой видимостью до него.
+func _cell_near_player(dist: int, toward: Vector2i) -> Vector2i:
+	var pl := board.player().cell
+	var best := RulesUtil.INVALID
+	var best_score := 1e9
+	for y in range(pl.y - dist - 1, pl.y + dist + 2):
+		for x in range(pl.x - dist - 1, pl.x + dist + 2):
+			var c := Vector2i(x, y)
+			if not board.is_free(c) or not board.line_clear(c, pl):
+				continue
+			var score := absf(Vector2(c - pl).length() - dist) * 10.0 + Vector2(c - toward).length() * 0.1
+			if score < best_score:
+				best_score = score
+				best = c
+	return best if best != RulesUtil.INVALID else toward
+
+
+## Шагов пути от ученика до каждой свободной клетки (до limit).
+func _steps_from_player(limit: int) -> Dictionary:
+	var start := board.player().cell
+	var dist := {start: 0}
+	var queue: Array = [start]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		if int(dist[c]) >= limit:
+			continue
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if not dist.has(n) and board.is_free(n):
+				dist[n] = int(dist[c]) + 1
+				queue.append(n)
+	return dist
+
+
+## Приспешник сбегается к ученику: появляется вдали (RUN_FROM шагов пути, вне обзора) со своей стороны
+## и бежит на кольцо RUN_TO шагов — k-й из n занимает свой сектор, вместе окружают.
+func _run_in(item: Dictionary, k: int, n: int, defs: Dictionary) -> Array:
+	var ev: Array = []
+	var pl := board.player().cell
+	var steps := _steps_from_player(Balance.RUN_FROM + 3)
+	var ang := TAU * float(k) / float(maxi(1, n))
+	var dir := Vector2(cos(ang), sin(ang))
+	var pick := func(lo: int, hi: int) -> Vector2i:
+		var best := RulesUtil.INVALID
+		var best_s := -1e9
+		for c in steps.keys():
+			var st := int(steps[c])
+			if st < lo or st > hi or not board.is_free(c):
+				continue
+			var v := Vector2(c - pl)
+			var sc := v.normalized().dot(dir) if v.length() > 0.0 else -1.0
+			if sc > best_s:
+				best_s = sc
+				best = c
+		return best
+	var to: Vector2i = pick.call(Balance.RUN_TO - 1, Balance.RUN_TO + 1)
+	if to == RulesUtil.INVALID:
+		to = board.nearest_free(pl + Vector2i(roundi(dir.x * Balance.RUN_TO), roundi(dir.y * Balance.RUN_TO)))
+	var from: Vector2i = pick.call(Balance.RUN_FROM, Balance.RUN_FROM + 3)
+	if from == RulesUtil.INVALID:
+		from = to
+	item["cell"] = RulesUtil.cell_to_str(from)
+	item["alerted"] = true
+	var m := _spawn(item, defs, "enemy", _counters)
+	if m == null:
+		return ev
+	ev.append({"type": "spawn", "target": m.id, "cell": m.cell, "name": m.name, "kind": "enemy"})
+	var path := EnemyAI.find_path(board, m.cell, to, 0, true)
+	if not path.is_empty():
+		var walk: Array = [m.cell]
+		walk.append_array(path)
+		m.cell = path[path.size() - 1]
+		ev.append({"type": "move", "target": m.id, "path": walk, "kind": "walk"})
+	return ev
+
+
 ## Выход босса: тряска и свет (boss_intro), босс и свита на столе, его реплика. Все сразу настороже.
 func boss_entrance() -> Array:
 	var ev: Array = []
@@ -351,6 +427,8 @@ func boss_entrance() -> Array:
 		result = "win" if board.hostile_count() == 0 else result
 		return ev
 	var item := b.duplicate(true)
+	if RulesUtil.to_bool(b.get("near_player", false), false):
+		want = _cell_near_player(3, want)   # выходит прямо к ученику, а не ждёт на дальнем троне
 	item["cell"] = RulesUtil.cell_to_str(board.nearest_free(want))
 	item["alerted"] = true
 	var boss := _spawn(item, defs, "enemy", _counters)
@@ -365,6 +443,9 @@ func boss_entrance() -> Array:
 	ev.append({"type": "boss_intro", "target": boss.id, "name": boss.name, "cell": boss.cell, "text": str(b.get("line", "")),
 		"cutscene": str(b.get("cutscene", ""))})
 	ev.append({"type": "spawn", "target": boss.id, "cell": boss.cell, "name": boss.name, "kind": "boss"})
+	var surround: Array = b.get("surround", [])
+	for k in surround.size():
+		ev.append_array(_run_in(Dictionary(surround[k]).duplicate(), k, surround.size(), defs))
 	for r in b.get("retinue", []):
 		var ri: Dictionary = Dictionary(r).duplicate()
 		var rc := _cell(ri.get("cell", ""), RulesUtil.INVALID)
@@ -381,4 +462,5 @@ func boss_entrance() -> Array:
 	if line != "" and Speech.can_speak(boss):
 		ev.append({"type": "say", "target": boss.id, "kind": "boss", "text": line})
 	Effects.say(board.player(), "boss", ev)  # Ученик отвечает боссу
+	reset_moves()   # босс рядом — бой, шаги по клетке
 	return ev

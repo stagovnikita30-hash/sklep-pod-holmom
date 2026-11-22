@@ -698,8 +698,8 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				match str(ev.get("kind", "")):
 					"warn":
 						await _wait(1.2)
-					"boss", "absorb":
-						await _wait(1.5)
+					"boss", "absorb", "taunt", "fear":
+						await _wait(1.6)   # реплики не налезают друг на друга
 		"alert":
 			# враг заметил ученика: «!» над головой, поворот к нему
 			if m != null:
@@ -1474,27 +1474,12 @@ func _clear_links(boss: String) -> void:
 		_links.erase(boss)
 
 
+## Связь душ не рисуем совсем (капитан 22.11 и 23.11: розовой линии быть не должно) — лучи всегда скрыты.
 func _update_links() -> void:
 	for boss in _links.keys():
-		var bm: MiniView = minis.get(boss)
-		var beams: Dictionary = _links[boss]
-		for tid in beams.keys():
-			var beam: MeshInstance3D = beams[tid]
-			var tm: MiniView = minis.get(tid)
-			if bm == null or tm == null or not tm.visible or not bm.visible:
+		for beam in (_links[boss] as Dictionary).values():
+			if is_instance_valid(beam):
 				beam.visible = false
-				continue
-			beam.visible = true
-			var a := bm.position + Vector3(0, bm.top * 0.55, 0)
-			var b := tm.position + Vector3(0, tm.top * 0.55, 0)
-			var d := b - a
-			if d.length() < 0.05:
-				continue
-			var thick := 0.05 * maxf(1.0, _zoom)  # при отдалении луч толще, чтобы не пропадал
-			(beam.mesh as BoxMesh).size = Vector3(thick, thick, d.length())
-			beam.transform = Transform3D(Basis.looking_at(d.normalized(), Vector3.UP), (a + b) / 2.0)
-			var pulse := 0.6 + 0.4 * sin(_time * 6.0)
-			(beam.material_override as StandardMaterial3D).albedo_color.a = 0.6 + 0.35 * pulse
 
 
 ## Невидимая рука: синяя полупрозрачная ладонь опускается на цель и смахивает её.
