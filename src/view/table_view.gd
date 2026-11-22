@@ -114,6 +114,8 @@ func rotate_by(rad: float) -> void:
 
 func _apply_camera_offset() -> void:
 	var look := _cam_base_look + _cam_off
+	if board_view != null:
+		look.y += board_view.floor_h_at(board_view.to_local(look))   # пол на террасах: смотрим на его высоту
 	camera.position = look + (_cam_base_pos - _cam_base_look).rotated(Vector3.UP, _yaw) * _zoom
 	camera.look_at(look, Vector3.UP)
 	if _key != null:
@@ -1698,7 +1700,7 @@ func _splat(at: Vector3, col: Color, size: float) -> void:
 		if is_instance_valid(old):
 			old.queue_free()
 	var group := Node3D.new()
-	group.position = Vector3(at.x, BoardView.TILE_H + 0.05 + randf() * 0.004, at.z)
+	group.position = Vector3(at.x, BoardView.TILE_H + 0.05 + randf() * 0.004 + board_view.floor_h_at(board_view.to_local(at)), at.z)
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_texture = _blood_texture()
@@ -1794,7 +1796,7 @@ func _gore(m: MiniView, e: EntityState, col: Color, scale_: float) -> void:
 		chunk.material_override = cmat
 		chunk.position = chest
 		add_child(chunk)
-		var land := Vector3(m.position.x + randf_range(-0.9, 0.9), BoardView.TILE_H + 0.08, m.position.z + randf_range(-0.9, 0.9))
+		var land := Vector3(m.position.x + randf_range(-0.9, 0.9), BoardView.TILE_H + 0.08 + board_view.floor_h_at(m.position), m.position.z + randf_range(-0.9, 0.9))
 		_arc(chunk, chest, land, 0.9, randf_range(0.35, 0.55), 22.0)
 		get_tree().create_timer(0.6).timeout.connect(func():
 			_splat(Vector3(land.x, 0, land.z), col, 0.22)
@@ -1881,7 +1883,7 @@ func _shatter(m: MiniView, material: String) -> void:
 		add_child(piece)
 		var ang := randf() * TAU
 		var r := randf_range(0.25, 0.95)
-		var land := Vector3(m.position.x + cos(ang) * r, BoardView.TILE_H + bm.size.y * 0.5 + 0.01, m.position.z + sin(ang) * r)
+		var land := Vector3(m.position.x + cos(ang) * r, BoardView.TILE_H + bm.size.y * 0.5 + 0.01 + board_view.floor_h_at(m.position), m.position.z + sin(ang) * r)
 		_arc(piece, center, land, randf_range(0.35, 0.8), randf_range(0.35, 0.6), randf_range(10.0, 26.0))
 		# куски лежат на столе, потом тают
 		var fade := piece.create_tween()
@@ -2079,4 +2081,8 @@ func mouse_cell(mouse: Vector2) -> Vector2i:
 	var t := (BoardView.TILE_H + 0.04 - from.y) / dir.y
 	if t <= 0.0:
 		return RulesUtil.INVALID
+	# пол на террасах: уточняем точку по высоте пола под ней (два шага хватает)
+	for _i in 2:
+		var hy := board_view.floor_h_at(board_view.to_local(from + dir * t))
+		t = (BoardView.TILE_H + 0.04 + hy - from.y) / dir.y
 	return board_view.cell_at(board_view.to_local(from + dir * t))

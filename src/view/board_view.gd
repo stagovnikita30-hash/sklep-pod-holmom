@@ -27,7 +27,7 @@ var torches: Array = []
 var _wall_h := {}
 const STEP := 0.2   # высота уступа
 ## Высота стен (все одинаковые: высокое препятствие выглядит высоким).
-const WALL_H := 1.25
+const WALL_H := 1.25   # выше нельзя: без прозрачных «окон» стена перед учеником закрывает его (проверено 1,6 — видна одна голова)
 ## Материал стен: кладка или скала (тема комнаты, поле walls), «окна» вокруг фигурок.
 var _wall_mat: ShaderMaterial = null
 const MAX_CUTS := 24
@@ -109,6 +109,33 @@ func _cols(key: String, fallback: Array) -> Array:
 
 
 ## Каменный пол: плиты впритык, без щелей, с разбросом высоты и цвета; у шахматного пола — клетка через одну светится.
+## Поверхность пола по рядам: высота — row_h, на пандусах плавно (4 полосы на клетку).
+func floor_mesh(y0: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var x0 := cx(0) - TILE * 0.5
+	var x1 := cx(w - 1) + TILE * 0.5
+	var sub := 4
+	for i in h * sub:
+		var ya := float(i) / sub
+		var yb := float(i + 1) / sub
+		var za := cz(0) - TILE * 0.5 + ya * TILE
+		var zb := cz(0) - TILE * 0.5 + yb * TILE
+		var ha := y0 + row_h(ya)
+		var hb := y0 + row_h(yb)
+		var a := Vector3(x0, ha, za)
+		var b := Vector3(x1, ha, za)
+		var c := Vector3(x1, hb, zb)
+		var d := Vector3(x0, hb, zb)
+		var n := (d - a).cross(b - a).normalized()
+		if n.y < 0.0:
+			n = -n
+		for v in [a, b, c, a, c, d]:
+			st.set_normal(n)
+			st.add_vertex(v)
+	return st.commit()
+
+
 ## Пол — одна сплошная поверхность с рисунком (плиты, доски, булыжник, земля — по уровню), не по клеткам:
 ## сетку видно только там, где она нужна (наведение, куда можно шагнуть).
 func _build_floor() -> void:
@@ -116,10 +143,7 @@ func _build_floor() -> void:
 	var styles := {"flagstone": 0, "planks": 1, "cobble": 2, "dirt": 3, "marble": 4}
 	var style := int(styles.get(str(_biome.get("floor_style", "flagstone")), 0))
 	var slab := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(w * TILE, TILE_H, h * TILE)
-	slab.mesh = bm
-	slab.position = Vector3((cx(0) + cx(w - 1)) / 2.0, TILE_H / 2.0 + 0.04, (cz(0) + cz(h - 1)) / 2.0)
+	slab.mesh = floor_mesh(FLOOR_Y)
 	var mat := ShaderMaterial.new()
 	var sh := Shader.new()
 	sh.code = FLOOR_SHADER
@@ -172,9 +196,7 @@ func _stone_texture() -> NoiseTexture2D:
 ## Сетка клеток шейдером: видна вокруг курсора и целиком — при выборе цели.
 func _build_grid() -> void:
 	var plane := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(w * TILE, h * TILE)
-	plane.mesh = pm
+	plane.mesh = floor_mesh(0.0)   # сетка лежит на той же поверхности, что и пол (с пандусами)
 	var sh := Shader.new()
 	sh.code = GRID_SHADER
 	_grid_mat = ShaderMaterial.new()
@@ -273,7 +295,8 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 	mm.instance_count = blocks.size()
 	for i in blocks.size():
 		var c: Vector2i = blocks[i]
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(cx(c.x), FLOOR_Y - 0.02 + WALL_H * 0.5, cz(c.y))))
+		var fh := floor_h(c)
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(1, (WALL_H + 1.6) / WALL_H, 1)), Vector3(cx(c.x), FLOOR_Y - 0.02 + fh + WALL_H * 0.5 - 0.8, cz(c.y))))
 		var col: Color = (rcols[0] as Color).lerp(rcols[1], rng.randf()) * rng.randf_range(0.94, 1.06)
 		col.a = 1.0
 		mm.set_instance_color(i, col)
@@ -1048,7 +1071,7 @@ func is_seen_cell(c: Vector2i) -> bool:
 ## Объёмная кладка: на каждой грани стены, выходящей к полу, — настоящие кирпичи (или тёсаные камни) с зазорами,
 ## чуть выступающие и неровные. Тёмный блок стены за ними — раствор между ними.
 func _build_bricks(blocks: Array, rock: Dictionary, rng: RandomNumberGenerator, brick: bool, rcols: Array) -> void:
-	var row_h := 0.16 if brick else 0.29
+	var brick_h := 0.16 if brick else 0.29
 	var len_base := 0.32 if brick else 0.46
 	var depth := 0.07 if brick else 0.1
 	var xforms: Array = []
@@ -1061,9 +1084,9 @@ func _build_bricks(blocks: Array, rock: Dictionary, rng: RandomNumberGenerator, 
 			var normal := Vector3(d.x, 0, d.y)
 			var along := Vector3(absf(d.y), 0, absf(d.x))
 			var face := Vector3(cx(c.x), 0, cz(c.y)) + normal * (TILE * 0.5)
-			var rows := int(floor(WALL_H / row_h))
+			var rows := int(floor(WALL_H / brick_h))
 			for r in rows:
-				var y := FLOOR_Y - 0.02 + (r + 0.5) * row_h
+				var y := FLOOR_Y - 0.02 + floor_h(c) + (r + 0.5) * brick_h
 				var t := -TILE * 0.5 + (len_base * 0.5 if r % 2 == 1 else 0.0) - len_base * rng.randf_range(0.0, 0.4)
 				while t < TILE * 0.5:
 					var l := len_base * rng.randf_range(0.8, 1.15)
@@ -1071,7 +1094,7 @@ func _build_bricks(blocks: Array, rock: Dictionary, rng: RandomNumberGenerator, 
 					var a1 := minf(t + l, TILE * 0.5)
 					if a1 - a0 > 0.06:
 						var mid := (a0 + a1) * 0.5
-						var size := Vector3(a1 - a0 - 0.018, row_h - 0.02, depth)
+						var size := Vector3(a1 - a0 - 0.018, brick_h - 0.02, depth)
 						var basis := Basis(along, normal.cross(along) if false else Vector3.UP, normal)
 						basis = Basis(along * size.x, Vector3.UP * size.y, normal * size.z)
 						# кирпич выступает из раствора всего на 1–2 см: в полутьме верхние грани не сливаются в полосы
@@ -1333,6 +1356,7 @@ func cz(y: int) -> float:
 ## Точка на верхней грани тайла (локально).
 ## Уступы: каменные плиты на ступень выше пола; на них стоят фигурки, поверхности и подсветка.
 func _build_ledges() -> void:
+	return   # прежние уступы на ступень заменены террасами (row_h)
 	if _heights.is_empty():
 		return
 	var cols := _cols("floor", ["#5a4a3a", "#6a5844"])
@@ -1534,8 +1558,30 @@ func _door(n: Node3D, style: String, open: bool) -> void:
 		leaf.add_child(shackle)
 
 
+## Перепады высот (только вид, правила плоские): подход к залу идёт тремя террасами с пандусами, зал ровный.
+## rise — на сколько зал выше (или ниже, если < 0) входа; flat_rows — строки зала сверху карты.
+func row_h(yf: float) -> float:
+	var rise := float(_biome.get("rise", 0.0))
+	if rise == 0.0:
+		return 0.0
+	var flat := float(_biome.get("flat_rows", 0))
+	var t := clampf((float(h) - yf) / maxf(1.0, float(h) - flat), 0.0, 1.0)
+	var k := t * 3.0
+	var step := floorf(k)
+	return rise * (minf(step, 3.0) + (smoothstep(0.62, 1.0, k - step) if step < 3.0 else 0.0)) / 3.0
+
+
+func floor_h(c: Vector2i) -> float:
+	return row_h(float(c.y) + 0.5)
+
+
+## Высота пола под точкой стола (по её z).
+func floor_h_at(local: Vector3) -> float:
+	return row_h(local.z / TILE + h / 2.0)
+
+
 func cell_pos(c: Vector2i) -> Vector3:
-	return Vector3(cx(c.x), FLOOR_Y + (STEP if _heights.has(c) else 0.0), cz(c.y))
+	return Vector3(cx(c.x), FLOOR_Y + floor_h(c), cz(c.y))
 
 
 func sync(board: BoardState) -> void:

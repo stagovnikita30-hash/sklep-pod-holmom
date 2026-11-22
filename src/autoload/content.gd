@@ -156,6 +156,9 @@ func biome(theme: Dictionary) -> Dictionary:
 	b["id"] = id
 	if theme.has("walls"):
 		b["walls"] = str(theme["walls"])   # «brick» — кирпичная кладка, иначе скала
+	for k in ["rise", "flat_rows"]:
+		if theme.has(k):
+			b[k] = theme[k]   # перепад высот: подход террасами к залу (только вид)
 	if (theme.get("floor", []) as Array).size() >= 2:
 		b["floor"] = theme["floor"]
 		b["checker"] = true
