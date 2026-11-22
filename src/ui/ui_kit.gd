@@ -1,67 +1,127 @@
 class_name UiKit
 extends RefCounted
-## Общий вид интерфейса: тёмный пергамент, бронзовая кромка, тёплый текст.
-## Шрифт: если на джеме положить OFL-шрифт в art/fonts/main.ttf — он подхватится сам.
+## Общий вид интерфейса (23.11, по просьбе капитана — без «нейродизайна»): тёмное стекло, тонкая светлая кромка,
+## скруглённые углы, один акцентный цвет. Текст — современный рубленый системный шрифт (Segoe UI в Windows: в игру
+## не кладётся, лицензия не нужна), заголовки — книжный Alegreya (art/fonts/main.ttf, OFL).
 
-const INK := Color(0.94, 0.88, 0.75)
-const DIM := Color(0.68, 0.62, 0.52)
-const BG := Color(0.075, 0.058, 0.05, 0.88)
-const EDGE := Color(0.58, 0.44, 0.22, 0.9)
-const ACCENT := Color(1.0, 0.72, 0.35)
+const INK := Color("#ECE7DF")
+const DIM := Color("#8E8A84")
+const BG := Color(0.055, 0.055, 0.065, 0.82)
+const EDGE := Color(1, 1, 1, 0.10)
+const ACCENT := Color("#F2B54A")
+const DANGER := Color("#E5645B")
+const MANA := Color("#6FA8FF")
+const GOOD := Color("#7BD88F")
 const FONT_PATH := "res://art/fonts/main.ttf"
+
+static var _body: Font = null
+static var _title: Font = null
+
+
+## Шрифт текста интерфейса: системный рубленый (Segoe UI, иначе Arial/Noto Sans); нет ни одного — книжный.
+static func body_font() -> Font:
+	if _body == null:
+		var f := SystemFont.new()
+		f.font_names = PackedStringArray(["Segoe UI", "Inter", "Noto Sans", "Arial", "Helvetica"])
+		f.font_weight = 500
+		f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+		if ResourceLoader.exists(FONT_PATH):
+			f.fallbacks = [load(FONT_PATH)]
+		_body = f
+	return _body
+
+
+## Шрифт заголовков: книжный Alegreya.
+static func title_font() -> Font:
+	if _title == null:
+		_title = load(FONT_PATH) if ResourceLoader.exists(FONT_PATH) else body_font()
+	return _title
 
 
 static func make_theme() -> Theme:
 	var t := Theme.new()
-	if ResourceLoader.exists(FONT_PATH):
-		t.default_font = load(FONT_PATH)
-	t.default_font_size = 22
+	t.default_font = body_font()
+	t.default_font_size = 19
 	t.set_color("font_color", "Label", INK)
 	t.set_color("default_color", "RichTextLabel", INK)
 	t.set_stylebox("panel", "PanelContainer", panel_style())
-	var le := panel_style(Color(0.03, 0.025, 0.02, 0.95), EDGE, 4)
-	le.content_margin_left = 14
-	le.content_margin_right = 14
+	var le := panel_style(Color(0, 0, 0, 0.45), Color(1, 1, 1, 0.14), 10)
+	le.content_margin_left = 16
+	le.content_margin_right = 16
+	le.shadow_size = 0
 	t.set_stylebox("normal", "LineEdit", le)
 	var le_focus := le.duplicate() as StyleBoxFlat
-	le_focus.border_color = ACCENT
+	le_focus.border_color = Color(ACCENT, 0.85)
 	t.set_stylebox("focus", "LineEdit", le_focus)
 	t.set_color("font_color", "LineEdit", INK)
-	t.set_color("font_placeholder_color", "LineEdit", Color(DIM, 0.6))
+	t.set_color("font_placeholder_color", "LineEdit", Color(DIM, 0.75))
 	t.set_color("caret_color", "LineEdit", ACCENT)
-	var bn := panel_style(Color(0.32, 0.18, 0.07, 0.95), EDGE, 4)
-	bn.content_margin_left = 18
-	bn.content_margin_right = 18
-	var bh := bn.duplicate() as StyleBoxFlat
-	bh.bg_color = Color(0.45, 0.26, 0.1, 0.98)
-	var bp := bn.duplicate() as StyleBoxFlat
-	bp.bg_color = Color(0.2, 0.11, 0.04, 0.98)
-	var bd := bn.duplicate() as StyleBoxFlat
-	bd.bg_color = Color(0.15, 0.13, 0.12, 0.9)
+	var bn := _btn_style(Color(1, 1, 1, 0.06), Color(1, 1, 1, 0.10))
 	t.set_stylebox("normal", "Button", bn)
-	t.set_stylebox("hover", "Button", bh)
-	t.set_stylebox("pressed", "Button", bp)
-	t.set_stylebox("disabled", "Button", bd)
+	t.set_stylebox("hover", "Button", _btn_style(Color(1, 1, 1, 0.12), Color(ACCENT, 0.55)))
+	t.set_stylebox("pressed", "Button", _btn_style(Color(ACCENT, 0.18), Color(ACCENT, 0.8)))
+	t.set_stylebox("disabled", "Button", _btn_style(Color(1, 1, 1, 0.03), Color(1, 1, 1, 0.05)))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_color("font_color", "Button", INK)
-	t.set_color("font_hover_color", "Button", Color(1, 0.95, 0.85))
-	t.set_color("font_disabled_color", "Button", DIM)
-	t.set_color("font_color", "CheckBox", INK)
+	t.set_color("font_hover_color", "Button", Color.WHITE)
+	t.set_color("font_pressed_color", "Button", ACCENT)
+	t.set_color("font_disabled_color", "Button", Color(DIM, 0.6))
+	t.set_color("font_color", "CheckBox", DIM)
+	t.set_color("font_hover_color", "CheckBox", INK)
+	var tip := panel_style(Color(0.04, 0.04, 0.05, 0.96), Color(1, 1, 1, 0.12), 8)
+	t.set_stylebox("panel", "TooltipPanel", tip)
+	t.set_color("font_color", "TooltipLabel", INK)
 	return t
 
 
-static func panel_style(bg: Color = BG, edge: Color = EDGE, radius: int = 6) -> StyleBoxFlat:
+static func _btn_style(bg: Color, edge: Color) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = edge
-	s.set_border_width_all(2)
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(10)
+	s.content_margin_left = 18
+	s.content_margin_right = 18
+	s.content_margin_top = 6
+	s.content_margin_bottom = 6
+	return s
+
+
+## Главная кнопка («Колдовать»): залита акцентом, тёмный текст.
+static func primary(b: Button) -> void:
+	b.add_theme_stylebox_override("normal", _btn_style(ACCENT, ACCENT))
+	b.add_theme_stylebox_override("hover", _btn_style(ACCENT.lightened(0.12), ACCENT.lightened(0.12)))
+	b.add_theme_stylebox_override("pressed", _btn_style(ACCENT.darkened(0.15), ACCENT.darkened(0.15)))
+	for k in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(k, Color("#1A1612"))
+
+
+## Заголовок: книжный шрифт.
+static func title(text: String, size: int = 28, color: Color = INK) -> Label:
+	var l := label(text, size, color)
+	l.add_theme_font_override("font", title_font())
+	return l
+
+
+## Маленькая подпись над блоком: заглавными, разреженно, приглушённо.
+static func caption(text: String) -> Label:
+	var l := label(text.to_upper(), 13, DIM)
+	l.add_theme_constant_override("outline_size", 0)
+	return l
+
+
+static func panel_style(bg: Color = BG, edge: Color = EDGE, radius: int = 12) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = edge
+	s.set_border_width_all(1)
 	s.set_corner_radius_all(radius)
 	s.content_margin_left = 16
 	s.content_margin_right = 16
 	s.content_margin_top = 12
 	s.content_margin_bottom = 12
-	s.shadow_color = Color(0, 0, 0, 0.45)
-	s.shadow_size = 3   # лёгкая тень для читаемости поверх сцены, без свечения
+	s.shadow_color = Color(0, 0, 0, 0.35)
+	s.shadow_size = 10
 	return s
 
 
@@ -89,13 +149,13 @@ static func bar(color: Color, max_value: float) -> ProgressBar:
 	b.max_value = max_value
 	b.value = max_value
 	b.show_percentage = false
-	b.custom_minimum_size = Vector2(0, 22)
+	b.custom_minimum_size = Vector2(0, 18)
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.02, 0.02, 0.02, 0.9)
-	bg.set_corner_radius_all(3)
+	bg.bg_color = Color(1, 1, 1, 0.07)
+	bg.set_corner_radius_all(9)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = color
-	fill.set_corner_radius_all(3)
+	fill.set_corner_radius_all(9)
 	b.add_theme_stylebox_override("background", bg)
 	b.add_theme_stylebox_override("fill", fill)
 	return b

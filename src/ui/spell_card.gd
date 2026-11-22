@@ -12,28 +12,28 @@ var _outcome: RichTextLabel
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(380, 0)
-	var st := UiKit.panel_style(Color(0.12, 0.09, 0.06, 0.96), UiKit.ACCENT, 8)
+	var st := UiKit.panel_style(Color(0.05, 0.05, 0.06, 0.94), UiKit.EDGE, 14)
 	st.content_margin_left = 22
 	st.content_margin_right = 22
 	add_theme_stylebox_override("panel", st)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	add_child(v)
-	_title = UiKit.label("", 30, UiKit.ACCENT)
+	_title = UiKit.title("", 30, UiKit.INK)
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_title)
-	_school = UiKit.rich(20)
+	_school = UiKit.rich(16)
 	_school.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_school)
 	v.add_child(HSeparator.new())
-	_numbers = UiKit.rich(21)
+	_numbers = UiKit.rich(17)
 	v.add_child(_numbers)
-	_breakdown = UiKit.rich(17)
+	_breakdown = UiKit.rich(14)
 	v.add_child(_breakdown)
-	_effects = UiKit.rich(19)
+	_effects = UiKit.rich(16)
 	v.add_child(_effects)
-	_outcome = UiKit.rich(25)
+	_outcome = UiKit.rich(21)
 	_outcome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_outcome)
 	visible = false

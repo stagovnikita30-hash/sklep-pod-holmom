@@ -32,37 +32,36 @@ func _ready() -> void:
 	_dim.color = Color(0, 0, 0, 0.6)
 	add_child(_dim)
 
-	_logo = UiKit.label("СЛОВОПЛЁТ", 132, Color(1.0, 0.8, 0.42))
+	_logo = UiKit.title("Словоплёт", 120, UiKit.INK)
 	_logo.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_logo.offset_top = 90
 	_logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_logo.add_theme_color_override("font_outline_color", Color(0.15, 0.06, 0.02))
-	_logo.add_theme_constant_override("outline_size", 16)
-	_logo.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
-	_logo.add_theme_constant_override("shadow_offset_y", 6)
+	_logo.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	_logo.add_theme_constant_override("shadow_offset_y", 4)
+	_logo.add_theme_constant_override("shadow_outline_size", 18)
 	add_child(_logo)
-	_tagline = UiKit.label("Заклинание пишешь ты. Толкует ИИ-Мастер. Решает d20.", 30, UiKit.INK)
+	_tagline = UiKit.label("Магия — твоими словами", 22, Color(UiKit.INK, 0.8))
 	_tagline.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	_tagline.offset_top = 262
+	_tagline.offset_top = 250
 	_tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tagline.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	_tagline.add_theme_constant_override("outline_size", 8)
+	_tagline.add_theme_constant_override("outline_size", 6)
 	add_child(_tagline)
 
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.08, 0.06, 0.05, 0.95), UiKit.ACCENT, 10))
+	_panel.add_theme_stylebox_override("panel", UiKit.panel_style())
 	add_child(_panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	_panel.add_child(v)
-	_title = UiKit.label("", 46, UiKit.ACCENT)
+	_title = UiKit.title("", 40, UiKit.INK)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_title)
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(_scroll)
-	_body = UiKit.rich(24)
+	_body = UiKit.rich(19)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_body)
 	_buttons = HBoxContainer.new()
@@ -70,7 +69,7 @@ func _ready() -> void:
 	_buttons.add_theme_constant_override("separation", 14)
 	v.add_child(_buttons)
 
-	_footer = UiKit.label("Dungeon GameJam SU 2026 · тема «Магия ИИ в фэнтези мире» · музыка меню: William Hector — «Ashbringer» (CC-BY 4.0)", 17, UiKit.DIM)
+	_footer = UiKit.label("Dungeon GameJam SU 2026  ·  музыка: William Hector — «Ashbringer» (CC-BY 4.0)", 13, Color(UiKit.DIM, 0.8))
 	_footer.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_footer.offset_top = -44
 	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -101,7 +100,7 @@ func _open(id: String, title: String, bb: String, buttons: Array, size_px: Vecto
 	elif _menu_tw != null:
 		_menu_tw.kill()
 	# в меню лист с кнопками — тёмная полоса слева, без рамки; на остальных экранах — прежняя рамка по центру
-	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.015, 0.02, 0.0), Color(0, 0, 0, 0), 0) if id == "menu" else UiKit.panel_style(Color(0.08, 0.06, 0.05, 0.95), UiKit.ACCENT, 10))
+	_panel.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.02, 0.015, 0.02, 0.0), Color(0, 0, 0, 0), 0) if id == "menu" else UiKit.panel_style(Color(0.05, 0.05, 0.06, 0.94), UiKit.EDGE, 14))
 	_title.text = title
 	_title.visible = title != ""
 	_body.text = bb
@@ -133,7 +132,7 @@ func _open(id: String, title: String, bb: String, buttons: Array, size_px: Vecto
 		var btn := Button.new()
 		btn.text = str(b[0])
 		btn.custom_minimum_size = Vector2(300 if vertical else 220, 54)
-		btn.add_theme_font_size_override("font_size", 26)
+		btn.add_theme_font_size_override("font_size", 22 if id == "menu" else 18)
 		if id == "menu":
 			_menu_button_style(btn)
 		var aid := str(b[1])
@@ -183,8 +182,8 @@ func show_menu() -> void:
 	var btns: Array = []
 	if not SaveGame.latest().is_empty():
 		btns.append(["Продолжить", "continue"])
-	btns.append_array([["Новый забег", "start_run"], ["Сохранения", "saves"], ["Песочница Мастера", "sandbox"],
-		["Как играть", "howto"], ["Кодекс слов", "codex"], ["Настройки", "settings"], ["Выход", "quit"]])
+	btns.append_array([["Новая игра", "start_run"], ["Сохранения", "saves"], ["Песочница", "sandbox"],
+		["Как играть", "howto"], ["Словарь", "codex"], ["Настройки", "settings"], ["Выход", "quit"]])
 	_open("menu", "", "", btns, Vector2(380, 560), 0.0, true)
 
 
@@ -317,21 +316,22 @@ func _start_menu_motion() -> void:
 ## Кнопки меню: текст без рамки, слева; при наведении — золото и тонкая черта.
 func _menu_button_style(btn: Button) -> void:
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	btn.add_theme_font_size_override("font_size", 30)
+	btn.add_theme_font_size_override("font_size", 24)
 	var empty := StyleBoxFlat.new()
 	empty.bg_color = Color(0, 0, 0, 0)
 	empty.content_margin_left = 18
 	var hover := StyleBoxFlat.new()
-	hover.bg_color = Color(0.0, 0.0, 0.0, 0.35)
-	hover.border_width_left = 4
-	hover.border_color = Color(1.0, 0.78, 0.4)
+	hover.bg_color = Color(1, 1, 1, 0.06)
+	hover.border_width_left = 3
+	hover.border_color = UiKit.ACCENT
+	hover.set_corner_radius_all(8)
 	hover.content_margin_left = 26
 	for st in ["normal", "disabled"]:
 		btn.add_theme_stylebox_override(st, empty)
 	for st in ["hover", "focus", "pressed"]:
 		btn.add_theme_stylebox_override(st, hover)
-	btn.add_theme_color_override("font_color", Color(0.9, 0.85, 0.78))
-	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.82, 0.45))
+	btn.add_theme_color_override("font_color", Color(UiKit.INK, 0.85))
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
 	btn.add_theme_color_override("font_focus_color", Color(1.0, 0.82, 0.45))
 	btn.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	btn.add_theme_constant_override("outline_size", 8)

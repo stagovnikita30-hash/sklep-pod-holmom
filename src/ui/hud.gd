@@ -122,24 +122,24 @@ func _build_player_panel() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	p.add_child(v)
-	v.add_child(UiKit.label("Ученик словоплёта", 24, UiKit.ACCENT))
-	hp_bar = UiKit.bar(Color(0.72, 0.16, 0.14), Balance.PLAYER_HP)
+	v.add_child(UiKit.caption("Ученик"))
+	hp_bar = UiKit.bar(UiKit.DANGER.darkened(0.15), Balance.PLAYER_HP)
 	hp_label = _bar_label(hp_bar)
 	v.add_child(hp_bar)
-	mana_bar = UiKit.bar(Color(0.22, 0.38, 0.85), Balance.PLAYER_MANA)
+	mana_bar = UiKit.bar(UiKit.MANA.darkened(0.2), Balance.PLAYER_MANA)
 	mana_label = _bar_label(mana_bar)
 	v.add_child(mana_bar)
-	status_label = UiKit.rich(18)
+	status_label = UiKit.rich(15)
 	v.add_child(status_label)
 
 
 func _bar_label(b: ProgressBar) -> Label:
-	var l := UiKit.label("", 16, Color(1, 1, 1))
+	var l := UiKit.label("", 13, Color(1, 1, 1))
 	l.set_anchors_preset(Control.PRESET_FULL_RECT)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_constant_override("outline_size", 3)
 	b.add_child(l)
 	return l
 
@@ -148,12 +148,13 @@ func _build_burn_panel() -> void:
 	var p := _anchored_panel(0, 0, 0, 0, [24, 210, 324, 210])
 	var v := VBoxContainer.new()
 	p.add_child(v)
-	v.add_child(UiKit.label("Тлеющие слова", 22, Color(1.0, 0.55, 0.35)))
-	v.add_child(UiKit.label("повтор — сложнее, новое слово — легче", 15, UiKit.DIM))
-	burn_text = UiKit.rich(20)
+	v.add_theme_constant_override("separation", 6)
+	p.tooltip_text = "Тлеющие слова: повтор — сложнее, новое слово — легче"
+	v.add_child(UiKit.caption("Тлеющие слова"))
+	burn_text = UiKit.rich(17)
 	burn_text.custom_minimum_size = Vector2(260, 0)
 	v.add_child(burn_text)
-	v.add_child(UiKit.label("Сумка", 22, Color(1.0, 0.82, 0.48)))
+	v.add_child(UiKit.caption("Сумка"))
 	bag_box = VBoxContainer.new()
 	v.add_child(bag_box)
 
@@ -178,17 +179,17 @@ func set_items(bag: Dictionary, defs: Dictionary) -> void:
 		b.text = "%s ×%d" % [str(d.get("name", id)), n]
 		b.tooltip_text = "%s. Нажми — выпить (или напиши «выпей %s»)." % [str(d.get("desc", "")), str(d.get("name", id)).to_lower()]
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 18)
-		b.add_theme_color_override("font_color", Color(str(d.get("color", "#ffffff"))))
+		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_color_override("font_color", Color(str(d.get("color", "#ffffff"))).lightened(0.15))
 		var item_id := str(id)
 		b.pressed.connect(func(): item_requested.emit(item_id))
 		bag_box.add_child(b)
 	if not any:
-		bag_box.add_child(UiKit.label("пусто — зелья выпадают из врагов", 15, UiKit.DIM))
+		bag_box.add_child(UiKit.label("пусто", 15, UiKit.DIM))
 
 
 func _build_log_panel() -> void:
-	ai_label = UiKit.rich(18)
+	ai_label = UiKit.rich(14)
 	ai_label.anchor_left = 1
 	ai_label.anchor_right = 1
 	ai_label.offset_left = -560
@@ -199,13 +200,13 @@ func _build_log_panel() -> void:
 	var p := _anchored_panel(1, 0, 1, 0, [-404, 62, -20, 440])
 	var v := VBoxContainer.new()
 	p.add_child(v)
-	v.add_child(UiKit.label("Журнал", 22, UiKit.ACCENT))
+	v.add_child(UiKit.caption("Журнал"))
 	log_text = RichTextLabel.new()
 	log_text.bbcode_enabled = true
 	log_text.scroll_following = true
 	log_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	log_text.add_theme_font_size_override("normal_font_size", 17)
-	log_text.add_theme_font_size_override("bold_font_size", 17)
+	log_text.add_theme_font_size_override("normal_font_size", 15)
+	log_text.add_theme_font_size_override("bold_font_size", 15)
 	v.add_child(log_text)
 
 
@@ -224,13 +225,13 @@ func _build_bottom() -> void:
 	box.add_theme_constant_override("separation", 8)
 	root.add_child(box)
 	var mp := PanelContainer.new()
-	var mst := UiKit.panel_style(Color(0.06, 0.045, 0.04, 0.9), UiKit.EDGE, 8)
+	var mst := UiKit.panel_style(Color(0.05, 0.05, 0.06, 0.88), UiKit.EDGE, 12)
 	mp.add_theme_stylebox_override("panel", mst)
 	box.add_child(mp)
 	var mv := VBoxContainer.new()
 	mp.add_child(mv)
-	mv.add_child(UiKit.label("Мастер", 18, UiKit.DIM))
-	master_text = UiKit.rich(22)
+	mv.add_child(UiKit.caption("Мастер"))
+	master_text = UiKit.rich(19)
 	master_text.custom_minimum_size = Vector2(0, 62)
 	mv.add_child(master_text)
 	echo = UiKit.rich(24)
@@ -238,22 +239,22 @@ func _build_bottom() -> void:
 	echo.visible = false
 	echo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(echo)
-	guide = UiKit.label("", 19, Color(1.0, 0.84, 0.5))
+	guide = UiKit.label("", 16, Color("#D9C9A8"))
 	guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	guide.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	guide.add_theme_constant_override("outline_size", 6)
+	guide.add_theme_constant_override("outline_size", 4)
 	guide.visible = false
 	box.add_child(guide)
 	# плашка выбора: «Выбрано: Гоблин (F4)» и кнопка снять
 	sel_box = PanelContainer.new()
-	sel_box.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.12, 0.09, 0.03, 0.92), Color(1.0, 0.8, 0.3), 6))
+	sel_box.add_theme_stylebox_override("panel", UiKit.panel_style(Color(UiKit.ACCENT, 0.12), Color(UiKit.ACCENT, 0.6), 10))
 	sel_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	sel_box.visible = false
 	var sh := HBoxContainer.new()
 	sh.add_theme_constant_override("separation", 10)
 	sel_box.add_child(sh)
-	sel_label = UiKit.rich(21)
+	sel_label = UiKit.rich(17)
 	sel_label.fit_content = true
 	sel_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	sel_label.custom_minimum_size = Vector2(0, 0)
@@ -275,31 +276,31 @@ func _build_bottom() -> void:
 	chips.add_theme_constant_override("v_separation", 6)
 	box.add_child(chips)
 	input = LineEdit.new()
-	input.placeholder_text = "Сплети заклинание своими словами: «заморозь лужу под огром»…"
+	input.placeholder_text = "Опиши заклинание — например, «заморозь лужу под огром»"
 	input.custom_minimum_size = Vector2(0, 56)
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	input.add_theme_font_size_override("font_size", 24)
+	input.add_theme_font_size_override("font_size", 20)
 	input.max_length = SpellPrompt.MAX_SPELL_LEN
 	input.text_submitted.connect(_on_submit)
 	input.text_changed.connect(_on_text_changed)
 	row.add_child(input)
 	mic_btn = Button.new()
-	mic_btn.text = "Голос (F4)"
-	mic_btn.custom_minimum_size = Vector2(150, 56)
-	mic_btn.add_theme_font_size_override("font_size", 22)
-	mic_btn.tooltip_text = "Нажми, прокричи заклинание, нажми ещё раз — Слушающий его услышит"
+	mic_btn.text = "Голос · F4"
+	mic_btn.custom_minimum_size = Vector2(140, 56)
+	mic_btn.add_theme_font_size_override("font_size", 17)
+	mic_btn.tooltip_text = "Нажми, скажи заклинание, нажми ещё раз"
 	mic_btn.pressed.connect(func(): mic_requested.emit())
 	row.add_child(mic_btn)
 	pass_btn = Button.new()
 	pass_btn.text = "Конец хода"
-	pass_btn.custom_minimum_size = Vector2(150, 56)
-	pass_btn.add_theme_font_size_override("font_size", 22)
+	pass_btn.custom_minimum_size = Vector2(140, 56)
+	pass_btn.add_theme_font_size_override("font_size", 17)
 	pass_btn.tooltip_text = "Пропустить заклинание: враги и помощники ходят сразу"
 	pass_btn.pressed.connect(func(): pass_requested.emit())
 	row.add_child(pass_btn)
 	var bbox := VBoxContainer.new()
 	bbox.add_theme_constant_override("separation", 0)
-	boost_lbl = UiKit.label("", 15, Color(0.6, 0.82, 1.0))
+	boost_lbl = UiKit.label("", 13, UiKit.MANA)
 	boost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bbox.add_child(boost_lbl)
 	var brow := HBoxContainer.new()
@@ -317,31 +318,34 @@ func _build_bottom() -> void:
 	row.add_child(bbox)
 	set_boost(0)
 	cast_btn = Button.new()
-	cast_btn.text = "Сплести"
+	cast_btn.text = "Колдовать"
 	cast_btn.custom_minimum_size = Vector2(160, 56)
-	cast_btn.add_theme_font_size_override("font_size", 24)
+	cast_btn.add_theme_font_size_override("font_size", 19)
+	UiKit.primary(cast_btn)
 	cast_btn.pressed.connect(func(): _on_submit(input.text))
 	row.add_child(cast_btn)
 	var hrow := HBoxContainer.new()
 	hrow.add_theme_constant_override("separation", 12)
 	box.add_child(hrow)
-	hint = UiKit.label("Enter — сплести · ЛКМ — выбрать цель (Shift+ЛКМ — вписать клетку) · ПКМ — шаг · стрелки, колесо — камера · Пробел — к ученику · Esc — снять выбор / пауза", 15, UiKit.DIM)
+	hint = UiKit.label("Enter — колдовать · ЛКМ — цель · ПКМ — шаг · колесо и стрелки — камера · Пробел — к ученику · Esc — меню", 13, UiKit.DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hrow.add_child(hint)
 	follow_check = CheckBox.new()
-	follow_check.text = "камера за мной"
+	follow_check.text = "камера за учеником"
 	follow_check.button_pressed = true
 	follow_check.focus_mode = Control.FOCUS_NONE
-	follow_check.add_theme_font_size_override("font_size", 15)
+	follow_check.add_theme_font_size_override("font_size", 13)
+	for st_name in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		follow_check.add_theme_stylebox_override(st_name, StyleBoxEmpty.new())
 	follow_check.tooltip_text = "Камера следует за учеником. Стрелками можно увести её; Пробел или Home вернут."
 	follow_check.toggled.connect(func(on: bool): follow_toggled.emit(on))
 	hrow.add_child(follow_check)
 
 
 func _build_overlays() -> void:
-	room_label = UiKit.label("", 26, UiKit.ACCENT)
+	room_label = UiKit.title("", 28, UiKit.INK)
 	room_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	room_label.offset_top = 64
 	room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -359,7 +363,7 @@ func _build_overlays() -> void:
 	portrait = SpeakerPortrait.new()
 	root.add_child(portrait)
 
-	splash_title = UiKit.label("", 56, UiKit.ACCENT)
+	splash_title = UiKit.title("", 56, UiKit.ACCENT)
 	splash_title.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	splash_title.offset_left = -500
 	splash_title.offset_right = 500
@@ -370,7 +374,7 @@ func _build_overlays() -> void:
 	splash_title.add_theme_constant_override("outline_size", 12)
 	splash_title.visible = false
 	root.add_child(splash_title)
-	splash_sub = UiKit.label("", 24, UiKit.INK)
+	splash_sub = UiKit.label("", 20, UiKit.INK)
 	splash_sub.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	splash_sub.offset_left = -500
 	splash_sub.offset_right = 500
@@ -382,7 +386,7 @@ func _build_overlays() -> void:
 	splash_sub.visible = false
 	root.add_child(splash_sub)
 
-	weave = UiKit.label("", 46, UiKit.ACCENT)
+	weave = UiKit.title("", 46, UiKit.ACCENT)
 	weave.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	weave.offset_left = -400
 	weave.offset_right = 400
@@ -406,10 +410,10 @@ func _build_overlays() -> void:
 	ev.offset_bottom = 120
 	ev.alignment = BoxContainer.ALIGNMENT_CENTER
 	end_overlay.add_child(ev)
-	end_title = UiKit.label("", 72, UiKit.ACCENT)
+	end_title = UiKit.title("", 72, UiKit.INK)
 	end_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ev.add_child(end_title)
-	end_text = UiKit.label("", 26)
+	end_text = UiKit.label("", 22)
 	end_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	end_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ev.add_child(end_text)
@@ -462,17 +466,17 @@ func update_player(board: BoardState) -> void:
 	var pl := board.player()
 	hp_bar.max_value = pl.max_hp
 	hp_bar.value = pl.hp
-	hp_label.text = "Здоровье %d / %d%s" % [pl.hp, pl.max_hp, ("   щит %d" % pl.ward) if pl.ward > 0 else ""]
+	hp_label.text = "Здоровье %d / %d%s" % [pl.hp, pl.max_hp, ("  ·  щит %d" % pl.ward) if pl.ward > 0 else ""]
 	mana_bar.max_value = board.max_mana
 	mana_bar.value = board.mana
-	mana_label.text = "Мана %d / %d   (+%d в начале хода)" % [board.mana, board.max_mana, Balance.MANA_REGEN + board.mod("mana_regen")]
+	mana_label.text = "Мана %d / %d  ·  +%d за ход" % [board.mana, board.max_mana, Balance.MANA_REGEN + board.mod("mana_regen")]
 	boost_cap = board.boost_cap()
 	Hud.spell_range = board.spell_range()
 	var parts := PackedStringArray()
 	for s in pl.status_list():
 		var pen := int(Balance.PLAYER_STATUS_DC.get(s, 0))
 		parts.append("%s %d%s" % [Balance.status_name(s), int(pl.statuses[s]), (" (+%d к сложности)" % pen) if pen > 0 else ""])
-	status_label.text = "[color=#9cc8ff]" + (", ".join(parts) if parts.size() > 0 else "[color=#777]без статусов[/color]") + "[/color]   [color=#9be59b]шагов: %d (ПКМ по клетке)[/color]" % board.moves_left
+	status_label.text = ("[color=#9cc8ff]" + ", ".join(parts) + "[/color]  ·  " if parts.size() > 0 else "") + "[color=#8E8A84]шаги: %d[/color]" % board.moves_left
 
 
 func update_burn(burn: WordBurn) -> void:
@@ -480,7 +484,7 @@ func update_burn(burn: WordBurn) -> void:
 	for b in burn.list():
 		var t := int(b["turns"])
 		lines.append("[color=#ff7050]%s[/color]  %s" % [UiKit.esc(str(b["word"])), "•".repeat(t)])
-	burn_text.text = "\n".join(lines) if lines.size() > 0 else "[color=#777]пока ни одного[/color]"
+	burn_text.text = "\n".join(lines) if lines.size() > 0 else "[color=#8E8A84]—[/color]"
 
 
 func set_ai_indicator(source: String, detail: String, ms: int, error: String = "") -> void:
@@ -489,7 +493,7 @@ func set_ai_indicator(source: String, detail: String, ms: int, error: String = "
 	if source == "server" and detail.ends_with(LocalAi.MODEL):
 		name = "свой ИИ"
 		col = "#c8a0ff"
-	var t := "ИИ: [color=%s]● %s[/color] · %s · %d мс" % [col, name, UiKit.esc(detail), ms]
+	var t := "[color=#8E8A84]ИИ[/color] [color=%s]●[/color] [color=#8E8A84]%s · %.1f с[/color]" % [col, name, ms / 1000.0]
 	if error != "":
 		t += "\n[color=#a77][font_size=14]%s[/font_size][/color]" % UiKit.esc(RulesUtil.clip(error, 90))
 	ai_label.text = t
@@ -502,7 +506,7 @@ func set_ai_idle() -> void:
 	if LocalAi.status != "нет":
 		var lc := "#7be07b" if LocalAi.is_ready() else ("#e0c070" if LocalAi.status == "запуск" else "#ff7060")
 		local = " · свой ИИ [color=%s]%s[/color]" % [lc, "готов" if LocalAi.is_ready() else LocalAi.status]
-	ai_label.text = "ИИ: облако [color=%s]%s[/color]%s · офлайн готов" % [col, state, local]
+	ai_label.text = "[color=#8E8A84]ИИ[/color] [color=%s]●[/color] [color=#8E8A84]облако %s%s[/color]" % [col, state, local]
 
 
 ## Слова Мастера с эффектом печати. speaker_line — реплика существа.
@@ -555,8 +559,9 @@ func set_hints(list: Array) -> void:
 		var b := Button.new()
 		b.text = str(h)
 		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 17)
-		var st := UiKit.panel_style(Color(0.16, 0.11, 0.07, 0.9), Color(UiKit.EDGE, 0.6), 12)
+		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_color_override("font_color", Color(UiKit.INK, 0.8))
+		var st := UiKit.panel_style(Color(0, 0, 0, 0.45), Color(1, 1, 1, 0.10), 14)
 		st.content_margin_top = 4
 		st.content_margin_bottom = 4
 		st.content_margin_left = 12
@@ -577,7 +582,7 @@ func set_hints(list: Array) -> void:
 ## Плашка выбора над строкой ввода; пустой текст прячет её.
 func set_selection_text(t: String) -> void:
 	sel_box.visible = t != ""
-	sel_label.text = "[color=#ffd27a]%s[/color]" % UiKit.esc(t) if t != "" else ""
+	sel_label.text = "[color=#F2B54A]%s[/color]" % UiKit.esc(t) if t != "" else ""
 
 
 func set_follow(on: bool) -> void:
@@ -699,13 +704,13 @@ func add_log(bb: String) -> void:
 func set_mic_state(st: String) -> void:
 	match st:
 		"rec":
-			mic_btn.text = "■ Стоп (F4)"
+			mic_btn.text = "Стоп · F4"
 			mic_btn.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
 		"busy":
 			mic_btn.text = "Слушаю…"
 			mic_btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
 		_:
-			mic_btn.text = "Голос (F4)"
+			mic_btn.text = "Голос · F4"
 			mic_btn.remove_theme_color_override("font_color")
 
 
