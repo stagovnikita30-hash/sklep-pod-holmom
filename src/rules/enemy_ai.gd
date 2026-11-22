@@ -45,7 +45,7 @@ static func notice(board: BoardState, e: EntityState, ev: Array) -> bool:
 	var friends: Array = [board.player()]
 	friends.append_array(board.active_allies())
 	for f in friends:
-		if f != null and f.is_active() and RulesUtil.dist(e.cell, f.cell) <= Balance.SIGHT_RANGE and board.line_clear(e.cell, f.cell):
+		if f != null and f.is_active() and RulesUtil.dist(e.cell, f.cell) <= Balance.SIGHT_RANGE and board.line_clear_strict(e.cell, f.cell):
 			Effects.alert(board, e, ev)
 			return true
 	return false
@@ -276,7 +276,7 @@ static func _hunt(board: BoardState, e: EntityState, target: EntityState, ev: Ar
 				return
 		_shoot(board, e, target, ev)
 		return
-	if RulesUtil.dist(e.cell, target.cell) > 1:
+	if not board.melee_ok(e.cell, target.cell):
 		var goal_range := e.attack_range if ranged else 1
 		var found := _move_towards(board, e, target.cell, goal_range, _steps(e), ev, ranged)
 		if not e.is_active():
@@ -285,7 +285,7 @@ static func _hunt(board: BoardState, e: EntityState, target: EntityState, ev: Ar
 			return
 	if ranged and RulesUtil.dist(e.cell, target.cell) <= e.attack_range and board.line_clear(e.cell, target.cell):
 		_shoot(board, e, target, ev)
-	elif RulesUtil.dist(e.cell, target.cell) <= 1:
+	elif board.melee_ok(e.cell, target.cell):   # через угол стены не бьёт
 		_melee(board, e, target, ev)
 
 
@@ -432,7 +432,7 @@ static func find_path(board: BoardState, start: Vector2i, goal: Vector2i, goal_r
 	var found := RulesUtil.INVALID
 	while not queue.is_empty():
 		var c: Vector2i = queue.pop_front()
-		if c != start and RulesUtil.dist(c, goal) <= goal_range and (not need_los or board.line_clear(c, goal)):
+		if c != start and RulesUtil.dist(c, goal) <= goal_range and (not need_los or board.line_clear(c, goal)) 				and (goal_range != 1 or not board.corner_blocked(c, goal)):
 			found = c
 			break
 		for d in DIRS:

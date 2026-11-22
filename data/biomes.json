@@ -11,7 +11,6 @@
     ],
     "torch": "#ffa04a",
     "decor": [
-      "barrels",
       "wall_crystals"
     ],
     "drips": false,
@@ -29,7 +28,6 @@
     ],
     "torch": "#ff9a40",
     "decor": [
-      "barrels",
       "wall_crystals"
     ],
     "drips": false,
@@ -47,7 +45,6 @@
     ],
     "torch": "#9fc8ff",
     "decor": [
-      "books",
       "shelves",
       "wall_crystals"
     ],
@@ -68,7 +65,6 @@
     "decor": [
       "supports",
       "supports",
-      "barrels",
       "wall_crystals"
     ],
     "drips": true,
@@ -88,7 +84,6 @@
     "decor": [
       "shelves",
       "shelves",
-      "books",
       "wall_crystals"
     ],
     "drips": false,

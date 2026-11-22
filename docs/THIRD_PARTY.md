@@ -111,3 +111,9 @@ CC0 (общественное достояние). Исходники лежат
 | RPG Audio | https://kenney.nl/assets/rpg-audio | CC0 | `knifeSlice`, `knifeSlice2`, `drawKnife3` → `miss` |
 
 Свои (синтез кодом, `tools/gen_hits.py`): `hit_lightning`, `hit_water` — подходящих записей в наборах нет.
+
+## Кровь (`art/fx/blood_0–3.png`) — с 23.11.2026
+
+«Blood Splatter», автор ExileGL, https://opengameart.org/content/blood-splatter — лицензия CC0 (указана на странице).
+Скачано 23.11.2026, исходник `audio_src/cc0/opengameart_blood_exilegl/blood_0.png` (в сборку не входит).
+Нарезка на 4 пятна с неровным краем и каплями — `tools/make_blood.gd`.

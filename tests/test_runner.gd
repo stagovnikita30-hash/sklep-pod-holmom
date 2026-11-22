@@ -12,7 +12,7 @@ const TESTS := [
 	"test_enemy_ai", "test_encounter_cycle", "test_win_lose_restart", "test_json_extract", "test_prompt",
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
-	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
+	"test_undead_from_corpses", "test_alert", "test_corner_rules", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
 	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123", "test_target_count", "test_hurl_breaks_first", "test_binder_entrance", "test_student_replies", "test_sight_behind_walls", "test_door_key",
 ]
 
@@ -688,6 +688,38 @@ func test_sight_behind_walls() -> bool:
 
 
 ## Дверь заперта, ключ — у самого крепкого врага (в комнате с боссом — у босса); выпал ключ — дверь открыта.
+## Капитан 23.11: из-за угла стены не замечают и не бьют; заметили посреди разведки — ход всё равно полный.
+func test_corner_rules() -> bool:
+	# угол стены между соседями по диагонали: B3 — стена, ученик на A3, гоблин на B2
+	var enc := Encounter.new()
+	enc.setup({"player": "A3", "width": 6, "height": 5, "enemies": [{"def": "goblin", "cell": "B2"}], "blocked": ["B3"]}, Content.enemies, Content.props, 3, {}, Content.summons)
+	var b := enc.board
+	ok(b.corner_blocked(RulesUtil.str_to_cell("A3"), RulesUtil.str_to_cell("B2")), "угол стены между ними")
+	ok(not b.melee_ok(RulesUtil.str_to_cell("A3"), RulesUtil.str_to_cell("B2")), "через угол не достать")
+	ok(b.melee_ok(RulesUtil.str_to_cell("A3"), RulesUtil.str_to_cell("A2")), "прямо — достать")
+	var gob: EntityState = b.get_entity("goblin_1")
+	gob.alerted = true
+	var hp0 := b.player().hp
+	var ev := enc.enemy_phase()
+	var hit_through := false
+	for x in ev:
+		if str(x.get("type", "")) == "attack" and gob.cell == RulesUtil.str_to_cell("B2"):
+			hit_through = true
+	ok(not hit_through, "не бьёт через угол — сначала обходит")
+	ok(b.player().hp <= hp0, "ход прошёл")
+	# строгая видимость для «заметил»: обе линии свободны
+	ok(b.line_clear_strict(RulesUtil.str_to_cell("A1"), RulesUtil.str_to_cell("F1")), "по открытому ряду видно")
+	# заметили посреди разведки — полный ход
+	var enc2 := Encounter.new()
+	enc2.setup({"player": "A4", "width": 16, "height": 7, "enemies": [{"def": "goblin", "cell": "H4"}]}, Content.enemies, Content.props, 3, {}, Content.summons)
+	enc2.reset_moves()
+	var mv := enc2.move_player(RulesUtil.str_to_cell("D4"))
+	ok(not mv.is_empty(), "ученик дошёл")
+	ok(enc2.board.get_entity("goblin_1").alerted, "гоблин заметил")
+	eq(enc2.board.moves_left, Balance.MOVE_POINTS, "после того как заметили — полный ход, можно выйти и драться")
+	return true
+
+
 func test_door_key() -> bool:
 	var enc := make({"player": "A1", "map": ["........", "........", "........"], "exit": "H1",
 		"enemies": [{"def": "goblin", "cell": "C3", "hp": 2}, {"def": "goblin", "cell": "F3", "hp": 5}]})

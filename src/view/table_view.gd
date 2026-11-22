@@ -146,6 +146,8 @@ func _camera_after_move(board: BoardState, m: MiniView, from_cell: Vector2i, to_
 		if dd < bd:
 			bd = dd
 			best = e
+	if first_person:
+		return   # от первого лица взгляд — только свой
 	if best != null:
 		face_camera_to(pos(pl.cell), pos(best.cell))
 		m.face(pos(best.cell))
@@ -153,7 +155,73 @@ func _camera_after_move(board: BoardState, m: MiniView, from_cell: Vector2i, to_
 		face_camera_to(pos(from_cell), pos(to_cell))
 
 
+# ---------------------------------------------------------------- вид от первого лица (F3)
+## Камера в голове ученика: WASD/стрелки — шаг на клетку относительно взгляда, правая кнопка — оглядеться,
+## Q/E — поворот на 45°. Выбор кликом работает как сверху (по полу и по фигуркам).
+var first_person := false
+var _fp_yaw := 0.0
+var _fp_yaw_target := 0.0
+var _fp_pitch := -0.12
+var _top_fov := 35.6
+
+
+func set_first_person(on: bool) -> void:
+	if camera == null or on == first_person:
+		return
+	first_person = on
+	var attr := camera.attributes as CameraAttributesPractical
+	if attr != null:
+		attr.dof_blur_far_enabled = not on   # от первого лица без размытия: всё в фокусе
+		attr.dof_blur_near_enabled = not on
+	if on:
+		_top_fov = camera.fov
+		camera.fov = 72.0
+		camera.near = 0.04
+		_fp_yaw = _yaw
+		_fp_yaw_target = _yaw
+		_fp_pitch = -0.12
+	else:
+		camera.fov = _top_fov
+		camera.near = 0.05
+		if _player_mini != null and is_instance_valid(_player_mini):
+			_player_mini.visible = true
+		_apply_camera_offset()
+
+
+func fp_look(rel: Vector2) -> void:
+	_fp_yaw_target -= rel.x * 0.005
+	_fp_yaw = _fp_yaw_target
+	_fp_pitch = clampf(_fp_pitch - rel.y * 0.004, -1.2, 0.9)
+
+
+func fp_turn(rad: float) -> void:
+	_fp_yaw_target += rad
+
+
+## Шаг относительно взгляда: fw — вперёд(+)/назад(−), rt — вправо(+)/влево(−). Ответ — смещение клетки (8 направлений).
+func fp_step(fw: int, rt: int) -> Vector2i:
+	var y := _fp_yaw_target
+	var forward := Vector2(-sin(y), -cos(y))
+	var right := Vector2(cos(y), -sin(y))
+	var v := forward * fw + right * rt
+	if v.length() < 0.01:
+		return Vector2i.ZERO
+	var a := snappedf(atan2(v.y, v.x), PI / 4.0)
+	return Vector2i(roundi(cos(a)), roundi(sin(a)))
+
+
+func _fp_update(delta: float) -> void:
+	if _player_mini == null or not is_instance_valid(_player_mini):
+		return
+	_player_mini.visible = false
+	_fp_yaw = lerp_angle(_fp_yaw, _fp_yaw_target, minf(1.0, delta * 10.0))
+	camera.position = _player_mini.global_position + Vector3(0, _player_mini.top * 0.82, 0)
+	camera.rotation = Vector3(_fp_pitch, _fp_yaw, 0)
+
+
 func _apply_camera_offset() -> void:
+	if first_person:
+		return   # от первого лица камеру ставит _fp_update
 	var look := _cam_base_look + _cam_off
 	if board_view != null:
 		look.y += board_view.floor_h_at(board_view.to_local(look))   # пол на террасах: смотрим на его высоту
@@ -540,10 +608,12 @@ func _process(delta: float) -> void:
 		_storm_node.rotation.y += delta * 0.18
 	if not _links.is_empty():
 		_update_links()
-	if camera != null and absf(wrapf(_yaw_target - _yaw, -PI, PI)) > 0.002:
+	if first_person and camera != null:
+		_fp_update(delta)
+	elif camera != null and absf(wrapf(_yaw_target - _yaw, -PI, PI)) > 0.002:
 		_yaw = lerp_angle(_yaw, _yaw_target, minf(1.0, delta * 2.2))
 		_apply_camera_offset()
-	if camera != null and (_cam_off.distance_to(_cam_target) > 0.002 or absf(_zoom - _zoom_target) > 0.001):
+	if camera != null and not first_person and (_cam_off.distance_to(_cam_target) > 0.002 or absf(_zoom - _zoom_target) > 0.001):
 		_cam_off = _cam_off.lerp(_cam_target, minf(1.0, delta * 3.0))
 		_zoom = lerpf(_zoom, _zoom_target, minf(1.0, delta * 9.0))
 		_apply_camera_offset()
@@ -1814,8 +1884,10 @@ func _splat(at: Vector3, col: Color, size: float) -> void:
 	var d := Decal.new()
 	var sz := size * randf_range(1.8, 2.5)
 	d.size = Vector3(sz, 0.6, sz)
-	d.texture_albedo = _splatter_texture(randi() % 4)
-	d.modulate = Color(col.r * 0.5, col.g * 0.42, col.b * 0.42, 0.92)   # тёмная, как настоящая, а не краска
+	# красная кровь — настоящая текстура брызг (CC0, art/fx/blood_*.png); зелёная, чернильная и пр. — рисованная, в цвет
+	var red := col.r > col.g * 1.5 and col.r > col.b * 1.5
+	d.texture_albedo = _blood_splat(randi() % 4) if red else _splatter_texture(randi() % 4)
+	d.modulate = Color(1.05, 1.0, 1.0, 0.95) if red else Color(col.r * 0.5, col.g * 0.42, col.b * 0.42, 0.92)
 	d.albedo_mix = 1.0
 	d.position = Vector3(at.x, floor_y + 0.1, at.z)
 	d.rotation.y = randf() * TAU
@@ -1836,7 +1908,7 @@ func _splat(at: Vector3, col: Color, size: float) -> void:
 			var wd := Decal.new()
 			var ws := size * randf_range(1.4, 2.0)
 			wd.size = Vector3(ws, 0.6, ws)
-			wd.texture_albedo = _splatter_texture(randi() % 4)
+			wd.texture_albedo = _blood_splat(randi() % 4) if red else _splatter_texture(randi() % 4)
 			wd.modulate = d.modulate
 			wd.albedo_mix = 1.0
 			# наклейка смотрит в стену: её ось −Y — к стене
@@ -1845,6 +1917,12 @@ func _splat(at: Vector3, col: Color, size: float) -> void:
 			_blood_root.add_child(wd)
 			_blood_items.append(wd)
 			break
+
+
+## Пятна из CC0-текстуры «Blood Splatter» (ExileGL), нарезка — tools/make_blood.gd.
+func _blood_splat(k: int) -> Texture2D:
+	var t: Texture2D = load("res://art/fx/blood_%d.png" % k)
+	return t if t != null else _splatter_texture(k)
 
 
 var _splatters: Array = []
@@ -2087,6 +2165,9 @@ func float_text(at: Vector3, text: String, col: Color, life: float = 1.1) -> voi
 
 
 func _projectile(from: Vector3, to: Vector3, col: Color = Color(0.9, 0.9, 0.8), magic: bool = false) -> void:
+	if not magic:
+		await _arrow(from, to)
+		return
 	var p := MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = 0.13 if magic else 0.06
@@ -2113,6 +2194,67 @@ func _projectile(from: Vector3, to: Vector3, col: Color = Color(0.9, 0.9, 0.8), 
 	if magic:
 		burst(to, col, 20)
 	p.queue_free()
+
+
+## Обычный выстрел — стрела: древко, наконечник, оперение; летит остриём вперёд с лёгкой дугой и втыкается.
+func _arrow(from: Vector3, to: Vector3) -> void:
+	var a := Node3D.new()
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.45, 0.32, 0.18)
+	wood.roughness = 0.8
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.55, 0.56, 0.6)
+	iron.metallic = 0.8
+	iron.roughness = 0.35
+	var feather := StandardMaterial3D.new()
+	feather.albedo_color = Color(0.85, 0.82, 0.75)
+	feather.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var shaft := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.008
+	cm.bottom_radius = 0.008
+	cm.height = 0.5
+	cm.radial_segments = 6
+	shaft.mesh = cm
+	shaft.material_override = wood
+	shaft.rotation.x = PI / 2.0   # вдоль −Z (вперёд для look_at)
+	a.add_child(shaft)
+	var head := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = 0.0
+	hm.bottom_radius = 0.022
+	hm.height = 0.07
+	hm.radial_segments = 6
+	head.mesh = hm
+	head.material_override = iron
+	head.rotation.x = -PI / 2.0
+	head.position = Vector3(0, 0, -0.28)
+	a.add_child(head)
+	for k in 3:
+		var f := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.03, 0.09)
+		f.mesh = qm
+		f.material_override = feather
+		f.rotation = Vector3(PI / 2.0, 0, k * TAU / 3.0)
+		f.position = Vector3(0, 0, 0.22)
+		a.add_child(f)
+	add_child(a)
+	a.position = from
+	var dist := from.distance_to(to)
+	var lift := minf(0.6, dist * 0.08)
+	var t := 0.0
+	var dur := clampf(dist * 0.05, 0.18, 0.4)
+	var prev := from
+	while t < dur:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		var k := clampf(t / dur, 0.0, 1.0)
+		var p := from.lerp(to, k) + Vector3(0, sin(k * PI) * lift, 0)
+		if p.distance_to(prev) > 0.001:
+			a.look_at_from_position(p, p + (p - prev), Vector3.UP)
+		prev = p
+	get_tree().create_timer(0.6).timeout.connect(a.queue_free)   # торчит в цели и исчезает
 
 
 ## Заклинание в сцене: фигурка плетёт, сгусток стихии летит к цели, вспышка и искры.
@@ -2232,6 +2374,25 @@ func shake(strength: float = 0.08) -> void:
 
 ## Точка стола под курсором мыши (плоскость верхней грани поля) или null.
 func mouse_cell(mouse: Vector2) -> Vector2i:
+	if first_person:
+		# от первого лица сначала фигурки: курсор на теле — его клетка (иначе луч уходит в пол за ним)
+		var best := RulesUtil.INVALID
+		var bd := 1.0e9
+		for id in minis.keys():
+			var mv: MiniView = minis[id]
+			if not is_instance_valid(mv) or not mv.visible or mv == _player_mini:
+				continue
+			var cpos := mv.global_position + Vector3(0, mv.top * 0.5, 0)
+			if camera.is_position_behind(cpos):
+				continue
+			var sp := camera.unproject_position(cpos)
+			var dcam := camera.global_position.distance_to(cpos)
+			var rad := clampf(260.0 / maxf(0.5, dcam), 25.0, 220.0)
+			if sp.distance_to(mouse) < rad and dcam < bd:
+				bd = dcam
+				best = board_view.cell_at(board_view.to_local(mv.global_position))
+		if best != RulesUtil.INVALID:
+			return best
 	var from := camera.project_ray_origin(mouse)
 	var dir := camera.project_ray_normal(mouse)
 	if absf(dir.y) < 0.001:

@@ -145,6 +145,28 @@ func line_clear(a: Vector2i, b: Vector2i) -> bool:
 	return _line_clear_dir(a, b) or _line_clear_dir(b, a)
 
 
+## Строгая видимость — для «враг заметил»: свободны обе линии (A→B и B→A). Из-за угла стены не замечают
+## (капитан 23.11: гоблин увидел ученика «из-под угла»).
+func line_clear_strict(a: Vector2i, b: Vector2i) -> bool:
+	return _line_clear_dir(a, b) and _line_clear_dir(b, a)
+
+
+## Соседи по диагонали, а между ними угол высокой стены — ударить нельзя (стена мешает).
+func corner_blocked(a: Vector2i, b: Vector2i) -> bool:
+	if absi(a.x - b.x) != 1 or absi(a.y - b.y) != 1:
+		return false
+	for c in [Vector2i(b.x, a.y), Vector2i(a.x, b.y)]:
+		var t: EntityState = terrain.get(c)
+		if t != null and t.def_id == "terrain_wall":
+			return true
+	return false
+
+
+## Достаёт ли ближним ударом: вплотную и не через угол стены.
+func melee_ok(a: Vector2i, b: Vector2i) -> bool:
+	return RulesUtil.dist(a, b) <= 1 and not corner_blocked(a, b)
+
+
 func _line_clear_dir(a: Vector2i, b: Vector2i) -> bool:
 	var cells := RulesUtil.line_cells(a, b)
 	for i in range(1, cells.size() - 1):

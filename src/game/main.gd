@@ -184,6 +184,7 @@ func _setup_encounter(carry: Dictionary) -> void:
 	table.fog_on = not bool(room.get("no_fog", false))   # галерея моделей — без тьмы
 	table.set_board(enc.board, room.get("theme", {}))
 	table.board_view.set_exit(enc.exit_cell, false)
+	table.board_view.set_entrance(RulesUtil.str_to_cell(str(room.get("player", ""))), enc.exit_cell)
 	table.dice_view.idle()
 
 
@@ -881,7 +882,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if mm != null and _rmb_down and (mm.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and state == State.PLAY:
 		_rmb_moved += absf(mm.relative.x) + absf(mm.relative.y)
 		if _rmb_moved > 8.0:
-			table.rotate_by(-mm.relative.x * 0.006)
+			if table.first_person:
+				table.fp_look(mm.relative)   # от первого лица — оглядеться (и вверх-вниз)
+			else:
+				table.rotate_by(-mm.relative.x * 0.006)
 		return
 	var mb := event as InputEventMouseButton
 	if mb != null and mb.button_index == MOUSE_BUTTON_RIGHT and not mb.pressed:
@@ -892,7 +896,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if mb == null or not mb.pressed:
 		return
 	if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-		if state == State.PLAY or state == State.MENU:
+		if (state == State.PLAY or state == State.MENU) and not table.first_person:
 			table.zoom_by(1.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
 		return
 	if mb.button_index == MOUSE_BUTTON_RIGHT:
@@ -928,6 +932,8 @@ func _on_follow_toggled(on: bool) -> void:
 
 ## Стрелки (и WASD, когда строка ввода не в фокусе) двигают камеру.
 func _camera_keys(delta: float) -> void:
+	if table.first_person:
+		return   # от первого лица клавиши — шаги (_fp_keys)
 	var typing := hud.input.has_focus()
 	var v := Vector2.ZERO
 	if Input.is_key_pressed(KEY_UP) or (not typing and Input.is_key_pressed(KEY_W)):
@@ -947,6 +953,16 @@ func _camera_keys(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
+		return
+	if key.keycode == KEY_F3 and state == State.PLAY and not screens.is_open():
+		table.set_first_person(not table.first_person)
+		if table.first_person:
+			hud.input.release_focus()
+			hud.master_say("Вид от первого лица. WASD или стрелки — шаг, правая кнопка мыши — оглядеться, Q/E — поворот, F3 — назад. Писать заклинание — щёлкни по строке ввода.")
+		get_viewport().set_input_as_handled()
+		return
+	if table.first_person and state == State.PLAY and not screens.is_open() and not hud.settings.visible and _fp_keys(key):
+		get_viewport().set_input_as_handled()
 		return
 	# камера: стрелки вверх/вниз всегда её, влево/вправо — когда в строке нет текста (иначе двигают курсор)
 	if state == State.PLAY and not screens.is_open() and not hud.settings.visible:
@@ -1005,6 +1021,45 @@ func _input(event: InputEvent) -> void:
 			if screens.current == "lose":
 				_retry()
 				get_viewport().set_input_as_handled()
+
+
+## От первого лица: шаг на клетку относительно взгляда; WASD — когда строка ввода не в фокусе, стрелки — когда в ней пусто.
+func _fp_keys(key: InputEventKey) -> bool:
+	var typing := hud.input.has_focus()
+	var free := not typing or hud.input.text == ""
+	var fw := 0
+	var rt := 0
+	match key.keycode:
+		KEY_W:
+			fw = 1 if not typing else 0
+		KEY_S:
+			fw = -1 if not typing else 0
+		KEY_A:
+			rt = -1 if not typing else 0
+		KEY_D:
+			rt = 1 if not typing else 0
+		KEY_UP:
+			fw = 1 if free else 0
+		KEY_DOWN:
+			fw = -1 if free else 0
+		KEY_LEFT:
+			rt = -1 if free else 0
+		KEY_RIGHT:
+			rt = 1 if free else 0
+		KEY_Q:
+			if not typing:
+				table.fp_turn(PI / 4.0)
+				return true
+		KEY_E:
+			if not typing:
+				table.fp_turn(-PI / 4.0)
+				return true
+	if fw == 0 and rt == 0:
+		return false
+	var d := table.fp_step(fw, rt)
+	if d != Vector2i.ZERO:
+		_on_move(enc.board.player().cell + d)
+	return true
 
 
 func _pause(show_menu: bool) -> void:
@@ -1091,6 +1146,11 @@ func _dev_script() -> void:
 			_show_picks()
 		elif a.begins_with("--zoom="):
 			table.zoom_by(a.trim_prefix("--zoom=").to_float())
+		elif a.begins_with("--fp"):
+			# служебно: вид от первого лица; --fp=90 — повернуть взгляд на столько градусов
+			table.set_first_person(true)
+			if a.begins_with("--fp="):
+				table.fp_turn(deg_to_rad(a.trim_prefix("--fp=").to_float()))
 		elif a.begins_with("--pan="):
 			var pv := a.trim_prefix("--pan=").split(",")
 			if pv.size() == 2:

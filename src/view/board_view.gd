@@ -27,7 +27,7 @@ var torches: Array = []
 var _wall_h := {}
 const STEP := 0.2   # высота уступа
 ## Высота стен (все одинаковые: высокое препятствие выглядит высоким).
-const WALL_H := 1.45   # капитан 23.11: чуть выше; камера встаёт за спину ученика, так что стена его не прячет (1,6 — видна одна голова)
+const WALL_H := 2.15   # капитан 23.11: «трёхметровые» стены (было 1,45); камера встаёт за спину ученика
 ## Материал стен: кладка или скала (тема комнаты, поле walls), «окна» вокруг фигурок.
 var _wall_mat: ShaderMaterial = null
 const MAX_CUTS := 24
@@ -344,12 +344,38 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 
 
 ## Потолок: виден только снизу (с высоты камеры его нет — грань смотрит вниз), для вида от первого лица.
+## Повторяет пол (те же террасы и пандусы), но свой рельеф: неровный камень свода, только вверх от верха стен.
 func _build_ceiling() -> void:
+	var noise := FastNoiseLite.new()
+	noise.seed = w * 131 + h * 7
+	noise.frequency = 0.45
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sx := 3
+	var sz := 4
+	var x0 := cx(0) - TILE * 0.5
+	var z0 := cz(0) - TILE * 0.5
+	var nx := w * sx
+	var nz := h * sz
+	var pt := func(i: int, j: int) -> Vector3:
+		var x := x0 + float(i) / sx * TILE
+		var z := z0 + float(j) / sz * TILE
+		var bump := (noise.get_noise_2d(x * 2.0, z * 2.0) * 0.5 + 0.5) * 0.45
+		return Vector3(x, FLOOR_Y + WALL_H + 0.01 + row_h(float(j) / sz) + bump, z)
+	for j in nz:
+		for i in nx:
+			var a: Vector3 = pt.call(i, j)
+			var b: Vector3 = pt.call(i + 1, j)
+			var c: Vector3 = pt.call(i + 1, j + 1)
+			var d: Vector3 = pt.call(i, j + 1)
+			# обход обратный полу: лицевая сторона смотрит вниз, сверху грань отсекается — потолка не видно
+			for v in [a, c, b, a, d, c]:
+				st.add_vertex(v)
+	st.generate_normals()
 	var mi := MeshInstance3D.new()
-	mi.mesh = floor_mesh(FLOOR_Y + WALL_H + 0.01)
+	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
-	m.cull_mode = BaseMaterial3D.CULL_FRONT
-	m.albedo_color = Color(0.09, 0.08, 0.07)
+	m.albedo_color = Color(0.16, 0.14, 0.12)
 	m.albedo_texture = _stone_texture()
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
@@ -1580,9 +1606,67 @@ func set_exit(c: Vector2i, open: bool) -> void:
 	_door(n, str(_biome.get("door", "iron")), open)
 
 
+var _entrance_node: Node3D = null
+
+
+## Дверь, через которую ученик вошёл (капитан 23.11: «нет двери, откуда пришли»): в стене у края карты, ближайшей
+## к месту старта. Закрыта, без замка — только вид.
+func set_entrance(start: Vector2i, exit_cell: Vector2i) -> void:
+	if _entrance_node != null and is_instance_valid(_entrance_node):
+		_entrance_node.queue_free()
+		_entrance_node = null
+	if start.x < 0 or start.y < 0 or start.x >= w or start.y >= h:
+		return
+	var best := RulesUtil.INVALID
+	var best_floor := RulesUtil.INVALID
+	var bd := 1.0e9
+	for c in _wall_h.keys():
+		if c.x < 0 or c.y < 0 or c.x >= w or c.y >= h:
+			continue
+		if not (c.x == 0 or c.y == 0 or c.x == w - 1 or c.y == h - 1):
+			continue
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var f: Vector2i = c + d
+			if f.x < 0 or f.y < 0 or f.x >= w or f.y >= h or _wall_h.has(f) or f == exit_cell:
+				continue
+			# дверь — на стене поперёк края, смотрит в поле (не вдоль края карты)
+			if (c.x == 0 or c.x == w - 1) and d.x == 0 and not (c.y == 0 or c.y == h - 1):
+				continue
+			if (c.y == 0 or c.y == h - 1) and d.y == 0 and not (c.x == 0 or c.x == w - 1):
+				continue
+			var dd := Vector2(f - start).length() + (50.0 if RulesUtil.dist(f, exit_cell) <= 2 else 0.0)
+			if dd < bd:
+				bd = dd
+				best = c
+				best_floor = f
+	if best == RulesUtil.INVALID:
+		return
+	var out := Vector3(best.x - best_floor.x, 0, best.y - best_floor.y)
+	var n := Node3D.new()
+	add_child(n)
+	_entrance_node = n
+	n.position = cell_pos(best_floor) + out * (TILE * 0.5 - 0.17)   # створка (z = +0.1 узла) — перед стеной, а не в ней
+	n.basis = Basis.looking_at(-out, Vector3.UP)
+	var stone := _m(Color(0.42, 0.38, 0.33), 0.85)
+	stone.albedo_texture = _stone_texture()
+	stone.uv1_triplanar = true
+	for sx in [-1.0, 1.0]:
+		var post := MeshInstance3D.new()
+		post.mesh = _box(0.16, 1.5, 0.22)
+		post.material_override = stone
+		post.position = Vector3(sx * TILE * 0.5, 0.75, 0)
+		n.add_child(post)
+	var lintel := MeshInstance3D.new()
+	lintel.mesh = _box(TILE * 1.25, 0.2, 0.26)
+	lintel.material_override = stone
+	lintel.position = Vector3(0, 1.55, 0)
+	n.add_child(lintel)
+	_door(n, str(_biome.get("door", "iron")), false, false)
+
+
 ## Дверь в проходе: железная, деревянная, каменная или рунная плита — по уровню. Заперта — замок на двери;
 ## ключ найден — створка распахнута, из прохода тёплый свет.
-func _door(n: Node3D, style: String, open: bool) -> void:
+func _door(n: Node3D, style: String, open: bool, lock: bool = true) -> void:
 	var wdt := TILE * 0.86
 	var hgt := 1.42
 	var hinge := Node3D.new()
@@ -1681,7 +1765,7 @@ func _door(n: Node3D, style: String, open: bool) -> void:
 		light.omni_range = 3.5
 		light.position = Vector3(0, 0.8, -0.3)
 		n.add_child(light)
-	else:
+	elif lock:
 		# висячий замок: заперто, нужен ключ
 		var gold := _m(Color(0.85, 0.65, 0.22), 0.3)
 		gold.metallic = 0.9

@@ -186,7 +186,7 @@ func move_player(dest: Vector2i) -> Array:
 		if exploring():
 			reset_moves()   # разведка: шаги не кончаются, пока никто не заметил
 		else:
-			board.moves_left = 0   # заметили — дальше по ходам
+			reset_moves()   # заметили — дальше по ходам, но этот ход полный: можно выйти из-за стены и драться
 	if exit_open and dest == exit_cell:
 		result = "win"
 		ev.append({"type": "reaction", "text": "Ученик уходит в проход — глубже", "cell": dest})
