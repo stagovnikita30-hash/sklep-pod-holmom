@@ -27,7 +27,7 @@ var torches: Array = []
 var _wall_h := {}
 const STEP := 0.2   # высота уступа
 ## Высота стен (все одинаковые: высокое препятствие выглядит высоким).
-const WALL_H := 1.25   # выше нельзя: без прозрачных «окон» стена перед учеником закрывает его (проверено 1,6 — видна одна голова)
+const WALL_H := 1.45   # капитан 23.11: чуть выше; камера встаёт за спину ученика, так что стена его не прячет (1,6 — видна одна голова)
 ## Материал стен: кладка или скала (тема комнаты, поле walls), «окна» вокруг фигурок.
 var _wall_mat: ShaderMaterial = null
 const MAX_CUTS := 24
@@ -302,7 +302,14 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 			mask |= 4
 		if _floor(rock, c + Vector2i(1, 0)):
 			mask |= 8
-		mm.set_instance_custom_data(i, Color(float(mask) / 15.0, 0, 0, 0))
+		# пол только по диагонали — на этом углу кромка замыкается квадратиком (иначе бурый разрыв)
+		var diag := 0
+		var k := 1
+		for dd in [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
+			if _floor(rock, c + dd):
+				diag |= k
+			k *= 2
+		mm.set_instance_custom_data(i, Color(float(mask) / 15.0, float(diag) / 15.0, 0, 0))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	_wall_mat = ShaderMaterial.new()
@@ -321,6 +328,9 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 	for c in low:
 		_low_wall(c, low, rng)
 	_torches_and_decor(rock, all_walls, rng)
+	_corner_joins(all_walls, rock)
+	_build_ceiling()
+	_ceiling_drips(rock, rng)
 	# останки прежних искателей: в каждом тупике и ещё у стен по пути — чем глубже, тем больше
 	var spots: Array = _nooks.duplicate()
 	var floor_cells: Array = []
@@ -332,6 +342,93 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 	for i in mini(floor_cells.size(), 2 + h / 10):
 		spots.append(floor_cells[rng.randi() % floor_cells.size()])
 	# плоские останки на полу не рисуем (капитан 23.11): нужна нормальная 3D-модель скелета
+
+
+## Стены, что касаются только углом (между ними пол по обе стороны), соединяем столбиком-ромбом на углу:
+## без него они выглядят как два блока, прорезанные насквозь (капитан 23.11). Только вид, ходить по клеткам можно.
+func _corner_joins(all_walls: Dictionary, rock: Dictionary) -> void:
+	var spots: Array = []
+	for c in all_walls.keys():
+		for dy in [-1, 1]:
+			var o: Vector2i = c + Vector2i(1, dy)
+			if all_walls.has(o) and _floor(rock, c + Vector2i(1, 0)) and _floor(rock, c + Vector2i(0, dy)):
+				spots.append(Vector3(cx(c.x) + TILE * 0.5, 0.0, cz(c.y) + TILE * 0.5 * dy))
+	if spots.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	var bm := BoxMesh.new()
+	bm.size = Vector3(TILE * 0.4, WALL_H, TILE * 0.4)
+	mm.mesh = bm
+	mm.instance_count = spots.size()
+	var col: Color = (_cols("rock", ["#2f2a26", "#3d352d"])[0] as Color)
+	col.a = 1.0
+	for i in spots.size():
+		var p: Vector3 = spots[i]
+		var fh := floor_h_at(Vector3(0, 0, p.z))
+		var b := Basis(Vector3.UP, PI / 4.0).scaled(Vector3(1, (WALL_H + 1.6) / WALL_H, 1))
+		mm.set_instance_transform(i, Transform3D(b, Vector3(p.x, FLOOR_Y - 0.02 + fh + WALL_H * 0.5 - 0.8 + 0.002, p.z)))
+		mm.set_instance_color(i, col)
+		mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = _wall_mat
+	_terrain.add_child(mi)
+
+
+## Потолок: виден только снизу (с высоты камеры его нет — грань смотрит вниз), для вида от первого лица.
+func _build_ceiling() -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = floor_mesh(FLOOR_Y + WALL_H + 0.01)
+	var m := StandardMaterial3D.new()
+	m.cull_mode = BaseMaterial3D.CULL_FRONT
+	m.albedo_color = Color(0.09, 0.08, 0.07)
+	m.albedo_texture = _stone_texture()
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.roughness = 1.0
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_terrain.add_child(mi)
+
+
+## С потолка капает: редкие капли в нескольких местах комнаты, падают до пола и уходят под него.
+func _ceiling_drips(rock: Dictionary, rng: RandomNumberGenerator) -> void:
+	var free: Array = []
+	for y in h:
+		for x in w:
+			if not rock.has(Vector2i(x, y)):
+				free.append(Vector2i(x, y))
+	var n := mini(8, free.size() / 25)
+	var drop := CapsuleMesh.new()
+	drop.radius = 0.012
+	drop.height = 0.07
+	drop.radial_segments = 6
+	drop.rings = 2
+	var dm := StandardMaterial3D.new()
+	dm.albedo_color = Color(0.55, 0.65, 0.75, 0.8)
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.emission_enabled = true
+	dm.emission = Color(0.25, 0.3, 0.35)
+	dm.roughness = 0.1
+	drop.material = dm
+	for i in n:
+		var c: Vector2i = free[rng.randi() % free.size()]
+		var p := CPUParticles3D.new()
+		p.mesh = drop
+		p.amount = 1
+		p.lifetime = rng.randf_range(2.2, 4.0)
+		p.direction = Vector3.DOWN
+		p.spread = 0.0
+		p.initial_velocity_min = 0.0
+		p.initial_velocity_max = 0.0
+		p.gravity = Vector3(0, -9.8, 0)
+		p.preprocess = rng.randf() * 3.0
+		p.local_coords = false
+		p.position = cell_pos(c) + Vector3(rng.randf_range(-0.25, 0.25), WALL_H - 0.05, rng.randf_range(-0.25, 0.25))
+		_terrain.add_child(p)
 
 
 func _floor(rock: Dictionary, c: Vector2i) -> bool:
@@ -1201,6 +1298,7 @@ varying vec3 wnorm;
 varying vec3 tint;
 varying vec2 center;
 varying flat float mask;
+varying flat float diag;
 void vertex() {
 	// на пандусе стена наклоняется вместе с полом: высота вершины — по её строке, а не по центру клетки
 	VERTEX.y += rowh(VERTEX.z) - rowh(MODEL_MATRIX[3].z);
@@ -1209,6 +1307,7 @@ void vertex() {
 	center = MODEL_MATRIX[3].xz;
 	tint = COLOR.rgb;
 	mask = floor(INSTANCE_CUSTOM.r * 15.0 + 0.5);
+	diag = floor(INSTANCE_CUSTOM.g * 15.0 + 0.5);
 }
 // маска округляется здесь: интерполяция даёт 7.9999 вместо 8 — и на краях вылезали ложные кромки (полосы на тёмном верху)
 bool bit(float m, float b) { return mod(floor(floor(m + 0.5) / b + 0.01), 2.0) > 0.5; }
@@ -1222,7 +1321,9 @@ void fragment() {
 		vec2 lp = (wpos.xz - center) / tile + 0.5;
 		float rim = 0.16;
 		bool edge = (bit(mask, 1.0) && lp.y < rim) || (bit(mask, 2.0) && lp.y > 1.0 - rim)
-			|| (bit(mask, 4.0) && lp.x < rim) || (bit(mask, 8.0) && lp.x > 1.0 - rim);
+			|| (bit(mask, 4.0) && lp.x < rim) || (bit(mask, 8.0) && lp.x > 1.0 - rim)
+			|| (bit(diag, 1.0) && lp.x < rim && lp.y < rim) || (bit(diag, 2.0) && lp.x > 1.0 - rim && lp.y < rim)
+			|| (bit(diag, 4.0) && lp.x < rim && lp.y > 1.0 - rim) || (bit(diag, 8.0) && lp.x > 1.0 - rim && lp.y > 1.0 - rim);
 		col = edge ? col * 0.62 : vec3(0.012);
 	} else {
 		col *= 0.32;   // раствор за объёмными кирпичами
@@ -1301,7 +1402,7 @@ void fragment() {
 
 const FOG_SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_front, depth_draw_never, depth_test_disabled, shadows_disabled;
+render_mode unshaded, cull_front, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 uniform sampler2D seen_tex : filter_linear;
@@ -1326,7 +1427,9 @@ void fragment() {
 	vec3 c = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;
 	float g = dot(c, vec3(0.299, 0.587, 0.114));
 	// где был — приглушённо, где не был — тускло, но формы различимы; за краем карты — чернота
-	vec3 grey = mix(mix(c, vec3(g), 0.75) * 0.3, mix(c, vec3(g), 0.5) * 0.6, seen);
+	// туман игры здесь выключен (fog_disabled, иначе за картой бурая дымка) — свою лёгкую дымку внутри карты добавляем сами
+	vec3 haze = vec3(0.014, 0.01, 0.008);
+	vec3 grey = mix(mix(c, vec3(g), 0.75) * 0.33 + haze, mix(c, vec3(g), 0.5) * 0.62 + haze, seen);
 	if (outside) { grey = vec3(0.0); }
 	ALBEDO = mix(c, grey, f);
 	ALPHA = 1.0;
