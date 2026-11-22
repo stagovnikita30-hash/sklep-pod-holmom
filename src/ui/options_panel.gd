@@ -2,10 +2,9 @@ class_name OptionsPanel
 extends PanelContainer
 ## Настройки игрока: «Изображение» (экран, качество, яркость, контраст, насыщенность, масштаб картинки, кадры)
 ## и «Звук» (общая громкость, музыка, звуки пещеры, эффекты, голоса, пещерное эхо). Всё сразу применяется
-## и сохраняется (Prefs). Кнопка «ИИ…» открывает прежнее окно настроек ИИ.
+## и сохраняется (Prefs).
 
 signal closed
-signal ai_requested
 
 var _rows := {}   # ключ → элемент управления
 
@@ -37,11 +36,11 @@ func _ready() -> void:
 	var snd := _page(tabs, "Звук")
 	_slider(snd, "vol_master", "Общая громкость", 0.0, 1.0, 0.05, true)
 	_slider(snd, "vol_music", "Музыка", 0.0, 1.0, 0.05, true)
-	_slider(snd, "vol_ambience", "Звуки пещеры (фон, гул, звуки в тишине)", 0.0, 1.0, 0.05, true)
-	_slider(snd, "vol_sfx", "Эффекты (магия, удары, шаги)", 0.0, 1.0, 0.05, true)
-	_slider(snd, "vol_voices", "Диалоги (Ученик, голоса врагов и помощников, окно говорящего)", 0.0, 1.0, 0.05, true)
+	_slider(snd, "vol_ambience", "Звуки окружения (ветер, вода, гул подземелья)", 0.0, 1.0, 0.05, true)
+	_slider(snd, "vol_sfx", "Эффекты (удары, магия, шаги)", 0.0, 1.0, 0.05, true)
+	_slider(snd, "vol_voices", "Диалоги (голоса героев и жителей)", 0.0, 1.0, 0.05, true)
 	_slider(snd, "vol_creatures", "Существа (крики и стоны)", 0.0, 1.0, 0.05, true)
-	_check(snd, "cave_echo", "Пещерное эхо на звуках мира")
+	_check(snd, "cave_echo", "Эхо в подземельях")
 	_check(snd, "duck", "Приглушать музыку и эффекты во время реплик")
 
 	var dlg := _page(tabs, "Диалоги")
@@ -50,15 +49,15 @@ func _ready() -> void:
 	_slider(dlg, "text_speed", "Скорость текста", 0.5, 2.0, 0.1, true)
 
 	var ctl := _page(tabs, "Управление")
-	_check(ctl, "camera_follow", "Камера следует за учеником")
-	var keys := UiKit.label("Enter — сплести заклинание\nЛевая кнопка мыши — выбрать цель (Shift — вписать клетку)\nПравая кнопка мыши — шаг; зажать и вести — повернуть камеру\nКолесо, стрелки, WASD — камера\nПробел — к ученику\nEsc — снять выбор, меню", 17, UiKit.DIM)
+	_check(ctl, "camera_follow", "Камера сама разворачивается за героем")
+	var keys := UiKit.label("WASD — идти, Shift — бежать, Пробел — перекат, мышь — камера\nЛКМ — меч, ПКМ — щит, колесо или Tab — захват цели, F — захват врага\n1–4 — заклинания, E — действие, Esc — пауза", 17, UiKit.DIM)
 	ctl.add_child(keys)
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
 	v.add_child(row)
-	for b in [["ИИ и озвучка…", "ai"], ["По умолчанию", "reset"], ["Готово (Esc)", "close"]]:
+	for b in [["По умолчанию", "reset"], ["Готово (Esc)", "close"]]:
 		var btn := Button.new()
 		btn.text = str(b[0])
 		btn.custom_minimum_size = Vector2(220, 50)
@@ -72,8 +71,6 @@ func _ready() -> void:
 func _on_button(id: String) -> void:
 	Audio.play("ui_click", -6.0)
 	match id:
-		"ai":
-			ai_requested.emit()
 		"reset":
 			Prefs.reset()
 			_refresh()

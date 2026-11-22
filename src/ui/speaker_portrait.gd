@@ -204,7 +204,7 @@ func _process(delta: float) -> void:
 
 
 func _begin(line: Dictionary) -> void:
-	var defs: Dictionary = Content.enemies.merged(Content.summons)
+	var defs: Dictionary = Content.enemies
 	var prev_id := str(_ch.get("id", ""))
 	_ch = Dialogue.character(Content.characters, defs, str(line.get("speaker", "")), lang)
 	_name.text = str(_ch["name"])

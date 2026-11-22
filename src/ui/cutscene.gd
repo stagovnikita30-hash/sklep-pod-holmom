@@ -191,7 +191,7 @@ func _next() -> void:
 	# в кадре «scene» текст живёт в нижней кинополосе, иначе — над низом экрана
 	_text.offset_top = -BAR_H + 14.0 if kind == "scene" else -200.0
 	_text.offset_bottom = -12.0 if kind == "scene" else -60.0
-	var defs: Dictionary = Content.enemies.merged(Content.summons)
+	var defs: Dictionary = Content.enemies
 	var ch := Dialogue.character(Content.characters, defs, speaker, "ru")
 	_name.text = str(ch["name"])
 	_name.add_theme_color_override("font_color", Color.from_string(str(ch["color"]), UiKit.ACCENT))

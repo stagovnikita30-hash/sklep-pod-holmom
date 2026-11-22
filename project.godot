@@ -10,12 +10,12 @@ config_version=5
 
 [application]
 
-config/name="Словоплёт"
-config/description="Пошаговая настольная RPG: заклинание своими словами, ИИ-Мастер переводит его в правила, d20 решает исход."
+config/name="Приключение (рабочее название)"
+config/description="3D экшен-приключение: меч, щит, магия, открытый мир, подземелья. Прототип к Dungeon GameJam SU 2026."
 config/version="0.1.0"
 run/main_scene="res://scenes/main.tscn"
 config/use_custom_user_dir=true
-config/custom_user_dir_name="Slovoplet"
+config/custom_user_dir_name="Adventure"
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/bg_color=Color(0.025, 0.02, 0.03, 1)
 config/icon="res://icon.svg"
@@ -23,18 +23,9 @@ run/flush_stdout_on_print=true
 
 [autoload]
 
-Config="*res://src/autoload/config.gd"
 Content="*res://src/autoload/content.gd"
-LocalAi="*res://src/autoload/local_ai.gd"
-AiService="*res://src/autoload/ai_service.gd"
 Audio="*res://src/autoload/audio.gd"
-Voice="*res://src/autoload/voice.gd"
-Stt="*res://src/autoload/stt.gd"
 Prefs="*res://src/autoload/prefs.gd"
-
-[audio]
-
-driver/enable_input=true
 
 [debug]
 
@@ -57,3 +48,7 @@ theme/custom_font="res://art/fonts/main.ttf"
 
 renderer/rendering_method="forward_plus"
 anti_aliasing/quality/msaa_3d=2
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
