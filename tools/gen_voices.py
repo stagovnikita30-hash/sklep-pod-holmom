@@ -214,6 +214,8 @@ def too_long(got, text):
 
 def priority(name):
     """Порядок записи: Ученик и Двойник → боссы и Эхо → катсцены → помощники → враги."""
+    if name.startswith("player_reply_"):
+        return 3   # ответы Ученика врагам (23.11) — после боссов и катсцен, чтобы не задержать их
     if name.startswith(("player_", "clone_")):
         return 0
     if name.startswith(("archbishop_", "echo_")):

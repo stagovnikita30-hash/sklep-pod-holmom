@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123", "test_target_count", "test_hurl_breaks_first", "test_binder_entrance",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123", "test_target_count", "test_hurl_breaks_first", "test_binder_entrance", "test_student_replies",
 ]
 
 
@@ -646,6 +646,25 @@ func test_binder_entrance() -> bool:
 	Effects.deal_damage(b, cult[0], 99, "fire", ev2)
 	ok(ev2.any(func(x): return x["type"] == "say" and x.get("kind", "") == "fear"), "связанные пали — босс боится")
 	ok(not boss.lines.has("taunt"), "больше не глумится")
+	return true
+
+
+## Ученик отвечает видимому врагу на окрик — сразу после его реплики, не чаще раза в несколько ходов; невидимому — нет.
+func test_student_replies() -> bool:
+	var enc := Encounter.new()
+	enc.setup({"player": "A1", "map": ["............", "............"], "enemies": [{"def": "witch", "cell": "D1"}, {"def": "witch", "cell": "L2"}]},
+		Content.enemies, Content.props, 42, {}, Content.summons, Content.narration.get("student", {}))
+	var b := enc.board
+	var near: EntityState = b.active_enemies()[0]
+	var far: EntityState = b.active_enemies()[1]
+	far.cell = Vector2i(11, 1)
+	var ev := enc.add_replies([{"type": "say", "target": near.id, "kind": "alert", "text": "О, гости!"}])
+	eq(ev.size(), 2, "ученик ответил")
+	ok(ev[1]["target"] == b.player_id and ev[1]["kind"] == "reply", "ответ сразу после окрика")
+	eq(enc.add_replies([{"type": "say", "target": near.id, "kind": "taunt", "text": "Ха!"}]).size(), 1, "не чаще раза в несколько ходов")
+	b.turn += Balance.REPLY_EVERY
+	eq(enc.add_replies([{"type": "say", "target": far.id, "kind": "alert", "text": "Кто там?"}]).size(), 1, "невидимому не отвечает")
+	eq(enc.add_replies([{"type": "say", "target": near.id, "kind": "hurt", "text": "Ай!"}]).size(), 1, "на «больно» не отвечает")
 	return true
 
 

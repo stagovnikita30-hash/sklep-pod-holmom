@@ -190,7 +190,7 @@ func move_player(dest: Vector2i) -> Array:
 	if exit_open and dest == exit_cell:
 		result = "win"
 		ev.append({"type": "reaction", "text": "Ученик уходит в проход — глубже", "cell": dest})
-	return ev
+	return add_replies(ev)
 
 
 var _counters := {}
@@ -276,6 +276,29 @@ func enemy_phase() -> Array:
 			break
 		ev.append_array(EnemyAI.take_turn(board, e))
 	ev.append_array(_check())
+	return add_replies(ev)
+
+
+## Враг, которого ученик видит, окликнул или поддел его («О, гости! Поиграем?») — ученик коротко отвечает сразу
+## после этой реплики (не чаще раза в REPLY_EVERY ходов): диалог, а не монолог.
+func add_replies(ev: Array) -> Array:
+	var pl := board.player()
+	if pl == null or not pl.is_active():
+		return ev
+	var replies: Array = pl.lines.get("reply", [])
+	if replies.is_empty() or board.turn - int(pl.cooldowns.get("reply_turn", -99)) < Balance.REPLY_EVERY:
+		return ev
+	for i in ev.size():
+		var x: Dictionary = ev[i]
+		if str(x.get("type", "")) != "say" or not str(x.get("kind", "")) in ["alert", "taunt", "spawn"]:
+			continue
+		var e := board.get_entity(str(x.get("target", "")))
+		if e == null or e.kind != "enemy" or not board.seen_by_player(e):
+			continue
+		pl.cooldowns["reply_turn"] = board.turn
+		var out := ev.duplicate()
+		out.insert(i + 1, {"type": "say", "target": pl.id, "kind": "reply", "text": str(RulesUtil.pick(replies, e.id + str(board.turn)))})
+		return out
 	return ev
 
 
