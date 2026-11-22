@@ -119,7 +119,7 @@ func _ready() -> void:
 	skip.pressed.connect(skip_all)
 	_root.add_child(skip)
 	_voice = AudioStreamPlayer.new()
-	_voice.bus = "Voice" if AudioServer.get_bus_index("Voice") >= 0 else "Master"
+	_voice.bus = "Dialogue" if AudioServer.get_bus_index("Dialogue") >= 0 else "Master"
 	add_child(_voice)
 	visible = false
 

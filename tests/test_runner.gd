@@ -8,8 +8,8 @@ var failed := 0
 var _current := ""
 
 const TESTS := [
-	"test_content_loads", "test_secret_words_hook", "test_dialogue_queue", "test_audio_rules", "test_audio_data",
-	"test_trace_crash",
+	"test_scripts_compile", "test_content_loads", "test_secret_words_hook", "test_dialogue_queue", "test_audio_rules",
+	"test_audio_data", "test_trace_crash",
 ]
 
 
@@ -38,6 +38,25 @@ func ok(cond: bool, msg: String) -> void:
 
 func eq(a, b, msg: String) -> void:
 	ok(a == b, "%s (ожидалось %s, получено %s)" % [msg, str(b), str(a)])
+
+
+## Каждый скрипт в src/ компилируется (с автозагрузками — в отличие от --check-only).
+func test_scripts_compile() -> bool:
+	var files: Array = []
+	_collect_gd("res://src", files)
+	ok(files.size() >= 15, "найдены скрипты в src/ (%d)" % files.size())
+	for path in files:
+		var s := load(path) as GDScript
+		ok(s != null and s.can_instantiate(), "скрипт компилируется: " + str(path))
+	return true
+
+
+func _collect_gd(dir: String, out: Array) -> void:
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir + "/" + f)
+	for d in DirAccess.get_directories_at(dir):
+		_collect_gd(dir + "/" + d, out)
 
 
 ## Все файлы data/ читаются без ошибок.
