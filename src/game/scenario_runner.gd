@@ -7,6 +7,8 @@ extends Node
 ##   {"at": 2.1, "press": "roll"}                       — нажать и отпустить через кадр
 ##   {"at": 2.5, "look": [300, 0]}                      — мышь (пиксели)
 ##   {"at": 2.55, "wheel": 1}                           — колесо мыши (1 — вниз/вправо, -1 — вверх/влево)
+## Проверки expect: ключ — равенство, <ключ>_min/_max — границы, <ключ>_not — неравенство; x, y, z — координаты.
+## Камера в сценарии не слушает настоящую мышь, курсор не захватывается; на время снимка игра на паузе.
 ##   {"at": 2.6, "teleport": [x, y, z], "yaw": 90}      — поставить героя
 ##   {"at": 3.0, "shot": "имя"}                         — снимок <out>/<имя>.png (только в окне)
 ##   {"at": 3.1, "expect": {"state": "roll", "locked": true, "speed_min": 4, "y_min": 1.0}}
@@ -79,18 +81,19 @@ func _run(s: Dictionary) -> void:
 		var l: Array = s["look"]
 		arena.camera_rig.look(float(l[0]), float(l[1]))
 	if s.has("wheel") and arena.camera_rig != null:
-		var wb := InputEventMouseButton.new()
-		wb.pressed = true
-		wb.button_index = MOUSE_BUTTON_WHEEL_DOWN if int(s["wheel"]) > 0 else MOUSE_BUTTON_WHEEL_UP
-		arena.camera_rig._unhandled_input(wb)
+		arena.camera_rig.wheel(int(s["wheel"]))
 	if s.has("teleport"):
 		var tp: Array = s["teleport"]
 		p.global_position = Vector3(float(tp[0]), float(tp[1]), float(tp[2]))
 		p.velocity = Vector3.ZERO
 		if s.has("yaw"):
 			p.facing_yaw = deg_to_rad(float(s["yaw"]))
+			p.rotation.y = p.facing_yaw
 			if arena.camera_rig != null:
 				arena.camera_rig.yaw = p.facing_yaw
+		p.reset_physics_interpolation()
+		if arena.camera_rig != null:
+			arena.camera_rig.snap()
 	if s.has("expect"):
 		_check(s["expect"], p.debug_state())
 	_write({"t": snappedf(_t, 0.01), "step": s}.merged(p.debug_state()))
@@ -100,40 +103,50 @@ func _run(s: Dictionary) -> void:
 		_finish()
 
 
+## Проверка состояния: ключ как есть — равенство; <ключ>_min / _max — числовые границы; <ключ>_not — неравенство.
+## x, y, z — координаты героя (из pos).
 func _check(exp: Dictionary, st: Dictionary) -> void:
+	var s := st.duplicate()
+	var pos: Array = st.get("pos", [0, 0, 0])
+	s["x"] = pos[0]
+	s["y"] = pos[1]
+	s["z"] = pos[2]
 	for k in exp.keys():
 		var want = exp[k]
+		var key := str(k)
 		var good := true
-		match k:
-			"speed_min":
-				good = float(st["speed"]) >= float(want)
-			"speed_max":
-				good = float(st["speed"]) <= float(want)
-			"y_min":
-				good = float(st["pos"][1]) >= float(want)
-			"y_max":
-				good = float(st["pos"][1]) <= float(want)
-			"x_min":
-				good = float(st["pos"][0]) >= float(want)
-			"vy_min":
-				good = float(st["vy"]) >= float(want)
-			"z_max":
-				good = float(st["pos"][2]) <= float(want)
-			_:
-				good = st.has(k) and str(st[k]) == str(want)
+		var base := key
+		if key.ends_with("_min") or key.ends_with("_max"):
+			base = key.substr(0, key.length() - 4)
+			if not s.has(base):
+				good = false
+			elif key.ends_with("_min"):
+				good = float(s[base]) >= float(want)
+			else:
+				good = float(s[base]) <= float(want)
+		elif key.ends_with("_not"):
+			base = key.substr(0, key.length() - 4)
+			good = s.has(base) and str(s[base]) != str(want)
+		else:
+			good = s.has(key) and str(s[key]) == str(want)
 		if not good:
-			var msg := "t=%.2f: %s ожидалось %s, есть %s" % [_t, k, str(want), str(st.get(k, st))]
+			var msg := "t=%.2f: %s ожидалось %s, есть %s" % [_t, key, str(want), str(s.get(base, s))]
 			_fails.append(msg)
 			printerr("SCENARIO FAIL " + msg)
 
 
+## Снимок: на время снимка игра стоит на паузе, чтобы шаги сценария не сдвигались по времени.
 func _shot(nm: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
+	var tree := get_tree()
+	var was := tree.paused
+	tree.paused = true
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	var path := out_dir.path_join(nm + ".png")
 	img.save_png(path)
+	tree.paused = was
 	print("снимок: ", path)
 
 

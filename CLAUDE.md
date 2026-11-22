@@ -45,7 +45,8 @@ Godot 4.7.2, GDScript. Сдаём на Dungeon GameJam SU 2026: заморозк
 - **Сценарии нажатий** — главная проверка механик: `tools\scenarios.bat` гоняет все `tests/scenarios/*.json` в окне
   (снимки и `trace.jsonl` с состоянием героя и FPS — в `build\scenarios\<имя>\`). Один: `-- --scenario=res://tests/scenarios/move.json --out=C:/папка`.
   Шаги: hold/release/press (действия), look (мышь), wheel, teleport+yaw, shot, expect (state, clip, locked, invulnerable,
-  on_floor, speed_min/max, vy_min, x_min, y_min/max, z_max), end. Новая механика — новый сценарий.
+  ключ — равенство, <ключ>_min/_max — границы, <ключ>_not — неравенство; x/y/z, pelvis_h/head_h/low_h — высоты тела), end.
+  `tools\scenarios.bat` ещё гоняет меню (`-- --ui-smoke`). Новая механика — новый сценарий.
 - Модели старого конвейера (`art/models/*.glb`) смотрят на +Z: в игре их разворачивают на 180° (`model_yaw_deg`).
 - Клипы UAL в Godot без суффикса `_Loop`: Idle, Walk, Jog_Fwd, Sprint, Jump; запекаются на наш скелет `AnimBaker`.
 - `--headless` снимков не делает (рендера нет) — снимки только в окне.

@@ -253,4 +253,27 @@ func debug_state() -> Dictionary:
 		"invulnerable": invulnerable,
 		"clip": view.current if view != null else "",
 		"yaw": snappedf(rad_to_deg(facing_yaw), 0.1),
+		"pelvis_h": snappedf(_bone_height("pelvis"), 0.01),
+		"head_h": snappedf(_bone_height("head"), 0.01),
+		"low_h": snappedf(_lowest_bone_height(), 0.01),
 	}
+
+
+## Высота кости над подошвой героя (для проверки, что тело не уходит в землю).
+func _bone_height(bone: String) -> float:
+	if view == null or view.skeleton == null:
+		return 0.0
+	var i := view.skeleton.find_bone(bone)
+	if i < 0:
+		return 0.0
+	return (view.skeleton.global_transform * view.skeleton.get_bone_global_pose(i)).origin.y - global_position.y
+
+
+func _lowest_bone_height() -> float:
+	if view == null or view.skeleton == null:
+		return 0.0
+	var lo := INF
+	var sk := view.skeleton
+	for i in sk.get_bone_count():
+		lo = minf(lo, (sk.global_transform * sk.get_bone_global_pose(i)).origin.y - global_position.y)
+	return lo

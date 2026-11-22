@@ -18,6 +18,13 @@ for %%f in (tests\scenarios\*.json) do (
     echo ok      %%~nf
   )
 )
+"%GODOT%" --path . -- --ui-smoke > build\ui_smoke.log 2>&1
+if errorlevel 1 (
+  echo ПРОВАЛ  меню ^(build\ui_smoke.log^)
+  set FAILED=1
+) else (
+  echo ok      меню
+)
 popd
 if "%FAILED%"=="1" (
   echo СЦЕНАРИИ НЕ ПРОШЛИ

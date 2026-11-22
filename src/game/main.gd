@@ -7,12 +7,14 @@ extends Node
 ##   --shot=<путь.png>       снимок экрана через --shot-at секунд (по умолчанию 1.5), затем выход
 ##   --fps                   счётчик кадров в углу
 ##   --scenario=<файл.json>  сценарий нажатий (ScenarioRunner), --out=<папка> для снимков и журнала; затем выход
+##   --ui-smoke              прогон меню: арена → пауза → настройки → продолжить → пауза → главное меню; затем выход
 
 var screens: Screens
 var options: OptionsPanel
 var saves: SavesPanel
 var level: Node3D
 var scenario: ScenarioRunner
+var _scripted := false   # идёт сценарий: курсор не захватываем, камера не слушает мышь
 var _fps_label: Label
 var _show_fps := false
 
@@ -56,12 +58,15 @@ func _ready() -> void:
 			scen = a.trim_prefix("--scenario=")
 		elif a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
+	_scripted = scen != ""
 	if args.has("--arena") or scen != "":
 		_start_arena()
 	else:
 		screens.show_menu()
 	if scen != "":
 		_start_scenario(scen, out)
+	if args.has("--ui-smoke"):
+		_ui_smoke()
 	_dev_shot(args)
 
 
@@ -71,7 +76,7 @@ func _process(_dt: float) -> void:
 
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if ev is InputEventMouseButton and ev.pressed and level != null and not screens.is_open() \
+	if ev is InputEventMouseButton and ev.pressed and level != null and not _scripted and not screens.is_open() \
 			and not options.visible and not saves.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # вернулись в окно — щелчок снова ловит мышь
 		return
@@ -126,7 +131,7 @@ func _pause() -> void:
 func _resume() -> void:
 	screens.hide_all()
 	get_tree().paused = false
-	if level != null:
+	if level != null and not _scripted:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -146,7 +151,9 @@ func _start_arena() -> void:
 	add_child(arena)
 	arena.build()
 	level = arena
-	if DisplayServer.get_name() != "headless":
+	if _scripted:
+		arena.camera_rig.scripted = true
+	elif DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Trace.line("level test_arena")
 
@@ -178,6 +185,45 @@ func _dev_shot(args: PackedStringArray) -> void:
 	img.save_png(shot)
 	print("снимок: ", shot)
 	_quit()
+
+
+## Прогон меню без рук через те же действия, что и кнопки. Печатает UI SMOKE PASS/FAIL.
+func _ui_smoke() -> void:
+	var fails: Array = []
+	var step := func(what: String, cond: bool) -> void:
+		if not cond:
+			fails.append(what)
+			printerr("UI SMOKE FAIL: " + what)
+	await get_tree().process_frame
+	step.call("меню открыто", screens.current == "menu")
+	_on_action("sandbox")
+	await get_tree().create_timer(0.5).timeout
+	step.call("арена запущена", level != null and not screens.is_open())
+	_pause()
+	step.call("пауза: дерево стоит, меню паузы", get_tree().paused and screens.current == "pause")
+	step.call("пауза: курсор свободен", Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	_on_action("settings")
+	await get_tree().process_frame
+	step.call("настройки открыты", options.visible and not screens.is_open())
+	var was_quality = Prefs.get_value("quality")
+	Prefs.set_value("quality", "medium")
+	var arena := level as TestArena
+	step.call("качество применилось сразу (без объёмного тумана)", arena != null and not arena.env.volumetric_fog_enabled)
+	Prefs.set_value("quality", "high")
+	step.call("качество вернулось", arena != null and arena.env.volumetric_fog_enabled)
+	Prefs.set_value("quality", was_quality)
+	options.close_panel()
+	await get_tree().process_frame
+	step.call("после настроек — снова пауза", screens.current == "pause")
+	_on_action("resume")
+	step.call("продолжить: игра идёт", not get_tree().paused and not screens.is_open())
+	_pause()
+	_on_action("menu")
+	await get_tree().process_frame
+	step.call("главное меню: уровня нет, пауза снята", level == null and not get_tree().paused and screens.current == "menu")
+	step.call("главное меню: курсор свободен", Input.mouse_mode == Input.MOUSE_MODE_VISIBLE)
+	print("UI SMOKE %s (%d ошибок)" % ["PASS" if fails.is_empty() else "FAIL", fails.size()])
+	_quit_code(0 if fails.is_empty() else 1)
 
 
 func _quit() -> void:

@@ -1,7 +1,7 @@
 {
   "_comment": "Этап 1: стоим, бежим, спринт, перекат с неуязвимостью, автопрыжок через пропасть 2,6 м между площадками 1,2 м.",
   "steps": [
-    {"at": 1.0, "expect": {"state": "move", "on_floor": true, "clip": "Idle"}},
+    {"at": 1.0, "expect": {"state": "move", "on_floor": true, "clip": "Idle", "low_h_min": -0.03, "head_h_min": 1.4}},
     {"at": 1.05, "shot": "01_idle"},
     {"at": 1.2, "hold": ["move_forward"]},
     {"at": 2.2, "expect": {"state": "move", "speed_min": 4.8, "clip": "Jog_Fwd"}},
@@ -11,7 +11,9 @@
     {"at": 3.05, "shot": "03_sprint"},
     {"at": 3.1, "release": ["sprint"]},
     {"at": 3.3, "press": "roll"},
-    {"at": 3.45, "expect": {"state": "roll", "invulnerable": true, "clip": "Roll"}},
+    {"at": 3.45, "expect": {"state": "roll", "invulnerable": true, "clip": "Roll", "low_h_min": -0.06}},
+    {"at": 3.55, "expect": {"state": "roll", "low_h_min": -0.06, "head_h_min": -0.02}},
+    {"at": 3.65, "expect": {"low_h_min": -0.06, "pelvis_h_min": 0.05}},
     {"at": 3.5, "shot": "04_roll"},
     {"at": 4.1, "expect": {"state": "move"}},
     {"at": 4.2, "release": ["move_forward"]},

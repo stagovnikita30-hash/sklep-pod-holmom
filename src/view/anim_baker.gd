@@ -8,7 +8,8 @@ extends RefCounted
 const FPS := 30.0
 const LOOPS := ["Idle", "Walk", "Jog_Fwd", "Sprint", "Jump", "Sword_Idle", "Crouch_Idle", "Crouch_Fwd", "Push", "Swim_Fwd",
 	"Swim_Idle", "Idle_Talking", "Idle_Torch", "Pistol_Idle", "Spell_Simple_Idle", "Sitting_Idle", "Dance", "Walk_Formal"]
-const FOOT_CHAINS := [["pelvis", "thigh_l", "calf_l", "foot_l", "ball_l"], ["pelvis", "thigh_r", "calf_r", "foot_r", "ball_r"]]
+## В воздухе таз не прижимаем к «полу»: ноги поджаты, тело остаётся на месте.
+const NO_DROP := ["Jump"]
 
 ## Кэш по пути модели: модели одного файла имеют одинаковый скелет, печь второй раз не нужно.
 static var _cache := {}
@@ -71,7 +72,7 @@ static func bake(skel: Skeleton3D, skel_path: NodePath, clips: Array, key: Strin
 				var local := pb.inverse() * r * pb * (bd["rest"] as Basis)
 				anim.rotation_track_insert_key(track[b], tt, local.get_rotation_quaternion())
 			if pel_track >= 0:
-				var drop := _foot_drop(w, gpos)
+				var drop := 0.0 if clip in NO_DROP else _ground_drop(w, gpos, par_of)
 				anim.position_track_insert_key(pel_track, tt, pelvis_rest - pelvis_up * drop)
 		out.add_animation(clip, anim)
 	if key != "":
@@ -79,19 +80,31 @@ static func bake(skel: Skeleton3D, skel_path: NodePath, clips: Array, key: Strin
 	return out
 
 
-## На сколько опустить таз, чтобы нижняя стопа осталась на высоте стопы в позе покоя.
-static func _foot_drop(w: Dictionary, gpos: Dictionary) -> float:
+## На сколько опустить (или поднять — отрицательное) таз, чтобы самая низкая кость тела оказалась на высоте
+## самой низкой кости позы покоя (подошвы). В ходьбе это опорная стопа, в перекате — спина, голова или руки:
+## тело катится по земле, а не уходит под неё. Позы считаются от таза (корень и таз не вращаются клипом).
+static func _ground_drop(w: Dictionary, gpos: Dictionary, par_of: Dictionary) -> float:
+	var posed := {}
 	var lo_rest := INF
 	var lo_pose := INF
-	for chain in FOOT_CHAINS:
-		var pos: Vector3 = gpos.get(chain[0], Vector3.ZERO)
-		for k in range(1, chain.size()):
-			var b: String = chain[k]
-			var pb: String = chain[k - 1]
-			if not gpos.has(b) or not gpos.has(pb):
-				break
-			pos += (w.get(pb, Quaternion.IDENTITY) as Quaternion) * ((gpos[b] as Vector3) - (gpos[pb] as Vector3))
-			if k >= 3:
-				lo_rest = minf(lo_rest, (gpos[b] as Vector3).y)
-				lo_pose = minf(lo_pose, pos.y)
+	for b in gpos.keys():
+		if b == "root" or str(b).begins_with("weapon"):
+			continue
+		var p := _posed(b, w, gpos, par_of, posed)
+		lo_pose = minf(lo_pose, p.y)
+		lo_rest = minf(lo_rest, (gpos[b] as Vector3).y)
 	return lo_pose - lo_rest if lo_pose < INF and lo_rest < INF else 0.0
+
+
+static func _posed(b: String, w: Dictionary, gpos: Dictionary, par_of: Dictionary, memo: Dictionary) -> Vector3:
+	if memo.has(b):
+		return memo[b]
+	var p: String = par_of.get(b, "")
+	var out: Vector3
+	if p == "" or p == "root" or b == "pelvis" or not gpos.has(p):
+		out = gpos[b]
+	else:
+		var pp := _posed(p, w, gpos, par_of, memo)
+		out = pp + (w.get(p, Quaternion.IDENTITY) as Quaternion) * ((gpos[b] as Vector3) - (gpos[p] as Vector3))
+	memo[b] = out
+	return out

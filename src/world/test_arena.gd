@@ -40,7 +40,6 @@ func ground_y(x: float, z: float) -> float:
 # ---------------------------------------------------------------- свет и небо
 
 func _build_environment() -> void:
-	var q := str(Prefs.get_value("quality"))
 	var we := WorldEnvironment.new()
 	env = Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -62,10 +61,8 @@ func _build_environment() -> void:
 	env.glow_enabled = true
 	env.glow_intensity = 0.55
 	env.glow_bloom = 0.06
-	env.ssao_enabled = q != "low"
 	env.ssao_radius = 1.4
 	env.ssao_intensity = 1.6
-	env.sdfgi_enabled = q == "high"
 	env.sdfgi_use_occlusion = true
 	env.sdfgi_energy = 0.8
 	env.fog_enabled = true
@@ -73,18 +70,16 @@ func _build_environment() -> void:
 	env.fog_density = 0.0016
 	env.fog_aerial_perspective = 0.5
 	env.fog_sky_affect = 0.25
-	env.volumetric_fog_enabled = q == "high"
 	env.volumetric_fog_density = 0.0045
 	env.volumetric_fog_albedo = Color(1.0, 0.97, 0.92)
 	env.volumetric_fog_anisotropy = 0.65
 	env.volumetric_fog_length = 70.0
 	env.volumetric_fog_ambient_inject = 0.25
 	env.adjustment_enabled = true
-	env.adjustment_brightness = float(Prefs.get_value("brightness"))
-	env.adjustment_contrast = float(Prefs.get_value("contrast"))
-	env.adjustment_saturation = float(Prefs.get_value("saturation")) * 1.02
 	we.environment = env
 	add_child(we)
+	_apply_prefs()
+	Prefs.changed.connect(_apply_prefs)
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-34.0, 38.0, 0.0)
@@ -96,6 +91,22 @@ func _build_environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.light_volumetric_fog_energy = 1.4
 	add_child(sun)
+
+
+## Настройки изображения применяются сразу (окно настроек меняет Prefs на лету).
+func _apply_prefs() -> void:
+	if env == null:
+		return
+	var q := str(Prefs.get_value("quality"))
+	env.ssao_enabled = q != "low"
+	env.sdfgi_enabled = q == "high"
+	env.volumetric_fog_enabled = q == "high"
+	env.adjustment_brightness = float(Prefs.get_value("brightness"))
+	env.adjustment_contrast = float(Prefs.get_value("contrast"))
+	env.adjustment_saturation = float(Prefs.get_value("saturation")) * 1.02
+	var sun := get_node_or_null("Sun") as DirectionalLight3D
+	if sun != null:
+		sun.shadow_enabled = q != "low"
 
 
 # ---------------------------------------------------------------- земля и вода
@@ -406,10 +417,10 @@ func _build_landmark() -> void:
 # ---------------------------------------------------------------- манекены и герой
 
 const DUMMIES := [
-	["Гоблин", "res://art/models/goblin.glb", 1.25, Vector3(5.0, 0, -7.0)],
-	["Скелет", "res://art/models/skeleton.glb", 1.8, Vector3(-6.0, 0, -9.0)],
-	["Огр", "res://art/models/ogre.glb", 2.7, Vector3(1.0, 0, -15.0)],
-	["Рыцарь", "res://art/models/knight.glb", 1.9, Vector3(-12.0, 0, 2.0)],
+	["Гоблин", "res://art/models/goblin.glb", 1.25, Vector3(4.0, 0, -4.0)],
+	["Скелет", "res://art/models/skeleton.glb", 1.8, Vector3(-5.0, 0, -5.0)],
+	["Огр", "res://art/models/ogre.glb", 2.7, Vector3(1.0, 0, -12.0)],
+	["Рыцарь", "res://art/models/knight.glb", 1.9, Vector3(-10.0, 0, 3.0)],
 ]
 
 
