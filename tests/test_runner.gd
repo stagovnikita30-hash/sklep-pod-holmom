@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123", "test_target_count",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123", "test_target_count", "test_hurl_breaks_first",
 ]
 
 
@@ -599,6 +599,26 @@ func test_target_count() -> bool:
 	eq(t2.cell, Vector2i(4, 0), "ближайшая из клякс")
 	var all := SpellSchema.spread_targets(one, b, 99)
 	eq(all["effects"].size(), 3, "всех — по всем видимым в дальности (клякса на J2 дальше 8 клеток)")
+	return true
+
+
+## Брошенный ящик разлетается в момент удара — раньше, чем цель получает урон и падает.
+func test_hurl_breaks_first() -> bool:
+	var enc := make({"player": "A1", "map": ["......", "......"], "enemies": [{"def": "goblin", "cell": "E1"}], "props": [{"def": "crate", "cell": "B2"}]})
+	var b := enc.board
+	var crate: EntityState = b.active_props().filter(func(p): return p.def_id == "crate")[0]
+	var gob: EntityState = b.active_enemies()[0]
+	var ev: Array = []
+	EffectsExt.hurl(b, {"type": "hurl", "target": crate.id, "at": gob.id}, {"caster": b.player_id, "mult": 1.0}, ev)
+	var i_break := -1
+	var i_dmg := -1
+	for i in ev.size():
+		if ev[i]["type"] == "remove" and ev[i]["target"] == crate.id and i_break < 0:
+			i_break = i
+		if ev[i]["type"] == "damage" and ev[i]["target"] == gob.id and i_dmg < 0:
+			i_dmg = i
+	ok(i_break >= 0 and i_dmg >= 0, "ящик разбился, гоблин ранен")
+	ok(i_break < i_dmg, "сначала ящик разлетается, потом урон")
 	return true
 
 

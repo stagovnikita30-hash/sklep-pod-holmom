@@ -260,6 +260,12 @@ static func hurl(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Array)
 	prop.cell = dest
 	var victims := board.targets_in_cells([dest])
 	victims.erase(prop)
+	# удар о цель или пол — предмет разлетается сразу (бочка масла и пороховая — срабатывают), потом урон
+	if prop.actions.has("use") and (prop.on_hit.has("force") or prop.on_hit.has("any")):
+		Effects.trigger_prop(board, prop, ev)
+	if prop.is_active():
+		prop.alive = false
+		ev.append({"type": "remove", "target": prop.id, "material": prop.material, "break": true})
 	var dir := RulesUtil.sign_dir(from, dest)
 	for v in victims:
 		if v.kind == "prop":
@@ -272,12 +278,6 @@ static func hurl(board: BoardState, eff: Dictionary, ctx: Dictionary, ev: Array)
 				break
 		if v.is_active() and dir != Vector2i.ZERO and not v.heavy:
 			Effects.push(board, v, dir, 1 if mass < 4 else 2, ev)
-	if prop.is_active():
-		if prop.actions.has("use") and (prop.on_hit.has("force") or prop.on_hit.has("any")):
-			Effects.trigger_prop(board, prop, ev)
-		if prop.is_active():
-			prop.alive = false
-			ev.append({"type": "remove", "target": prop.id, "material": prop.material, "break": true})
 
 
 # ---------------------------------------------------------------- зоны (тучи, тотемы)
