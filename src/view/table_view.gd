@@ -604,13 +604,23 @@ func _step_info(p: Vector3) -> Dictionary:
 
 ## final_sync = false — часть заклинания: фигурки ещё не ставятся в конечное состояние (иначе брошенная бочка
 ## исчезнет до полёта, а павший — до удара).
+## События, которые можно показывать одновременно, если идут подряд.
+const PARALLEL := ["spawn", "status_add", "surface_add", "ward", "heal"]
+
+
 func play_events(events: Array, board: BoardState, final_sync: bool = true) -> void:
 	_snd_board = board
-	for ev in events:
+	for k in events.size():
+		var ev: Dictionary = events[k]
 		if before_event.is_valid():
 			await before_event.call(ev)
 		event_started.emit(ev)
-		await _play(ev, board)
+		# подряд идущие появления (призыв нескольких, туча и помощник) — разом, не по очереди
+		var nxt := str(events[k + 1].get("type", "")) if k + 1 < events.size() else ""
+		if str(ev.get("type", "")) in PARALLEL and nxt in PARALLEL:
+			_play(ev, board)
+		else:
+			await _play(ev, board)
 		event_shown.emit(ev)
 	if final_sync:
 		sync(board)
@@ -679,7 +689,7 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				await _fx_hurl(m, ev)
 		"say":
 			var se := board.get_entity(str(ev.get("target", "")))
-			if m != null and se != null and (Speech.can_speak(se) or str(ev.get("kind", "")) == "death"):
+			if m != null and se != null and board.seen_by_player(se) and (Speech.can_speak(se) or str(ev.get("kind", "")) == "death"):
 				_speech(m, str(ev.get("text", "")))
 				line_said.emit(se.def_id, str(ev.get("text", "")), str(ev.get("kind", "")))
 				if has_node("/root/Voice"):
@@ -708,8 +718,8 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 		"boss_intro":
 			await _boss_intro(ev)
 		"cry":
-			# бессловесные: только звук (тише и чуть выше на «больно», громче на появлении)
-			if m != null:
+			# бессловесные: только звук (тише и чуть выше на «больно», громче на появлении); невидимые молчат
+			if m != null and board.seen_by_player(board.get_entity(str(ev.get("target", "")))):
 				var k := str(ev.get("kind", ""))
 				_snd("cry_" + str(ev.get("cry", "groan")), m.position, -6.0 if k == "hurt" else -2.0, randf_range(1.02, 1.12) if k == "hurt" else randf_range(0.92, 1.0))
 		"zone_fx":

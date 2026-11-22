@@ -66,6 +66,8 @@ func show_card(card: Dictionary, board: BoardState) -> void:
 	if dcb > 0:
 		var why := "выдумка" if int(card.get("detail", 0)) == 0 else ("образность" if cr == 0 else "выдумка и образность")
 		parts.append(UiKit.colored("%s −%d" % [why, dcb], "#ffd27a"))
+	if int(card.get("multi_cost", 0)) > 0:
+		parts.append(UiKit.colored("многоходовка +%d маны" % int(card["multi_cost"]), "#8fb8ff"))
 	if int(card.get("pierce_dc", 0)) > 0:
 		parts.append(UiKit.colored("насквозь +%d" % int(card["pierce_dc"]), "#ffb86b"))
 	if card.get("indirect", false):

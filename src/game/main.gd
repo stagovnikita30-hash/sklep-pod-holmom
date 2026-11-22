@@ -580,7 +580,7 @@ func _play_spell(card: Dictionary, legend: bool, rest: Array) -> void:
 			await table.echo_bolt(str(ev["source"]), table.pos(ev.get("cell", Vector2i.ZERO)), str(ev.get("school", school)), card.get("visual", {}))
 			continue
 		var i := int(ev.get("eff_i", -1))
-		if i >= 0 and i < effs.size() and not shown.has(i):
+		if i >= 0 and i < effs.size() and not shown.has(i) and _shoots(effs[i]):
 			if not batch.is_empty():
 				await table.play_events(batch, enc.board, false)
 				batch = []
@@ -591,6 +591,15 @@ func _play_spell(card: Dictionary, legend: bool, rest: Array) -> void:
 
 
 ## Выстрел одного эффекта: снаряд стихии в цель; трясина расползается; призыв, перенос, стены и лечение — без снаряда.
+## Летит ли от посоха снаряд: призыв, туча, стена, щит, лечение, телепорт — нет, они случаются разом, без очереди.
+func _shoots(eff: Dictionary) -> bool:
+	var t := str(eff.get("type", ""))
+	if t in ["teleport", "conjure", "hurl", "summon", "wall", "heal", "ward", "use", "order", "melee"]:
+		return false
+	var c := enc.board.target_cell(str(eff.get("target", "")))
+	return enc.board.inside(c) and c != enc.board.player().cell
+
+
 func _shoot_effect(eff: Dictionary, card_school: String, vis: Dictionary = {}, path: String = "direct") -> void:
 	var t := str(eff.get("type", ""))
 	if t in ["teleport", "conjure", "hurl", "summon", "wall", "heal", "ward", "use", "order", "melee"]:

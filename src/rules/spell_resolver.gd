@@ -174,6 +174,25 @@ static func run_boost(board: BoardState, effects: Array) -> Array:
 	return out
 
 
+## Грозовая туча бьёт сквозь стены — в одном заклинании только одна.
+static func one_storm(effects: Array) -> Array:
+	var out: Array = []
+	var storm := false
+	for e in effects:
+		if str(e.get("type", "")) == "summon" and str(e.get("template", "")) == "cloud":
+			if storm:
+				continue
+			storm = true
+		out.append(e)
+	return out
+
+
+## Доплата за многоходовку: каждое действие сверх двух и каждый лишний удар (залп, серия) — +MULTI_EFFECT_MANA.
+static func multi_cost(effects: Array) -> int:
+	var extra := maxi(0, effects.size() - 2) + maxi(0, shots(effects) - 1)
+	return extra * Balance.MULTI_EFFECT_MANA
+
+
 ## Только эффекты в пределах дальности.
 static func reachable_effects(board: BoardState, effects: Array) -> Array:
 	var out: Array = []
@@ -242,7 +261,7 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 	var in_reach: Array = reachable_effects(board, intent.get("effects", []))
 	var indirect := indirect_used(board, in_reach, path)
 	var form := str(intent.get("form", "single"))
-	var effects: Array = apply_form(volley(visible_effects(board, in_reach, path)), form, int(intent.get("hits", 3)), path, board)
+	var effects: Array = apply_form(volley(one_storm(visible_effects(board, in_reach, path))), form, int(intent.get("hits", 3)), path, board)
 	var pierce_dc := Balance.PIERCE_DC if effects.any(func(x): return int(x.get("pierce", 0)) > 0) else 0
 	var keywords: Array = intent.get("keywords", [])
 	var p := points(effects, board.player_id)
@@ -257,7 +276,8 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 	var dc := Balance.DC_BASE + p + burn_pen + st_pen - dc_bonus - (Balance.FRESH_BONUS if fresh else 0) \
 		+ (maxi(0, Balance.INDIRECT_DC - board.mod("indirect_cheap")) if indirect else 0) + pierce_dc
 	dc = clampi(dc, Balance.DC_MIN, Balance.DC_MAX)
-	var cost := maxi(Balance.COST_MIN, cost_for(p) - board.mod("school_cheap:" + str(intent.get("school", "force"))))
+	var multi := multi_cost(effects)
+	var cost := mini(maxi(Balance.COST_MIN, cost_for(p) - board.mod("school_cheap:" + str(intent.get("school", "force")))) + multi, Balance.COST_MAX)
 	var all_melee := not effects.is_empty()
 	for e in effects:
 		if str(e.get("type", "")) != "melee" or str(e.get("school", "")) != "":
@@ -289,6 +309,7 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 		"dc_bonus": dc_bonus,
 		"form": form if Balance.FORMS.has(form) else "single",
 		"pierce_dc": pierce_dc,
+		"multi_cost": multi,
 		"shots": shots(effects),
 		"visual": intent.get("visual", {}),
 	}

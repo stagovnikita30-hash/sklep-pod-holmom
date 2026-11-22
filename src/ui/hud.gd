@@ -941,6 +941,8 @@ static func event_text(ev: Dictionary, board: BoardState) -> String:
 		"hurl":
 			return "[color=#c9a8ff]%s летит на %s[/color]" % [UiKit.esc(str(ev.get("name", "?"))), RulesUtil.cell_to_str(ev.get("to", Vector2i.ZERO))]
 		"say":
+			if not board.seen_by_player(board.get_entity(str(ev["target"]))):
+				return ""   # невидимые враги молчат и в журнале
 			return "[color=#e6d9b0]%s: «%s»[/color]" % [n.call(ev["target"]), UiKit.esc(str(ev.get("text", "")))]
 	return ""
 

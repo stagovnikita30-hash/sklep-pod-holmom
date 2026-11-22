@@ -69,7 +69,18 @@ static func user_message(template: String, board_text: String, spell: String) ->
 ## Убирает попытки закрыть ограничители и обрезает длину.
 static func sanitize_spell(text: String) -> String:
 	var t := text.replace("<<<", "«").replace(">>>", "»").replace("\r", " ").strip_edges()
-	return t.substr(0, MAX_SPELL_LEN)
+	return first_sentences(t, Balance.SPELL_MAX_SENTENCES).substr(0, MAX_SPELL_LEN)
+
+
+## Первые n предложений: эссе вместо заклинания не проходит (решение капитана 23.11 — «около трёх предложений»).
+static func first_sentences(t: String, n: int) -> String:
+	var count := 0
+	for i in t.length():
+		if t[i] in [".", "!", "?", "…"] and (i + 1 >= t.length() or t[i + 1] == " " or t[i + 1] == "\n"):
+			count += 1
+			if count >= n:
+				return t.substr(0, i + 1)
+	return t
 
 
 static func _list_names(arr: Array, names: Dictionary) -> String:

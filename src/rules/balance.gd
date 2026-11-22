@@ -40,7 +40,11 @@ const DC_MIN := 5
 const DC_MAX := 19
 const COST_MULT := 0.75
 const COST_MIN := 1
-const COST_MAX := 10
+const COST_MAX := 16
+## Многоходовки дороже: +столько маны за каждое действие сверх двух и за каждый лишний удар залпа или серии.
+const MULTI_EFFECT_MANA := 1
+## Заклинание — не длиннее стольких предложений (длинное эссе обрезается).
+const SPELL_MAX_SENTENCES := 3
 const MAX_EFFECTS := 5
 ## Залп: несколько ударов (стихии или цели) в одной фразе летят по очереди, каждый слабее на VOLLEY_CUT за каждый лишний
 ## выстрел (сила × (1 − 0,15·(N−1)), не меньше 1). Вложенная мана добавляет силу каждому выстрелу, но стоит N за единицу.
@@ -51,7 +55,7 @@ const VIS_SHAPES := ["orb", "lance", "spike", "rod", "ring", "beam", "swarm", "b
 const VIS_TRAILS := ["none", "sparks", "smoke", "rings", "flame", "frost", "petals"]
 const VIS_IMPACTS := ["burst", "explosion", "shatter", "splash", "vortex", "pillar"]
 ## Легендарное заклинание: больше эффектов и сильнее числа, но полностью срабатывает только на 20.
-const EPIC_MAX_EFFECTS := 6
+const EPIC_MAX_EFFECTS := 5
 const EPIC_POWER_MAX := 9
 const EPIC_RADIUS_MAX := 3
 const EPIC_MIN_WORDS := 10

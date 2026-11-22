@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123",
 ]
 
 
@@ -90,7 +90,7 @@ func test_points_cost_dc() -> bool:
 	eq(SpellResolver.effect_points({"type": "use", "target": "x"}), 1, "предмет")
 	eq(SpellResolver.cost_for(1), 1, "цена от 1")
 	eq(SpellResolver.cost_for(5), 4, "5 × 0,75 вверх = 4")
-	eq(SpellResolver.cost_for(40), 10, "цена до 10")
+	eq(SpellResolver.cost_for(40), Balance.COST_MAX, "цена не выше предела")
 	var enc := sandbox()
 	var intent := {"keywords": ["огонь"], "creativity": 0, "effects": [{"type": "damage", "target": "goblin_1", "power": 2, "radius": 0}]}
 	var card := enc.prepare(intent)
@@ -557,6 +557,25 @@ func test_free_walk_when_unseen() -> bool:
 	ok(not enc.exploring(), "враг в обзоре — бой, по клетке")
 	enc.reset_moves()
 	eq(b.moves_left, Balance.MOVE_POINTS, "в бою — один шаг")
+	return true
+
+
+## Баланс 23.11: одна гроза за заклинание, многоходовки дороже, эссе обрезается до трёх предложений.
+func test_balance_1123() -> bool:
+	var enc := make({"player": "A1", "map": ["........", "........"], "enemies": [{"def": "ogre", "cell": "E1"}, {"def": "ogre", "cell": "F2"}]})
+	var ids: Array = enc.board.active_enemies().map(func(e): return e.id)
+	var two_storms := enc.prepare({"keywords": [], "creativity": 0, "effects": [
+		{"type": "summon", "template": "cloud", "target": ids[0], "count": 1, "pts": 7},
+		{"type": "summon", "template": "cloud", "target": ids[1], "count": 1, "pts": 7}]})
+	eq(two_storms["effects"].size(), 1, "две тучи в одном заклинании — только одна")
+	var one := enc.prepare({"keywords": [], "creativity": 0, "effects": [{"type": "damage", "target": ids[0], "power": 2, "radius": 0}]})
+	var four := enc.prepare({"keywords": [], "creativity": 0, "effects": [
+		{"type": "damage", "target": ids[0], "power": 2, "radius": 0}, {"type": "damage", "target": ids[1], "power": 2, "radius": 0},
+		{"type": "status", "target": ids[0], "status": "slowed", "turns": 1, "radius": 0}, {"type": "status", "target": ids[1], "status": "wet", "turns": 1, "radius": 0}]})
+	ok(int(four["multi_cost"]) >= 3, "четыре действия и залп — доплата")
+	ok(int(four["cost"]) > int(one["cost"]) + 3, "многоходовка заметно дороже")
+	eq(SpellPrompt.first_sentences("Раз. Два! Три? Четыре. Пять.", 3), "Раз. Два! Три?", "больше трёх предложений — обрезается")
+	ok(int(Content.summons["golem"]["cost"]) >= 7 and int(Content.summons["cloud"]["cost"]) >= 7, "голем и туча дорогие")
 	return true
 
 

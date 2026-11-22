@@ -176,6 +176,14 @@ func sight_radius() -> int:
 	return Balance.SIGHT_RADIUS
 
 
+## Видит ли ученик это существо (круг обзора, как туман на столе). Невидимые враги молчат.
+func seen_by_player(e: EntityState) -> bool:
+	if e == null or e.kind != "enemy":
+		return true
+	var pl := player()
+	return pl == null or Vector2(e.cell - pl.cell).length() <= sight_radius() + 0.5
+
+
 func visible_cells(from: Vector2i, radius: int = -1) -> Dictionary:
 	if radius < 0:
 		radius = sight_radius()
