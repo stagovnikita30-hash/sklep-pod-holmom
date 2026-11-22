@@ -67,6 +67,7 @@ func _ready() -> void:
 				if skill != "plain" and enc.board.player().hp <= 6 and int(bag.get("potion_heal", 0)) > 0:
 					Items.use(enc.board, "potion_heal", bag, Content.items)
 				var intent := _choose(enc, word, rng)
+				intent["detail"] = 0 if skill == "plain" else 1   # новичок — голыми фразами, остальные описывают образ
 				var card := enc.prepare(intent)
 				var boosts := skill == "smart" or (skill == "medium" and rng.randf() < 0.5)
 				if boosts and not card.get("effects", []).is_empty():

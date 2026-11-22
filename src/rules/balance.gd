@@ -108,6 +108,8 @@ const DETAIL_POWER_AT := 2
 const DETAIL_SIDE_AT := 3
 ## Выдумка и образность вместе снижают сложность не больше чем на столько.
 const DC_BONUS_MAX := 3
+## Голая фраза («каменная пуля», образность 0) — главный удар на столько слабее (не меньше 1).
+const PLAIN_POWER_CUT := 1
 ## Побочный эффект подробного описания: статус стихии на 1 ход.
 const DETAIL_SIDE_STATUS := {
 	"fire": "burning", "frost": "slowed", "water": "wet", "lightning": "marked", "earth": "slowed",

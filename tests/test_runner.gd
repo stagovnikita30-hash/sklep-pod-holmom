@@ -225,8 +225,9 @@ func test_path_line_of_sight() -> bool:
 func test_detail_bonus() -> bool:
 	var enc := make({"player": "A1", "map": ["......", "......"], "enemies": [{"def": "ogre", "cell": "D1"}]})
 	var oid := str(enc.board.active_enemies()[0].id)
-	var base := {"keywords": [], "creativity": 0, "school": "fire", "effects": [{"type": "damage", "target": oid, "power": 2, "radius": 0, "school": "fire"}]}
+	var base := {"keywords": [], "creativity": 0, "detail": 0, "school": "fire", "effects": [{"type": "damage", "target": oid, "power": 2, "radius": 0, "school": "fire"}]}
 	var c0 := enc.prepare(base)
+	eq(int(c0["effects"][0]["power"]), 1, "голая фраза — на 1 слабее")
 	var d1 := base.duplicate(true)
 	d1["detail"] = 1
 	eq(int(enc.prepare(d1)["dc"]), int(c0["dc"]) - 1, "образность 1: сложность −1")
@@ -234,6 +235,7 @@ func test_detail_bonus() -> bool:
 	d2["detail"] = 2
 	var c2 := enc.prepare(d2)
 	eq(int(c2["effects"][0]["power"]), 3, "образность 2: +1 к силе")
+	ok(OfflineInterpreter.detail_words("божественная защита") > OfflineInterpreter.detail_words("защита"), "эпитет силы — образнее")
 	eq(int(c2["cost"]), int(c0["cost"]), "сила за образность — без доплаты маны")
 	var d3 := base.duplicate(true)
 	d3["detail"] = 3
@@ -2067,7 +2069,7 @@ func test_volley() -> bool:
 	var dmg: Array = v["effects"].filter(func(e): return e["type"] == "damage")
 	eq(dmg.size(), 2, "два удара")
 	ok(dmg.size() == 2 and dmg[0]["target"] != dmg[1]["target"], "в разные цели")
-	var raw := {"school": "fire", "title": "Залп", "effects": [
+	var raw := {"school": "fire", "title": "Залп", "detail": 1, "effects": [
 		{"type": "damage", "target": "goblin_1", "power": 4, "school": "fire"},
 		{"type": "damage", "target": "ogre_1", "power": 4, "school": "lightning"},
 		{"type": "damage", "target": "ogre_1", "power": 4, "school": "frost"}]}

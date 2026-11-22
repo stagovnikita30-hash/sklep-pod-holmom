@@ -97,6 +97,8 @@ static func indirect_used(board: BoardState, effects: Array, path: String) -> bo
 
 ## Подробное описание: +1 к силе главного удара (лечения, щита) и, с тройки, статус стихии на цель на 1 ход.
 static func detail_boost(board: BoardState, effects: Array, detail: int, school: String) -> Array:
+	if detail == 0 and not effects.is_empty():
+		return plain_cut(effects)
 	if detail < Balance.DETAIL_POWER_AT or effects.is_empty():
 		return effects
 	var out: Array = []
@@ -155,6 +157,20 @@ static func apply_form(effects: Array, form: String, hits: int, path: String, bo
 					h["series"] = i + 1
 					h["series_of"] = n
 					out.append(h)
+	return out
+
+
+## Голая фраза без образа: главный удар (лечение, щит) слабее на PLAIN_POWER_CUT — игра на словах, а не на «огонь в него».
+static func plain_cut(effects: Array) -> Array:
+	var out: Array = []
+	var done := false
+	for e in effects:
+		var d: Dictionary = Dictionary(e).duplicate(true)
+		if not done and str(d.get("type", "")) in ["damage", "heal", "ward"] and d.has("power"):
+			d["power"] = maxi(1, int(d["power"]) - Balance.PLAIN_POWER_CUT)
+			d["plain_cut"] = true
+			done = true
+		out.append(d)
 	return out
 
 
@@ -268,8 +284,9 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 	var epic_effects: Array = visible_effects(board, reachable_effects(board, intent.get("effects_epic", [])), path) if bool(intent.get("epic", false)) else []
 	var epic := not epic_effects.is_empty()
 	var creativity := clampi(int(intent.get("creativity", 0)), 0, 3)
-	var detail := clampi(int(intent.get("detail", 0)), 0, 3)
-	var dc_bonus := mini(int(Balance.CREATIVITY_DC[creativity]) + int(Balance.DETAIL_DC[detail]), Balance.DC_BONUS_MAX)
+	# нет поля образности (тесты) — ни скидки, ни ослабления; ответ ИИ и офлайн-разбор всегда его дают
+	var detail := clampi(int(intent.get("detail", -1)), -1, 3)
+	var dc_bonus := mini(int(Balance.CREATIVITY_DC[creativity]) + int(Balance.DETAIL_DC[maxi(0, detail)]), Balance.DC_BONUS_MAX)
 	var burn_pen := burn.penalty(keywords)
 	var fresh := burn.has_fresh(keywords)
 	var st_pen := status_penalty(board)
@@ -305,7 +322,7 @@ static func prepare(board: BoardState, intent: Dictionary, burn: WordBurn) -> Di
 		"keywords": keywords,
 		"path": path,
 		"indirect": indirect,
-		"detail": detail,
+		"detail": maxi(0, detail),
 		"dc_bonus": dc_bonus,
 		"form": form if Balance.FORMS.has(form) else "single",
 		"pierce_dc": pierce_dc,

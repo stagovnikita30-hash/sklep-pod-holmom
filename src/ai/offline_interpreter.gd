@@ -72,6 +72,11 @@ static func path_words(text: String, lex: Dictionary) -> String:
 	return "direct"
 
 
+## Эпитеты силы: сами по себе не стихия и не тлеют, но делают заклинание образнее.
+const POWER_EPITHETS := ["божествен", "всеисцеля", "священ", "небесн", "древн", "великое", "великий", "великая", "первоздан",
+	"всесокруша", "испепеляющ", "вечн", "абсолютн", "неукротим", "благословен", "проклят", "демоническ", "ангельск"]
+
+
 ## Образность без сети: сколько разных деталей образа (форма, цвет, след, попадание, размер, движение).
 static func detail_words(text: String) -> int:
 	var vis := visual_words(text)
@@ -83,7 +88,14 @@ static func detail_words(text: String) -> int:
 		kinds += 1
 	if vis.get("shape", "") == "orb" and not RulesUtil.norm_word(text).contains("шар") and not RulesUtil.norm_word(text).contains("сфер"):
 		kinds -= 1   # шар по умолчанию (только цвет) — не деталь формы
-	return clampi(kinds - 1, 0, 3)
+	# эпитеты силы — «божественная защита», «всеисцеляющий свет», «древнее пламя»: +1 деталь (один раз)
+	var t := RulesUtil.norm_word(text)
+	var epithet := 0
+	for r in POWER_EPITHETS:
+		if t.contains(r):
+			epithet = 1
+			break
+	return clampi(maxi(0, kinds - 1) + epithet, 0, 3)
 
 
 ## Приказ помощнику по словам: назван помощник (по виду или по имени) и есть глагол приказа.
