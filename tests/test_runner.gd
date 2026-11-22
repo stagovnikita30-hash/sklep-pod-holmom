@@ -1796,7 +1796,7 @@ func test_undead_from_corpses() -> bool:
 func test_alert() -> bool:
 	# враги не заметили ученика: стоят, не идут к нему
 	var enc := Encounter.new()
-	enc.setup({"player": "A4", "width": 16, "height": 7, "enemies": [{"def": "goblin", "cell": "J4"}, {"def": "ogre", "cell": "K2"}]}, Content.enemies, Content.props, 3, {}, Content.summons)
+	enc.setup({"player": "A4", "width": 16, "height": 7, "enemies": [{"def": "goblin", "cell": "H4"}, {"def": "ogre", "cell": "I2"}]}, Content.enemies, Content.props, 3, {}, Content.summons)
 	var b := enc.board
 	var gob: EntityState = b.get_entity("goblin_1")
 	ok(not gob.alerted, "в начале враг не заметил ученика")
@@ -1809,7 +1809,7 @@ func test_alert() -> bool:
 	b.moves_left = 3
 	var mv := enc.move_player(RulesUtil.str_to_cell("D4"))
 	ok(not mv.is_empty(), "ученик дошёл")
-	ok(gob.alerted and _types(mv).has("alert"), "увидел ученика в 6 клетках — «!»")
+	ok(gob.alerted and _types(mv).has("alert"), "увидел ученика в 4 клетках — «!»")
 	ok(b.get_entity("ogre_1").alerted, "гоблин крикнул огру рядом")
 	# стена закрывает обзор
 	var enc2 := Encounter.new()
