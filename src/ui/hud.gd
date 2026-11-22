@@ -183,7 +183,7 @@ func set_items(bag: Dictionary, defs: Dictionary) -> void:
 		var d: Dictionary = defs[id]
 		var b := Button.new()
 		b.text = "%s ×%d" % [str(d.get("name", id)), n]
-		b.icon = UiKit.potion_icon(Color(str(d.get("color", "#ffffff"))))
+		b.icon = UiKit.key_icon() if str(id) == "key" else UiKit.potion_icon(Color(str(d.get("color", "#ffffff"))))
 		b.expand_icon = false
 		b.add_theme_constant_override("icon_max_width", 34)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -642,6 +642,8 @@ static func entity_tip(e: EntityState, intent: String, dist: int = -1) -> String
 		return "[b][color=#b8b8c8]Каменная стена[/color][/b]\nвысокая: не пройти и не прострелить"
 	if e.def_id == "terrain_low":
 		return "[b][color=#c8b8a0]Низкая кладка[/color][/b]\nне пройти, но можно прострелить"
+	if e.kind == "enemy" and e.traits.has("key"):
+		lines.append("[color=#E0B040]несёт ключ от двери[/color]")
 	if e.kind == "prop" and e.wall:
 		lines.append("[b][color=#b8c8d8]%s[/color][/b]   прочность %d" % [UiKit.esc(e.name), e.hp])
 		lines.append("[color=#d8ccb4]преграждает путь и стрельбу; враги ломают её; ещё ходов: %d[/color]" % e.lifetime)

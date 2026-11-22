@@ -1410,53 +1410,128 @@ func set_exit(c: Vector2i, open: bool) -> void:
 	hole.position = Vector3(0, 0.73, 0.12)
 	hole.rotation.y = PI
 	n.add_child(hole)
-	var sign := Label3D.new()
-	sign.text = "Проход открыт" if open else "Проход закрыт"
-	sign.font_size = 30
-	sign.pixel_size = 0.005
-	sign.outline_size = 10
-	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sign.modulate = Color(1.0, 0.85, 0.5) if open else Color(0.75, 0.7, 0.65)
-	sign.position = Vector3(0, 1.95, 0)
-	n.add_child(sign)
+	_door(n, str(_biome.get("door", "iron")), open)
+
+
+## Дверь в проходе: железная, деревянная, каменная или рунная плита — по уровню. Заперта — замок на двери;
+## ключ найден — створка распахнута, из прохода тёплый свет.
+func _door(n: Node3D, style: String, open: bool) -> void:
+	var wdt := TILE * 0.86
+	var hgt := 1.42
+	var hinge := Node3D.new()
+	hinge.position = Vector3(-wdt * 0.5, 0, 0.1)
+	n.add_child(hinge)
+	var leaf := Node3D.new()
+	leaf.position = Vector3(wdt * 0.5, 0, 0)
+	hinge.add_child(leaf)
+	var iron := _m(Color(0.12, 0.12, 0.13), 0.35)
+	iron.metallic = 0.85
+	match style:
+		"wood":
+			var wood := _m(Color(0.33, 0.2, 0.11), 0.85)
+			wood.albedo_texture = _stone_texture()
+			for i in 5:
+				var plank := MeshInstance3D.new()
+				plank.mesh = _box(wdt / 5.0 - 0.012, hgt, 0.06)
+				var pm := wood.duplicate() as StandardMaterial3D
+				pm.albedo_color = wood.albedo_color * randf_range(0.85, 1.1)
+				plank.material_override = pm
+				plank.position = Vector3(-wdt * 0.5 + (i + 0.5) * wdt / 5.0, hgt * 0.5, 0)
+				leaf.add_child(plank)
+			for yy in [0.3, 1.1]:
+				var band := MeshInstance3D.new()
+				band.mesh = _box(wdt, 0.07, 0.075)
+				band.material_override = iron
+				band.position = Vector3(0, yy, 0)
+				leaf.add_child(band)
+		"stone":
+			var st := _m(Color(0.4, 0.39, 0.37), 0.95)
+			st.albedo_texture = _stone_texture()
+			st.uv1_triplanar = true
+			var slab := MeshInstance3D.new()
+			slab.mesh = _box(wdt, hgt, 0.12)
+			slab.material_override = st
+			slab.position = Vector3(0, hgt * 0.5, 0)
+			leaf.add_child(slab)
+			var frame := _m(Color(0.3, 0.29, 0.27), 0.95)
+			for yy in [0.12, hgt - 0.12]:
+				var rim := MeshInstance3D.new()
+				rim.mesh = _box(wdt * 0.9, 0.05, 0.14)
+				rim.material_override = frame
+				rim.position = Vector3(0, yy, 0)
+				leaf.add_child(rim)
+		"rune":
+			var dark := _m(Color(0.08, 0.06, 0.1), 0.6)
+			var slab2 := MeshInstance3D.new()
+			slab2.mesh = _box(wdt, hgt, 0.1)
+			slab2.material_override = dark
+			slab2.position = Vector3(0, hgt * 0.5, 0)
+			leaf.add_child(slab2)
+			var rc := Color(str(_biome.get("torch", "#c080ff")))
+			var ring := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.17
+			tm.outer_radius = 0.2
+			ring.mesh = tm
+			ring.material_override = _m(rc, 0.2, 3.0)
+			ring.rotation.x = PI / 2.0
+			ring.position = Vector3(0, hgt * 0.55, 0.06)
+			leaf.add_child(ring)
+			var glow := OmniLight3D.new()
+			glow.light_color = rc
+			glow.light_energy = 0.8 if not open else 0.2
+			glow.omni_range = 1.6
+			glow.position = Vector3(0, hgt * 0.55, 0.35)
+			leaf.add_child(glow)
+		_:
+			var plate := MeshInstance3D.new()
+			plate.mesh = _box(wdt, hgt, 0.07)
+			plate.material_override = iron
+			plate.position = Vector3(0, hgt * 0.5, 0)
+			leaf.add_child(plate)
+			for ry in 4:
+				for rx in 3:
+					var rivet := MeshInstance3D.new()
+					rivet.mesh = _ball(0.018)
+					rivet.material_override = iron
+					rivet.position = Vector3((rx - 1) * wdt * 0.32, 0.2 + ry * 0.33, 0.045)
+					leaf.add_child(rivet)
+	# ручка-кольцо
+	var handle := MeshInstance3D.new()
+	var hm2 := TorusMesh.new()
+	hm2.inner_radius = 0.035
+	hm2.outer_radius = 0.05
+	handle.mesh = hm2
+	handle.material_override = iron
+	handle.rotation.x = PI / 2.0
+	handle.position = Vector3(wdt * 0.3, hgt * 0.48, 0.07)
+	leaf.add_child(handle)
 	if open:
-		var glow := OmniLight3D.new()
-		glow.light_color = Color(1.0, 0.75, 0.45)
-		glow.light_energy = 2.4
-		glow.omni_range = 3.5
-		glow.position = Vector3(0, 0.8, -0.3)
-		n.add_child(glow)
-		var steps := CPUParticles3D.new()
-		steps.amount = 10
-		steps.lifetime = 2.0
-		steps.position = Vector3(0, 0.6, 0.05)
-		steps.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		steps.emission_box_extents = Vector3(TILE * 0.35, 0.6, 0.05)
-		steps.direction = Vector3(0, 1, -1)
-		steps.gravity = Vector3.ZERO
-		steps.initial_velocity_min = 0.05
-		steps.initial_velocity_max = 0.15
-		var sm := SphereMesh.new()
-		sm.radius = 0.015
-		sm.height = 0.03
-		sm.material = _m(Color(1.0, 0.8, 0.5), 0.5, 4.0)
-		steps.mesh = sm
-		n.add_child(steps)
+		hinge.rotation.y = deg_to_rad(-105.0)   # створка распахнута внутрь прохода
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.75, 0.45)
+		light.light_energy = 2.4
+		light.omni_range = 3.5
+		light.position = Vector3(0, 0.8, -0.3)
+		n.add_child(light)
 	else:
-		var iron := _m(Color(0.1, 0.1, 0.11), 0.4)
-		iron.metallic = 0.8
-		for i in 5:
-			var bar := MeshInstance3D.new()
-			bar.mesh = _cyl(0.018, 0.018, 1.45, 6)
-			bar.material_override = iron
-			bar.position = Vector3((i - 2) * TILE * 0.17, 0.73, 0.1)
-			n.add_child(bar)
-		for yy in [0.35, 1.1]:
-			var rail := MeshInstance3D.new()
-			rail.mesh = _box(TILE * 0.8, 0.04, 0.04)
-			rail.material_override = iron
-			rail.position = Vector3(0, yy, 0.1)
-			n.add_child(rail)
+		# висячий замок: заперто, нужен ключ
+		var gold := _m(Color(0.85, 0.65, 0.22), 0.3)
+		gold.metallic = 0.9
+		var body := MeshInstance3D.new()
+		body.mesh = _box(0.11, 0.1, 0.05)
+		body.material_override = gold
+		body.position = Vector3(wdt * 0.3, hgt * 0.4, 0.1)
+		leaf.add_child(body)
+		var shackle := MeshInstance3D.new()
+		var sm := TorusMesh.new()
+		sm.inner_radius = 0.03
+		sm.outer_radius = 0.042
+		shackle.mesh = sm
+		shackle.material_override = gold
+		shackle.rotation.x = PI / 2.0
+		shackle.position = Vector3(wdt * 0.3, hgt * 0.4 + 0.07, 0.1)
+		leaf.add_child(shackle)
 
 
 func cell_pos(c: Vector2i) -> Vector3:

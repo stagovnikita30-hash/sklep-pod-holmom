@@ -169,6 +169,7 @@ func _start_run() -> void:
 func _play_room(id: String) -> void:
 	room_id = id
 	_burn_at_room_start = run_burn.duplicate_state()
+	run_state.items.erase("key")   # ключ — от двери прошлого уровня, здесь он не нужен
 	_items_at_room_start = run_state.items.duplicate()
 	start_room()
 

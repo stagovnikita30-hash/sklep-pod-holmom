@@ -384,6 +384,10 @@ static func deal_damage(board: BoardState, e: EntityState, amount: int, school: 
 			if drop != "":
 				board.loot.append(drop)
 				ev.append({"type": "loot", "item": drop, "cell": e.cell})
+			if e.traits.has("key") and not board.key_dropped:
+				board.key_dropped = true   # ключ от двери — дверь откроется
+				board.loot.append("key")
+				ev.append({"type": "loot", "item": "key", "cell": e.cell})
 			board.corpses.append({"def_id": e.def_id, "name": e.name, "model": e.model, "color": e.color, "max_hp": e.max_hp,
 				"damage": e.damage, "behavior": e.behavior, "range": e.attack_range, "speed": e.speed, "art": e.art,
 				"cell": RulesUtil.cell_to_str(e.cell), "mesh": e.mesh, "mesh_h": e.mesh_h, "mesh_yaw": e.mesh_yaw, "mesh_pose": e.mesh_pose, "walk_amp": e.walk_amp, "weapon": e.weapon})

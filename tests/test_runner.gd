@@ -13,7 +13,7 @@ const TESTS := [
 	"test_soak", "test_traits", "test_summon", "test_wall", "test_conjure_hurl", "test_epic", "test_elements", "test_guards", "test_offline_semantics", "test_bosses", "test_movement",
 	"test_speech_rules", "test_speech_reaction", "test_speech_data", "test_selection_rules", "test_selection_spells",
 	"test_undead_from_corpses", "test_alert", "test_boss_stage", "test_slime_trail", "test_materials_and_weapons", "test_cave_maps", "test_spell_range", "test_bog", "test_spell_name_and_who", "test_mana_boost", "test_exit_and_explore", "test_volley", "test_visual", "test_orders", "test_clone", "test_melee", "test_magic_melee", "test_torch", "test_saves",
-	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123", "test_target_count", "test_hurl_breaks_first", "test_binder_entrance", "test_student_replies", "test_sight_behind_walls",
+	"test_dialogue_data", "test_dialogue_queue", "test_audio_rules", "test_audio_data", "test_audio_play", "test_audio_mix", "test_audio_space", "test_abilities_soak", "test_trace_crash", "test_student_lines", "test_voice_engines", "test_cutscenes", "test_ai_quota", "test_cries", "test_no_keys_in_build", "test_selected_near_target", "test_burn_words_meaningful", "test_low_high_obstacles", "test_path_line_of_sight", "test_detail_bonus", "test_attack_forms", "test_explosions", "test_hit_sounds", "test_run_progression", "test_items_potions", "test_newbie_hints", "test_selected_twin_far", "test_stt_fixes", "test_ai_refusal_rescue", "test_free_walk_when_unseen", "test_balance_1123", "test_target_count", "test_hurl_breaks_first", "test_binder_entrance", "test_student_replies", "test_sight_behind_walls", "test_door_key",
 ]
 
 
@@ -684,6 +684,45 @@ func test_sight_behind_walls() -> bool:
 	gob.cell = Vector2i(1, 3)
 	ok(b.seen_by_player(gob), "враг без стены между — виден")
 	ok(not enc.exploring(), "виден — бой")
+	return true
+
+
+## Дверь заперта, ключ — у самого крепкого врага (в комнате с боссом — у босса); выпал ключ — дверь открыта.
+func test_door_key() -> bool:
+	var enc := make({"player": "A1", "map": ["........", "........", "........"], "exit": "H1",
+		"enemies": [{"def": "goblin", "cell": "C3", "hp": 2}, {"def": "goblin", "cell": "F3", "hp": 5}]})
+	var b := enc.board
+	var holders: Array = b.active_enemies().filter(func(e): return e.traits.has("key"))
+	eq(holders.size(), 1, "ключ у одного")
+	eq(holders[0].max_hp, 5, "у самого крепкого")
+	ok(enc.locked_text().contains(holders[0].name), "заперто — сказано, у кого ключ")
+	var weak: EntityState = b.active_enemies().filter(func(e): return not e.traits.has("key"))[0]
+	var ev: Array = []
+	Effects.deal_damage(b, weak, 99, "fire", ev)
+	enc._check()
+	ok(not enc.exit_open, "убит не тот — дверь заперта")
+	var ev2: Array = []
+	Effects.deal_damage(b, holders[0], 99, "fire", ev2)
+	ok(b.loot.has("key") and b.key_dropped, "ключ выпал")
+	ok(ev2.any(func(x): return x["type"] == "loot" and x.get("item", "") == "key"), "событие для стола")
+	enc._check()
+	ok(enc.exit_open, "ключ найден — дверь открыта")
+	# другие враги живы, а дверь открыта
+	var enc2 := make({"player": "A1", "map": ["........", "........"], "exit": "H1",
+		"enemies": [{"def": "goblin", "cell": "C2", "hp": 2}, {"def": "ogre", "cell": "F2"}]})
+	var keyer: EntityState = enc2.board.active_enemies().filter(func(e): return e.traits.has("key"))[0]
+	Effects.deal_damage(enc2.board, keyer, 999, "fire", [])
+	enc2._check()
+	ok(enc2.exit_open and enc2.board.hostile_count() > 0, "добивать всех не обязательно")
+	# босс несёт ключ
+	var enc3 := Encounter.new()
+	enc3.setup(Content.room("r_library"), Content.enemies, Content.props, 42, {}, Content.summons)
+	ok(enc3.board.active_enemies().all(func(e): return not e.traits.has("key")), "в комнате с боссом ключ не у свиты")
+	for e in enc3.board.active_enemies():
+		e.alive = false
+	enc3.boss_entrance()
+	ok(enc3.board.get_entity(enc3.boss_id).traits.has("key"), "ключ — у босса")
+	eq(Items.command("выпей зелье", Content.items, {"potion_heal": 1, "key": 1}), "potion_heal", "ключ не путается с зельем")
 	return true
 
 

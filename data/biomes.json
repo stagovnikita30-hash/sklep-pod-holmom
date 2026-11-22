@@ -17,7 +17,8 @@
       "wall_crystals"
     ],
     "drips": false,
-    "floor_style": "flagstone"
+    "floor_style": "flagstone",
+    "door": "iron"
   },
   "pantry": {
     "floor": [
@@ -36,7 +37,8 @@
       "wall_crystals"
     ],
     "drips": false,
-    "floor_style": "planks"
+    "floor_style": "planks",
+    "door": "wood"
   },
   "archive": {
     "floor": [
@@ -55,7 +57,8 @@
       "wall_crystals"
     ],
     "drips": true,
-    "floor_style": "flagstone"
+    "floor_style": "flagstone",
+    "door": "wood"
   },
   "mine": {
     "floor": [
@@ -76,7 +79,8 @@
       "wall_crystals"
     ],
     "drips": true,
-    "floor_style": "dirt"
+    "floor_style": "dirt",
+    "door": "iron"
   },
   "library": {
     "floor": [
@@ -95,7 +99,8 @@
       "wall_crystals"
     ],
     "drips": false,
-    "floor_style": "planks"
+    "floor_style": "planks",
+    "door": "wood"
   },
   "ritual": {
     "floor": [
@@ -114,7 +119,8 @@
       "wall_crystals"
     ],
     "drips": false,
-    "floor_style": "marble"
+    "floor_style": "marble",
+    "door": "rune"
   },
   "fungal": {
     "floor": [
@@ -134,7 +140,8 @@
       "wall_crystals"
     ],
     "drips": true,
-    "floor_style": "dirt"
+    "floor_style": "dirt",
+    "door": "wood"
   },
   "forge": {
     "floor": [
@@ -154,7 +161,8 @@
       "wall_crystals"
     ],
     "drips": false,
-    "floor_style": "cobble"
+    "floor_style": "cobble",
+    "door": "iron"
   },
   "crypt": {
     "floor": [
@@ -173,7 +181,8 @@
       "wall_crystals"
     ],
     "drips": true,
-    "floor_style": "flagstone"
+    "floor_style": "flagstone",
+    "door": "stone"
   },
   "void": {
     "floor": [
@@ -190,7 +199,8 @@
       "wall_crystals"
     ],
     "drips": false,
-    "floor_style": "marble"
+    "floor_style": "marble",
+    "door": "rune"
   },
   "listener": {
     "floor": [
@@ -206,6 +216,7 @@
       "wall_crystals"
     ],
     "drips": true,
-    "floor_style": "marble"
+    "floor_style": "marble",
+    "door": "rune"
   }
 }

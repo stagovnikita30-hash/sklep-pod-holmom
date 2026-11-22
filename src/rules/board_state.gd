@@ -35,6 +35,8 @@ var rng := RandomNumberGenerator.new()
 var corpses: Array = []
 ## Что выпало из павших врагов за комнату и ещё не забрано в сумку забега (main забирает после каждого хода).
 var loot: Array = []
+## Ключ от двери этой комнаты выпал (с босса или с того, кто его нёс) — дверь открыта.
+var key_dropped := false
 ## Таблицы из data/: summons, props, enemies. Заполняет Encounter.setup.
 var defs := {}
 var _next_id := 1

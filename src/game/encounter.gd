@@ -97,6 +97,7 @@ func setup(room_data: Dictionary, enemy_defs: Dictionary, prop_defs: Dictionary,
 		if c != RulesUtil.INVALID and Balance.SURFACES.has(t):
 			for cc in RulesUtil.cells_in_radius(c, RulesUtil.to_int(s.get("radius", 0), 0), board.width, board.height):
 				board.set_surface(cc, t, RulesUtil.to_int(s.get("turns", 99), 99))
+	_assign_key_holder()
 	reset_moves()   # пока никто не заметил — разведка, шаги длинные
 
 
@@ -189,6 +190,8 @@ func move_player(dest: Vector2i) -> Array:
 	if exit_open and dest == exit_cell:
 		result = "win"
 		ev.append({"type": "reaction", "text": "Ученик уходит в проход — глубже", "cell": dest})
+	elif not exit_open and board.inside(exit_cell) and RulesUtil.dist(dest, exit_cell) <= 1:
+		ev.append({"type": "reaction", "text": locked_text(), "cell": exit_cell})
 	return add_replies(ev)
 
 
@@ -351,15 +354,15 @@ func _check() -> Array:
 		result = "lose"
 	elif board.hostile_count() == 0 and not boss_pending.is_empty():
 		ev = boss_entrance()
-	elif board.hostile_count() == 0:
+	elif boss_pending.is_empty() and (board.key_dropped or board.hostile_count() == 0):
 		if board.inside(exit_cell) and board.player().cell != exit_cell:
-			# комната зачищена: открывается проход, к нему надо дойти (разведка — свободным шагом)
+			# ключ найден (или комната зачищена): дверь открывается, к ней надо дойти
 			if not exit_open:
 				exit_open = true
 				ev.append({"type": "exit_open", "cell": exit_cell})
-				ev.append({"type": "reaction", "text": "Проход дальше открыт", "cell": exit_cell})
+				ev.append({"type": "reaction", "text": "Ключ найден — дверь открыта" if board.key_dropped else "Дверь открыта", "cell": exit_cell})
 				reset_moves()
-		else:
+		elif board.hostile_count() == 0:
 			result = "win"
 	return ev
 
@@ -440,6 +443,30 @@ func _run_in(item: Dictionary, k: int, n: int, defs: Dictionary) -> Array:
 	return ev
 
 
+## Кто несёт ключ от двери: в комнате с боссом — босс (получит при выходе), иначе самый крепкий враг,
+## при равенстве — самый дальний от входа: его придётся найти.
+func _assign_key_holder() -> void:
+	if not boss_pending.is_empty():
+		return
+	var start := board.player().cell
+	var best: EntityState = null
+	for e in board.active_enemies():
+		if best == null or e.max_hp > best.max_hp or (e.max_hp == best.max_hp and RulesUtil.dist(e.cell, start) > RulesUtil.dist(best.cell, start)):
+			best = e
+	if best != null and not best.traits.has("key"):
+		best.traits.append("key")
+
+
+## Дверь заперта: у кого ключ.
+func locked_text() -> String:
+	for e in board.active_enemies():
+		if e.traits.has("key"):
+			return "Заперто. Ключ — у %s" % e.name
+	if not boss_pending.is_empty():
+		return "Заперто. Ключ у хозяина этого места — он ещё не показался"
+	return "Заперто"
+
+
 ## Выход босса: тряска и свет (boss_intro), босс и свита на столе, его реплика. Все сразу настороже.
 func boss_entrance() -> Array:
 	var ev: Array = []
@@ -464,6 +491,8 @@ func boss_entrance() -> Array:
 		boss.cooldowns["telekinesis"] = Balance.BOSS_TK_DELAY   # первый бросок не сразу: игрок успевает оглядеться
 	if not boss.traits.has("boss"):
 		boss.traits.append("boss")   # босс всегда роняет зелье лечения
+	if not boss.traits.has("key"):
+		boss.traits.append("key")    # и ключ от двери
 	ev.append({"type": "boss_intro", "target": boss.id, "name": boss.name, "cell": boss.cell, "text": str(b.get("line", "")),
 		"cutscene": str(b.get("cutscene", ""))})
 	ev.append({"type": "spawn", "target": boss.id, "cell": boss.cell, "name": boss.name, "kind": "boss"})

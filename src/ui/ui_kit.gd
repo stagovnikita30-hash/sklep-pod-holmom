@@ -203,6 +203,28 @@ static func potion_icon(col: Color) -> Texture2D:
 	return tex
 
 
+## Иконка ключа, нарисованная кодом: кольцо, стержень, бородка.
+static var _key_tex: Texture2D = null
+
+
+static func key_icon() -> Texture2D:
+	if _key_tex != null:
+		return _key_tex
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var gold := Color("#E0B040")
+	for y in n:
+		for x in n:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var d := p.distance_to(Vector2(20, 22))
+			var on := (d <= 13.0 and d >= 7.0) 				or (p.x >= 28 and p.x <= 54 and absf(p.y - 32.0) <= 3.5) 				or (p.x >= 44 and p.x <= 48 and p.y >= 32 and p.y <= 44) 				or (p.x >= 51 and p.x <= 55 and p.y >= 32 and p.y <= 41)
+			if on:
+				img.set_pixel(x, y, gold.lightened(0.25 * (1.0 - p.y / n)))
+	_key_tex = ImageTexture.create_from_image(img)
+	return _key_tex
+
+
 static func hex(c: Color) -> String:
 	return "#" + c.to_html(false)
 

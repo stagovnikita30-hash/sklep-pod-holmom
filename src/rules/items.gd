@@ -24,7 +24,7 @@ static func command(text: String, defs: Dictionary, bag: Dictionary) -> String:
 			if t.contains(str(r)):
 				return str(id)
 	# «выпей зелье» без уточнения — то единственное, что есть в сумке
-	var have: Array = bag.keys().filter(func(k): return int(bag[k]) > 0)
+	var have: Array = bag.keys().filter(func(k): return int(bag[k]) > 0 and str(k) != "key")
 	return str(have[0]) if have.size() == 1 else "?"
 
 
@@ -35,6 +35,9 @@ static func use(board: BoardState, id: String, bag: Dictionary, defs: Dictionary
 	var name := str(defs.get(id, {}).get("name", "зелье"))
 	if int(bag.get(id, 0)) <= 0:
 		ev.append({"type": "reaction", "text": "В сумке нет: " + name, "cell": pl.cell})
+		return ev
+	if id == "key":
+		ev.append({"type": "reaction", "text": "Ключ откроет дверь — подойди к ней", "cell": pl.cell})
 		return ev
 	if (id == "potion_heal" and pl.hp >= pl.max_hp) or (id == "potion_mana" and board.mana >= board.max_mana):
 		ev.append({"type": "reaction", "text": "И так полное — зелье побережём", "cell": pl.cell})
