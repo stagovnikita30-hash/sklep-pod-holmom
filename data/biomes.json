@@ -12,8 +12,6 @@
     "torch": "#ffa04a",
     "decor": [
       "barrels",
-      "stalagmites",
-      "sacks",
       "wall_crystals"
     ],
     "drips": false,
@@ -32,8 +30,6 @@
     "torch": "#ff9a40",
     "decor": [
       "barrels",
-      "sacks",
-      "stalagmites",
       "wall_crystals"
     ],
     "drips": false,
@@ -53,7 +49,6 @@
     "decor": [
       "books",
       "shelves",
-      "stalagmites",
       "wall_crystals"
     ],
     "drips": true,
@@ -73,8 +68,6 @@
     "decor": [
       "supports",
       "supports",
-      "stalagmites",
-      "sacks",
       "barrels",
       "wall_crystals"
     ],
@@ -114,8 +107,6 @@
     "torch": "#ff6040",
     "decor": [
       "banners",
-      "bones",
-      "stalagmites",
       "wall_crystals"
     ],
     "drips": false,
@@ -136,7 +127,6 @@
       "mushrooms",
       "mushrooms",
       "roots",
-      "stalagmites",
       "wall_crystals"
     ],
     "drips": true,
@@ -157,7 +147,6 @@
       "cracks",
       "anvils",
       "cracks",
-      "stalagmites",
       "wall_crystals"
     ],
     "drips": false,
@@ -175,9 +164,7 @@
     ],
     "torch": "#8fb0ff",
     "decor": [
-      "bones",
       "coffins",
-      "stalagmites",
       "wall_crystals"
     ],
     "drips": true,
@@ -195,7 +182,6 @@
     ],
     "torch": "#c080ff",
     "decor": [
-      "stalagmites",
       "wall_crystals"
     ],
     "drips": false,

@@ -13,10 +13,10 @@ var w := Balance.BOARD_W
 var h := Balance.BOARD_H
 var _surface_nodes := {}  # Vector2i -> Node3D
 var _time := 0.0
-var _hover: MeshInstance3D
+var _hover: Decal
 var floor_sig := ""
 var _terrain: Node3D
-var _reach: Array = []
+var _reach: Array = []   # наклейки «куда шагнуть»
 var _grid_mat: ShaderMaterial
 var _labels: Array = []
 var _grid_all := 0.0
@@ -79,15 +79,7 @@ func build(board: BoardState, theme: Dictionary = {}) -> void:
 	_build_grid()
 	# буквы и цифры по краю поля не рисуем (капитан 23.11): код клетки виден в подсказке при наведении
 	# подсветка клетки под курсором
-	_hover = MeshInstance3D.new()
-	var hp := PlaneMesh.new()
-	hp.size = Vector2(TILE * 0.94, TILE * 0.94)
-	_hover.mesh = hp
-	var hm := StandardMaterial3D.new()
-	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	hm.albedo_color = Color(1.0, 0.85, 0.45, 0.16)
-	_hover.material_override = hm
+	_hover = _floor_decal(_square_texture(), Color(1.0, 0.85, 0.45, 0.35), TILE * 0.94)
 	_hover.visible = false
 	add_child(_hover)
 	sync(board)
@@ -161,7 +153,7 @@ func _build_floor() -> void:
 	ground.mesh = gm
 	var gmat := StandardMaterial3D.new()
 	var rc := _cols("rock", ["#2f2a26", "#3d352d"])
-	gmat.albedo_color = (rc[0] as Color).darkened(0.35)
+	gmat.albedo_color = Color(0, 0, 0)   # земля за краем карты — чёрная
 	gmat.albedo_texture = _stone_texture()
 	gmat.uv1_scale = Vector3(18, 18, 18)
 	gmat.roughness = 0.95
@@ -320,6 +312,7 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 	_wall_mat.set_shader_parameter("tex", _stone_texture())
 	_wall_mat.set_shader_parameter("brick", 1.0 if str(_biome.get("walls", "rock")) == "brick" else 0.0)
 	_wall_mat.set_shader_parameter("tile", TILE)
+	_slope_params(_wall_mat)
 	mi.material_override = _wall_mat
 	_terrain.add_child(mi)
 	_build_bricks(blocks, rock, rng, str(_biome.get("walls", "rock")) == "brick", rcols)
@@ -1051,7 +1044,7 @@ func _build_fog_box() -> void:
 	m.set_shader_parameter("seen_tex", _seen_tex)
 	m.set_shader_parameter("vis_tex", _vis_tex)
 	var bm := BoxMesh.new()
-	bm.size = Vector3((w + 8) * TILE, 6.0, (h + 8) * TILE)
+	bm.size = Vector3((w + 120) * TILE, 8.0, (h + 120) * TILE)   # за картой — чернота при любом отдалении
 	_fog_box = MeshInstance3D.new()
 	_fog_box.mesh = bm
 	_fog_box.material_override = m
@@ -1084,9 +1077,11 @@ func _build_bricks(blocks: Array, rock: Dictionary, rng: RandomNumberGenerator, 
 			var normal := Vector3(d.x, 0, d.y)
 			var along := Vector3(absf(d.y), 0, absf(d.x))
 			var face := Vector3(cx(c.x), 0, cz(c.y)) + normal * (TILE * 0.5)
-			var rows := int(floor(WALL_H / brick_h))
+			# кладка начинается от пола перед стеной (на границе рядов — его высота там) и доходит до верха стены
+			var base := row_h(float(c.y) + (1.0 if d.y > 0 else (0.0 if d.y < 0 else 0.5)))
+			var rows := int(floor((floor_h(c) + WALL_H - base) / brick_h))
 			for r in rows:
-				var y := FLOOR_Y - 0.02 + floor_h(c) + (r + 0.5) * brick_h
+				var y := FLOOR_Y - 0.02 + base + (r + 0.5) * brick_h
 				var t := -TILE * 0.5 + (len_base * 0.5 if r % 2 == 1 else 0.0) - len_base * rng.randf_range(0.0, 0.4)
 				while t < TILE * 0.5:
 					var l := len_base * rng.randf_range(0.8, 1.15)
@@ -1117,15 +1112,54 @@ func _build_bricks(blocks: Array, rock: Dictionary, rng: RandomNumberGenerator, 
 		mm.set_instance_color(i, colors[i])
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_texture = _stone_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_world_triplanar = true
-	mat.uv1_scale = Vector3(2.2, 2.2, 2.2)
-	mat.roughness = 0.9
+	var mat := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = BRICK_SHADER
+	mat.shader = sh
+	mat.set_shader_parameter("tex", _stone_texture())
+	_slope_params(mat)
 	mi.material_override = mat
 	_terrain.add_child(mi)
+
+
+## Параметры наклона для шейдеров стен и кирпичей (та же формула, что row_h).
+func _slope_params(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("rise", float(_biome.get("rise", 0.0)))
+	m.set_shader_parameter("flat_rows", float(_biome.get("flat_rows", 0)))
+	m.set_shader_parameter("rows", float(h))
+	m.set_shader_parameter("z_top", to_global(Vector3(0, 0, cz(0) - TILE * 0.5)).z)
+	m.set_shader_parameter("tile_z", TILE)
+
+
+const BRICK_SHADER := """
+shader_type spatial;
+render_mode world_vertex_coords;
+uniform sampler2D tex : filter_linear_mipmap, repeat_enable;
+uniform float rise = 0.0;
+uniform float flat_rows = 0.0;
+uniform float rows = 1.0;
+uniform float z_top = 0.0;
+uniform float tile_z = 0.86;
+float rowh(float wz) {
+	float yf = (wz - z_top) / tile_z;
+	float t = clamp((rows - yf) / max(1.0, rows - flat_rows), 0.0, 1.0);
+	float k = t * 3.0;
+	float st = floor(k);
+	return rise * (min(st, 3.0) + (st < 3.0 ? smoothstep(0.62, 1.0, k - st) : 0.0)) / 3.0;
+}
+varying vec3 wpos;
+varying vec3 tint;
+void vertex() {
+	VERTEX.y += rowh(VERTEX.z) - rowh(MODEL_MATRIX[3].z);
+	wpos = VERTEX;
+	tint = COLOR.rgb;
+}
+void fragment() {
+	float n = texture(tex, wpos.xy * 2.2).r * 0.5 + texture(tex, wpos.zy * 2.2).r * 0.5;
+	ALBEDO = tint * mix(0.8, 1.15, n);
+	ROUGHNESS = 0.9;
+}
+"""
 
 
 ## Фигурки, которые стены не должны закрывать (ученик и видимые существа): стена между ними и камерой
@@ -1144,7 +1178,20 @@ func set_cutouts(points: PackedVector3Array) -> void:
 
 const WALL_SHADER := """
 shader_type spatial;
-render_mode cull_back;
+render_mode cull_back, world_vertex_coords;
+uniform float rise = 0.0;
+uniform float flat_rows = 0.0;
+uniform float rows = 1.0;
+uniform float z_top = 0.0;
+uniform float tile_z = 0.86;
+float rowh(float wz) {
+	float yf = (wz - z_top) / tile_z;
+	float t = clamp((rows - yf) / max(1.0, rows - flat_rows), 0.0, 1.0);
+	float k = t * 3.0;
+	float st = floor(k);
+	return rise * (min(st, 3.0) + (st < 3.0 ? smoothstep(0.62, 1.0, k - st) : 0.0)) / 3.0;
+}
+
 uniform sampler2D tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform float brick = 0.0;
 uniform float tile = 0.86;
@@ -1153,15 +1200,18 @@ varying vec3 wpos;
 varying vec3 wnorm;
 varying vec3 tint;
 varying vec2 center;
-varying float mask;
+varying flat float mask;
 void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-	center = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+	// на пандусе стена наклоняется вместе с полом: высота вершины — по её строке, а не по центру клетки
+	VERTEX.y += rowh(VERTEX.z) - rowh(MODEL_MATRIX[3].z);
+	wpos = VERTEX;
+	wnorm = normalize(NORMAL);
+	center = MODEL_MATRIX[3].xz;
 	tint = COLOR.rgb;
 	mask = floor(INSTANCE_CUSTOM.r * 15.0 + 0.5);
 }
-bool bit(float m, float b) { return mod(floor(m / b), 2.0) > 0.5; }
+// маска округляется здесь: интерполяция даёт 7.9999 вместо 8 — и на краях вылезали ложные кромки (полосы на тёмном верху)
+bool bit(float m, float b) { return mod(floor(floor(m + 0.5) / b + 0.01), 2.0) > 0.5; }
 void fragment() {
 	vec3 bw = abs(wnorm);
 	bw /= (bw.x + bw.y + bw.z);
@@ -1289,25 +1339,46 @@ func show_reachable(cells: Array) -> void:
 	if not _seen.is_empty():
 		cells = cells.filter(func(c): return _seen.has(c))   # в непроглядную тьму подсветка не выдаёт карту
 	while _reach.size() < cells.size():
-		var mi := MeshInstance3D.new()
-		var pm := PlaneMesh.new()
-		pm.size = Vector2(TILE * 0.95, TILE * 0.95)
-		mi.mesh = pm
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.albedo_texture = _puff_texture()  # мягкое пятно вместо квадрата — сетка не проступает
-		m.albedo_color = Color(0.6, 0.85, 1.0, 0.09)   # куда можно шагнуть — едва заметно
-		mi.material_override = m
-		add_child(mi)
-		_reach.append(mi)
+		var dc := _floor_decal(_puff_texture(), Color(0.6, 0.85, 1.0, 0.35), TILE * 0.95)   # куда шагнуть — мягкое пятно на полу
+		add_child(dc)
+		_reach.append(dc)
 	for i in _reach.size():
-		var node: MeshInstance3D = _reach[i]
+		var node: Decal = _reach[i]
 		if i < cells.size():
 			node.visible = true
-			node.position = cell_pos(cells[i]) + Vector3(0, 0.01, 0)
+			node.position = cell_pos(cells[i]) + Vector3(0, 0.12, 0)
 		else:
 			node.visible = false
+
+
+## Наклейка на пол: проецируется вниз и ложится на склон и ступени (выделение, «куда шагнуть»).
+func _floor_decal(tex: Texture2D, col: Color, size: float) -> Decal:
+	var d := Decal.new()
+	d.size = Vector3(size, 0.6, size)
+	d.texture_albedo = tex
+	d.modulate = col
+	d.albedo_mix = 1.0
+	d.emission_energy = 0.0
+	d.cull_mask = 1
+	return d
+
+
+var _sq_tex: Texture2D = null
+
+
+## Квадрат с мягкой рамкой — выделение клетки.
+func _square_texture() -> Texture2D:
+	if _sq_tex != null:
+		return _sq_tex
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var e := minf(minf(x, n - 1 - x), minf(y, n - 1 - y)) / float(n)
+			var a := 0.35 + 0.65 * (1.0 - smoothstep(0.0, 0.1, e))
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	_sq_tex = ImageTexture.create_from_image(img)
+	return _sq_tex
 
 
 ## Клетка под точкой стола (в координатах поля) или RulesUtil.INVALID.
@@ -1326,7 +1397,7 @@ func set_hover(c: Vector2i) -> void:
 		_hover.visible = false
 		return
 	_hover.visible = true
-	_hover.position = cell_pos(c) + Vector3(0, 0.012, 0)
+	_hover.position = cell_pos(c) + Vector3(0, 0.12, 0)
 
 
 func _label(text: String, pos: Vector3) -> void:

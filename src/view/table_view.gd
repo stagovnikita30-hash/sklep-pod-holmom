@@ -83,7 +83,7 @@ var _board_h := 7
 ## Следить за учеником: выключается, когда игрок сам двигает камеру; Пробел/Home включает снова.
 var follow := true
 const ZOOM_MIN := 0.5
-const ZOOM_MAX := 1.15   # дальше не отдалить: не видно, что за картой
+const ZOOM_MAX := 1.0   # дальше не отдалить: не видно, что за картой
 const PAN_SPEED := 7.0
 
 
@@ -102,14 +102,24 @@ func follow_cell(c: Vector2i, board: BoardState, instant: bool = false) -> void:
 		_apply_camera_offset()
 
 
-## Поворот камеры вокруг точки взгляда (правая кнопка мыши, зажать и вести).
+## Поворот камеры вокруг точки взгляда: сама встаёт за спину ученика по направлению шага (плавно),
+## правая кнопка мыши (зажать и вести) поворачивает вручную до следующего шага.
 var _yaw := 0.0
+var _yaw_target := 0.0
 
 
 func rotate_by(rad: float) -> void:
 	_yaw = wrapf(_yaw + rad, -PI, PI)
+	_yaw_target = _yaw
 	if camera != null:
 		_apply_camera_offset()
+
+
+## Ученик шагнул на d (клетки): камера плавно разворачивается ему за спину.
+func face_camera_along(d: Vector2i) -> void:
+	if d == Vector2i.ZERO or not follow:
+		return
+	_yaw_target = atan2(-float(d.x), -float(d.y))
 
 
 func _apply_camera_offset() -> void:
@@ -124,7 +134,7 @@ func _apply_camera_offset() -> void:
 		_key.look_at(look, Vector3.FORWARD)
 	if dice_view != null:
 		# кубик держится в левом углу кадра при любом приближении
-		dice_view.position = look + Vector3(-5.35, 0, 1.0) * _zoom
+		dice_view.position = look + Vector3(-5.35, 0, 1.0).rotated(Vector3.UP, _yaw) * _zoom
 		dice_view.scale = Vector3.ONE * _zoom
 	var attr := camera.attributes as CameraAttributesPractical
 	if attr != null:
@@ -499,6 +509,9 @@ func _process(delta: float) -> void:
 		_storm_node.rotation.y += delta * 0.18
 	if not _links.is_empty():
 		_update_links()
+	if camera != null and absf(wrapf(_yaw_target - _yaw, -PI, PI)) > 0.002:
+		_yaw = lerp_angle(_yaw, _yaw_target, minf(1.0, delta * 2.2))
+		_apply_camera_offset()
 	if camera != null and (_cam_off.distance_to(_cam_target) > 0.002 or absf(_zoom - _zoom_target) > 0.001):
 		_cam_off = _cam_off.lerp(_cam_target, minf(1.0, delta * 3.0))
 		_zoom = lerpf(_zoom, _zoom_target, minf(1.0, delta * 9.0))
@@ -821,6 +834,8 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 			if m != null:
 				var pts: Array = []
 				var path: Array = ev.get("path", [])
+				if str(ev.get("target", "")) == board.player_id and path.size() >= 2 and str(ev.get("kind", "walk")) == "walk":
+					face_camera_along(path[path.size() - 1] - path[path.size() - 2])
 				for i in range(1, path.size()):
 					pts.append(pos(path[i]))
 				match str(ev.get("kind", "walk")):
@@ -883,6 +898,9 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 				_snd("surface_" + str(ev.get("surface", "")), pos(ev.get("cell", Vector2i(0, 0))))
 			await _wait(0.06)
 		"loot":
+			if str(ev.get("item", "")) == "key":
+				await _key_fx(pos(ev.get("cell", Vector2i(0, 0))), board)
+				return
 			var lc: Vector3 = pos(ev.get("cell", Vector2i(0, 0))) + Vector3(0, 0.6, 0)
 			var it: Dictionary = Content.items.get(str(ev.get("item", "")), {})
 			var lcol := Color(str(it.get("color", "#ffd27a")))
@@ -1528,6 +1546,65 @@ func _clear_links(boss: String) -> void:
 		_links.erase(boss)
 
 
+## Ключ выпал: золотой ключ поднимается над павшим, светится и крутится, потом летит к ученику.
+func _key_fx(at: Vector3, board: BoardState) -> void:
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color(0.95, 0.72, 0.25)
+	gold.metallic = 0.9
+	gold.roughness = 0.25
+	gold.emission_enabled = true
+	gold.emission = Color(1.0, 0.7, 0.2)
+	gold.emission_energy_multiplier = 1.6
+	var key := Node3D.new()
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.06
+	tm.outer_radius = 0.1
+	ring.mesh = tm
+	ring.rotation.x = PI / 2.0
+	ring.position = Vector3(-0.17, 0, 0)
+	ring.material_override = gold
+	key.add_child(ring)
+	var shaft := MeshInstance3D.new()
+	var sb := BoxMesh.new()
+	sb.size = Vector3(0.3, 0.035, 0.035)
+	shaft.mesh = sb
+	shaft.position = Vector3(0.06, 0, 0)
+	shaft.material_override = gold
+	key.add_child(shaft)
+	for i in 2:
+		var tooth := MeshInstance3D.new()
+		var tb := BoxMesh.new()
+		tb.size = Vector3(0.035, 0.08, 0.035)
+		tooth.mesh = tb
+		tooth.position = Vector3(0.14 + i * 0.06, -0.05, 0)
+		tooth.material_override = gold
+		key.add_child(tooth)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.75, 0.3)
+	light.light_energy = 2.5
+	light.omni_range = 2.5
+	key.add_child(light)
+	key.position = at + Vector3(0, 0.4, 0)
+	add_child(key)
+	burst(at + Vector3(0, 0.5, 0), Color(1.0, 0.8, 0.35), 40)
+	float_text(at + Vector3(0, 1.8, 0), "Ключ!", Color(1.0, 0.82, 0.35), 2.2)
+	Audio.play("legend", -6.0)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(key, "position", at + Vector3(0, 1.3, 0), 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(key, "rotation:y", TAU * 1.5, 1.4)
+	await tw.finished
+	await _wait(0.3)
+	var pl := minis.get(board.player_id) as MiniView
+	if pl != null:
+		var fly := create_tween()
+		fly.tween_property(key, "position", pl.position + Vector3(0, pl.top * 0.7, 0), 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		await fly.finished
+		burst(pl.position + Vector3(0, pl.top * 0.7, 0), Color(1.0, 0.8, 0.35), 20)
+	Audio.play("ui_quill", -4.0)
+	key.queue_free()
+
+
 ## Выпил зелье: лечение — зелёный свет, искры и плюсы поднимаются вверх; мана — синее сияние закручивается вокруг.
 func _potion_fx(m: MiniView, col: Color, heal: bool) -> void:
 	var at := m.position
@@ -1694,45 +1771,93 @@ func _blood_color(e: EntityState) -> Color:
 	return Color(0.62, 0.04, 0.05)
 
 
+## Кровь — наклейки: ложатся на пол (и на склон), брызги — на ближнюю стену, если она рядом.
 func _splat(at: Vector3, col: Color, size: float) -> void:
 	while _blood_items.size() > 90:
 		var old = _blood_items.pop_front()
 		if is_instance_valid(old):
 			old.queue_free()
-	var group := Node3D.new()
-	group.position = Vector3(at.x, BoardView.TILE_H + 0.05 + randf() * 0.004 + board_view.floor_h_at(board_view.to_local(at)), at.z)
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_texture = _blood_texture()
-	mat.albedo_color = Color(col.r, col.g, col.b, 0.92)
-	mat.roughness = 0.2
-	mat.metallic_specular = 0.8
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for i in randi_range(3, 5):
-		var pm := PlaneMesh.new()
-		var sz := size * randf_range(0.4, 1.0)
-		pm.size = Vector2(sz, sz * randf_range(0.45, 1.0))
-		var mi := MeshInstance3D.new()
-		mi.mesh = pm
-		mi.material_override = mat
-		mi.position = Vector3(randf_range(-0.5, 0.5) * size * 0.5, i * 0.0006, randf_range(-0.5, 0.5) * size * 0.5)
-		mi.rotation.y = randf() * TAU
-		group.add_child(mi)
-	for i in randi_range(3, 6):
-		var dm := PlaneMesh.new()
-		var dsz := size * randf_range(0.08, 0.18)
-		dm.size = Vector2(dsz, dsz)
-		var di := MeshInstance3D.new()
-		di.mesh = dm
-		di.material_override = mat
-		var ang := randf() * TAU
-		var rr := size * randf_range(0.6, 1.3)
-		di.position = Vector3(cos(ang) * rr, 0.0003, sin(ang) * rr)
-		group.add_child(di)
-	group.scale = Vector3(0.2, 1, 0.2)
-	_blood_root.add_child(group)
-	_blood_items.append(group)
-	create_tween().tween_property(group, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var floor_y := BoardView.TILE_H + 0.04 + board_view.floor_h_at(board_view.to_local(at))
+	var d := Decal.new()
+	var sz := size * randf_range(1.8, 2.5)
+	d.size = Vector3(sz, 0.6, sz)
+	d.texture_albedo = _splatter_texture(randi() % 4)
+	d.modulate = Color(col.r * 0.5, col.g * 0.42, col.b * 0.42, 0.92)   # тёмная, как настоящая, а не краска
+	d.albedo_mix = 1.0
+	d.position = Vector3(at.x, floor_y + 0.1, at.z)
+	d.rotation.y = randf() * TAU
+	d.scale = Vector3(0.2, 1, 0.2)
+	_blood_root.add_child(d)
+	_blood_items.append(d)
+	create_tween().tween_property(d, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# брызги на стену рядом
+	if _snd_board != null and size >= 0.3:
+		var c := board_view.cell_at(board_view.to_local(at))
+		for dv in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var wc: Vector2i = c + dv
+			var t: EntityState = _snd_board.terrain.get(wc)
+			if t == null or randf() > 0.85:
+				continue
+			var normal := Vector3(dv.x, 0, dv.y)
+			var face := board_view.cell_pos(c) + normal * (BoardView.TILE * 0.5)
+			var wd := Decal.new()
+			var ws := size * randf_range(1.4, 2.0)
+			wd.size = Vector3(ws, 0.6, ws)
+			wd.texture_albedo = _splatter_texture(randi() % 4)
+			wd.modulate = d.modulate
+			wd.albedo_mix = 1.0
+			# наклейка смотрит в стену: её ось −Y — к стене
+			wd.basis = Basis(normal.cross(Vector3.UP).normalized(), -normal, Vector3.UP).orthonormalized()
+			wd.position = face - normal * 0.2 + Vector3(randf_range(-0.2, 0.2) * absf(normal.z), randf_range(0.25, 0.75), randf_range(-0.2, 0.2) * absf(normal.x))
+			_blood_root.add_child(wd)
+			_blood_items.append(wd)
+			break
+
+
+var _splatters: Array = []
+
+
+## Брызги крови, нарисованные кодом: неровное пятно, подтёки-лучи, капли вокруг, к краю темнее. 4 варианта.
+func _splatter_texture(k: int) -> Texture2D:
+	if _splatters.size() > k:
+		return _splatters[k]
+	var n := 192
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777 + k * 31
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c := Vector2(n / 2.0, n / 2.0)
+	var harm: Array = []
+	for i in 6:
+		harm.append([rng.randf_range(0.04, 0.16), rng.randi_range(2, 9), rng.randf() * TAU])
+	var drops: Array = []
+	for i in rng.randi_range(10, 22):
+		var ang := rng.randf() * TAU
+		var dist := rng.randf_range(0.42, 0.95) * n * 0.5
+		drops.append([c + Vector2(cos(ang), sin(ang)) * dist, rng.randf_range(1.5, 6.0)])
+	for y in n:
+		for x in n:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var v := p - c
+			var ang := atan2(v.y, v.x)
+			var rr := 0.3
+			for hm in harm:
+				rr += float(hm[0]) * sin(float(hm[1]) * ang + float(hm[2]))
+			var r := v.length() / (n * 0.5)
+			var a := 0.0
+			var shade := 1.0
+			if r < rr:
+				a = 1.0
+				shade = lerpf(0.75, 1.05, clampf(1.0 - r / rr, 0.0, 1.0))   # к краю темнее (засохшее)
+			for dr in drops:
+				if p.distance_to(dr[0]) < float(dr[1]):
+					a = 1.0
+					shade = 0.85
+			if a > 0.0:
+				img.set_pixel(x, y, Color(shade, shade, shade, a))
+	var tex := ImageTexture.create_from_image(img)
+	_splatters.append(tex)
+	return tex
 
 
 func _blood_burst(at: Vector3, col: Color, amount: int, big: bool) -> void:
