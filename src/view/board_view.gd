@@ -284,6 +284,7 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
+	mm.use_custom_data = true
 	var bm := BoxMesh.new()
 	bm.size = Vector3(TILE, WALL_H, TILE)
 	mm.mesh = bm
@@ -294,6 +295,17 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 		var col: Color = (rcols[0] as Color).lerp(rcols[1], rng.randf()) * rng.randf_range(0.94, 1.06)
 		col.a = 1.0
 		mm.set_instance_color(i, col)
+		# с каких сторон к стене выходит пол: только там на верхней грани узкая кромка кладки, середина — тьма
+		var mask := 0
+		if _floor(rock, c + Vector2i(0, -1)):
+			mask |= 1
+		if _floor(rock, c + Vector2i(0, 1)):
+			mask |= 2
+		if _floor(rock, c + Vector2i(-1, 0)):
+			mask |= 4
+		if _floor(rock, c + Vector2i(1, 0)):
+			mask |= 8
+		mm.set_instance_custom_data(i, Color(float(mask) / 15.0, 0, 0, 0))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	_wall_mat = ShaderMaterial.new()
@@ -960,6 +972,12 @@ func set_fog(visible: Dictionary, from: Vector2i = Vector2i(-99, -99)) -> void:
 	for n in _torch_nodes + _fog_nodes:
 		if is_instance_valid(n) and n.has_meta("cell"):
 			n.visible = _seen.has(n.get_meta("cell"))
+	# туман, лужи, огонь на полу светятся сами — показываем только то, что видно сейчас
+	for sc in _surface_nodes.keys():
+		if is_instance_valid(_surface_nodes[sc]):
+			_surface_nodes[sc].visible = _vis.has(sc)
+	if _exit_node != null and is_instance_valid(_exit_node):
+		_exit_node.visible = _seen.has(_exit_node.get_meta("cell", Vector2i(-1, -1)))
 	if from.x > -50:
 		set_fog_center(to_global(cell_pos(from)))
 
@@ -1041,44 +1059,45 @@ uniform vec4 cuts[24];
 varying vec3 wpos;
 varying vec3 wnorm;
 varying vec3 tint;
+varying vec2 center;
+varying float mask;
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	center = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xz;
 	tint = COLOR.rgb;
+	mask = floor(INSTANCE_CUSTOM.r * 15.0 + 0.5);
 }
+bool bit(float m, float b) { return mod(floor(m / b), 2.0) > 0.5; }
 void fragment() {
-	// окно вокруг фигурки: стена ближе к камере (больше z) и выше пола — частая решётка дыр
-	for (int i = 0; i < 24; i++) {
-		vec4 c = cuts[i];
-		if (c.w < 0.5) { continue; }
-		vec3 d = wpos - c.xyz;
-		if (d.z > 0.05 && d.z < tile * 2.2 && abs(d.x) < tile * 0.95 + d.z * 0.25 && d.y > 0.18) {
-			vec2 g = floor(FRAGCOORD.xy * 0.5);
-			if (mod(g.x + g.y, 2.0) < 1.0 || d.y > 0.55) { discard; }
-		}
-	}
 	vec3 bw = abs(wnorm);
 	bw /= (bw.x + bw.y + bw.z);
 	float n = texture(tex, wpos.zy * 0.9).r * bw.x + texture(tex, wpos.xz * 0.9).r * bw.y + texture(tex, wpos.xy * 0.9).r * bw.z;
-	vec3 col = tint * mix(0.78, 1.18, n) * (brick > 0.5 ? 1.0 : 1.35);   // скала светлее, чтобы читалась фактура
-	if (brick < 0.5 && bw.y < 0.5) {
+	vec3 col = tint * mix(0.78, 1.18, n) * (brick > 0.5 ? 1.0 : 1.35);
+	if (wnorm.y > 0.9) {
+		// верх: узкая кромка кладки там, где к стене выходит пол; середина массива — тьма (стена тонкая)
+		vec2 lp = (wpos.xz - center) / tile + 0.5;
+		float rim = 0.16;
+		bool edge = (bit(mask, 1.0) && lp.y < rim) || (bit(mask, 2.0) && lp.y > 1.0 - rim)
+			|| (bit(mask, 4.0) && lp.x < rim) || (bit(mask, 8.0) && lp.x > 1.0 - rim);
+		col = edge ? col * 0.62 : vec3(0.012);
+	} else {
+	float hcoord = bw.x > bw.z ? wpos.z : wpos.x;
+	if (brick > 0.5) {
+		// кирпич: ряды по 0.16, сдвиг через ряд, тёмные швы
+		float row = floor(wpos.y / 0.16);
+		float u = hcoord / 0.32 + mod(row, 2.0) * 0.5;
+		float seam = step(fract(u), 0.07) + step(fract(wpos.y / 0.16), 0.1);
+		col = mix(col * vec3(1.12, 0.95, 0.88), col * 0.45, clamp(seam, 0.0, 1.0));
+	} else {
 		// скала: крупные тёсаные блоки неровной ширины, швы темнее
-		float hcoord = bw.x > bw.z ? wpos.z : wpos.x;
 		float row = floor(wpos.y / 0.31);
 		float u = hcoord / (0.5 + 0.13 * sin(row * 3.1)) + fract(sin(row * 12.7) * 43.7);
 		float seam = step(fract(u), 0.05) + step(fract(wpos.y / 0.31), 0.07);
 		float shade = 0.85 + 0.3 * fract(sin(floor(u) * 7.3 + row * 3.7) * 91.1);
 		col = mix(col * shade, col * 0.4, clamp(seam, 0.0, 1.0));
 	}
-	if (brick > 0.5 && bw.y < 0.5) {
-		// кирпич: ряды по 0.16, сдвиг через ряд, тёмные швы
-		float hcoord = bw.x > bw.z ? wpos.z : wpos.x;
-		float row = floor(wpos.y / 0.16);
-		float u = hcoord / 0.32 + mod(row, 2.0) * 0.5;
-		float seam = step(fract(u), 0.07) + step(fract(wpos.y / 0.16), 0.1);
-		col = mix(col * vec3(1.12, 0.95, 0.88), col * 0.45, clamp(seam, 0.0, 1.0));
 	}
-	if (wnorm.y > 0.9) { col *= 0.5; }   // верх стены — тёмный срез
 	ALBEDO = col;
 	ROUGHNESS = 0.92;
 }
@@ -1110,8 +1129,9 @@ void fragment() {
 	float f = max(1.0 - vis, smoothstep(radius - soft, radius + soft, length(world.xz - center.xz)));
 	vec3 c = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;
 	float g = dot(c, vec3(0.299, 0.587, 0.114));
-	// где был — тёмно-серое, где не был — почти чёрная тьма
-	vec3 grey = mix(vec3(g) * 0.07, mix(c, vec3(g), 0.6) * 0.55, seen);
+	// где был — приглушённо, где не был — тускло, но формы различимы; за краем карты — чернота
+	vec3 grey = mix(mix(c, vec3(g), 0.75) * 0.3, mix(c, vec3(g), 0.5) * 0.6, seen);
+	if (outside) { grey = vec3(0.0); }
 	ALBEDO = mix(c, grey, f);
 	ALPHA = 1.0;
 }
@@ -1229,6 +1249,7 @@ func set_exit(c: Vector2i, open: bool) -> void:
 	var n := Node3D.new()
 	add_child(n)
 	_exit_node = n
+	n.set_meta("cell", c)
 	# арка — на дальней от поля стороне клетки (там скала кольца), смотрит на поле
 	var out := Vector3(0, 0, -1)
 	if c.y == h - 1:

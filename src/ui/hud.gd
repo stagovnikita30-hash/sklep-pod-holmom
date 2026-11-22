@@ -118,7 +118,8 @@ func _anchored_panel(left: float, top: float, right: float, bottom: float, offse
 
 
 func _build_player_panel() -> void:
-	var p := _anchored_panel(0, 0, 0, 0, [24, 24, 404, 24])
+	var p := _anchored_panel(1, 1, 1, 1, [-344, -20, -20, -20])
+	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	p.add_child(v)
@@ -145,18 +146,23 @@ func _bar_label(b: ProgressBar) -> Label:
 
 
 func _build_burn_panel() -> void:
-	var p := _anchored_panel(0, 0, 0, 0, [24, 210, 324, 210])
+	var p := _anchored_panel(0, 1, 0, 1, [24, -20, 284, -20])
+	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var v := VBoxContainer.new()
 	p.add_child(v)
 	v.add_theme_constant_override("separation", 6)
 	p.tooltip_text = "Тлеющие слова: повтор — сложнее, новое слово — легче"
 	v.add_child(UiKit.caption("Тлеющие слова"))
 	burn_text = UiKit.rich(17)
-	burn_text.custom_minimum_size = Vector2(260, 0)
+	burn_text.custom_minimum_size = Vector2(220, 0)
 	v.add_child(burn_text)
-	v.add_child(UiKit.caption("Сумка"))
+	var bp := _anchored_panel(1, 0, 1, 0, [-284, 52, -20, 52])
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 6)
+	bp.add_child(bv)
+	bv.add_child(UiKit.caption("Сумка"))
 	bag_box = VBoxContainer.new()
-	v.add_child(bag_box)
+	bv.add_child(bag_box)
 
 
 var bag_box: VBoxContainer
@@ -197,7 +203,7 @@ func _build_log_panel() -> void:
 	ai_label.offset_top = 22
 	ai_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	root.add_child(ai_label)
-	var p := _anchored_panel(1, 0, 1, 0, [-404, 62, -20, 440])
+	var p := _anchored_panel(0, 0, 0, 0, [24, 24, 384, 330])
 	var v := VBoxContainer.new()
 	p.add_child(v)
 	v.add_child(UiKit.caption("Журнал"))
@@ -216,8 +222,8 @@ func _build_bottom() -> void:
 	box.anchor_right = 0.5
 	box.anchor_top = 1
 	box.anchor_bottom = 1
-	box.offset_left = -520
-	box.offset_right = 520
+	box.offset_left = -440
+	box.offset_right = 440
 	box.offset_top = -340
 	box.offset_bottom = -18
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -276,7 +282,7 @@ func _build_bottom() -> void:
 	chips.add_theme_constant_override("v_separation", 6)
 	box.add_child(chips)
 	input = LineEdit.new()
-	input.placeholder_text = "Опиши заклинание — например, «заморозь лужу под огром»"
+	input.placeholder_text = ""
 	input.custom_minimum_size = Vector2(0, 56)
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	input.add_theme_font_size_override("font_size", 20)
@@ -285,10 +291,10 @@ func _build_bottom() -> void:
 	input.text_changed.connect(_on_text_changed)
 	row.add_child(input)
 	mic_btn = Button.new()
-	mic_btn.text = "Голос · F4"
-	mic_btn.custom_minimum_size = Vector2(140, 56)
+	mic_btn.text = "Голос"
+	mic_btn.custom_minimum_size = Vector2(120, 56)
 	mic_btn.add_theme_font_size_override("font_size", 17)
-	mic_btn.tooltip_text = "Нажми, скажи заклинание, нажми ещё раз"
+	mic_btn.tooltip_text = "Нажми, скажи заклинание, нажми ещё раз — заклинание сплетётся само"
 	mic_btn.pressed.connect(func(): mic_requested.emit())
 	row.add_child(mic_btn)
 	pass_btn = Button.new()
@@ -314,16 +320,14 @@ func _build_bottom() -> void:
 		b.tooltip_text = "Вложить больше маны: каждая сверх цены — +1 к силе (урон, лечение, щит) или +1 ход (статус, поверхность). Предел растёт по мере забега." if d > 0 else "Вложить меньше маны"
 		b.pressed.connect(func(): set_boost(mana_boost + d))
 		brow.add_child(b)
-	bbox.add_child(brow)
-	row.add_child(bbox)
+	bbox.add_child(brow)   # вложение маны не показываем: мана тратится сама по сложности (капитан 23.11)
 	set_boost(0)
 	cast_btn = Button.new()
 	cast_btn.text = "Колдовать"
 	cast_btn.custom_minimum_size = Vector2(160, 56)
 	cast_btn.add_theme_font_size_override("font_size", 19)
 	UiKit.primary(cast_btn)
-	cast_btn.pressed.connect(func(): _on_submit(input.text))
-	row.add_child(cast_btn)
+	cast_btn.pressed.connect(func(): _on_submit(input.text))   # на экране нет: колдуют Enter или голосом
 	var hrow := HBoxContainer.new()
 	hrow.add_theme_constant_override("separation", 12)
 	box.add_child(hrow)
@@ -331,6 +335,7 @@ func _build_bottom() -> void:
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.visible = false   # управление — в настройках, вкладка «Управление»
 	hrow.add_child(hint)
 	follow_check = CheckBox.new()
 	follow_check.text = "камера за учеником"
@@ -341,7 +346,7 @@ func _build_bottom() -> void:
 		follow_check.add_theme_stylebox_override(st_name, StyleBoxEmpty.new())
 	follow_check.tooltip_text = "Камера следует за учеником. Стрелками можно увести её; Пробел или Home вернут."
 	follow_check.toggled.connect(func(on: bool): follow_toggled.emit(on))
-	hrow.add_child(follow_check)
+	follow_check.visible = false   # «камера за учеником» — в настройках
 
 
 func _build_overlays() -> void:
@@ -358,7 +363,7 @@ func _build_overlays() -> void:
 	card.anchor_right = 1
 	card.offset_left = -404
 	card.offset_right = -20
-	card.offset_top = 456
+	card.offset_top = 200
 	root.add_child(card)
 	portrait = SpeakerPortrait.new()
 	root.add_child(portrait)
@@ -546,13 +551,14 @@ func set_room_title(text: String) -> void:
 
 
 ## Совет Мастера над строкой ввода (обучение). Пустая строка — скрыть.
-func set_guide(text: String) -> void:
-	guide.text = ("Совет Мастера: " + text) if text != "" else ""
-	guide.visible = text != ""
+func set_guide(_text: String) -> void:
+	guide.visible = false   # «Совет Мастера» под окном убран (капитан 23.11)
 
 
 ## Примеры заклинаний под строкой ввода: щелчок вставляет текст, его можно править.
 func set_hints(list: Array) -> void:
+	chips.visible = false   # примеры заклинаний под строкой убраны (капитан 23.11)
+	return
 	for c in chips.get_children():
 		c.queue_free()
 	for h in list:
@@ -704,13 +710,13 @@ func add_log(bb: String) -> void:
 func set_mic_state(st: String) -> void:
 	match st:
 		"rec":
-			mic_btn.text = "Стоп · F4"
+			mic_btn.text = "Стоп"
 			mic_btn.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
 		"busy":
 			mic_btn.text = "Слушаю…"
 			mic_btn.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
 		_:
-			mic_btn.text = "Голос · F4"
+			mic_btn.text = "Голос"
 			mic_btn.remove_theme_color_override("font_color")
 
 

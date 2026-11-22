@@ -49,6 +49,11 @@ func _ready() -> void:
 	_slider(dlg, "portrait_size", "Размер окна", 0.6, 1.6, 0.05, true)
 	_slider(dlg, "text_speed", "Скорость текста", 0.5, 2.0, 0.1, true)
 
+	var ctl := _page(tabs, "Управление")
+	_check(ctl, "camera_follow", "Камера следует за учеником")
+	var keys := UiKit.label("Enter — сплести заклинание\nЛевая кнопка мыши — выбрать цель (Shift — вписать клетку)\nПравая кнопка мыши — шаг; зажать и вести — повернуть камеру\nКолесо, стрелки, WASD — камера\nПробел — к ученику\nEsc — снять выбор, меню", 17, UiKit.DIM)
+	ctl.add_child(keys)
+
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)

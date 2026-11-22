@@ -79,6 +79,9 @@ func _ready() -> void:
 	hud.pass_requested.connect(_on_pass)
 	hud.selection_cleared.connect(clear_picks)
 	hud.follow_toggled.connect(_on_follow_toggled)
+	Prefs.changed.connect(func():
+		if table != null:
+			table.follow = bool(Prefs.get_value("camera_follow")))
 	screens.action.connect(_on_screen_action)
 	hud.saves.load_requested.connect(_load_save)
 	table.line_said.connect(_on_line_said)
@@ -211,6 +214,7 @@ func start_room() -> void:
 	hud.set_hints(room.get("hints", []))
 	hud.set_ai_idle()
 	hud.set_follow(true)
+	table.follow = bool(Prefs.get_value("camera_follow"))   # настройка «Камера следует за учеником»
 	picks = []
 	_update_guide()
 	_refresh()
@@ -530,7 +534,8 @@ func _on_cast(text: String) -> void:
 	await get_tree().create_timer(0.45).timeout
 
 	table.clear_intents()
-	hud.master_say(_narration(result, intent, outcome))
+	# рассказ о результате — в журнал, окно Мастера не занимает (капитан 23.11)
+	hud.add_log("[color=#bfb6a8]%s[/color]" % UiKit.esc(_narration(result, intent, outcome)))
 	var rest: Array = events.slice(1)
 	if outcome == "fumble":
 		await table.cast_fx(enc.board.player_id, table.pos(enc.board.player().cell), str(card.get("school", "force")), true)

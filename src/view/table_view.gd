@@ -32,11 +32,11 @@ var _blood_tex: GradientTexture2D
 func build(board: BoardState, theme: Dictionary = {}) -> void:
 	_environment()
 	_camera()
-	_lights()
-	_dust()
+	_lights()   # пылинок над картой нет: в темноте они выглядели как звёзды (капитан 23.11)
 	# стола со свечами больше нет: поле — пещера (BoardView), свет дают факелы на её стенах
 	add_child(_screen_root)
 	_master_screen()
+	_screen_root.visible = false   # ширма Мастера над уровнем не видна: её «глаза» светились точками в темноте
 	board_view = BoardView.new()
 	add_child(board_view)
 	board_view.build(board, theme)
@@ -83,7 +83,7 @@ var _board_h := 7
 ## Следить за учеником: выключается, когда игрок сам двигает камеру; Пробел/Home включает снова.
 var follow := true
 const ZOOM_MIN := 0.5
-const ZOOM_MAX := 1.75
+const ZOOM_MAX := 1.15   # дальше не отдалить: не видно, что за картой
 const PAN_SPEED := 7.0
 
 
@@ -222,7 +222,7 @@ func apply_theme(t: Dictionary) -> void:
 	tw.tween_property(_env, "ambient_light_energy", float(t.get("ambient_energy", 0.35)), 0.9)
 	tw.tween_property(_env, "volumetric_fog_albedo", Color(str(t.get("fog_color", "#e6bf99"))), 0.9)
 	tw.tween_property(_env, "volumetric_fog_density", float(t.get("fog_density", 0.012)), 0.9)
-	tw.tween_property(_env, "background_color", Color(str(t.get("bg", "#060508"))), 0.9)
+	_env.background_color = Color(0, 0, 0)   # за картой всегда чернота
 	tw.tween_property(_env, "tonemap_exposure", float(t.get("exposure", 1.1)), 0.9)
 	_candle_k_target = float(t.get("candles", 1.0))
 
@@ -274,7 +274,7 @@ func _environment() -> void:
 	var env := Environment.new()
 	_env = env
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.025, 0.02, 0.03)
+	env.background_color = Color(0, 0, 0)   # за картой — чернота, без «движка» вокруг
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.5, 0.44, 0.42)
 	env.ambient_light_energy = 1.0   # игра смотрится издалека: пол и фигурки должны читаться и на тёмных этажах
@@ -458,7 +458,6 @@ func _process(delta: float) -> void:
 	# круг обзора тумана плывёт вместе с фигуркой ученика
 	if fog_on and _player_mini != null and is_instance_valid(_player_mini):
 		board_view.set_fog_center(_player_mini.global_position)
-	_update_cutouts()
 	_time += delta
 	if _storm_node != null and is_instance_valid(_storm_node):
 		_storm_node.rotation.y += delta * 0.18

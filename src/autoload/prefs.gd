@@ -7,7 +7,7 @@ signal changed
 
 const PATH := "user://prefs.cfg"
 const DEFAULTS := {
-	"fullscreen": false, "vsync": true, "quality": "high", "render_scale": 1.0, "max_fps": 0,
+	"camera_follow": true, "fullscreen": false, "vsync": true, "quality": "high", "render_scale": 1.0, "max_fps": 0,
 	"brightness": 1.0, "contrast": 1.0, "saturation": 1.0,
 	"vol_master": 0.9, "vol_music": 0.7, "vol_ambience": 0.8, "vol_sfx": 0.9, "vol_voices": 1.0, "vol_creatures": 0.9, "cave_echo": true, "duck": true,
 	"portraits": true, "portrait_size": 1.0, "text_speed": 1.0,
