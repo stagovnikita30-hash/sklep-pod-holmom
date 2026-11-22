@@ -328,7 +328,6 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 	for c in low:
 		_low_wall(c, low, rng)
 	_torches_and_decor(rock, all_walls, rng)
-	_corner_joins(all_walls, rock)
 	_build_ceiling()
 	_ceiling_drips(rock, rng)
 	# останки прежних искателей: в каждом тупике и ещё у стен по пути — чем глубже, тем больше
@@ -342,40 +341,6 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 	for i in mini(floor_cells.size(), 2 + h / 10):
 		spots.append(floor_cells[rng.randi() % floor_cells.size()])
 	# плоские останки на полу не рисуем (капитан 23.11): нужна нормальная 3D-модель скелета
-
-
-## Стены, что касаются только углом (между ними пол по обе стороны), соединяем столбиком-ромбом на углу:
-## без него они выглядят как два блока, прорезанные насквозь (капитан 23.11). Только вид, ходить по клеткам можно.
-func _corner_joins(all_walls: Dictionary, rock: Dictionary) -> void:
-	var spots: Array = []
-	for c in all_walls.keys():
-		for dy in [-1, 1]:
-			var o: Vector2i = c + Vector2i(1, dy)
-			if all_walls.has(o) and _floor(rock, c + Vector2i(1, 0)) and _floor(rock, c + Vector2i(0, dy)):
-				spots.append(Vector3(cx(c.x) + TILE * 0.5, 0.0, cz(c.y) + TILE * 0.5 * dy))
-	if spots.is_empty():
-		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.use_custom_data = true
-	var bm := BoxMesh.new()
-	bm.size = Vector3(TILE * 0.4, WALL_H, TILE * 0.4)
-	mm.mesh = bm
-	mm.instance_count = spots.size()
-	var col: Color = (_cols("rock", ["#2f2a26", "#3d352d"])[0] as Color)
-	col.a = 1.0
-	for i in spots.size():
-		var p: Vector3 = spots[i]
-		var fh := floor_h_at(Vector3(0, 0, p.z))
-		var b := Basis(Vector3.UP, PI / 4.0).scaled(Vector3(1, (WALL_H + 1.6) / WALL_H, 1))
-		mm.set_instance_transform(i, Transform3D(b, Vector3(p.x, FLOOR_Y - 0.02 + fh + WALL_H * 0.5 - 0.8 + 0.002, p.z)))
-		mm.set_instance_color(i, col)
-		mm.set_instance_custom_data(i, Color(0, 0, 0, 0))
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	mi.material_override = _wall_mat
-	_terrain.add_child(mi)
 
 
 ## Потолок: виден только снизу (с высоты камеры его нет — грань смотрит вниз), для вида от первого лица.
@@ -1275,7 +1240,7 @@ func set_cutouts(points: PackedVector3Array) -> void:
 
 const WALL_SHADER := """
 shader_type spatial;
-render_mode cull_back, world_vertex_coords;
+render_mode cull_back, world_vertex_coords, fog_disabled;
 uniform float rise = 0.0;
 uniform float flat_rows = 0.0;
 uniform float rows = 1.0;
@@ -1324,12 +1289,16 @@ void fragment() {
 			|| (bit(mask, 4.0) && lp.x < rim) || (bit(mask, 8.0) && lp.x > 1.0 - rim)
 			|| (bit(diag, 1.0) && lp.x < rim && lp.y < rim) || (bit(diag, 2.0) && lp.x > 1.0 - rim && lp.y < rim)
 			|| (bit(diag, 4.0) && lp.x < rim && lp.y > 1.0 - rim) || (bit(diag, 8.0) && lp.x > 1.0 - rim && lp.y > 1.0 - rim);
-		col = edge ? col * 0.62 : vec3(0.012);
+		col = edge ? col * 0.62 : vec3(0.0);
 	} else {
 		col *= 0.32;   // раствор за объёмными кирпичами
 	}
 	ALBEDO = col;
 	ROUGHNESS = 0.92;
+	if (wnorm.y > 0.9 && col.r == 0.0) {
+		SPECULAR = 0.0;   // чернота без бликов
+		ROUGHNESS = 1.0;
+	}
 }
 """
 
@@ -1428,7 +1397,7 @@ void fragment() {
 	float g = dot(c, vec3(0.299, 0.587, 0.114));
 	// где был — приглушённо, где не был — тускло, но формы различимы; за краем карты — чернота
 	// туман игры здесь выключен (fog_disabled, иначе за картой бурая дымка) — свою лёгкую дымку внутри карты добавляем сами
-	vec3 haze = vec3(0.014, 0.01, 0.008);
+	vec3 haze = vec3(0.014, 0.01, 0.008) * smoothstep(0.0, 0.03, g);   // на чёрный верх стен дымку не кладём
 	vec3 grey = mix(mix(c, vec3(g), 0.75) * 0.33 + haze, mix(c, vec3(g), 0.5) * 0.62 + haze, seen);
 	if (outside) { grey = vec3(0.0); }
 	ALBEDO = mix(c, grey, f);
@@ -1442,7 +1411,7 @@ func show_reachable(cells: Array) -> void:
 	if not _seen.is_empty():
 		cells = cells.filter(func(c): return _seen.has(c))   # в непроглядную тьму подсветка не выдаёт карту
 	while _reach.size() < cells.size():
-		var dc := _floor_decal(_puff_texture(), Color(0.6, 0.85, 1.0, 0.35), TILE * 0.95)   # куда шагнуть — мягкое пятно на полу
+		var dc := _floor_decal(_puff_texture(), Color(0.6, 0.85, 1.0, 0.12), TILE * 0.95)   # куда шагнуть — мягкое пятно на полу
 		add_child(dc)
 		_reach.append(dc)
 	for i in _reach.size():

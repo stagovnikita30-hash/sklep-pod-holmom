@@ -122,6 +122,37 @@ func face_camera_along(d: Vector2i) -> void:
 	_yaw_target = atan2(-float(d.x), -float(d.y))
 
 
+## Камера плавно разворачивается так, чтобы ученик смотрел «от нас» на точку p (враг, место телепорта).
+func face_camera_to(from: Vector3, p: Vector3) -> void:
+	var v := p - from
+	v.y = 0.0
+	if v.length() < 0.05 or not follow:
+		return
+	_yaw_target = atan2(-v.x, -v.z)
+
+
+## Ученик закончил перемещение: если видит врага — камера за спину ученика лицом к ближайшему видимому врагу,
+## иначе — по направлению шага (для телепорта — от старта к месту прибытия). Поворот и перелёт камеры — одновременно.
+func _camera_after_move(board: BoardState, m: MiniView, from_cell: Vector2i, to_cell: Vector2i) -> void:
+	var pl := board.player()
+	if pl == null:
+		return
+	var best: EntityState = null
+	var bd := 1 << 30
+	for e in board.active_enemies():
+		if not board.seen_by_player(e):
+			continue
+		var dd := RulesUtil.dist(pl.cell, e.cell)
+		if dd < bd:
+			bd = dd
+			best = e
+	if best != null:
+		face_camera_to(pos(pl.cell), pos(best.cell))
+		m.face(pos(best.cell))
+	elif from_cell != to_cell:
+		face_camera_to(pos(from_cell), pos(to_cell))
+
+
 func _apply_camera_offset() -> void:
 	var look := _cam_base_look + _cam_off
 	if board_view != null:
@@ -862,6 +893,8 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 						await m.walk_path(pts)
 				if m.kind == "player":
 					update_fog(board)
+					if path.size() >= 2:
+						_camera_after_move(board, m, path[0], path[path.size() - 1])
 		"melee":
 			# ученик бьёт сам: пинок ногой, кулак или посох — с выпадом к врагу
 			var src: MiniView = minis.get(str(ev.get("source", "")))
