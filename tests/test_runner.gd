@@ -1998,7 +1998,8 @@ func test_cave_maps() -> bool:
 		ok(b.width >= 18 and b.width <= 24 and b.height >= 24 and b.height <= 40, "%s: %d×%d — длинный уровень, не больше 24×40" % [id, b.width, b.height])
 		ok(b.inside(enc.exit_cell) and not b.terrain.has(enc.exit_cell), "%s: есть проход дальше" % id)
 		var to_exit := _cave_bfs(b, b.player().cell, {})
-		ok(to_exit["dist"].has(enc.exit_cell) and int(to_exit["dist"][enc.exit_cell]) >= 30, "%s: до прохода далеко идти (%d шагов)" % [id, int(to_exit["dist"].get(enc.exit_cell, 0))])
+		# проходы в две клетки (23.11): на поворотах срезаются углы, путь короче — порог 24, а не 30
+		ok(to_exit["dist"].has(enc.exit_cell) and int(to_exit["dist"][enc.exit_cell]) >= 24, "%s: до прохода далеко идти (%d шагов)" % [id, int(to_exit["dist"].get(enc.exit_cell, 0))])
 		ok(b.terrain.size() > 0, "%s: есть скалы" % id)
 		var biome := str(room.get("theme", {}).get("biome", ""))
 		ok(Content.biomes.has(biome), "%s: биом «%s» описан" % [id, biome])
