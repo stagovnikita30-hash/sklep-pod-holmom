@@ -1,22 +1,25 @@
 extends Node
 ## Точка входа: главное меню, пауза, настройки, сохранения и текущий уровень.
-## Этап 0: вместо уровня — серая арена-заготовка (герой появится на этапе 1).
+## Этап 1: уровень — тестовая арена с героем (TestArena).
 ##
 ## Служебные флаги (после «--»):
-##   --arena            сразу на арену, без меню
-##   --shot=<путь.png>  снимок экрана через --shot-at секунд (по умолчанию 1.5), затем выход
-##   --fps              раз в секунду печатать кадры в секунду
+##   --arena                 сразу на арену, без меню
+##   --shot=<путь.png>       снимок экрана через --shot-at секунд (по умолчанию 1.5), затем выход
+##   --fps                   счётчик кадров в углу
+##   --scenario=<файл.json>  сценарий нажатий (ScenarioRunner), --out=<папка> для снимков и журнала; затем выход
 
 var screens: Screens
 var options: OptionsPanel
 var saves: SavesPanel
 var level: Node3D
+var scenario: ScenarioRunner
 var _fps_label: Label
 var _show_fps := false
 
 
 func _ready() -> void:
 	Trace.line("start " + ProjectSettings.get_setting("application/config/name"))
+	InputSetup.install()
 	process_mode = Node.PROCESS_MODE_ALWAYS   # меню и Esc работают и на паузе; уровень — PAUSABLE
 	var layer := CanvasLayer.new()
 	layer.layer = 10
@@ -46,10 +49,19 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	_show_fps = args.has("--fps")
 	_fps_label.visible = _show_fps
-	if args.has("--arena"):
+	var scen := ""
+	var out := ""
+	for a in args:
+		if a.begins_with("--scenario="):
+			scen = a.trim_prefix("--scenario=")
+		elif a.begins_with("--out="):
+			out = a.trim_prefix("--out=")
+	if args.has("--arena") or scen != "":
 		_start_arena()
 	else:
 		screens.show_menu()
+	if scen != "":
+		_start_scenario(scen, out)
 	_dev_shot(args)
 
 
@@ -59,6 +71,10 @@ func _process(_dt: float) -> void:
 
 
 func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.pressed and level != null and not screens.is_open() \
+			and not options.visible and not saves.visible and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED   # вернулись в окно — щелчок снова ловит мышь
+		return
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
 		get_viewport().set_input_as_handled()
 		if options.visible:
@@ -103,28 +119,47 @@ func _back_to_screen() -> void:
 
 func _pause() -> void:
 	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	screens.show_pause()
 
 
 func _resume() -> void:
 	screens.hide_all()
 	get_tree().paused = false
+	if level != null:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _clear_level() -> void:
 	if level != null:
 		level.queue_free()
 		level = null
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func _start_arena() -> void:
 	_clear_level()
 	screens.hide_all()
 	get_tree().paused = false
-	level = ArenaStub.build()
-	level.process_mode = Node.PROCESS_MODE_PAUSABLE
-	add_child(level)
-	Trace.line("level arena_stub")
+	var arena := TestArena.new()
+	arena.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(arena)
+	arena.build()
+	level = arena
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Trace.line("level test_arena")
+
+
+func _start_scenario(path: String, out: String) -> void:
+	scenario = ScenarioRunner.new()
+	scenario.process_mode = Node.PROCESS_MODE_PAUSABLE
+	if not scenario.load_file(path, out):
+		_quit_code(2)
+		return
+	scenario.arena = level as TestArena
+	scenario.finished.connect(func(passed: bool): _quit_code(0 if passed else 1))
+	add_child(scenario)
 
 
 func _dev_shot(args: PackedStringArray) -> void:
@@ -146,8 +181,13 @@ func _dev_shot(args: PackedStringArray) -> void:
 
 
 func _quit() -> void:
+	_quit_code(0)
+
+
+func _quit_code(code: int) -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	Trace.close()
-	get_tree().quit()
+	get_tree().quit(code)
 
 
 func _notification(what: int) -> void:

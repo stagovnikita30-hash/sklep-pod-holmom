@@ -1,0 +1,29 @@
+{
+  "_comment": "Этап 1: стоим, бежим, спринт, перекат с неуязвимостью, автопрыжок через пропасть 2,6 м между площадками 1,2 м.",
+  "steps": [
+    {"at": 1.0, "expect": {"state": "move", "on_floor": true, "clip": "Idle"}},
+    {"at": 1.05, "shot": "01_idle"},
+    {"at": 1.2, "hold": ["move_forward"]},
+    {"at": 2.2, "expect": {"state": "move", "speed_min": 4.8, "clip": "Jog_Fwd"}},
+    {"at": 2.25, "shot": "02_run"},
+    {"at": 2.3, "hold": ["sprint"]},
+    {"at": 3.0, "expect": {"speed_min": 7.0, "clip": "Sprint"}},
+    {"at": 3.05, "shot": "03_sprint"},
+    {"at": 3.1, "release": ["sprint"]},
+    {"at": 3.3, "press": "roll"},
+    {"at": 3.45, "expect": {"state": "roll", "invulnerable": true, "clip": "Roll"}},
+    {"at": 3.5, "shot": "04_roll"},
+    {"at": 4.1, "expect": {"state": "move"}},
+    {"at": 4.2, "release": ["move_forward"]},
+    {"at": 5.0, "expect": {"speed_max": 0.3, "clip": "Idle"}},
+    {"at": 5.1, "teleport": [12.8, 2.2, -2.0], "yaw": -90},
+    {"at": 5.8, "expect": {"on_floor": true, "y_min": 0.9}},
+    {"at": 5.9, "hold": ["move_forward", "sprint"]},
+    {"at": 6.72, "expect": {"state": "air", "vy_min": 0.5}},
+    {"at": 6.75, "shot": "05_gap"},
+    {"at": 7.12, "release": ["move_forward", "sprint"]},
+    {"at": 7.9, "expect": {"on_floor": true, "x_min": 18.8, "y_min": 0.9, "speed_max": 0.3}},
+    {"at": 7.95, "shot": "06_landed"},
+    {"at": 8.1, "end": true}
+  ]
+}

@@ -10,6 +10,8 @@ var _current := ""
 const TESTS := [
 	"test_scripts_compile", "test_content_loads", "test_secret_words_hook", "test_dialogue_queue", "test_audio_rules",
 	"test_audio_data", "test_trace_crash",
+	"test_input_setup", "test_player_rules", "test_lock_rules", "test_input_buffer", "test_player_data",
+	"test_actor_view_anim",
 ]
 
 
@@ -138,6 +140,170 @@ func test_audio_data() -> bool:
 		for ext in Audio.EXTS:
 			found = found or ResourceLoader.exists("res://audio/sfx/%s.%s" % [ev, ext])
 		ok(found, "для события %s есть файл в audio/sfx" % ev)
+	return true
+
+
+## Все действия ввода созданы, WASD — по физическим клавишам, повторная установка не дублирует.
+func test_input_setup() -> bool:
+	InputSetup.install()
+	InputSetup.install()
+	for a in ["move_forward", "move_back", "move_left", "move_right", "sprint", "roll", "lock", "attack", "block", "grab", "interact", "spell_1", "spell_4"]:
+		ok(InputMap.has_action(a), "есть действие " + a)
+	var w := InputEventKey.new()
+	w.physical_keycode = KEY_W
+	ok(InputMap.event_is_action(w, "move_forward", true), "W (физическая) — вперёд")
+	var n := 0
+	for e in InputMap.action_get_events("move_forward"):
+		if e is InputEventKey and (e as InputEventKey).physical_keycode == KEY_W:
+			n += 1
+	eq(n, 1, "W не продублировано при повторной установке")
+	return true
+
+
+func test_player_rules() -> bool:
+	var cfg := {"walk_speed": 2.0, "run_speed": 5.0, "sprint_speed": 7.5, "walk_input": 0.5, "accel": 10.0, "decel": 20.0,
+		"air_accel": 3.0, "turn_rate": 14.0, "roll_iframes": [0.05, 0.4], "roll_time": 0.5, "roll_speed": 8.0, "roll_end_speed": 3.0,
+		"auto_jump_min_speed": 3.0, "anim_speeds": {"Walk": 2.0, "Jog_Fwd": 5.0, "Sprint": 7.5}}
+	# сглаживание не зависит от FPS: 60 шагов по 1/60 = 30 шагов по 1/30
+	var a := 0.0
+	for i in 60:
+		a = lerpf(a, 1.0, PlayerRules.smooth(5.0, 1.0 / 60.0))
+	var b := 0.0
+	for i in 30:
+		b = lerpf(b, 1.0, PlayerRules.smooth(5.0, 1.0 / 30.0))
+	ok(absf(a - b) < 0.001, "сглаживание одинаково при 60 и 30 к/с (%.4f / %.4f)" % [a, b])
+	eq(PlayerRules.target_speed(0.0, false, cfg), 0.0, "без ввода стоим")
+	eq(PlayerRules.target_speed(0.3, true, cfg), 2.0, "слабый наклон — шаг даже со спринтом")
+	eq(PlayerRules.target_speed(1.0, false, cfg), 5.0, "полный наклон — бег")
+	eq(PlayerRules.target_speed(1.0, true, cfg), 7.5, "спринт")
+	# камера смотрит на -Z (yaw 0): «вперёд» — это -Z, «вправо» — +X
+	ok(PlayerRules.cam_relative(Vector2(0, -1), 0.0).distance_to(Vector3(0, 0, -1)) < 0.001, "вперёд от камеры с yaw 0 — это -Z")
+	ok(PlayerRules.cam_relative(Vector2(1, 0), 0.0).distance_to(Vector3(1, 0, 0)) < 0.001, "вправо — +X")
+	ok(PlayerRules.cam_relative(Vector2(0, -1), PI * 0.5).distance_to(Vector3(-1, 0, 0)) < 0.001, "камера повернулась влево — вперёд стало -X")
+	eq(snappedf(PlayerRules.yaw_of(Vector3(0, 0, -1)), 0.001), 0.0, "yaw взгляда на -Z — 0")
+	# разгон и разворот: разворот на 90° почти не теряет скорость
+	var v := Vector3(5, 0, 0)
+	for i in 20:
+		v = PlayerRules.approach(v, Vector3(0, 0, -5), 1.0 / 60.0, cfg, true)
+	ok(v.length() > 4.5 and v.normalized().dot(Vector3(0, 0, -1)) > 0.9, "разворот на 90° за треть секунды без потери скорости: " + str(v))
+	var s := Vector3(5, 0, 0)
+	for i in 6:
+		s = PlayerRules.approach(s, Vector3.ZERO, 1.0 / 60.0, cfg, true)
+	ok(s.length() < 5.0 and s.length() > 2.5 and s.normalized().dot(Vector3.RIGHT) > 0.99, "торможение по прямой")
+	var air := PlayerRules.approach(Vector3.ZERO, Vector3(5, 0, 0), 0.1, cfg, false)
+	ok(absf(air.length() - 0.3) < 0.001, "в воздухе разгон слабый")
+	ok(not PlayerRules.roll_invulnerable(0.0, cfg) and PlayerRules.roll_invulnerable(0.2, cfg) and not PlayerRules.roll_invulnerable(0.45, cfg), "окно неуязвимости переката")
+	ok(PlayerRules.roll_speed_at(0.0, cfg) == 8.0 and absf(PlayerRules.roll_speed_at(0.5, cfg) - 3.0) < 0.001, "скорость переката спадает")
+	ok(PlayerRules.should_auto_jump(true, false, 5.0, 0.0, cfg), "сбежал с края на бегу — прыжок")
+	ok(not PlayerRules.should_auto_jump(true, false, 1.0, 0.0, cfg), "сошёл шагом — просто падает")
+	ok(not PlayerRules.should_auto_jump(false, false, 5.0, 0.0, cfg), "уже в воздухе — без второго прыжка")
+	eq(PlayerRules.locomotion_clip(0.0, cfg)[0], "Idle", "стоя — стойка")
+	eq(PlayerRules.locomotion_clip(2.0, cfg)[0], "Walk", "шаг")
+	eq(PlayerRules.locomotion_clip(5.0, cfg)[0], "Jog_Fwd", "бег")
+	eq(PlayerRules.locomotion_clip(7.5, cfg)[0], "Sprint", "спринт")
+	ok(absf(float(PlayerRules.locomotion_clip(5.0, cfg)[1]) - 1.0) < 0.001, "бег на родной скорости клипа — без ускорения")
+	return true
+
+
+func test_lock_rules() -> bool:
+	var cfg := {"range": 15.0, "cone_deg": 60.0, "break_dist": 20.0, "lost_sight_sec": 1.0}
+	var cam := Vector3(0, 2, 4)
+	var fwd := Vector3(0, 0, -1)
+	var me := Vector3.ZERO
+	var c := [
+		{"id": "behind", "pos": Vector3(0, 1, 6), "visible": true},
+		{"id": "far", "pos": Vector3(0, 1, -30), "visible": true},
+		{"id": "side", "pos": Vector3(4, 1, -5), "visible": true},
+		{"id": "center", "pos": Vector3(0.3, 1, -8), "visible": true},
+		{"id": "hidden", "pos": Vector3(0, 1, -3), "visible": false},
+	]
+	eq(LockRules.pick(cam, fwd, me, c, cfg), 3, "берём ближайшего к центру взгляда, а не позади, не за пределом и не скрытого")
+	var only_side := [c[0], c[2]]
+	eq(LockRules.pick(cam, fwd, me, only_side, cfg), 1, "в конусе 60° только боковой — берём его")
+	eq(LockRules.pick(cam, fwd, me, [c[0], c[1], c[4]], cfg), -1, "нет подходящих — никого")
+	ok(not LockRules.should_break(me, Vector3(0, 0, -10), 0.0, cfg), "10 м и виден — держим")
+	ok(LockRules.should_break(me, Vector3(0, 0, -21), 0.0, cfg), "дальше 20 м — отпускаем")
+	ok(LockRules.should_break(me, Vector3(0, 0, -5), 1.2, cfg), "не виден дольше секунды — отпускаем")
+	var row := [
+		{"id": "left", "pos": Vector3(-4, 1, -8), "visible": true},
+		{"id": "mid", "pos": Vector3(0, 1, -8), "visible": true},
+		{"id": "right", "pos": Vector3(4, 1, -8), "visible": true},
+		{"id": "far_right", "pos": Vector3(8, 1, -8), "visible": true},
+	]
+	eq(LockRules.switch_to(me, row[1]["pos"], row, 1, cfg), 2, "вправо — ближайший справа")
+	eq(LockRules.switch_to(me, row[1]["pos"], row, -1, cfg), 0, "влево — левый")
+	eq(LockRules.switch_to(me, row[0]["pos"], [row[0]], 1, cfg), -1, "некуда переключаться")
+	return true
+
+
+func test_input_buffer() -> bool:
+	var b := InputBuffer.new(0.15)
+	b.push("roll", 1.0)
+	ok(not b.consume("attack", 1.05), "чужое действие не срабатывает")
+	ok(b.consume("roll", 1.1), "перекат в пределах окна срабатывает")
+	ok(not b.consume("roll", 1.12), "второй раз — нет (буфер очищен)")
+	b.push("roll", 2.0)
+	ok(not b.consume("roll", 2.2), "через 0,2 с нажатие забыто")
+	b.push("roll", 3.0)
+	b.push("attack", 3.05)
+	ok(not b.consume("roll", 3.06) and b.consume("attack", 3.07), "последнее нажатие вытесняет прежнее")
+	return true
+
+
+## data/player.json на месте, модель героя есть, клипы для движения есть в библиотеке анимаций.
+func test_player_data() -> bool:
+	var cfg := Content.load_json("res://data/player.json")
+	ok(not cfg.is_empty(), "data/player.json читается")
+	ok(ResourceLoader.exists(str(cfg.get("model", ""))), "модель героя есть: " + str(cfg.get("model", "")))
+	var lib := AnimLib.get_lib()
+	ok(lib.ok, "библиотека движений UAL загружена")
+	for clip in ["Idle", "Walk", "Jog_Fwd", "Sprint", "Roll", "Jump_Start", "Jump", "Jump_Land"]:
+		ok(lib.anims.has(clip), "клип есть: " + clip)
+	ok(float(cfg.get("sprint_speed", 0)) > float(cfg.get("run_speed", 0)) and float(cfg.get("run_speed", 0)) > float(cfg.get("walk_speed", 0)), "шаг < бег < спринт")
+	var w: Array = cfg.get("roll_iframes", [])
+	ok(w.size() == 2 and float(w[1]) - float(w[0]) >= 0.3 and float(w[1]) - float(w[0]) <= 0.45, "неуязвимость переката 300–450 мс")
+	return true
+
+
+## Запечённые клипы находят кости модели и двигают их (не Т-поза).
+func test_actor_view_anim() -> bool:
+	var v := ActorView.new()
+	add_child(v)
+	ok(v.setup("res://art/models/student.glb", 1.75), "модель героя загружена")
+	ok(v.skeleton != null and v.player != null, "есть скелет и проигрыватель")
+	if v.player == null:
+		v.queue_free()
+		return true
+	for clip in ["Idle", "Walk", "Jog_Fwd", "Roll"]:
+		ok(v.has_clip(clip), "клип запечён: " + clip)
+	var anim := v.player.get_animation("Walk")
+	var root := v.model
+	var bad := 0
+	for t in anim.get_track_count():
+		var path := anim.track_get_path(t)
+		var node := root.get_node_or_null(NodePath(str(path).get_slice(":", 0)))
+		var bone := str(path).get_slice(":", 1)
+		if node == null or not (node is Skeleton3D) or (node as Skeleton3D).find_bone(bone) < 0:
+			bad += 1
+			if bad < 3:
+				printerr("  дорожка не находит кость: ", path, " от ", root.name)
+	eq(bad, 0, "все дорожки клипа находят кости")
+	var sk := v.skeleton
+	var thigh := sk.find_bone("thigh_l")
+	v.play("Walk", 0.0)
+	v.player.seek(0.25, true)
+	var q1 := sk.get_bone_pose_rotation(thigh)
+	v.player.seek(0.6, true)
+	var q2 := sk.get_bone_pose_rotation(thigh)
+	ok(q1.angle_to(q2) > 0.1, "нога в шаге двигается (%.3f рад)" % q1.angle_to(q2))
+	var arm := sk.find_bone("upperarm_l")
+	v.play("Idle", 0.0)
+	v.player.seek(0.5, true)
+	var g := sk.get_bone_global_pose(arm)
+	var lower := sk.get_bone_global_pose(sk.find_bone("lowerarm_l"))
+	var dir := (lower.origin - g.origin).normalized()
+	ok(dir.y < -0.5, "в стойке рука опущена, а не в стороны (направление %s)" % str(dir))
+	v.queue_free()
 	return true
 
 

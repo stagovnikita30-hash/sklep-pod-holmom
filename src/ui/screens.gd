@@ -387,6 +387,7 @@ func set_body(bb: String) -> void:
 
 const HOWTO := """[font_size=27][color=#ffb85a]Передвижение[/color][/font_size]
 [b]WASD[/b] — идти, [b]Shift[/b] — бежать, [b]Пробел[/b] — перекат, [b]мышь[/b] — камера.
+С края на бегу герой прыгает сам.
 [b]Колесо мыши[/b] или [b]Tab[/b] — захват цели: камера держит врага, герой ходит боком.
 
 [font_size=27][color=#ffb85a]Бой[/color][/font_size]

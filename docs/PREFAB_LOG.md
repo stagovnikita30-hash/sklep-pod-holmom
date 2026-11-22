@@ -95,3 +95,7 @@
 | `tests/test_runner.gd` | новые тесты: данные, секретные слова, очередь реплик, звук, «чёрный ящик» | 2026-11-23 | Claude Code |
 | `.claude/skills/*` | инструкции для Claude Code (в игру не входят): навыки из awesome-gamedev-agent-skills (Apache-2.0) и godotprompter (MIT) | 2026-11-23 | готовое, отбор — Claude Code |
 | `CLAUDE.md`, `docs/PLAN.md`, `docs/RESEARCH.md`, `docs/HANDOFF.md` | правила, план этапов, исследование, передача дел | 2026-11-23 | Claude Code |
+| `src/player/*` (герой, камера, захват цели, правила движения, буфер нажатий), `src/core/input_setup.gd`, `data/player.json` | герой этапа 1: ходьба, бег, спринт, перекат с неуязвимостью, автопрыжок с края, камера от третьего лица, захват и смена цели | 2026-11-23 | Claude Code |
+| `src/view/anim_baker.gd`, `src/view/actor_view.gd` | запекание клипов Quaternius UAL1 (CC0) на скелет наших моделей, показ модели | 2026-11-23 | Claude Code |
+| `src/world/test_arena.gd`, `terrain_gen.gd`, `training_dummy.gd`, `art/shaders/{terrain,grass,water}.gdshader` | тестовая арена и образец вида: рельеф, трава с ветром, вода, деревья-заглушки, ориентир, уступы, манекены | 2026-11-23 | Claude Code |
+| `src/game/scenario_runner.gd`, `tests/scenarios/*.json`, `tools/scenarios.bat`, `src/ui/play_hud.gd` | сценарии нажатий со снимками и журналом, метка захвата цели | 2026-11-23 | Claude Code |

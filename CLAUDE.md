@@ -42,6 +42,12 @@ Godot 4.7.2, GDScript. Сдаём на Dungeon GameJam SU 2026: заморозк
 - `tools\check.bat` — импорт и тесты (`tests/test_runner.gd`). Каждый тест заканчивается `return true`. Новый тест — строка в `TESTS`.
 - Godot: `C:\GD\_godot\Godot_v4.7.2-stable_win64_console.exe`.
 - Снимок: `Godot... --path . -- --arena --shot=C:/путь.png --shot-at=3`. Меню: без `--arena`. Кадры: `-- --fps`.
+- **Сценарии нажатий** — главная проверка механик: `tools\scenarios.bat` гоняет все `tests/scenarios/*.json` в окне
+  (снимки и `trace.jsonl` с состоянием героя и FPS — в `build\scenarios\<имя>\`). Один: `-- --scenario=res://tests/scenarios/move.json --out=C:/папка`.
+  Шаги: hold/release/press (действия), look (мышь), wheel, teleport+yaw, shot, expect (state, clip, locked, invulnerable,
+  on_floor, speed_min/max, vy_min, x_min, y_min/max, z_max), end. Новая механика — новый сценарий.
+- Модели старого конвейера (`art/models/*.glb`) смотрят на +Z: в игре их разворачивают на 180° (`model_yaw_deg`).
+- Клипы UAL в Godot без суффикса `_Loop`: Idle, Walk, Jog_Fwd, Sprint, Jump; запекаются на наш скелет `AnimBaker`.
 - `--headless` снимков не делает (рендера нет) — снимки только в окне.
 - `--check-only --script` не видит автозагрузки: ошибки «Identifier not found: Content/Audio/Prefs» там ложные.
 - «Чёрный ящик»: `%APPDATA%\Adventure\logs\trace.log` (`src/game/trace.gd`). Не гонять много прогонов подряд: Godot хранит 20 логов.
