@@ -102,9 +102,19 @@ func follow_cell(c: Vector2i, board: BoardState, instant: bool = false) -> void:
 		_apply_camera_offset()
 
 
+## Поворот камеры вокруг точки взгляда (правая кнопка мыши, зажать и вести).
+var _yaw := 0.0
+
+
+func rotate_by(rad: float) -> void:
+	_yaw = wrapf(_yaw + rad, -PI, PI)
+	if camera != null:
+		_apply_camera_offset()
+
+
 func _apply_camera_offset() -> void:
 	var look := _cam_base_look + _cam_off
-	camera.position = look + (_cam_base_pos - _cam_base_look) * _zoom
+	camera.position = look + (_cam_base_pos - _cam_base_look).rotated(Vector3.UP, _yaw) * _zoom
 	camera.look_at(look, Vector3.UP)
 	if _key != null:
 		# лампа Мастера светит туда, куда смотрит камера: длинные уровни не тонут в темноте вдали от центра
@@ -135,7 +145,7 @@ func pan(dir: Vector2, delta: float) -> void:
 		return
 	follow = false
 	var step := dir.normalized() * PAN_SPEED * delta * _zoom
-	_cam_target = _clamp_pan(_cam_target + Vector3(step.x, 0, step.y))
+	_cam_target = _clamp_pan(_cam_target + Vector3(step.x, 0, step.y).rotated(Vector3.UP, _yaw))
 	_cam_off = _cam_target
 	_apply_camera_offset()
 
@@ -146,7 +156,7 @@ func pan_pixels(rel: Vector2) -> void:
 		return
 	follow = false
 	var k := 0.012 * _zoom
-	_cam_target = _clamp_pan(_cam_target + Vector3(-rel.x * k, 0, -rel.y * k * 1.3))
+	_cam_target = _clamp_pan(_cam_target + Vector3(-rel.x * k, 0, -rel.y * k * 1.3).rotated(Vector3.UP, _yaw))
 	_cam_off = _cam_target
 	_apply_camera_offset()
 
@@ -454,7 +464,27 @@ func _update_cutouts() -> void:
 	board_view.set_cutouts(pts)
 
 
+## Враги, которые ещё не заметили ученика, время от времени оглядываются — каждый по своему настроению.
+var _idle_t := 0.0
+
+
+func _idle_looks(delta: float) -> void:
+	_idle_t -= delta
+	if _idle_t > 0.0 or _snd_board == null:
+		return
+	_idle_t = randf_range(0.6, 1.4)
+	var cand: Array = []
+	for id in minis.keys():
+		var m: MiniView = minis[id]
+		var e := _snd_board.get_entity(str(id))
+		if is_instance_valid(m) and m.visible and e != null and e.kind == "enemy" and e.is_active() and not e.alerted:
+			cand.append(m)
+	if not cand.is_empty() and randf() < 0.7:
+		(cand[randi() % cand.size()] as MiniView).look_around()
+
+
 func _process(delta: float) -> void:
+	_idle_looks(delta)
 	# круг обзора тумана плывёт вместе с фигуркой ученика
 	if fog_on and _player_mini != null and is_instance_valid(_player_mini):
 		board_view.set_fog_center(_player_mini.global_position)
@@ -757,6 +787,8 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 			await _fx_hand(ev, board)
 		"heal":
 			if m != null:
+				if str(ev.get("reason", "")) == "potion":
+					_potion_fx(m, Color(0.35, 1.0, 0.45), true)
 				float_text(m.position + Vector3(0, m.top, 0), "+%d" % int(ev["amount"]), Color(0.5, 1, 0.5))
 				_snd("heal", m.position)
 				await _wait(0.35)
@@ -916,6 +948,8 @@ func _play(ev: Dictionary, board: BoardState) -> void:
 		"mana":
 			var pm2: MiniView = minis.get(board.player_id)
 			if pm2 != null:
+				if str(ev.get("reason", "")) == "potion":
+					_potion_fx(pm2, Color(0.35, 0.6, 1.0), false)
 				float_text(pm2.position + Vector3(0, pm2.top + 0.3, 0), "+%d маны" % int(ev.get("amount", 0)), Color(0.55, 0.7, 1.0))
 				await _wait(0.2)
 		"roll":
@@ -1486,6 +1520,57 @@ func _clear_links(boss: String) -> void:
 			if is_instance_valid(b):
 				b.queue_free()
 		_links.erase(boss)
+
+
+## Выпил зелье: лечение — зелёный свет, искры и плюсы поднимаются вверх; мана — синее сияние закручивается вокруг.
+func _potion_fx(m: MiniView, col: Color, heal: bool) -> void:
+	var at := m.position
+	var light := OmniLight3D.new()
+	light.light_color = col
+	light.light_energy = 3.0
+	light.omni_range = 2.2
+	light.position = at + Vector3(0, 0.8, 0)
+	add_child(light)
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = 46
+	p.lifetime = 1.4
+	p.explosiveness = 0.15
+	p.position = at + Vector3(0, 0.15, 0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	p.emission_ring_axis = Vector3.UP
+	p.emission_ring_radius = 0.42
+	p.emission_ring_inner_radius = 0.3
+	p.emission_ring_height = 0.05
+	p.direction = Vector3.UP
+	p.spread = 8.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 0.7
+	p.initial_velocity_max = 1.3
+	if not heal:
+		p.tangential_accel_min = 2.5   # мана закручивается вокруг
+		p.tangential_accel_max = 3.5
+	var sm := SphereMesh.new()
+	sm.radius = 0.035
+	sm.height = 0.07
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = col
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 3.0
+	sm.material = mat
+	p.mesh = sm
+	add_child(p)
+	p.emitting = true
+	if heal:
+		for i in 4:
+			float_text(at + Vector3(randf_range(-0.35, 0.35), m.top * 0.5 + i * 0.15, randf_range(-0.2, 0.2)), "+", col, 1.0)
+	Audio.play("heal" if heal else "ward", -2.0)
+	var tw := create_tween()
+	tw.tween_property(light, "light_energy", 0.0, 1.4)
+	tw.tween_callback(light.queue_free)
+	get_tree().create_timer(2.0).timeout.connect(p.queue_free)
 
 
 ## Связь душ не рисуем совсем (капитан 22.11 и 23.11: розовой линии быть не должно) — лучи всегда скрыты.

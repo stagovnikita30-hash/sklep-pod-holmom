@@ -865,13 +865,28 @@ func _process(_delta: float) -> void:
 	hud.show_tip(head + (("\n" + "\n\n".join(parts)) if parts.size() > 0 else ""), mouse)
 
 
+## Правая кнопка: короткий щелчок — шаг; зажать и вести — повернуть камеру вокруг ученика.
+var _rmb_down := false
+var _rmb_moved := 0.0
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	var mm := event as InputEventMouseMotion
 	if mm != null and (mm.button_mask & MOUSE_BUTTON_MASK_MIDDLE) != 0 and state == State.PLAY:
 		table.pan_pixels(mm.relative)
 		hud.set_follow(false)
 		return
+	if mm != null and _rmb_down and (mm.button_mask & MOUSE_BUTTON_MASK_RIGHT) != 0 and state == State.PLAY:
+		_rmb_moved += absf(mm.relative.x) + absf(mm.relative.y)
+		if _rmb_moved > 8.0:
+			table.rotate_by(-mm.relative.x * 0.006)
+		return
 	var mb := event as InputEventMouseButton
+	if mb != null and mb.button_index == MOUSE_BUTTON_RIGHT and not mb.pressed:
+		if _rmb_down and _rmb_moved <= 8.0:
+			_on_move(_hover)   # не вели — это шаг
+		_rmb_down = false
+		return
 	if mb == null or not mb.pressed:
 		return
 	if mb.button_index == MOUSE_BUTTON_WHEEL_UP or mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -879,7 +894,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			table.zoom_by(1.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0)
 		return
 	if mb.button_index == MOUSE_BUTTON_RIGHT:
-		_on_move(_hover)
+		_rmb_down = true
+		_rmb_moved = 0.0
 		return
 	if mb.button_index == MOUSE_BUTTON_LEFT:
 		if state == State.PLAY and not screens.is_open() and _hover != RulesUtil.INVALID:

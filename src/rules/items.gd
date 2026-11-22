@@ -43,7 +43,7 @@ static func use(board: BoardState, id: String, bag: Dictionary, defs: Dictionary
 		"potion_heal":
 			var amount := pl.max_hp - pl.hp
 			pl.hp = pl.max_hp
-			ev.append({"type": "heal", "target": pl.id, "amount": amount, "hp": pl.hp})
+			ev.append({"type": "heal", "target": pl.id, "amount": amount, "hp": pl.hp, "reason": "potion"})
 		"potion_mana":
 			var gain := board.max_mana - board.mana
 			board.mana = board.max_mana

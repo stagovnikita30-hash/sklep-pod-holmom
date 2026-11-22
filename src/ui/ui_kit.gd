@@ -161,6 +161,48 @@ static func bar(color: Color, max_value: float) -> ProgressBar:
 	return b
 
 
+## Иконка зелья, нарисованная кодом (64×64): круглая колба с жидкостью цвета col, горлышко, пробка, блик.
+static var _potions := {}
+
+
+static func potion_icon(col: Color) -> Texture2D:
+	var key := col.to_html()
+	if _potions.has(key):
+		return _potions[key]
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var cx := 32.0
+	var cy := 40.0
+	var r := 19.0
+	for y in n:
+		for x in n:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var d := p.distance_to(Vector2(cx, cy))
+			var c := Color(0, 0, 0, 0)
+			# горлышко и пробка
+			if absf(p.x - cx) <= 6.0 and p.y >= 10.0 and p.y <= 24.0:
+				c = Color(0.85, 0.9, 0.95, 0.35)
+				if p.y <= 15.0:
+					c = Color(0.55, 0.38, 0.24, 1.0)
+			# колба
+			if d <= r:
+				c = Color(0.85, 0.9, 0.95, 0.3)
+				if p.y >= cy - r * 0.35:
+					var k := clampf((p.y - (cy - r)) / (2.0 * r), 0.0, 1.0)
+					c = col.lightened(0.25 * (1.0 - k)).darkened(0.25 * k)
+					c.a = 1.0
+				if d >= r - 1.6:
+					c = Color(0.92, 0.95, 1.0, 0.85)   # стекло по краю
+			# блик
+			if Vector2(p.x - (cx - 8.0), p.y - (cy - 7.0)).length() <= 3.2:
+				c = Color(1, 1, 1, 0.85)
+			img.set_pixel(x, y, c)
+	var tex := ImageTexture.create_from_image(img)
+	_potions[key] = tex
+	return tex
+
+
 static func hex(c: Color) -> String:
 	return "#" + c.to_html(false)
 

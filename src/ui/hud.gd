@@ -183,6 +183,10 @@ func set_items(bag: Dictionary, defs: Dictionary) -> void:
 		var d: Dictionary = defs[id]
 		var b := Button.new()
 		b.text = "%s ×%d" % [str(d.get("name", id)), n]
+		b.icon = UiKit.potion_icon(Color(str(d.get("color", "#ffffff"))))
+		b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", 34)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.tooltip_text = "%s. Нажми — выпить (или напиши «выпей %s»)." % [str(d.get("desc", "")), str(d.get("name", id)).to_lower()]
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 16)

@@ -1311,6 +1311,15 @@ func face(p: Vector3, instant: bool = false) -> void:
 	create_tween().tween_property(body, "rotation:y", cur + wrapf(yaw - cur, -PI, PI), 0.14)
 
 
+## Оглядеться: неспешно повернуться на случайный угол (стоящий на посту враг смотрит по сторонам).
+func look_around() -> void:
+	if kind != "enemy" or body == null:
+		return
+	var cur := body.rotation.y
+	var tw := create_tween()
+	tw.tween_property(body, "rotation:y", cur + randf_range(-1.3, 1.3), randf_range(0.9, 1.6)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
 ## Пройти по точкам пути шагом.
 ## Спрашивает у стола, что под ногами в точке: {surface, occluded}. Задаёт TableView.
 var step_cb := Callable()
