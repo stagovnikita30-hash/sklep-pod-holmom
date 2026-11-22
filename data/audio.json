@@ -82,6 +82,12 @@
       "damping": 0.35,
       "wet": 0.42,
       "predelay": 80.0
+    },
+    "outdoor": {
+      "room": 0.12,
+      "damping": 0.85,
+      "wet": 0.04,
+      "predelay": 8.0
     }
   },
   "defaults": {
@@ -731,7 +737,8 @@
     "forge": "metal",
     "crypt": "stone",
     "void": "stone",
-    "listener": "stone"
+    "listener": "stone",
+    "outdoor": "stone"
   },
   "ambience": {
     "default": {

@@ -47,6 +47,11 @@
     {"at": 13.6, "enemy": {"name": "Рубака-2", "teleport": [-12.0, 0.6, -7.7], "face_player": true, "do": "attack"}},
     {"at": 14.3, "expect": {"defense": "hit", "hp": 9}},
     {"at": 14.35, "shot": "06_hurt"},
-    {"at": 15.0, "end": true}
+    {"at": 15.5, "enemy": {"name": "Рубака-2", "teleport": [-12.0, 0.6, -7.7], "face_player": true}},
+    {"at": 15.6, "teleport": [-12.0, 0.5, -6.0], "yaw": 0},
+    {"at": 16.0, "enemy": {"name": "Рубака-2", "do": "attack"}},
+    {"at": 16.36, "press": "roll"},
+    {"at": 16.75, "expect": {"defense": "dodged", "hp": 9}},
+    {"at": 17.0, "end": true}
   ]
 }

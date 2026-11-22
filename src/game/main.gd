@@ -110,6 +110,8 @@ func _on_action(id: String) -> void:
 		"menu":
 			_clear_level()
 			get_tree().paused = false
+			Fx.reset()
+			Audio.music("menu")
 			screens.show_menu()
 		"quit":
 			_quit()

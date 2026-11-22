@@ -23,6 +23,8 @@ func launch(from_node: Node3D, pos: Vector3, vel: Vector3, dmg: int, kb: float) 
 	knockback = kb
 	_build()
 	_orient()
+	reset_physics_interpolation()   # без этого первый кадр стрела «тянется» из начала координат
+	Trace.line("arrow launch from %s dir %s" % [str(from_node.name), str(vel.normalized())])
 
 
 func _build() -> void:
@@ -77,6 +79,7 @@ func _physics_process(dt: float) -> void:
 	if not hit.is_empty():
 		global_position = hit["position"]
 		_stuck = true
+		Trace.line("arrow stuck at %s" % str(global_position))
 		Audio.play_at("hit_wall", global_position, -10.0, 1.6)
 		return
 	# герой
@@ -84,6 +87,7 @@ func _physics_process(dt: float) -> void:
 	if p != null and not _dodged and result == "":
 		var chest := p.global_position + Vector3.UP * 1.1
 		if Geometry3D.get_closest_point_to_segment(chest, from, to).distance_to(chest) < 0.5:
+			Trace.line("arrow reaches hero")
 			result = p.receive_hit({"source": self, "damage": damage, "knockback": knockback, "kind": "arrow", "pos": chest})
 			match result:
 				"hit":

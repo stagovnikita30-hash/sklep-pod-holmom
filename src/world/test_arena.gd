@@ -37,6 +37,8 @@ func build() -> TestArena:
 	tokens = AttackTokens.new(combat.get("tokens", {}))
 	spawn_enemies()
 	Fx.prewarm(self)
+	Audio.set_zone("outdoor")
+	Audio.music("calm")
 	return self
 
 
@@ -482,7 +484,11 @@ func _on_enemy_died(_e: Enemy) -> void:
 	for e in enemies:
 		if is_instance_valid(e) and not e.is_dead():
 			return
-	# все повержены — через 6 с новая волна (для отработки)
+	# все повержены — победа над лагерем, через 6 с новая волна (для отработки)
+	Trace.line("arena camp cleared")
+	if hud != null:
+		hud.banner("Лагерь разбит!", 3.0)
+	Audio.play("win", -4.0)
 	get_tree().create_timer(6.0, false).timeout.connect(func():
 		if is_inside_tree():
 			spawn_enemies())

@@ -102,6 +102,7 @@ func _make_cave_bus() -> void:
 ## Реверберация по зоне: комната → её биом (data/audio.json → reverb). Нет биома — стандартная пещера.
 func set_zone(biome: String) -> void:
 	_zone_biome = biome
+	outdoor = biome == "outdoor"
 	_floor = AudioRules.floor_of(Content.audio_cfg, biome)
 	if _depth >= 0.0:
 		_apply_ambience()
@@ -277,6 +278,7 @@ func play(event: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
 var _players3d: Array = []
 var _slots3d: Array = []
 var _floor := "stone"        # пол комнаты (шаги), из data/audio.json → floors
+var outdoor := false         # открытое место: почти без эха, боевая тема без «глубины» пещеры
 
 
 func _bus_for(event: String) -> String:
@@ -505,7 +507,7 @@ func music(name: String) -> void:
 ## Что-то боевое произошло (враг заметил, удар, заклинание по врагу): включить боевую тему.
 ## Боевая тема — battle_<тема комнаты>, если файл есть, иначе общая battle. Через hold секунд без боя — плавный возврат.
 func combat_ping() -> void:
-	if _boss or _depth < 0.0:
+	if _boss or (_depth < 0.0 and not outdoor):
 		return
 	_last_combat = Time.get_ticks_msec() * 0.001
 	if _combat:

@@ -46,10 +46,15 @@ func load_file(path: String, out: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	_log = FileAccess.open(out_dir.path_join("trace.jsonl"), FileAccess.WRITE)
 	process_physics_priority = -10   # раньше героя: нажатия видны в том же кадре
+	seed(int(d.get("seed", 12345)))  # повторяемый разброс стрел и поведения
+	check_one_melee = bool(d.get("check_one_melee", false))
 	return true
 
 
 var _busy := false   # ждём снимок — новые кадры физики шаги не трогают
+## Каждый кадр: одновременно замахивается или бьёт не больше одного врага ближнего боя (очередь атак).
+var check_one_melee := false
+var _melee_fail := false
 
 
 func _physics_process(dt: float) -> void:
@@ -67,6 +72,14 @@ func _physics_process(dt: float) -> void:
 		_busy = false
 		if _done:
 			return
+	if check_one_melee and not _melee_fail:
+		var n := 0
+		for e in arena.get_tree().get_nodes_in_group("enemy"):
+			if e is Enemy and (e as Enemy).kind == "swordsman" and (e as Enemy).state in [Enemy.S.TELEGRAPH, Enemy.S.ATTACK]:
+				n += 1
+		if n > 1:
+			_melee_fail = true
+			_fails.append("t=%.2f: бьют сразу %d врага ближнего боя" % [_t, n])
 	if _t >= _next_log:
 		_next_log = _t + 0.1
 		_write({"t": snappedf(_t, 0.01), "fps": Engine.get_frames_per_second()}.merged(arena.player.debug_state()))

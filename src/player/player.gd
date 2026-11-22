@@ -35,6 +35,7 @@ var hp := 10
 var max_hp := 10
 var attack_id := ""
 var last_defense := ""      # parry / block / hit / dodged — для сценариев
+var last_hit_info := ""     # кто ударил и откуда — для журнала
 var hits_landed := 0
 var grabbed: Node3D
 var _now := 0.0
@@ -458,7 +459,9 @@ func receive_hit(hit: Dictionary) -> String:
 			else:
 				_set_state(State.HURT)
 				view.restart("Hit_Chest", 0.04, 1.0)
-	Trace.line("player defend " + res)
+	var ang := rad_to_deg(_forward().angle_to(Vector3(src_pos.x - global_position.x, 0, src_pos.z - global_position.z).normalized()))
+	last_hit_info = "%s от %s, %.0f° от взгляда, щит=%s" % [res, str(src.name) if is_instance_valid(src) else "?", ang, str(guarding)]
+	Trace.line("player defend " + last_hit_info)
 	combat_event.emit(res)
 	return res
 
@@ -709,6 +712,7 @@ func debug_state() -> Dictionary:
 		"hp": hp,
 		"attack": attack_id,
 		"defense": last_defense,
+		"hit_info": last_hit_info,
 		"hits": hits_landed,
 		"grabbed": str(grabbed.name) if is_instance_valid(grabbed) else "",
 		"counter_ready": _counter_until >= _now,

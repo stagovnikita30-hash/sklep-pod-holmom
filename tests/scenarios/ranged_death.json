@@ -12,6 +12,7 @@
     {"at": 5.0, "enemy": {"name": "Лучник", "face_player": true, "do": "attack"}},
     {"at": 7.0, "expect": {"defense": "hit", "hp": 9}},
     {"at": 8.5, "enemy": {"name": "Лучник", "face_player": true, "do": "attack"}},
+    {"at": 9.4, "expect_enemy": {"name": "Лучник", "state": "recover"}},
     {"at": 9.58, "press": "roll"},
     {"at": 10.6, "expect": {"hp": 9}},
 

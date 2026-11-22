@@ -76,7 +76,7 @@
       "keep_min": 7.0,
       "keep_max": 13.0,
       "token": "ranged",
-      "shoot": {"clip": "Spell_Simple_Enter", "release_clip": "Spell_Simple_Shoot", "draw": 0.8, "recovery": 0.7, "cooldown": 1.6, "arrow_speed": 17.0, "damage": 1, "knockback": 2.0, "spread_deg": 2.0},
+      "shoot": {"clip": "Spell_Simple_Enter", "release_clip": "Spell_Simple_Shoot", "draw": 0.8, "recovery": 0.7, "cooldown": 1.6, "arrow_speed": 17.0, "damage": 1, "knockback": 2.0, "spread_deg": 1.0},
       "stun_sec": 1.2,
       "hit_stun": 0.3,
       "cries": {"hurt": "cry_bones", "death": "cry_bones", "alert": "cry_bones"}

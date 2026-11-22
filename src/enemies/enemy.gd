@@ -39,6 +39,8 @@ var _thrown_hit := {}
 var _bar: Node3D
 var _bar_fg: MeshInstance3D
 var _height := 1.4
+var _token_t := 0.0         # сколько держим жетон без удара (застрял за камнем — отдаём)
+const TOKEN_TIMEOUT := 4.0
 var _radius := 0.35
 var _col: CollisionShape3D
 
@@ -140,6 +142,7 @@ func _idle(dt: float) -> void:
 	if target != null and _player_dist() < float(d.get("notice", 12.0)) and _sees_player():
 		alerted = true
 		_cry("alert")
+		Audio.combat_ping()
 		_go(S.CHASE)
 
 
@@ -164,8 +167,16 @@ func _sword_engage(dt: float) -> void:
 	var atk: Dictionary = d.get("attack", {})
 	var rng := float(atk.get("range", 1.9))
 	var has_token := tokens != null and tokens.has(get_instance_id())
-	if not has_token and _cooldown <= 0.0 and dist < float(d.get("circle_dist", 5.5)) + 2.0 and tokens != null:
+	if has_token:
+		_token_t += dt
+		if _token_t > TOKEN_TIMEOUT:
+			_drop_token()
+			_cooldown = 1.0
+			has_token = false
+	# нападает только тот, кого герой видит на экране: со спины не бьют (как в жанре)
+	if not has_token and _cooldown <= 0.0 and dist < float(d.get("circle_dist", 5.5)) + 2.0 and tokens != null and on_screen():
 		has_token = tokens.request(get_instance_id(), "melee")
+		_token_t = 0.0
 	if has_token:
 		if dist > rng:
 			_move_toward_player(dt, float(d.get("run_speed", 4.2)), "Jog_Fwd")
@@ -181,6 +192,9 @@ func _sword_engage(dt: float) -> void:
 			# кружит на расстоянии и ждёт очереди
 			var to := (target.global_position - global_position)
 			to.y = 0.0
+			# вне экрана — обходит в сторону взгляда камеры, чтобы зайти спереди
+			if not on_screen():
+				_circle_dir = _side_to_front()
 			var tangent := to.normalized().cross(Vector3.UP) * _circle_dir
 			var radial := to.normalized() * clampf(dist - cd, -1.0, 1.0)
 			_steer((tangent + radial).normalized() * float(d.get("walk_speed", 2.2)), dt)
@@ -206,6 +220,25 @@ func _archer_engage(dt: float) -> void:
 			_go(S.DRAW)
 			var sh: Dictionary = d.get("shoot", {})
 			view.play_from(str(sh.get("clip", "Spell_Simple_Enter")), 0.0, 0.66, 0.1)
+
+
+## Виден ли враг в кадре героя (в пределах ~65° от взгляда камеры).
+func on_screen() -> bool:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return true
+	var to := global_position + Vector3.UP * _height * 0.6 - cam.global_position
+	return (-cam.global_transform.basis.z).angle_to(to.normalized()) < deg_to_rad(65.0)
+
+
+## В какую сторону кружить, чтобы выйти перед камерой: +1 или -1.
+func _side_to_front() -> float:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or target == null:
+		return _circle_dir
+	var to_me := global_position - target.global_position
+	var cam_fwd := -cam.global_transform.basis.z
+	return 1.0 if to_me.cross(Vector3.UP).dot(cam_fwd) < 0.0 else -1.0
 
 
 func _move_toward_player(dt: float, speed: float, clip: String) -> void:
@@ -380,6 +413,7 @@ func take_hit(hit: Dictionary) -> String:
 	hp = maxi(0, hp - int(hit.get("damage", 1)))
 	_since_hit = 0.0
 	alerted = true
+	Audio.combat_ping()
 	Fx.spark(get_parent(), hit.get("pos", global_position + Vector3.UP), "hit")
 	Fx.spark(get_parent(), global_position + Vector3.UP * _height * 0.6, "blood")
 	Audio.play_at("hit_physical", global_position, -1.0, randf_range(0.95, 1.15))
