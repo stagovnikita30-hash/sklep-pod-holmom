@@ -291,9 +291,9 @@ func _environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.25
 	env.glow_enabled = true
-	env.glow_intensity = 0.7
+	env.glow_intensity = 0.45
 	env.glow_bloom = 0.08
-	env.glow_hdr_threshold = 1.1
+	env.glow_hdr_threshold = 1.6
 	env.ssao_enabled = true
 	env.ssao_radius = 0.6
 	env.ssao_intensity = 1.6
@@ -358,6 +358,8 @@ func _lights() -> void:
 	moon.light_energy = 0.45
 	moon.rotation_degrees = Vector3(-55, -30, 0)
 	moon.shadow_enabled = true
+	moon.shadow_bias = 0.08
+	moon.shadow_normal_bias = 2.5   # без «ряби» теней на мелких кирпичах
 	add_child(moon)
 	var key := SpotLight3D.new()
 	_key = key
@@ -367,6 +369,8 @@ func _lights() -> void:
 	key.spot_angle = 50.0
 	key.spot_attenuation = 0.6
 	key.shadow_enabled = true
+	key.shadow_bias = 0.08
+	key.shadow_normal_bias = 2.5
 	key.position = Vector3(0.5, 8.0, 1.5)
 	add_child(key)
 	key.look_at(Vector3(0, 0, 0), Vector3.FORWARD)

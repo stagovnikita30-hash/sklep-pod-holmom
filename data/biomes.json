@@ -1,14 +1,211 @@
 {
   "_comment": "Облик пещеры по биому комнаты (theme.biome). floor — два тона каменного пола, rock — тона скал, torch — цвет огня факелов, decor — что стоит у стен (cobweb, barrels, sacks, supports, shelves, books, candles, banners, bones, coffins, mushrooms, roots, crystals, eyes, cracks, anvils, stalagmites), drips — капли с потолка. Музыка комнаты — поле music в комнате (обычно = биом).",
-  "gate": {"floor": ["#4c463e", "#3f3a33"], "rock": ["#2f2a26", "#3d352d"], "torch": "#ffa04a", "decor": ["cobweb", "barrels", "stalagmites", "sacks"], "drips": false},
-  "pantry": {"floor": ["#4a3a2a", "#3e3024"], "rock": ["#2c2219", "#3c2d21"], "torch": "#ff9a40", "decor": ["barrels", "sacks", "cobweb", "stalagmites"], "drips": false},
-  "archive": {"floor": ["#2e3a44", "#26313a"], "rock": ["#1e252c", "#2c3540"], "torch": "#9fc8ff", "decor": ["books", "shelves", "cobweb", "stalagmites"], "drips": true},
-  "mine": {"floor": ["#4a3b2a", "#3c3022"], "rock": ["#33281e", "#4a3a2c"], "torch": "#ffb050", "decor": ["supports", "supports", "stalagmites", "sacks", "barrels"], "drips": true},
-  "library": {"floor": ["#3a2f40", "#322838"], "rock": ["#2a2230", "#382d40"], "torch": "#d9a0ff", "decor": ["shelves", "shelves", "books", "cobweb", "candles"], "drips": false},
-  "ritual": {"floor": ["#3e2428", "#341e22"], "rock": ["#2a1719", "#3c2125"], "torch": "#ff6040", "decor": ["candles", "candles", "banners", "bones", "stalagmites"], "drips": false},
-  "fungal": {"floor": ["#25382a", "#1f3024"], "rock": ["#1a2a1e", "#263a2b"], "torch": "#80ffb0", "decor": ["mushrooms", "mushrooms", "roots", "stalagmites"], "drips": true},
-  "forge": {"floor": ["#3a2620", "#2e1e1a"], "rock": ["#2a1612", "#3c2119"], "torch": "#ffb070", "decor": ["cracks", "anvils", "cracks", "stalagmites"], "drips": false},
-  "crypt": {"floor": ["#262a33", "#20242c"], "rock": ["#1a1d24", "#262a35"], "torch": "#8fb0ff", "decor": ["bones", "coffins", "cobweb", "candles", "stalagmites"], "drips": true},
-  "void": {"floor": ["#17101f", "#46267a"], "rock": ["#140c1e", "#26153c"], "torch": "#c080ff", "decor": ["crystals", "eyes", "crystals", "stalagmites"], "drips": false},
-  "listener": {"floor": ["#22182e", "#1c1426"], "rock": ["#150e1c", "#22172e"], "torch": "#c8a0ff", "decor": ["candles", "crystals", "eyes", "cobweb"], "drips": true}
+  "gate": {
+    "floor": [
+      "#4c463e",
+      "#3f3a33"
+    ],
+    "rock": [
+      "#2f2a26",
+      "#3d352d"
+    ],
+    "torch": "#ffa04a",
+    "decor": [
+      "barrels",
+      "stalagmites",
+      "sacks",
+      "wall_crystals"
+    ],
+    "drips": false,
+    "floor_style": "flagstone"
+  },
+  "pantry": {
+    "floor": [
+      "#4a3a2a",
+      "#3e3024"
+    ],
+    "rock": [
+      "#2c2219",
+      "#3c2d21"
+    ],
+    "torch": "#ff9a40",
+    "decor": [
+      "barrels",
+      "sacks",
+      "stalagmites",
+      "wall_crystals"
+    ],
+    "drips": false,
+    "floor_style": "planks"
+  },
+  "archive": {
+    "floor": [
+      "#2e3a44",
+      "#26313a"
+    ],
+    "rock": [
+      "#1e252c",
+      "#2c3540"
+    ],
+    "torch": "#9fc8ff",
+    "decor": [
+      "books",
+      "shelves",
+      "stalagmites",
+      "wall_crystals"
+    ],
+    "drips": true,
+    "floor_style": "flagstone"
+  },
+  "mine": {
+    "floor": [
+      "#4a3b2a",
+      "#3c3022"
+    ],
+    "rock": [
+      "#33281e",
+      "#4a3a2c"
+    ],
+    "torch": "#ffb050",
+    "decor": [
+      "supports",
+      "supports",
+      "stalagmites",
+      "sacks",
+      "barrels",
+      "wall_crystals"
+    ],
+    "drips": true,
+    "floor_style": "dirt"
+  },
+  "library": {
+    "floor": [
+      "#3a2f40",
+      "#322838"
+    ],
+    "rock": [
+      "#2a2230",
+      "#382d40"
+    ],
+    "torch": "#d9a0ff",
+    "decor": [
+      "shelves",
+      "shelves",
+      "books",
+      "wall_crystals"
+    ],
+    "drips": false,
+    "floor_style": "planks"
+  },
+  "ritual": {
+    "floor": [
+      "#3e2428",
+      "#341e22"
+    ],
+    "rock": [
+      "#2a1719",
+      "#3c2125"
+    ],
+    "torch": "#ff6040",
+    "decor": [
+      "banners",
+      "bones",
+      "stalagmites",
+      "wall_crystals"
+    ],
+    "drips": false,
+    "floor_style": "marble"
+  },
+  "fungal": {
+    "floor": [
+      "#25382a",
+      "#1f3024"
+    ],
+    "rock": [
+      "#1a2a1e",
+      "#263a2b"
+    ],
+    "torch": "#80ffb0",
+    "decor": [
+      "mushrooms",
+      "mushrooms",
+      "roots",
+      "stalagmites",
+      "wall_crystals"
+    ],
+    "drips": true,
+    "floor_style": "dirt"
+  },
+  "forge": {
+    "floor": [
+      "#3a2620",
+      "#2e1e1a"
+    ],
+    "rock": [
+      "#2a1612",
+      "#3c2119"
+    ],
+    "torch": "#ffb070",
+    "decor": [
+      "cracks",
+      "anvils",
+      "cracks",
+      "stalagmites",
+      "wall_crystals"
+    ],
+    "drips": false,
+    "floor_style": "cobble"
+  },
+  "crypt": {
+    "floor": [
+      "#262a33",
+      "#20242c"
+    ],
+    "rock": [
+      "#1a1d24",
+      "#262a35"
+    ],
+    "torch": "#8fb0ff",
+    "decor": [
+      "bones",
+      "coffins",
+      "stalagmites",
+      "wall_crystals"
+    ],
+    "drips": true,
+    "floor_style": "flagstone"
+  },
+  "void": {
+    "floor": [
+      "#17101f",
+      "#46267a"
+    ],
+    "rock": [
+      "#140c1e",
+      "#26153c"
+    ],
+    "torch": "#c080ff",
+    "decor": [
+      "stalagmites",
+      "wall_crystals"
+    ],
+    "drips": false,
+    "floor_style": "marble"
+  },
+  "listener": {
+    "floor": [
+      "#22182e",
+      "#1c1426"
+    ],
+    "rock": [
+      "#150e1c",
+      "#22172e"
+    ],
+    "torch": "#c8a0ff",
+    "decor": [
+      "wall_crystals"
+    ],
+    "drips": true,
+    "floor_style": "marble"
+  }
 }

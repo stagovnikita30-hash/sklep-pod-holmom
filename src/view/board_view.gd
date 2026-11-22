@@ -109,45 +109,27 @@ func _cols(key: String, fallback: Array) -> Array:
 
 
 ## Каменный пол: плиты впритык, без щелей, с разбросом высоты и цвета; у шахматного пола — клетка через одну светится.
+## Пол — одна сплошная поверхность с рисунком (плиты, доски, булыжник, земля — по уровню), не по клеткам:
+## сетку видно только там, где она нужна (наведение, куда можно шагнуть).
 func _build_floor() -> void:
 	var cols := _cols("floor", ["#4c463e", "#3f3a33"])
-	var checker := bool(_biome.get("checker", false))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = w * 131 + h * 7
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
+	var styles := {"flagstone": 0, "planks": 1, "cobble": 2, "dirt": 3, "marble": 4}
+	var style := int(styles.get(str(_biome.get("floor_style", "flagstone")), 0))
+	var slab := MeshInstance3D.new()
 	var bm := BoxMesh.new()
-	bm.size = Vector3(TILE * 1.005, TILE_H, TILE * 1.005)
-	mm.mesh = bm
-	mm.instance_count = w * h
-	var i := 0
-	for y in h:
-		for x in w:
-			var base: Color = cols[(x + y) % 2] if checker else (cols[0] as Color).lerp(cols[1], rng.randf())
-			var k := rng.randf_range(0.88, 1.12)
-			var col := Color(base.r * k, base.g * k, base.b * k)
-			var dy := rng.randf_range(-0.012, 0.006)
-			var t := Transform3D(Basis(Vector3.UP, rng.randf_range(-0.03, 0.03)), Vector3(cx(x), TILE_H / 2.0 + 0.04 + dy, cz(y)))
-			mm.set_instance_transform(i, t)
-			mm.set_instance_color(i, col)
-			i += 1
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.4 if checker else 0.88
-	# текстура в мировых координатах: камень идёт сплошь, без швов между клетками
-	mat.albedo_texture = _stone_texture()
-	mat.uv1_triplanar = true
-	mat.uv1_world_triplanar = true
-	mat.uv1_scale = Vector3(0.22, 0.22, 0.22)
-	if checker:
-		mat.emission_enabled = true
-		mat.emission = (cols[1] as Color) * 0.5
-		mat.emission_energy_multiplier = 0.35
-	mi.material_override = mat
-	add_child(mi)
+	bm.size = Vector3(w * TILE, TILE_H, h * TILE)
+	slab.mesh = bm
+	slab.position = Vector3((cx(0) + cx(w - 1)) / 2.0, TILE_H / 2.0 + 0.04, (cz(0) + cz(h - 1)) / 2.0)
+	var mat := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = FLOOR_SHADER
+	mat.shader = sh
+	mat.set_shader_parameter("col_a", cols[0])
+	mat.set_shader_parameter("col_b", cols[1])
+	mat.set_shader_parameter("style", style)
+	mat.set_shader_parameter("tex", _stone_texture())
+	slab.material_override = mat
+	add_child(slab)
 	# земля пещеры за краем карты
 	var ground := MeshInstance3D.new()
 	var gm := PlaneMesh.new()
@@ -317,6 +299,7 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 	_wall_mat.set_shader_parameter("tile", TILE)
 	mi.material_override = _wall_mat
 	_terrain.add_child(mi)
+	_build_bricks(blocks, rock, rng, str(_biome.get("walls", "rock")) == "brick", rcols)
 	for c in pillars:
 		_pillar(c, rcols, rng)
 	for c in low:
@@ -332,8 +315,7 @@ func set_terrain(cells: Array, low: Array = []) -> void:
 				floor_cells.append(fc)
 	for i in mini(floor_cells.size(), 2 + h / 10):
 		spots.append(floor_cells[rng.randi() % floor_cells.size()])
-	for c in spots:
-		_remains(c, rng)
+	# плоские останки на полу не рисуем (капитан 23.11): нужна нормальная 3D-модель скелета
 
 
 func _floor(rock: Dictionary, c: Vector2i) -> bool:
@@ -509,11 +491,11 @@ func _torch_flame(col: Color) -> Node3D:
 		_flame_tex.height = 64
 	var holder := Node3D.new()
 	var fire := CPUParticles3D.new()
-	fire.amount = 26
-	fire.lifetime = 0.55
+	fire.amount = 40
+	fire.lifetime = 0.7
 	fire.local_coords = false
 	fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	fire.emission_sphere_radius = 0.025
+	fire.emission_sphere_radius = 0.04
 	fire.direction = Vector3.UP
 	fire.spread = 8.0
 	fire.gravity = Vector3(0, 0.9, 0)
@@ -529,13 +511,13 @@ func _torch_flame(col: Color) -> Node3D:
 	sc.add_point(Vector2(1, 0.1))
 	fire.scale_amount_curve = sc
 	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1.0, 0.95, 0.75, 1.0))
-	ramp.add_point(0.25, Color(1.0, 0.72, 0.25, 0.95).lerp(col, 0.4))
+	ramp.set_color(0, Color(1.0, 0.7, 0.3, 0.75))   # без белого ядра: свечение не раздувает пламя в пятно
+	ramp.add_point(0.25, Color(1.0, 0.55, 0.15, 0.7).lerp(col, 0.4))
 	ramp.add_point(0.6, Color(0.95, 0.32, 0.06, 0.7).lerp(col, 0.25))
 	ramp.set_color(ramp.get_point_count() - 1, Color(0.25, 0.08, 0.04, 0.0))
 	fire.color_ramp = ramp
 	var qm := QuadMesh.new()
-	qm.size = Vector2(0.13, 0.17)
+	qm.size = Vector2(0.2, 0.27)
 	var fm := StandardMaterial3D.new()
 	fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -561,7 +543,7 @@ func _torch_flame(col: Color) -> Node3D:
 	corem.emission_energy_multiplier = 5.0
 	core.material_override = corem
 	core.position.y = 0.02
-	holder.add_child(core)
+	core.visible = false   # яркий шарик у фитиля выглядел жёлтой точкой — пламя без него
 	# искры
 	var sparks := CPUParticles3D.new()
 	sparks.amount = 5
@@ -802,7 +784,35 @@ func _decor(kind: String, c: Vector2i, d: Vector2i, rng: RandomNumberGenerator) 
 			_piece(_box(0.18, 0.2, 0.18), am, p + Vector3(0, 0.1, 0))
 			_piece(_box(0.4, 0.1, 0.18), am, p + Vector3(0, 0.25, 0))
 		"cobweb":
-			_cobweb(c, d)
+			pass   # паутину не рисуем (капитан 23.11: некрасивая)
+		"wall_crystals":
+			_wall_crystals(c, d, rng)
+
+
+## Кристаллы света растут из стены пучком в разные стороны, светятся цветом уровня и чуть освещают проход.
+func _wall_crystals(c: Vector2i, d: Vector2i, rng: RandomNumberGenerator) -> void:
+	var col := Color(str(_biome.get("torch", "#c8a0ff"))).lerp(Color(0.6, 0.85, 1.0), 0.35)
+	var base := _face_point(c, d, 0.02) + Vector3(0, rng.randf_range(0.35, 0.85), 0)
+	var out := Vector3(d.x, 0, d.y)
+	for i in rng.randi_range(3, 6):
+		var hh := rng.randf_range(0.12, 0.34)
+		var dir := (out * rng.randf_range(0.5, 1.0) + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.2, 0.9), rng.randf_range(-0.6, 0.6))).normalized()
+		var tip := MeshInstance3D.new()
+		tip.mesh = _cyl(0.0, rng.randf_range(0.025, 0.05), hh, 6)
+		var m := _m(col, 0.1, 2.2)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_color.a = 0.85
+		tip.material_override = m
+		var up := Vector3.UP
+		var basis := Basis.looking_at(dir, up if absf(dir.dot(up)) < 0.95 else Vector3.FORWARD).rotated(Basis.looking_at(dir, up if absf(dir.dot(up)) < 0.95 else Vector3.FORWARD).x, -PI / 2.0)
+		tip.transform = Transform3D(basis, base + dir * hh * 0.5)
+		(_decor_root if _decor_root != null else _terrain).add_child(tip)
+	var light := OmniLight3D.new()
+	light.light_color = col
+	light.light_energy = 0.9
+	light.omni_range = 2.0
+	light.position = base + out * 0.25
+	(_decor_root if _decor_root != null else _terrain).add_child(light)
 
 
 ## Останки искателя: череп, рёбра, кости, ржавый меч или топор, щит, шлем, дорожный мешок — лежат на полу.
@@ -1035,6 +1045,66 @@ func is_seen_cell(c: Vector2i) -> bool:
 	return _seen.is_empty() or _seen.has(c)
 
 
+## Объёмная кладка: на каждой грани стены, выходящей к полу, — настоящие кирпичи (или тёсаные камни) с зазорами,
+## чуть выступающие и неровные. Тёмный блок стены за ними — раствор между ними.
+func _build_bricks(blocks: Array, rock: Dictionary, rng: RandomNumberGenerator, brick: bool, rcols: Array) -> void:
+	var row_h := 0.16 if brick else 0.29
+	var len_base := 0.32 if brick else 0.46
+	var depth := 0.07 if brick else 0.1
+	var xforms: Array = []
+	var colors: Array = []
+	var tint := Color(1.12, 0.92, 0.82) if brick else Color(1.0, 1.0, 1.0)
+	for c in blocks:
+		for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+			if not _floor(rock, c + d):
+				continue
+			var normal := Vector3(d.x, 0, d.y)
+			var along := Vector3(absf(d.y), 0, absf(d.x))
+			var face := Vector3(cx(c.x), 0, cz(c.y)) + normal * (TILE * 0.5)
+			var rows := int(floor(WALL_H / row_h))
+			for r in rows:
+				var y := FLOOR_Y - 0.02 + (r + 0.5) * row_h
+				var t := -TILE * 0.5 + (len_base * 0.5 if r % 2 == 1 else 0.0) - len_base * rng.randf_range(0.0, 0.4)
+				while t < TILE * 0.5:
+					var l := len_base * rng.randf_range(0.8, 1.15)
+					var a0 := maxf(t, -TILE * 0.5)
+					var a1 := minf(t + l, TILE * 0.5)
+					if a1 - a0 > 0.06:
+						var mid := (a0 + a1) * 0.5
+						var size := Vector3(a1 - a0 - 0.018, row_h - 0.02, depth)
+						var basis := Basis(along, normal.cross(along) if false else Vector3.UP, normal)
+						basis = Basis(along * size.x, Vector3.UP * size.y, normal * size.z)
+						# кирпич выступает из раствора всего на 1–2 см: в полутьме верхние грани не сливаются в полосы
+						var pos := face + along * mid + Vector3(0, y, 0) + normal * (size.z * 0.5 - depth + rng.randf_range(0.008, 0.02))
+						xforms.append(Transform3D(basis.rotated(Vector3.UP, 0.0), pos))
+						var col: Color = (rcols[0] as Color).lerp(rcols[1], rng.randf()) * rng.randf_range(0.8, 1.25)
+						col = Color(col.r * tint.r, col.g * tint.g, col.b * tint.b) * (1.35 if not brick else 1.15)
+						col.a = 1.0
+						colors.append(col)
+					t += l
+	if xforms.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = BoxMesh.new()
+	mm.instance_count = xforms.size()
+	for i in xforms.size():
+		mm.set_instance_transform(i, xforms[i])
+		mm.set_instance_color(i, colors[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _stone_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3(2.2, 2.2, 2.2)
+	mat.roughness = 0.9
+	mi.material_override = mat
+	_terrain.add_child(mi)
+
+
 ## Фигурки, которые стены не должны закрывать (ученик и видимые существа): стена между ними и камерой
 ## становится решётчато-прозрачной. points — мировые позиции ног.
 func set_cutouts(points: PackedVector3Array) -> void:
@@ -1082,24 +1152,76 @@ void fragment() {
 			|| (bit(mask, 4.0) && lp.x < rim) || (bit(mask, 8.0) && lp.x > 1.0 - rim);
 		col = edge ? col * 0.62 : vec3(0.012);
 	} else {
-	float hcoord = bw.x > bw.z ? wpos.z : wpos.x;
-	if (brick > 0.5) {
-		// кирпич: ряды по 0.16, сдвиг через ряд, тёмные швы
-		float row = floor(wpos.y / 0.16);
-		float u = hcoord / 0.32 + mod(row, 2.0) * 0.5;
-		float seam = step(fract(u), 0.07) + step(fract(wpos.y / 0.16), 0.1);
-		col = mix(col * vec3(1.12, 0.95, 0.88), col * 0.45, clamp(seam, 0.0, 1.0));
-	} else {
-		// скала: крупные тёсаные блоки неровной ширины, швы темнее
-		float row = floor(wpos.y / 0.31);
-		float u = hcoord / (0.5 + 0.13 * sin(row * 3.1)) + fract(sin(row * 12.7) * 43.7);
-		float seam = step(fract(u), 0.05) + step(fract(wpos.y / 0.31), 0.07);
-		float shade = 0.85 + 0.3 * fract(sin(floor(u) * 7.3 + row * 3.7) * 91.1);
-		col = mix(col * shade, col * 0.4, clamp(seam, 0.0, 1.0));
-	}
+		col *= 0.32;   // раствор за объёмными кирпичами
 	}
 	ALBEDO = col;
 	ROUGHNESS = 0.92;
+}
+"""
+
+
+const FLOOR_SHADER := """
+shader_type spatial;
+uniform vec3 col_a : source_color;
+uniform vec3 col_b : source_color;
+uniform int style = 0;
+uniform sampler2D tex : filter_linear_mipmap, repeat_enable;
+varying vec3 wpos;
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+vec2 hash2(vec2 p) {
+	p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+	return fract(sin(p) * 43758.5453);
+}
+// ячейки Вороного: x — до ближайшего центра, y — до шва, z — номер ячейки
+vec3 voronoi(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	float id = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 g = vec2(float(x), float(y));
+			vec2 o = hash2(i + g);
+			float d = length(g + o - f);
+			if (d < d1) { d2 = d1; d1 = d; id = dot(i + g, vec2(7.0, 113.0)); }
+			else if (d < d2) { d2 = d; }
+		}
+	}
+	return vec3(d1, d2 - d1, fract(sin(id) * 91.7));
+}
+void fragment() {
+	vec2 p = wpos.xz;
+	float n = texture(tex, p * 0.35).r;
+	vec3 col = mix(col_a, col_b, n);
+	float rough = 0.9;
+	if (style == 0 || style == 2 || style == 4) {
+		// плиты (крупные), булыжник (мелкий), мрамор (крупный, гладкий)
+		float sc = style == 2 ? 2.6 : 1.15;
+		vec3 v = voronoi(p * sc);
+		float seam = 1.0 - smoothstep(0.015, 0.05, v.y);
+		col = mix(col_a, col_b, v.z) * mix(0.82, 1.12, n);
+		if (style == 2) { col *= 0.9 + 0.2 * (1.0 - v.x); }
+		col = mix(col, col * 0.55, seam);
+		rough = style == 4 ? 0.35 : 0.88;
+	} else if (style == 1) {
+		// доски вдоль x: ширина 0.22, стыки в разнобой, волокна
+		float row = floor(p.y / 0.22);
+		float off = fract(sin(row * 17.3) * 43.1) * 3.0;
+		float len = 1.4 + fract(sin(row * 7.7) * 13.3);
+		float seam = step(fract(p.y / 0.22), 0.06) + step(fract((p.x + off) / len), 0.015);
+		float grain = texture(tex, vec2(p.x * 0.15, p.y * 2.5)).r;
+		col = mix(col_a, col_b, fract(sin(row * 3.1 + floor((p.x + off) / len)) * 51.3)) * mix(0.8, 1.15, grain);
+		col = mix(col, col * 0.3, clamp(seam, 0.0, 1.0));
+		rough = 0.8;
+	} else {
+		// утоптанная земля с камешками
+		vec3 v = voronoi(p * 4.0);
+		col = mix(col_a, col_b, texture(tex, p * 0.8).r) * (0.85 + 0.3 * n);
+		col = mix(col, col_b * 1.3, (1.0 - smoothstep(0.08, 0.16, v.x)) * step(0.7, v.z));
+	}
+	ALBEDO = col;
+	ROUGHNESS = rough;
 }
 """
 
@@ -1119,7 +1241,8 @@ void fragment() {
 	float depth = textureLod(depth_tex, SCREEN_UV, 0.0).r;
 	vec4 view = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
 	view.xyz /= view.w;
-	vec3 world = (INV_VIEW_MATRIX * vec4(view.xyz, 1.0)).xyz;
+	// точку чуть ближе к камере: грань стены лежит ровно на границе клеток, иначе пиксели прыгают между ними (полосы)
+	vec3 world = (INV_VIEW_MATRIX * vec4(view.xyz * 0.993, 1.0)).xyz;
 	vec2 uv = (world.xz - rect.xy) / rect.zw;
 	bool outside = uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0;
 	uv = clamp(uv, vec2(0.0), vec2(1.0));
@@ -1151,7 +1274,7 @@ func show_reachable(cells: Array) -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.albedo_texture = _puff_texture()  # мягкое пятно вместо квадрата — сетка не проступает
-		m.albedo_color = Color(0.5, 0.82, 1.0, 0.22)
+		m.albedo_color = Color(0.6, 0.85, 1.0, 0.09)   # куда можно шагнуть — едва заметно
 		mi.material_override = m
 		add_child(mi)
 		_reach.append(mi)

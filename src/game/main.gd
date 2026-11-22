@@ -290,7 +290,8 @@ func _on_move(cell: Vector2i) -> void:
 
 
 func _refresh() -> void:
-	table.show_reachable(enc.reachable() if state == State.PLAY and enc.result == "" else [])
+	# куда шагнуть — только в бою (шагов мало); при свободной ходьбе пятна покрывали весь пол и выдавали сетку
+	table.show_reachable(enc.reachable() if state == State.PLAY and enc.result == "" and not enc.exploring() else [])
 	table.follow_cell(enc.board.player().cell, enc.board)
 	_show_picks()
 	hud.update_player(enc.board)
