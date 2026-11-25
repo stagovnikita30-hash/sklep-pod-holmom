@@ -1,0 +1,14 @@
+{
+  "_comment": "Склеп загружается, герой входит в зал своими ногами (черновик полного сценария прохождения).",
+  "level": "crypt",
+  "steps": [
+    {"at": 0.4, "enemy": {"name": "Костяшка-1", "kill": true}},
+    {"at": 0.4, "enemy": {"name": "Рубака-1", "freeze": true}},
+    {"at": 0.4, "enemy": {"name": "Рубака-2", "freeze": true}},
+    {"at": 0.5, "expect": {"state": "move", "keys": 0}},
+    {"at": 0.6, "hold": ["move_forward"]},
+    {"at": 4.2, "release": ["move_forward"]},
+    {"at": 4.4, "expect": {"z_max": 8.0}},
+    {"at": 4.6, "end": true}
+  ]
+}

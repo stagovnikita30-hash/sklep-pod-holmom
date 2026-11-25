@@ -17,7 +17,7 @@ const PENS := {"Г": Vector2(-6.0, 16.0), "В": Vector2(3.0, 16.0), "А": Vector
 ## Мощёная дорожка для ящика (загон В).
 const LANE := Rect2(1.2, 7.6, 3.6, 7.2)
 
-var arena: TestArena
+var arena: Level
 var _barrels := 0
 
 
@@ -30,7 +30,7 @@ static func paved(x: float, z: float) -> bool:
 	return LANE.has_point(Vector2(x, z))
 
 
-func build(a: TestArena) -> PuzzleYard:
+func build(a: Level) -> PuzzleYard:
 	arena = a
 	_torches()
 	_key_door()

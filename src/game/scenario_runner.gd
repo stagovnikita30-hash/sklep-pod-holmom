@@ -17,12 +17,13 @@ extends Node
 ##                                                       — управление врагом: замереть (ИИ не решает сам), поставить, ударить сейчас
 ##   {"at": 4.5, "expect_enemy": {"name": "Гоблин", "state": "stunned", "hp_max": 1}} — проверка врага или манекена
 ##   {"at": 4.5, "expect_gone": "Бочка-5"}              — предмет должен исчезнуть
+##   верхний уровень файла: "level": "crypt" и "spawn" — где начать; "enemy": {"name", "hp": 1} — поправить, {"kill": true} — убить
 ##   {"at": 4.6, "player": {"hp": 1}}                    — поправить героя (здоровье, mana, keys)
 ## Журнал состояния героя — <out>/trace.jsonl (каждые 0,1 с и на шагах). В конце «SCENARIO PASS/FAIL» и код выхода.
 
 signal finished(passed: bool)
 
-var arena: TestArena
+var arena: Level
 var steps: Array = []
 var out_dir := ""
 var name_ := ""
@@ -163,6 +164,10 @@ func _enemy_step(e: Dictionary) -> void:
 		if node is CharacterBody3D:
 			(node as CharacterBody3D).velocity = Vector3.ZERO
 		(node as Node3D).reset_physics_interpolation()
+	if e.has("hp") and "hp" in node:
+		node.set("hp", int(e["hp"]))
+	if bool(e.get("kill", false)) and node.has_method("take_hit"):
+		node.call("take_hit", {"source": arena.player, "damage": 9999, "poise": 0, "knockback": 0.0, "kind": "script", "pos": (node as Node3D).global_position + Vector3.UP})
 	if bool(e.get("face_player", false)) and "facing_yaw" in node:
 		node.set("facing_yaw", PlayerRules.yaw_of(arena.player.global_position - (node as Node3D).global_position))
 	match str(e.get("do", "")):

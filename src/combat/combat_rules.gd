@@ -46,6 +46,20 @@ static func in_guard_arc(def_pos: Vector3, def_fwd: Vector3, att_pos: Vector3, g
 ## Исход удара по защищающемуся: "parry" — щит поднят только что (окно парирования),
 ## "block" — щит поднят раньше, "hit" — щита нет или удар сбоку/сзади.
 ## pressed_at — когда подняли щит, prev_pressed_at — когда поднимали до этого (частое нажатие сужает окно).
+## Сколько парирований подряд: +1, если прошлое было не дольше memory секунд назад, иначе счёт с единицы.
+static func parry_count(was: int, since_last: float, memory: float) -> int:
+	return was + 1 if was > 0 and since_last <= memory else 1
+
+
+## Особые удары: unblockable — щит не держит совсем (ловушка, кольцо по полу), unparryable — только блок.
+static func limit_defense(res: String, hit: Dictionary) -> String:
+	if bool(hit.get("unblockable", false)):
+		return "hit"
+	if bool(hit.get("unparryable", false)) and res == "parry":
+		return "block"
+	return res
+
+
 static func defend(now: float, guarding: bool, pressed_at: float, prev_pressed_at: float, in_arc: bool, block: Dictionary) -> String:
 	if not guarding or not in_arc:
 		return "hit"

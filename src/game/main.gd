@@ -1,9 +1,10 @@
 extends Node
 ## Точка входа: главное меню, пауза, настройки, сохранения и текущий уровень.
-## Этап 1: уровень — тестовая арена с героем (TestArena).
+## Уровни: arena (тренировка), crypt (склеп), world (мир). Переход — сигнал Level.leave.
 ##
 ## Служебные флаги (после «--»):
 ##   --arena                 сразу на арену, без меню
+##   --level=<crypt|world|arena> [--spawn=<точка>]   сразу на уровень
 ##   --shot=<путь.png>       снимок экрана через --shot-at секунд (по умолчанию 1.5), затем выход
 ##   --fps                   счётчик кадров в углу
 ##   --scenario=<файл.json>  сценарий нажатий (ScenarioRunner), --out=<папка> для снимков и журнала; затем выход
@@ -12,7 +13,9 @@ extends Node
 var screens: Screens
 var options: OptionsPanel
 var saves: SavesPanel
-var level: Node3D
+var level: Level
+var _fade: ColorRect
+var _traveling := false
 var scenario: ScenarioRunner
 var _scripted := false   # идёт сценарий: курсор не захватываем, камера не слушает мышь
 var _fps_label: Label
@@ -48,19 +51,38 @@ func _ready() -> void:
 	_fps_label.visible = false
 	root.add_child(_fps_label)
 
+	_fade = ColorRect.new()
+	_fade.color = Color(0.02, 0.015, 0.02, 0.0)
+	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_fade)
+
 	var args := OS.get_cmdline_user_args()
 	_show_fps = args.has("--fps")
 	_fps_label.visible = _show_fps
 	var scen := ""
 	var out := ""
+	var lvl := ""
+	var spawn := ""
 	for a in args:
-		if a.begins_with("--scenario="):
+		if a.begins_with("--level="):
+			lvl = a.trim_prefix("--level=")
+		elif a.begins_with("--spawn="):
+			spawn = a.trim_prefix("--spawn=")
+		elif a.begins_with("--scenario="):
 			scen = a.trim_prefix("--scenario=")
 		elif a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
 	_scripted = scen != ""
-	if args.has("--arena") or scen != "":
-		_start_arena()
+	if scen != "":
+		var sd := Content.load_json(scen)
+		lvl = str(sd.get("level", "arena"))
+		spawn = str(sd.get("spawn", ""))
+	elif args.has("--arena"):
+		lvl = "arena"
+	if lvl != "":
+		Game.reset()
+		_start_level(lvl, spawn)
 	else:
 		screens.show_menu()
 	if scen != "":
@@ -97,8 +119,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 func _on_action(id: String) -> void:
 	match id:
-		"start_run", "sandbox", "continue":
-			_start_arena()
+		"start_run", "continue":
+			Game.reset()
+			_start_level("crypt")
+		"sandbox":
+			_start_level("arena")
 		"resume":
 			_resume()
 		"saves":
@@ -144,20 +169,48 @@ func _clear_level() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-func _start_arena() -> void:
+func _make_level(id: String) -> Level:
+	match id:
+		"crypt":
+			return Crypt.new()
+	return TestArena.new()
+
+
+func _start_level(id: String, spawn: String = "") -> void:
 	_clear_level()
 	screens.hide_all()
 	get_tree().paused = false
-	var arena := TestArena.new()
-	arena.process_mode = Node.PROCESS_MODE_PAUSABLE
-	add_child(arena)
-	arena.build()
-	level = arena
+	level = _make_level(id)
+	level.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(level)
+	level.build_level(spawn)
+	level.leave.connect(_travel)
+	if scenario != null:
+		scenario.arena = level
 	if _scripted:
-		arena.camera_rig.scripted = true
+		level.camera_rig.scripted = true
 	elif DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	Trace.line("level test_arena")
+	Trace.line("level %s spawn %s" % [id, spawn])
+
+
+## Переход: затемнение, новый уровень, проявление. Герой несёт с собой здоровье и ману.
+func _travel(to: String, spawn: String) -> void:
+	if _traveling or level == null:
+		return
+	_traveling = true
+	Game.store_hero(level.player)
+	Fx.reset()
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.35)
+	await tw.finished
+	if level != null:          # могли уйти в меню
+		_start_level(to, spawn)
+	var tw2 := create_tween()
+	tw2.tween_interval(0.15)
+	tw2.tween_property(_fade, "color:a", 0.0, 0.45)
+	await tw2.finished
+	_traveling = false
 
 
 func _start_scenario(path: String, out: String) -> void:
@@ -166,7 +219,7 @@ func _start_scenario(path: String, out: String) -> void:
 	if not scenario.load_file(path, out):
 		_quit_code(2)
 		return
-	scenario.arena = level as TestArena
+	scenario.arena = level
 	scenario.finished.connect(func(passed: bool): _quit_code(0 if passed else 1))
 	add_child(scenario)
 

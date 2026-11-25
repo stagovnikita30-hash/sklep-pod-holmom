@@ -4,15 +4,17 @@ extends Interactable
 
 var is_open := false
 var id := ""
+var item := "key"
 var _leaf: Node3D
 var _col: CollisionShape3D
 var _frame: CollisionShape3D
 
 
-func setup(title: String, id_: String, scale: float = 0.9) -> KeyDoor:
+func setup(title: String, id_: String, scale: float = 0.9, item_: String = "key") -> KeyDoor:
 	name = title
 	id = id_
-	prompt = "Открыть ключом"
+	item = item_
+	prompt = "Открыть ключом" if item == "key" else "Открыть багровым ключом"
 	reach = 2.4
 	var m := Prop.model("wall_doorway.glb", scale)
 	add_child(m)
@@ -23,6 +25,7 @@ func setup(title: String, id_: String, scale: float = 0.9) -> KeyDoor:
 		var c := Prop.box_shape(Vector3(1.0 * scale, 4.0 * scale, 1.0 * scale))
 		c.position.x = side * 1.5 * scale
 		add_child(c)
+	add_child(Prop.box_shape(Vector3(2.0 * scale, 1.2 * scale, 1.0 * scale), 3.4 * scale))
 	if Game.has_flag("door_" + id):
 		_open_now()
 	return self
@@ -35,8 +38,8 @@ func can_interact(_p: Player) -> bool:
 func interact(_p: Player) -> void:
 	if is_open:
 		return
-	if not Game.use_item("key"):
-		Game.toast.emit("Нужен ключ")
+	if not Game.use_item(item):
+		Game.toast.emit("Нужен ключ" if item == "key" else "Нужен багровый ключ")
 		Audio.play_at("refusal", global_position, -6.0)
 		return
 	Game.set_flag("door_" + id)

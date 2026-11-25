@@ -1,0 +1,149 @@
+class_name Level
+extends Node3D
+## Общая часть уровней (арена, склеп, мир): герой, камера, интерфейс, очередь атак, враги, возрождение,
+## качество картинки из настроек. Переход на другой уровень — сигнал leave (ведёт Main).
+
+signal leave(to: String, spawn: String)
+
+var id := ""
+var player: Player
+var camera_rig: CameraRig
+var hud: PlayHud
+var tokens: AttackTokens
+var combat := {}            # data/combat.json
+var enemies: Array = []
+var env: Environment
+var respawn_pos := Vector3.ZERO
+var respawn_yaw := 0.0
+var _leaving := false
+
+
+func build_level(_spawn: String = "") -> Level:
+	return self
+
+
+## Боевые данные и очередь атак — до врагов.
+func init_combat() -> void:
+	combat = Content.load_json("res://data/combat.json")
+	tokens = AttackTokens.new(combat.get("tokens", {}))
+
+
+# ---------------------------------------------------------------- картинка
+
+## Настройки изображения применяются сразу (окно настроек меняет Prefs на лету).
+func use_environment(e: Environment) -> void:
+	env = e
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	apply_prefs()
+	Prefs.changed.connect(apply_prefs)
+
+
+func apply_prefs() -> void:
+	if env == null:
+		return
+	var q := str(Prefs.get_value("quality"))
+	env.ssao_enabled = q != "low"
+	env.sdfgi_enabled = q == "high" and wants_sdfgi()
+	env.volumetric_fog_enabled = q == "high"
+	env.adjustment_brightness = float(Prefs.get_value("brightness"))
+	env.adjustment_contrast = float(Prefs.get_value("contrast"))
+	env.adjustment_saturation = float(Prefs.get_value("saturation")) * 1.02
+	var sun := get_node_or_null("Sun") as DirectionalLight3D
+	if sun != null:
+		sun.shadow_enabled = q != "low"
+
+
+func wants_sdfgi() -> bool:
+	return true
+
+
+## Тёплая лампа без теней, мимо SDFGI (факел, жаровня).
+func lamp(pos: Vector3, color: Color = Color(1.0, 0.66, 0.32), energy: float = 2.2, rng: float = 7.0) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.light_bake_mode = Light3D.BAKE_DISABLED
+	l.light_color = color
+	l.light_energy = energy
+	l.omni_range = rng
+	l.position = pos
+	add_child(l)
+	return l
+
+
+# ---------------------------------------------------------------- герой
+
+func add_player(pos: Vector3, yaw: float) -> void:
+	respawn_pos = pos
+	respawn_yaw = yaw
+	player = Player.new()
+	player.name = "Hero"
+	player.position = pos
+	player.rotation.y = yaw
+	add_child(player)
+	Game.restore_hero(player)
+	camera_rig = CameraRig.new()
+	camera_rig.name = "CameraRig"
+	add_child(camera_rig)
+	camera_rig.setup(player)
+	player.died.connect(_on_player_died)
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	add_child(layer)
+	hud = PlayHud.new()
+	layer.add_child(hud)
+	hud.setup(player)
+
+
+## Место отдыха: отсюда герой продолжит после гибели.
+func set_respawn(pos: Vector3, yaw: float) -> void:
+	respawn_pos = pos
+	respawn_yaw = yaw
+
+
+func _on_player_died() -> void:
+	await get_tree().create_timer(float(combat.get("player", {}).get("respawn_sec", 2.5)), false).timeout
+	if not is_inside_tree():
+		return
+	Fx.reset()
+	tokens.clear()
+	player.respawn(respawn_pos, respawn_yaw)
+	on_respawn()
+
+
+## После возрождения: закрытые бои начинаются заново (переопределяет уровень).
+func on_respawn() -> void:
+	pass
+
+
+func go_to(to: String, spawn: String) -> void:
+	if _leaving:
+		return
+	_leaving = true
+	leave.emit(to, spawn)
+
+
+# ---------------------------------------------------------------- враги
+
+func spawn_enemy(kind: String, title: String, pos: Vector3, yaw: float = 0.0) -> Enemy:
+	var defs: Dictionary = combat.get("enemies", {})
+	var e: Enemy = Boss.new() if bool(defs.get(kind, {}).get("boss", false)) else Enemy.new()
+	e.position = pos
+	add_child(e)
+	e.setup(kind, defs, tokens, title)
+	e.home = pos
+	e.facing_yaw = yaw
+	e.died.connect(_on_enemy_died)
+	enemies.append(e)
+	return e
+
+
+func enemy_named(title: String) -> Enemy:
+	for e in enemies:
+		if is_instance_valid(e) and str(e.name) == title:
+			return e
+	return null
+
+
+func _on_enemy_died(_e: Enemy) -> void:
+	pass

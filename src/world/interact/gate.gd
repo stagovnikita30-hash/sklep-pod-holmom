@@ -35,6 +35,13 @@ func open() -> void:
 	opened.emit()
 
 
+## Сразу открыта (без движения и звука) — уровень загружен, а решётку уже открывали.
+func open_now() -> void:
+	is_open = true
+	_panel.position.y = -_height
+	_col.disabled = true
+
+
 func close() -> void:
 	if not is_open:
 		return

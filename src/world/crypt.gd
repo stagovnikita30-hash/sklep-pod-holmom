@@ -1,0 +1,584 @@
+class_name Crypt
+extends Level
+## Подземелье из данных (data/crypt.json): стены и пол по карте из букв, проходы, предметы, враги, связи «что открывает что»,
+## комнаты, что запираются на бой. Набор — KayKit Dungeon (CC0), клетка 4 м.
+
+const DATA := "res://data/crypt.json"
+
+var data := {}
+var _cell := 4.0
+var _origin := Vector2(10, 10)
+var _links := {}            # id → узел решётки или двери
+var _objs := {}             # имя → узел
+var _locks: Array = []      # {room, rect, gates, enemies, boss, state: idle|fight|done}
+var _late: Array = []       # предметы, что появятся после зачистки комнаты
+
+
+func wants_sdfgi() -> bool:
+	return false
+
+
+func build_level(spawn: String = "") -> Level:
+	name = "Crypt"
+	id = "crypt"
+	data = Content.load_json(DATA)
+	_cell = float(data.get("cell", 4.0))
+	_origin = Vector2(float(data["origin"][0]), float(data["origin"][1]))
+	init_combat()
+	_environment()
+	_floor_and_walls()
+	_build_links()
+	var sp: Dictionary = data["spawns"].get(spawn, data["spawns"]["door"])
+	add_player(at(sp["at"]) + Vector3.UP * 0.1, deg_to_rad(float(sp.get("yaw", 0))))
+	_lantern()
+	_build_objects()
+	_build_wires()
+	_build_locks()
+	_torches()
+	Fx.prewarm(self)
+	Audio.set_zone("crypt")
+	Audio.music("crypt")
+	if not Game.has_flag("seen_crypt"):
+		Game.set_flag("seen_crypt")
+		hud.banner("Склеп под холмом", 3.0)
+	return self
+
+
+## Клетка (дробная) → точка в мире.
+func at(c) -> Vector3:
+	return Vector3((float(c[0]) - _origin.x) * _cell, 0.0, (float(c[1]) - _origin.y) * _cell)
+
+
+## Прямоугольник комнаты в метрах (xz).
+func room_rect(letter: String) -> Rect2:
+	var rc := DungeonRules.room_cells(data["map"], letter)
+	var a := at([rc.position.x - 0.5, rc.position.y - 0.5])
+	return Rect2(a.x, a.z, rc.size.x * _cell, rc.size.y * _cell)
+
+
+func room_at(p: Vector3) -> String:
+	return DungeonRules.cell(data["map"], int(round(p.x / _cell + _origin.x)), int(round(p.z / _cell + _origin.y)))
+
+
+# ---------------------------------------------------------------- свет, пол, стены
+
+func _environment() -> void:
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.012, 0.014, 0.024)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.42, 0.5, 0.72)
+	e.ambient_light_energy = 0.42
+	e.tonemap_mode = Environment.TONE_MAPPER_AGX
+	e.tonemap_exposure = 1.15
+	e.glow_enabled = true
+	e.glow_intensity = 0.7
+	e.glow_bloom = 0.08
+	e.ssao_radius = 1.6
+	e.ssao_intensity = 2.2
+	e.fog_enabled = true
+	e.fog_light_color = Color(0.06, 0.08, 0.14)
+	e.fog_density = 0.012
+	e.volumetric_fog_density = 0.018
+	e.volumetric_fog_albedo = Color(0.75, 0.82, 1.0)
+	e.volumetric_fog_length = 40.0
+	e.volumetric_fog_ambient_inject = 0.35
+	e.adjustment_enabled = true
+	use_environment(e)
+	# слабый холодный свет сверху — чтобы формы читались вдали от факелов
+	var moon := DirectionalLight3D.new()
+	moon.rotation_degrees = Vector3(-72.0, 30.0, 0.0)
+	moon.light_color = Color(0.55, 0.66, 1.0)
+	moon.light_energy = 0.28
+	moon.shadow_enabled = false
+	add_child(moon)
+
+
+func _floor_and_walls() -> void:
+	var body := StaticBody3D.new()
+	body.name = "Floor"
+	body.collision_layer = Player.LAYER_WORLD
+	body.collision_mask = 0
+	var col := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(160, 1, 160)
+	col.shape = bs
+	col.position.y = -0.5
+	body.add_child(col)
+	add_child(body)
+	var spiky := {}
+	for o in data["objects"]:
+		if str(o["type"]) == "spikes":
+			spiky[Vector2i(int(o["at"][0]), int(o["at"][1]))] = true
+	var map: Array = data["map"]
+	for r in map.size():
+		for c in str(map[r]).length():
+			if DungeonRules.cell(map, c, r) == " " or spiky.has(Vector2i(c, r)):
+				continue
+			var h := _hash(c, r, 1)
+			var f := "floor_tile_large.gltf.glb"
+			if h % 7 == 0:
+				f = "floor_tile_large_rocks.gltf.glb"
+			var m := Prop.model(f, _cell / 4.0)
+			m.position = at([c, r]) + Vector3(0, -0.05, 0)
+			m.rotation.y = PI * 0.5 * (h % 4)
+			add_child(m)
+	var lit := {}
+	for t in data.get("torches", []):
+		lit["%d,%d,%s" % [int(t[0]), int(t[1]), str(t[2])]] = true
+	for w in DungeonRules.walls(data):
+		var pos: Vector2 = w["pos"]
+		var inward: Vector2i = w["inward"]
+		var yaw := atan2(float(inward.x), float(inward.y))
+		var h2 := _hash(int(pos.x * 2.0), int(pos.y * 2.0), 2)
+		var file := "wall.gltf.glb"
+		var cell_in := Vector2i(int(round(pos.x + inward.x * 0.5)), int(round(pos.y + inward.y * 0.5)))
+		var side: String = {Vector2i(0, 1): "n", Vector2i(0, -1): "s", Vector2i(1, 0): "w", Vector2i(-1, 0): "e"}[inward]
+		if not lit.has("%d,%d,%s" % [cell_in.x, cell_in.y, side]):
+			match h2 % 12:
+				0, 1:
+					file = "wall_cracked.gltf.glb"
+				2:
+					file = "wall_pillar.gltf.glb"
+				3:
+					file = "wall_shelves.gltf.glb" if bool(w["outer"]) else "wall.gltf.glb"
+				4:
+					file = "wall_arched.gltf.glb"
+		_wall(at([pos.x, pos.y]), yaw, file)
+
+
+func _wall(pos: Vector3, yaw: float, file: String) -> void:
+	var b := StaticBody3D.new()
+	b.collision_layer = Player.LAYER_WORLD
+	b.collision_mask = 0
+	b.add_child(Prop.model(file, _cell / 4.0))
+	b.add_child(Prop.box_shape(Vector3(_cell + 0.06, _cell, 1.0)))
+	b.position = pos
+	b.rotation.y = yaw
+	add_child(b)
+
+
+## Открытый проём: дверная стена без створки, боковины и перемычка.
+func _doorway(pos: Vector3, yaw: float, title: String) -> void:
+	var b := StaticBody3D.new()
+	b.name = title
+	b.collision_layer = Player.LAYER_WORLD
+	b.collision_mask = 0
+	var m := Prop.model("wall_doorway.glb", _cell / 4.0)
+	var leaf := Prop.find_mesh(m, "wall_doorway_door")
+	if leaf != null:
+		leaf.visible = false
+	b.add_child(m)
+	for side in [-1.0, 1.0]:
+		var c := Prop.box_shape(Vector3(1.0, _cell, 1.0))
+		c.position.x = side * 1.5
+		b.add_child(c)
+	var top := Prop.box_shape(Vector3(2.0, 1.2, 1.0), 3.4)
+	b.add_child(top)
+	b.position = pos
+	b.rotation.y = yaw
+	add_child(b)
+
+
+static func _hash(a: int, b: int, c: int) -> int:
+	return absi((a * 73856093) ^ (b * 19349663) ^ (c * 83492791)) % 9973
+
+
+# ---------------------------------------------------------------- проходы
+
+func _build_links() -> void:
+	for l in data["links"]:
+		var a := DungeonRules.vec(l["a"])
+		var b := DungeonRules.vec(l["b"])
+		var pos := at([(a.x + b.x) * 0.5, (a.y + b.y) * 0.5])
+		var d := a - b                      # от b к a: лицом к той стороне, откуда приходит игрок
+		var yaw := atan2(float(d.x), float(d.y))
+		var lid := str(l["id"])
+		match str(l["kind"]):
+			"open":
+				_doorway(pos, yaw, lid)
+			"gate":
+				var g := Gate.new()
+				add_child(g)
+				g.setup(lid, _cell / 4.0)
+				g.position = pos
+				g.rotation.y = yaw
+				_links[lid] = g
+				if bool(l.get("open", false)) or Game.has_flag("open_" + lid):
+					g.open_now()
+			"key":
+				var k := KeyDoor.new()
+				add_child(k)
+				k.setup(lid, lid, _cell / 4.0, str(l.get("item", "key")))
+				k.position = pos
+				k.rotation.y = yaw
+				_links[lid] = k
+				if str(l.get("item", "key")) == "boss_key":
+					for sx in [-1.0, 1.0]:
+						var ban := Prop.model("banner_patternA_red.gltf.glb", 1.0)
+						ban.position = pos + Vector3(sx * 2.9, 0, 0.0).rotated(Vector3.UP, yaw)
+						ban.rotation.y = yaw
+						add_child(ban)
+			"exit":
+				_doorway(pos, yaw, lid + "-арка")
+				var x := LevelExit.new()
+				add_child(x)
+				x.setup(lid, str(l.get("to", "world")), str(l.get("spawn", "")), true)
+				x.position = pos + Vector3(-d.x, 0, -d.y) * 0.4
+				x.rotation.y = yaw
+				_daylight(pos + Vector3(-d.x, 0, -d.y) * 1.2, yaw)
+
+
+## Светлый проём наружу: плоскость дневного света и лампа.
+func _daylight(pos: Vector3, yaw: float) -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2.6, 3.2)
+	mi.mesh = q
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.3, 1.25, 1.1)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos + Vector3.UP * 1.6
+	mi.rotation.y = yaw
+	add_child(mi)
+	var inward := Vector3(sin(yaw), 0, cos(yaw))
+	lamp(pos + inward * 1.4 + Vector3.UP * 2.0, Color(0.95, 0.95, 0.85), 3.0, 9.0)
+
+
+# ---------------------------------------------------------------- предметы и враги
+
+func _build_objects() -> void:
+	for o in data["objects"]:
+		if o.has("after") and not Game.has_flag("clear_" + str(o["after"])):
+			_late.append(o)
+			continue
+		_object(o)
+
+
+func _object(o: Dictionary) -> Node3D:
+	var pos := at(o["at"])
+	var yaw := deg_to_rad(float(o.get("yaw", 0)))
+	var nm := str(o.get("name", ""))
+	var n: Node3D = null
+	match str(o["type"]):
+		"sign":
+			var s := SignPost.new()
+			add_child(s)
+			s.setup(nm, str(o["text"]))
+			n = s
+		"barrel":
+			var b := Breakable.new()
+			b.name = nm
+			add_child(b)
+			b.setup("barrel_small.gltf.glb", 0.95, Vector3(0.9, 1.0, 0.9), str(o.get("drop", "")))
+			n = b
+		"torch":
+			var t := Torch.new()
+			add_child(t)
+			t.setup(nm, Game.has_flag("lit_" + nm))
+			t.lit_changed.connect(func(on: bool): Game.set_flag("lit_" + nm, on))
+			n = t
+		"chest":
+			var c := Chest.new()
+			add_child(c)
+			c.setup(str(o["item"]), nm.trim_prefix("Сундук-"), bool(o.get("gold", false)))
+			n = c
+		"block":
+			var bl := PushBlock.new()
+			bl.setup(nm, pos + Vector3.UP * 0.01, 1.2 if bool(o.get("big", false)) else 1.0)
+			bl.room = room_rect(str(o["room"])).grow(1.0)
+			add_child(bl)
+			_objs[nm] = bl
+			return bl
+		"plate":
+			var pl := PressurePlate.new()
+			add_child(pl)
+			pl.setup(nm, true, false)
+			n = pl
+		"lever":
+			var lv := Lever.new()
+			add_child(lv)
+			lv.setup(nm)
+			n = lv
+		"spikes":
+			var sp := SpikeTrap.new()
+			add_child(sp)
+			sp.setup(nm, float(o.get("phase", 0.0)))
+			n = sp
+		"barrier":
+			n = _barrier(nm)
+		"pillar":
+			n = _pillar(nm)
+		"rest":
+			var r := RestPoint.new()
+			add_child(r)
+			r.setup(nm)
+			n = r
+		"portal":
+			n = _portal(o)
+		"enemy":
+			if Game.has_flag("dead_" + nm):
+				return null
+			var e := spawn_enemy(str(o["kind"]), nm, pos + Vector3.UP * 0.1, deg_to_rad(float(o.get("yaw", 180))))
+			e.leash = room_rect(str(o["room"]))
+			if e is Boss:
+				_boss_setup(e as Boss)
+			_objs[nm] = e
+			return e
+	if n != null:
+		n.position = pos
+		n.rotation.y = yaw
+		_objs[nm] = n
+	return n
+
+
+## Низкий барьер: тело не пройдёт, а ветер, огонь и взгляд проходят (слой «тела», не «мир»).
+func _barrier(title: String) -> Node3D:
+	var b := StaticBody3D.new()
+	b.name = title
+	b.collision_layer = Player.LAYER_ACTORS
+	b.collision_mask = 0
+	b.add_child(Prop.model("barrier.gltf.glb", _cell / 4.0))
+	b.add_child(Prop.box_shape(Vector3(_cell + 0.1, 1.15, 0.6)))
+	add_child(b)
+	return b
+
+
+func _pillar(title: String) -> Node3D:
+	var b := StaticBody3D.new()
+	b.name = title
+	b.collision_layer = Player.LAYER_WORLD
+	b.collision_mask = 0
+	b.add_child(Prop.model("pillar_decorated.gltf.glb" if _hash(title.hash(), 3, 1) % 2 == 0 else "pillar.gltf.glb", _cell / 4.0))
+	b.add_child(Prop.box_shape(Vector3(1.35, 4.0, 1.35)))
+	add_child(b)
+	return b
+
+
+## Портал наружу: светящееся кольцо, E — войти. Виден после победы над боссом (стоит в комнате награды).
+func _portal(o: Dictionary) -> Node3D:
+	var x := LevelExit.new()
+	add_child(x)
+	x.setup(str(o["name"]), str(o.get("to", "world")), str(o.get("spawn", "")), false, str(o.get("text", "Войти")))
+	var mi := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.95
+	t.outer_radius = 1.15
+	mi.mesh = t
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.9, 2.0, 2.6)
+	mi.material_override = mat
+	mi.rotation.x = PI * 0.5
+	mi.position.y = 1.35
+	x.add_child(mi)
+	var disc := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2.0, 2.0)
+	disc.mesh = q
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	dm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	dm.albedo_color = Color(0.3, 0.7, 1.0, 0.55)
+	dm.albedo_texture = Fx._dot_texture()
+	disc.material_override = dm
+	disc.position.y = 1.35
+	x.add_child(disc)
+	var l := OmniLight3D.new()
+	l.light_bake_mode = Light3D.BAKE_DISABLED
+	l.light_color = Color(0.4, 0.8, 1.0)
+	l.light_energy = 2.5
+	l.omni_range = 7.0
+	l.position.y = 1.5
+	x.add_child(l)
+	return x
+
+
+func _torches() -> void:
+	var dirs := {"n": Vector2i(0, -1), "s": Vector2i(0, 1), "e": Vector2i(1, 0), "w": Vector2i(-1, 0)}
+	for t in data.get("torches", []):
+		var dir: Vector2i = dirs[str(t[2])]
+		var c := Vector2i(int(t[0]), int(t[1]))
+		if DungeonRules.cell(data["map"], c.x, c.y) == DungeonRules.cell(data["map"], c.x + dir.x, c.y + dir.y) \
+				or DungeonRules.link_map(data).has(DungeonRules.edge_key(c, c + dir)):
+			push_warning("факел не на стене: " + str(t))
+			continue
+		var edge := at([c.x + dir.x * 0.5, c.y + dir.y * 0.5])
+		var inward := Vector3(-dir.x, 0, -dir.y)
+		var m := Prop.model("torch_mounted.gltf.glb", 1.2)
+		m.position = edge + inward * 0.5 + Vector3.UP * 2.0
+		m.rotation.y = atan2(inward.x, inward.z)
+		add_child(m)
+		lamp(edge + inward * 1.3 + Vector3.UP * 2.7, Color(1.0, 0.62, 0.3), 2.4, 8.5)
+		var fl := Fx.fire_trail()
+		fl.amount = 10
+		fl.position = edge + inward * 0.95 + Vector3.UP * 2.62
+		add_child(fl)
+
+
+## Фонарь героя: мягкий тёплый свет вокруг, чтобы в тёмных углах было видно.
+func _lantern() -> void:
+	var l := OmniLight3D.new()
+	l.light_bake_mode = Light3D.BAKE_DISABLED
+	l.light_color = Color(1.0, 0.82, 0.6)
+	l.light_energy = 0.75
+	l.omni_range = 7.5
+	l.position = Vector3(0, 2.1, 0)
+	player.add_child(l)
+
+
+# ---------------------------------------------------------------- связи
+
+func open_link(lid: String) -> void:
+	var g = _links.get(lid)
+	if g is Gate:
+		Game.set_flag("open_" + lid)
+		(g as Gate).open()
+
+
+func _build_wires() -> void:
+	for w in data.get("wires", []):
+		var when: Dictionary = w["when"]
+		var todo: Array = w.get("open", [])
+		if when.has("torches"):
+			var ts: Array = []
+			for nm in when["torches"]:
+				ts.append(_objs[str(nm)])
+			var check := func(_on: bool = true) -> void:
+				if ts.all(func(t): return is_instance_valid(t) and t.lit):
+					for g in todo:
+						open_link(str(g))
+			for t in ts:
+				(t as Torch).lit_changed.connect(check)
+		elif when.has("plate"):
+			(_objs[str(when["plate"])] as PressurePlate).changed.connect(func(on: bool) -> void:
+				if on:
+					for g in todo:
+						open_link(str(g)))
+		elif when.has("lever"):
+			(_objs[str(when["lever"])] as Lever).toggled.connect(func(on: bool) -> void:
+				for g in todo:
+					if on:
+						open_link(str(g)))
+
+
+# ---------------------------------------------------------------- комнаты, что запираются на бой
+
+func _build_locks() -> void:
+	for l in data.get("locks", []):
+		var room := str(l["room"])
+		_locks.append({"room": room, "rect": room_rect(room), "gates": l.get("gates", []), "enemies": l.get("enemies", []),
+			"boss": str(l.get("boss", "")), "state": "done" if Game.has_flag("clear_" + room) else "idle"})
+
+
+func _physics_process(_dt: float) -> void:
+	if player == null:
+		return
+	for l in _locks:
+		match str(l["state"]):
+			"idle":
+				var r: Rect2 = l["rect"]
+				if player.state != Player.State.DEAD and r.grow(-2.2).has_point(Vector2(player.global_position.x, player.global_position.z)):
+					_lock_start(l)
+			"fight":
+				if _all_dead(l["enemies"]):
+					_lock_clear(l)
+
+
+func _all_dead(names: Array) -> bool:
+	for nm in names:
+		var e = _objs.get(str(nm))
+		if e != null and is_instance_valid(e) and not (e as Enemy).is_dead():
+			return false
+	return true
+
+
+func _lock_start(l: Dictionary) -> void:
+	l["state"] = "fight"
+	for g in l["gates"]:
+		(_links[str(g)] as Gate).close()
+	Audio.play("wall_rise", -4.0, 0.8)
+	for nm in l["enemies"]:
+		var e := _objs.get(str(nm)) as Enemy
+		if e == null or not is_instance_valid(e):
+			continue
+		e.alerted = true
+		if e is Boss:
+			(e as Boss).wake()
+			hud.show_boss(e, str(e.d.get("name", "")))
+			Audio.music("boss")
+	Trace.line("lock %s start" % str(l["room"]))
+
+
+func _lock_clear(l: Dictionary) -> void:
+	l["state"] = "done"
+	var room := str(l["room"])
+	Game.set_flag("clear_" + room)
+	for nm in l["enemies"]:
+		Game.set_flag("dead_" + str(nm))
+	for g in l["gates"]:
+		(_links[str(g)] as Gate).open()
+	for w in data.get("wires", []):
+		if str(w["when"].get("clear", "")) == room:
+			for g in w.get("open", []):
+				open_link(str(g))
+	for o in _late.duplicate():
+		if str(o["after"]) == room:
+			_late.erase(o)
+			var n := _object(o)
+			if n != null:
+				Fx.heal_burst(self, n.global_position + Vector3.UP * 0.8)
+	if str(l["boss"]) != "":
+		Audio.music("crypt")
+		Audio.play("win", -2.0)
+		hud.banner("Воевода повержен!", 4.0)
+		for e in enemies.duplicate():
+			if is_instance_valid(e) and not e.is_dead() and str(e.name).begins_with("Помощник"):
+				e.take_hit({"source": null, "damage": 99, "poise": 0, "knockback": 0.0, "kind": "script", "pos": e.global_position + Vector3.UP})
+	else:
+		Audio.play("win", -6.0)
+	Trace.line("lock %s clear" % room)
+
+
+## Герой погиб: незаконченные бои начинаются заново, ворота открыты.
+func on_respawn() -> void:
+	for l in _locks:
+		if str(l["state"]) != "fight":
+			continue
+		l["state"] = "idle"
+		for g in l["gates"]:
+			(_links[str(g)] as Gate).open()
+		for nm in l["enemies"]:
+			var e := _objs.get(str(nm)) as Enemy
+			if e != null and is_instance_valid(e):
+				e.reset_fight()
+		if str(l["boss"]) != "":
+			hud.show_boss(null, "")
+			Audio.music("crypt")
+			for e in enemies.duplicate():
+				if is_instance_valid(e) and str(e.name).begins_with("Помощник"):
+					enemies.erase(e)
+					e.queue_free()
+
+
+# ---------------------------------------------------------------- босс
+
+func _boss_setup(b: Boss) -> void:
+	b.facing_yaw = PI
+	b.summoned.connect(func(count: int) -> void:
+		var r := room_rect("X")
+		var c := r.get_center()
+		for i in count:
+			var p := Vector3(c.x + (5.5 if i % 2 == 0 else -5.5), 0.1, c.y + (-4.0 if i < 2 else 4.0))
+			var e := spawn_enemy("minion", "Помощник-%d" % (i + 1), p, PI)
+			e.leash = r
+			e.alerted = true
+			e.view.play_from("Skeletons_Awaken_Floor", 0.0, 1.6, 0.0)
+			e._go(Enemy.S.HIT)
+			Fx.dust_ring(self, p, 1.2))
+	b.phase_changed.connect(func(_ph: int) -> void:
+		hud.banner("Воевода в ярости!", 1.8))

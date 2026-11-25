@@ -5,6 +5,9 @@ extends CharacterBody3D
 ## archer — держит дистанцию, просит жетон дальней атаки, натягивает лук → стрела → восстановление.
 ## Удар героя: урон, сбитое равновесие → ошеломлён (можно контратаковать и схватить). Парирование героя ошеломляет.
 ## Мелкого (small) можно схватить и без ошеломления. Брошенный бьёт тех, в кого врежется.
+## Крупным (громила, босс) в данных: no_flinch — не вздрагивает от обычных ударов, no_grab — не схватить,
+## parries — сколько парирований подряд до ошеломления, knock_scale — насколько его отбрасывает, counter_stun —
+## ошеломляет ли контратака, wind_proof — ветер не сбивает. leash — комната: за её пределы не гонится.
 
 signal died(enemy: Enemy)
 
@@ -44,6 +47,12 @@ var _token_t := 0.0         # сколько держим жетон без уд
 const TOKEN_TIMEOUT := 4.0
 var _radius := 0.35
 var _col: CollisionShape3D
+var home := Vector3.ZERO
+var leash := Rect2()        # прямоугольник комнаты по xz; пустой — без привязи
+var _leash_t := 0.0
+var _parried := 0           # парирований подряд (сбрасывается ошеломлением и временем)
+var _parried_at := -99.0
+var _clock := 0.0
 
 
 func setup(kind_: String, defs: Dictionary, tok: AttackTokens, title: String = "") -> Enemy:
@@ -83,6 +92,7 @@ func setup(kind_: String, defs: Dictionary, tok: AttackTokens, title: String = "
 
 func _physics_process(dt: float) -> void:
 	state_time += dt
+	_clock += dt
 	_since_hit += dt
 	_cooldown = maxf(0.0, _cooldown - dt)
 	if target == null or not is_instance_valid(target):
@@ -135,14 +145,30 @@ func _sees_player() -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
+## Герой в комнате врага (или привязи нет).
+func in_leash() -> bool:
+	if target == null or leash.size == Vector2.ZERO:
+		return true
+	return leash.grow(0.4).has_point(Vector2(target.global_position.x, target.global_position.z))
+
+
 func _idle(dt: float) -> void:
-	_slow(dt)
+	var rest := "Idle" if kind == "archer" else "Sword_Idle"
 	if frozen:
+		_slow(dt)
 		_face_player(dt, 10.0)
-		view.play("Sword_Idle" if kind == "swordsman" else "Idle", 0.2)
+		view.play(rest, 0.2)
 		return
-	view.play("Sword_Idle" if kind == "swordsman" else "Idle", 0.2)
-	if target != null and _player_dist() < float(d.get("notice", 12.0)) and _sees_player():
+	var back := home - global_position
+	back.y = 0.0
+	if leash.size != Vector2.ZERO and back.length() > 1.5 and not in_leash():
+		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(back), 8.0, dt)
+		_steer(back.normalized() * float(d.get("walk_speed", 2.0)), dt)
+		view.play("Walk", 0.2)
+		return
+	_slow(dt)
+	view.play(rest, 0.2)
+	if target != null and in_leash() and _player_dist() < float(d.get("notice", 12.0)) and _sees_player():
 		alerted = true
 		_cry("alert")
 		Audio.combat_ping()
@@ -158,6 +184,13 @@ func _engage(dt: float) -> void:
 		_drop_token()
 		_go(S.IDLE)
 		return
+	_leash_t = 0.0 if in_leash() else _leash_t + dt
+	if _leash_t > 1.2:          # герой ушёл из комнаты — не гонимся сквозь стены
+		_leash_t = 0.0
+		alerted = false
+		_drop_token()
+		_go(S.IDLE)
+		return
 	_face_player(dt, 10.0)
 	if kind == "archer":
 		_archer_engage(dt)
@@ -167,7 +200,7 @@ func _engage(dt: float) -> void:
 
 func _sword_engage(dt: float) -> void:
 	var dist := _player_dist()
-	var atk: Dictionary = d.get("attack", {})
+	var atk: Dictionary = atk_data()
 	var rng := float(atk.get("range", 1.9))
 	var has_token := tokens != null and tokens.has(get_instance_id())
 	if has_token:
@@ -301,19 +334,24 @@ func start_attack_now() -> void:
 		_start_telegraph()
 
 
+## Данные текущего удара (у босса их несколько).
+func atk_data() -> Dictionary:
+	return d.get("attack", {})
+
+
 func _start_telegraph() -> void:
-	var atk: Dictionary = d.get("attack", {})
+	var atk: Dictionary = atk_data()
 	_go(S.TELEGRAPH)
 	_atk_done = false
 	_told = false
 	view.play_from(str(atk.get("clip", "Sword_Attack")), float(atk.get("clip_from", 0.0)), float(atk.get("clip_speed", 0.85)), 0.06)
-	Audio.play_at("cry_growl" if kind == "swordsman" else "step", global_position, -12.0, 1.2)
+	Audio.play_at("step" if kind == "archer" else "cry_growl", global_position, -12.0, float(atk.get("growl_pitch", 1.2)))
 
 
 func _telegraph(dt: float) -> void:
 	_slow(dt)
 	_face_player(dt, 6.0)
-	var atk: Dictionary = d.get("attack", {})
+	var atk: Dictionary = atk_data()
 	var tele := float(atk.get("telegraph", 0.47))
 	# блик и щелчок — чуть раньше окна парирования (реакция человека ~0,25 с): увидел блик → поднимай щит
 	var lead := 0.42
@@ -321,9 +359,11 @@ func _telegraph(dt: float) -> void:
 		lead = float(target.ccfg.get("block", {}).get("tell_lead", 0.42))
 	if not _told and state_time >= tele - lead:
 		_told = true
-		Fx.spark(get_parent(), global_position + Vector3.UP * _height * 0.85 + _forward() * 0.45, "tell")
-		view.flash(Color(1.0, 0.85, 0.45), 0.25)
-		Audio.play_at("ui_quill", global_position, -2.0, 1.8)
+		# жёлтая вспышка — можно парировать; красная — только щит или перекат
+		var danger := bool(atk.get("unparryable", false)) or bool(atk.get("unblockable", false))
+		Fx.spark(get_parent(), global_position + Vector3.UP * _height * 0.85 + _forward() * 0.45, "danger" if danger else "tell")
+		view.flash(Color(1.0, 0.2, 0.12) if danger else Color(1.0, 0.85, 0.45), 0.25 if not danger else 0.4)
+		Audio.play_at("ui_quill", global_position, -2.0, 1.1 if danger else 1.8)
 	var k := 1.0 - state_time / maxf(0.01, tele)
 	if state_time > tele * 0.6:
 		var f := _forward() * float(atk.get("lunge", 3.0)) * clampf(k + 0.4, 0.0, 1.0)
@@ -336,17 +376,18 @@ func _telegraph(dt: float) -> void:
 
 func _attack(dt: float) -> void:
 	_slow(dt)
-	var atk: Dictionary = d.get("attack", {})
+	var atk: Dictionary = atk_data()
 	if not _atk_done and target != null:
 		var center := global_position + _forward() * float(atk.get("reach", 1.2)) + Vector3.UP * _height * 0.6
 		if CombatRules.sphere_hits_capsule(center, float(atk.get("radius", 0.9)), target.global_position, 1.75, 0.32) \
 				and Sight.clear(get_world_3d(), global_position + Vector3.UP * _height * 0.6, target.global_position + Vector3.UP * 1.0, [self, target]):
 			_atk_done = true
 			last_result = target.receive_hit({"source": self, "damage": int(atk.get("damage", 1)),
-				"knockback": float(atk.get("knockback", 4.0)), "kind": "melee", "pos": center})
+				"knockback": float(atk.get("knockback", 4.0)), "kind": "melee", "pos": center,
+				"unparryable": bool(atk.get("unparryable", false)), "unblockable": bool(atk.get("unblockable", false))})
 			match last_result:
 				"parry":
-					_stun(float(d.get("stun_sec", 1.2)))
+					_on_parried()
 					return
 				"block":
 					_knock = CombatRules.knockback(target.global_position, global_position, 2.0)
@@ -354,14 +395,28 @@ func _attack(dt: float) -> void:
 		_go(S.RECOVER)
 
 
+## Герой парировал: мелкий враг ошеломлён сразу, крупному нужно несколько парирований подряд — до того он шатается.
+func _on_parried() -> void:
+	_parried = CombatRules.parry_count(_parried, _clock - _parried_at, float(d.get("parry_memory", 9.0)))
+	_parried_at = _clock
+	if _parried >= int(d.get("parries", 1)):
+		_parried = 0
+		_stun(float(d.get("stun_sec", 1.2)))
+	else:
+		_drop_token()
+		_stun_len = float(d.get("stagger_sec", 0.8))
+		_go(S.HIT)
+		view.restart("Hit_Chest", 0.04, 0.7)
+
+
 func _recover(dt: float) -> void:
 	_knock = _knock.move_toward(Vector3.ZERO, 10.0 * dt)
 	velocity.x = _knock.x
 	velocity.z = _knock.z
-	var rec := float(d.get("attack", {}).get("recovery", 0.9)) if kind == "swordsman" else float(d.get("shoot", {}).get("recovery", 0.7))
-	if state_time >= rec:
+	var src: Dictionary = d.get("shoot", {}) if kind == "archer" else atk_data()
+	if state_time >= float(src.get("recovery", 0.9)):
 		_drop_token()
-		_cooldown = float(d.get("attack", d.get("shoot", {})).get("cooldown", 1.2))
+		_cooldown = float(src.get("cooldown", 1.2))
 		_go(S.CHASE)
 
 
@@ -414,6 +469,8 @@ func is_dead() -> bool:
 
 
 func can_be_grabbed() -> bool:
+	if bool(d.get("no_grab", false)):
+		return false
 	return state == S.STUNNED or (bool(d.get("small", false)) and state in [S.IDLE, S.CHASE, S.CIRCLE, S.HIT, S.RECOVER])
 
 
@@ -438,17 +495,19 @@ func take_hit(hit: Dictionary) -> String:
 	elif int(hit.get("damage", 1)) >= 2:
 		Audio.play_at("crash", global_position, -8.0, 0.8)
 	if is_instance_valid(src):
-		_knock = CombatRules.knockback(src.global_position, global_position, float(hit.get("knockback", 2.0)))
+		_knock = CombatRules.knockback(src.global_position, global_position, float(hit.get("knockback", 2.0)) * float(d.get("knock_scale", 1.0)))
 	if hp <= 0:
 		_die()
 		return "hit"
 	if not wind:
 		_cry("hurt")
-	var pr := CombatRules.poise_hit(poise, float(hit.get("poise", 1.0)), float(d.get("poise", 3)))
+	if state == S.STUNNED and bool(d.get("no_flinch", false)):
+		return "hit"          # крупный уже ошеломлён — бить можно, но не продлевать без конца
+	var pr := CombatRules.poise_hit(poise, 0.0 if wind and bool(d.get("wind_proof", false)) else float(hit.get("poise", 1.0)), float(d.get("poise", 3)))
 	poise = float(pr["left"])
-	if pr["broken"] or counter:
+	if pr["broken"] or (counter and bool(d.get("counter_stun", true))):
 		_stun(float(d.get("stun_sec", 1.2)))
-	elif state in [S.IDLE, S.CHASE, S.CIRCLE, S.RECOVER, S.DRAW]:
+	elif not bool(d.get("no_flinch", false)) and state in [S.IDLE, S.CHASE, S.CIRCLE, S.RECOVER, S.DRAW]:
 		# сбили замах лучника и шаги; замах мечника держит (иначе его можно «запинать» без парирования)
 		_drop_token()
 		_go(S.HIT)
@@ -468,12 +527,32 @@ func _reel(dt: float) -> void:
 	_knock = _knock.move_toward(Vector3.ZERO, 12.0 * dt)
 	velocity.x = _knock.x
 	velocity.z = _knock.z
-	var len := _stun_len if state == S.STUNNED else float(d.get("hit_stun", 0.3))
+	var len := _stun_len if state == S.STUNNED or _stun_len != 0.0 and bool(d.get("no_flinch", false)) else float(d.get("hit_stun", 0.3))
 	if state_time >= len:
 		_go(S.CHASE if alerted else S.IDLE)
 	# равновесие восстанавливается, если давно не били
 	if _since_hit > float(d.get("poise_reset", 2.0)):
 		poise = float(d.get("poise", 3))
+
+
+## Вернуть в начало боя (герой погиб в закрытой комнате).
+func reset_fight() -> void:
+	if state == S.DEAD:
+		return
+	_drop_token()
+	if _holder != null:
+		_holder = null
+	hp = max_hp
+	poise = float(d.get("poise", 3))
+	_parried = 0
+	_cooldown = 1.0
+	_knock = Vector3.ZERO
+	velocity = Vector3.ZERO
+	alerted = false
+	collision_layer = Player.LAYER_ACTORS
+	global_position = home
+	reset_physics_interpolation()
+	_go(S.IDLE)
 
 
 func _die() -> void:

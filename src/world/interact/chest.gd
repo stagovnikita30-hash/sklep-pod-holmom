@@ -53,6 +53,20 @@ func _give(p: Player) -> void:
 			Game.add_item("key")
 			text = "Ключ!"
 			_pop("key.gltf.glb")
+		"boss_key":
+			Game.add_item("boss_key")
+			text = "Багровый ключ!"
+			_pop("keyring.gltf.glb")
+		"shard":
+			Game.add_hp_bonus(2, p)
+			Game.set_flag("shard")
+			text = "Осколок зари: здоровья больше!"
+			_pop("coin_stack_large.gltf.glb")
+		"spell:wind", "spell:ward":
+			var sp := item.trim_prefix("spell:")
+			Game.learn(sp)
+			text = "Свиток: %s (клавиша %d)" % [{"wind": "ветер", "ward": "оберег"}[sp], {"wind": 2, "ward": 3}[sp]]
+			_pop("plate_small.gltf.glb")
 		"heart":
 			if is_instance_valid(p):
 				p.heal(3)

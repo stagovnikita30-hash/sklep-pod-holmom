@@ -223,6 +223,17 @@ func fire_trail() -> CPUParticles3D:
 	return p
 
 
+## Кольцо пыли по полу (удар оземь, появление врага).
+func dust_ring(parent: Node, pos: Vector3, r: float) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var p := _burst(parent, pos + Vector3.UP * 0.15, 34, 0.9, r * 3.0, 1.0, Color(0.55, 0.5, 0.44), Color(0.4, 0.37, 0.33, 0.0), 0.9, false)
+	p.flatness = 0.9
+	p.gravity = Vector3(0, 0.8, 0)
+	p.damping_min = 3.0
+	p.damping_max = 6.0
+
+
 ## Порыв ветра: поток полупрозрачных клочьев вперёд по направлению yaw на длину rng.
 func gust(parent: Node, pos: Vector3, yaw: float, rng: float) -> void:
 	if parent == null or not parent.is_inside_tree():
@@ -456,6 +467,16 @@ func spark(parent: Node, pos: Vector3, kind: String = "hit") -> void:
 		"blood":
 			col = Color(0.55, 0.05, 0.05)
 			p.gravity = Vector3(0, -14.0, 0)
+		"danger":
+			# красный блик: парировать нельзя
+			col = Color(1.0, 0.18, 0.1)
+			p.amount = 14
+			p.initial_velocity_min = 0.6
+			p.initial_velocity_max = 2.2
+			p.gravity = Vector3.ZERO
+			p.scale_amount_min = 0.16
+			p.scale_amount_max = 0.28
+			p.lifetime = 0.35
 		"tell":
 			# блик оружия перед ударом врага — подсказка для парирования
 			col = Color(1.0, 0.95, 0.7)

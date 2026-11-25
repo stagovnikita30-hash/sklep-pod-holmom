@@ -10,6 +10,7 @@ const CELL := 1.0
 const RESET_FAR := 16.0
 var busy := false
 var locked := false
+var room := Rect2()         # комната ящика (xz): задана — возвращается, когда герой вышел из неё; иначе — когда далеко
 var home := Vector3.ZERO
 var _size := 1.0
 
@@ -36,7 +37,12 @@ func _physics_process(_dt: float) -> void:
 	if busy or locked or position.is_equal_approx(home):
 		return
 	var p := get_tree().get_first_node_in_group("player") as Node3D
-	if p != null and p.global_position.distance_to(global_position) > RESET_FAR and p.global_position.distance_to(home) > 2.0:
+	if p == null or p.global_position.distance_to(home) < 2.0:
+		return
+	var left := p.global_position.distance_to(global_position) > RESET_FAR
+	if room.size != Vector2.ZERO:
+		left = not room.has_point(Vector2(p.global_position.x, p.global_position.z))
+	if left:
 		reset()
 
 

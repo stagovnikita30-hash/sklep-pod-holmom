@@ -14,7 +14,7 @@ const TESTS := [
 	"test_actor_view_anim",
 	"test_combat_phases", "test_combat_defend", "test_combat_misc", "test_attack_tokens", "test_combat_data", "test_hitstop",
 	"test_kaykit_view", "test_impact",
-	"test_spell_rules", "test_spell_data", "test_game_state", "test_yard",
+	"test_spell_rules", "test_spell_data", "test_game_state", "test_yard", "test_crypt_rules", "test_boss_rules",
 ]
 
 
@@ -392,6 +392,8 @@ func test_combat_data() -> bool:
 	v.queue_free()
 	for e in c.get("enemies", {}).keys():
 		var d: Dictionary = c["enemies"][e]
+		if bool(d.get("boss", false)):
+			continue          # удары босса — test_boss_rules
 		ok(ResourceLoader.exists(str(d.get("model", ""))), "модель врага %s есть" % e)
 		var ev := ActorView.new()
 		add_child(ev)
@@ -473,6 +475,75 @@ func test_spell_rules() -> bool:
 	var pts := [Vector3(1.0, 0, -6), Vector3(0.2, 0, -8), Vector3(0, 0, -30)]
 	eq(SpellRules.best_aim(Vector3.ZERO, Vector3(0, 0, -1), pts, 14.0, 10.0), 1, "наведение: ближе к прицелу, а не к герою")
 	eq(SpellRules.best_aim(Vector3.ZERO, Vector3(0, 0, 1), pts, 14.0, 10.0), -1, "наведение: сзади никого")
+	return true
+
+
+## Склеп: карта связна, данные без ошибок, пройти можно и застрять нельзя ни в каком порядке.
+func test_crypt_rules() -> bool:
+	var d := Content.load_json("res://data/crypt.json")
+	var bad := DungeonRules.problems(d)
+	ok(bad.is_empty(), "данные склепа: " + "; ".join(PackedStringArray(bad)))
+	var s := DungeonRules.solve(d)
+	ok(s["ok"], "до конца можно дойти: " + str(s["why"]))
+	ok(not s["stuck"], "застрять нельзя: " + str(s["why"]))
+	var letters := {}
+	for row in d["map"]:
+		for ch in str(row):
+			if ch != " ":
+				letters[ch] = true
+	eq((s["rooms"] as Array).size(), letters.size(), "достижима каждая комната")
+	# решатель видит поломку: убрали ключ — не пройти; убрали свиток — не пройти
+	for item in ["key", "spell:wind", "boss_key"]:
+		var broken := d.duplicate(true)
+		broken["objects"] = (broken["objects"] as Array).filter(func(o): return not (str(o["type"]) == "chest" and str(o["item"]) == item))
+		ok(not DungeonRules.solve(broken)["ok"], "без «%s» решатель говорит «нельзя»" % item)
+	# второй замок, доступный сразу, — ловушка: решатель находит порядок, где игрок застрянет
+	var trap := d.duplicate(true)
+	for l in trap["links"]:
+		if str(l["id"]) == "Арка-3":
+			l["kind"] = "key"
+			l["item"] = "key"
+	ok(DungeonRules.solve(trap)["stuck"], "лишний замок у зала — решатель замечает тупик")
+	var walls := DungeonRules.walls(d)
+	ok(walls.size() > 80, "стены построены (%d)" % walls.size())
+	var seen := {}
+	for w in walls:
+		ok(not seen.has(w["pos"]), "стена не дважды на одном краю")
+		seen[w["pos"]] = true
+	return true
+
+
+## Босс и ловушки: выбор удара, особые удары против щита, счёт парирований, кольцо, шипы; у врагов есть все клипы.
+func test_boss_rules() -> bool:
+	eq(Boss.choose(2.0, 0.9, "", true), "spin", "со спины — круговой")
+	ok(Boss.choose(2.0, 0.3, "spin", false) in ["chop", "slam"], "после кругового — не круговой")
+	eq(Boss.choose(7.0, 0.1, "", false), "slam", "издалека — оземь")
+	ok(Boss.choose(7.0, 0.1, "slam", false) != "slam", "оземь не дважды подряд")
+	eq(Boss.choose(14.0, 0.1, "", false), "", "слишком далеко — подходит")
+	eq(CombatRules.limit_defense("parry", {"unparryable": true}), "block", "красный удар парировать нельзя — только блок")
+	eq(CombatRules.limit_defense("block", {"unblockable": true}), "hit", "кольцо щит не держит")
+	eq(CombatRules.limit_defense("parry", {}), "parry", "обычный удар парируется")
+	eq(CombatRules.parry_count(0, 99.0, 9.0), 1, "первое парирование")
+	eq(CombatRules.parry_count(1, 4.0, 9.0), 2, "второе подряд")
+	eq(CombatRules.parry_count(1, 12.0, 9.0), 1, "слишком поздно — счёт заново")
+	ok(RingWave.hits(5.0, 0.5, 5.3, 0.0) and not RingWave.hits(5.0, 0.5, 6.0, 0.0), "кольцо бьёт только на своём радиусе")
+	eq(SpikeTrap.phase_at(0.5, 1.7, 0.5, 0.9), "down", "шипы спрятаны")
+	eq(SpikeTrap.phase_at(1.9, 1.7, 0.5, 0.9), "warn", "шипы предупреждают")
+	eq(SpikeTrap.phase_at(2.5, 1.7, 0.5, 0.9), "up", "шипы торчат")
+	eq(SpikeTrap.phase_at(3.2, 1.7, 0.5, 0.9), "down", "круг шипов")
+	var defs: Dictionary = Content.load_json("res://data/combat.json")["enemies"]
+	for kind in defs:
+		var d: Dictionary = defs[kind]
+		ok(ResourceLoader.exists(str(d["model"])), kind + ": модель на месте")
+		var v := ActorView.new()
+		add_child(v)
+		v.setup(str(d["model"]), float(d["height"]), 180.0)
+		var atks: Array = (d.get("attacks", {}) as Dictionary).values() if d.has("attacks") else ([d["attack"]] if d.has("attack") else [])
+		for a in atks:
+			ok(v.has_clip(str(a["clip"])), "%s: есть клип %s" % [kind, str(a["clip"])])
+			ok(float(a["telegraph"]) >= 0.34, "%s: замах не короче 0,34 с" % kind)
+		v.queue_free()
+	ok(float(defs["warlord"]["attacks"]["chop"]["telegraph"]) >= 0.6, "замах босса не короче 0,6 с")
 	return true
 
 

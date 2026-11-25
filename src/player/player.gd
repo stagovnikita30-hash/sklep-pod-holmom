@@ -545,6 +545,7 @@ func receive_hit(hit: Dictionary) -> String:
 	var guarding := state in [State.BLOCK, State.PARRY]
 	var arc := CombatRules.in_guard_arc(global_position, _forward(), src_pos, float(blk.get("guard_deg", 120.0)))
 	var res := CombatRules.defend(_now, guarding, _guard_at, _prev_guard_at, arc, blk)
+	res = CombatRules.limit_defense(res, hit)
 	last_defense = res
 	var hit_pos: Vector3 = hit.get("pos", global_position + Vector3.UP)
 	match res:
@@ -667,6 +668,9 @@ func _try_spell() -> bool:
 			var sp: Dictionary = scfg["spells"][id]
 			if int(sp.get("key", 0)) != i:
 				continue
+			if not Game.knows(id):
+				spell_denied.emit(id)
+				return false
 			if not SpellRules.can_cast(mana, float(sp.get("cost", 1))):
 				spell_denied.emit(id)
 				Audio.play_at("refusal", global_position, -6.0)

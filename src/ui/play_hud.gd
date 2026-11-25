@@ -4,6 +4,10 @@ extends Control
 ## короткая надпись при смерти. Метка цели — кольцо с четырьмя засечками, слегка «дышит».
 
 var player: Player
+var boss: Enemy
+var boss_title := ""
+var _boss_show := 0.0
+var _boss_lag := 1.0
 var _hint: Label
 var _banner: Label
 var _prompt: Label
@@ -112,6 +116,7 @@ func _draw() -> void:
 	_draw_mana()
 	_draw_spells()
 	_draw_keys()
+	_draw_boss()
 	if player.lock_target == null or player.camera_rig == null:
 		return
 	var cam := player.camera_rig.camera
@@ -157,10 +162,14 @@ func _draw_spells() -> void:
 		var id: String = list[i][0]
 		var sp: Dictionary = list[i][1]
 		var rect := Rect2(x0 + i * (size_px + 10.0), y, size_px, size_px)
-		var afford := SpellRules.can_cast(player.mana, float(sp["cost"]))
+		var known := Game.knows(id)
+		var afford := known and SpellRules.can_cast(player.mana, float(sp["cost"]))
 		draw_rect(rect, Color(0.07, 0.06, 0.06, 0.75))
 		var deny := float(_deny.get(id, 0.0))
 		draw_rect(rect, Color(1.0, 0.2, 0.15, deny) if deny > 0.0 else Color(0.85, 0.7, 0.4, 0.85 if afford else 0.3), false, 2.0)
+		if not known:
+			draw_string(ThemeDB.fallback_font, rect.position + Vector2(0, 36), "?", HORIZONTAL_ALIGNMENT_CENTER, size_px, 26, Color(1, 1, 1, 0.18))
+			continue
 		_icon(id, rect.get_center(), 15.0, Color(colors.get(id, Color.WHITE), 1.0 if afford else 0.25))
 		draw_string(ThemeDB.fallback_font, rect.position + Vector2(5, 17), str(int(sp["key"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.85))
 		draw_string(ThemeDB.fallback_font, rect.position + Vector2(size_px - 13, size_px - 5), str(int(sp["cost"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.5, 0.75, 1.0, 0.95))
@@ -194,6 +203,13 @@ func _icon(id: String, c: Vector2, r: float, col: Color) -> void:
 
 ## Ключи: значок и число справа сверху.
 func _draw_keys() -> void:
+	var bk := Game.item_count("boss_key")
+	if bk > 0:
+		var b := Vector2(size.x - 92, 84)
+		draw_circle(b, 13.0, Color(0.9, 0.25, 0.2))
+		draw_circle(b, 5.5, Color(0.15, 0.05, 0.05))
+		draw_line(b + Vector2(9, 4), b + Vector2(40, 22), Color(0.9, 0.25, 0.2), 6.0)
+		draw_line(b + Vector2(32, 17), b + Vector2(27, 27), Color(0.9, 0.25, 0.2), 5.0)
 	var n := Game.item_count("key")
 	if n <= 0:
 		return
@@ -203,6 +219,34 @@ func _draw_keys() -> void:
 	draw_line(c + Vector2(8, 4), c + Vector2(34, 20), Color(1.0, 0.82, 0.3), 5.0)
 	draw_line(c + Vector2(28, 16), c + Vector2(24, 24), Color(1.0, 0.82, 0.3), 4.0)
 	draw_string(ThemeDB.fallback_font, c + Vector2(44, 10), "× %d" % n, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 0.95, 0.8))
+
+
+## Полоса здоровья босса вверху по центру, с именем; жёлтая «догоняет» красную.
+func _draw_boss() -> void:
+	if boss == null or not is_instance_valid(boss) or boss.is_dead():
+		_boss_show = maxf(0.0, _boss_show - 0.03)
+		if _boss_show <= 0.0:
+			return
+	else:
+		_boss_show = minf(1.0, _boss_show + 0.03)
+	var w := minf(760.0, size.x * 0.5)
+	var rect := Rect2(size.x * 0.5 - w * 0.5, 64.0, w, 16.0)
+	var k := 0.0
+	if boss != null and is_instance_valid(boss):
+		k = clampf(float(boss.hp) / maxf(1.0, float(boss.max_hp)), 0.0, 1.0)
+	_boss_lag = maxf(k, _boss_lag - 0.004)
+	draw_rect(rect.grow(3.0), Color(0.05, 0.03, 0.03, 0.8 * _boss_show))
+	draw_rect(Rect2(rect.position, Vector2(w * _boss_lag, rect.size.y)), Color(0.95, 0.75, 0.3, 0.8 * _boss_show))
+	draw_rect(Rect2(rect.position, Vector2(w * k, rect.size.y)), Color(0.8, 0.16, 0.14, _boss_show))
+	draw_rect(rect.grow(3.0), Color(0.8, 0.65, 0.4, 0.9 * _boss_show), false, 2.0)
+	draw_string_outline(ThemeDB.fallback_font, Vector2(rect.position.x, 56.0), boss_title, HORIZONTAL_ALIGNMENT_CENTER, w, 24, 6, Color(0, 0, 0, 0.8 * _boss_show))
+	draw_string(ThemeDB.fallback_font, Vector2(rect.position.x, 56.0), boss_title, HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color(1.0, 0.9, 0.75, _boss_show))
+
+
+func show_boss(b: Enemy, title: String) -> void:
+	boss = b
+	boss_title = title
+	_boss_lag = 1.0
 
 
 ## Здоровье: ромбы слева сверху; полный — янтарный, пустой — тёмный контур; при ранении вспыхивают.

@@ -1,5 +1,5 @@
 class_name TestArena
-extends Node3D
+extends Level
 ## Этап 1: тестовая арена и сцена-образец вида. Всё строится кодом:
 ## рельеф с прудом и холмом-ориентиром, трава с ветром, деревья, камни, уступы и пропасть для автопрыжка,
 ## манекены для захвата цели, солнце, небо, объёмный туман. Качество — из настроек (Prefs: quality).
@@ -10,18 +10,18 @@ const GRASS_RADIUS := 42.0
 const GRASS_CHUNK := 16.0
 
 var terrain := TerrainGen.new()
-var player: Player
-var tokens: AttackTokens
-var combat := {}            # data/combat.json
-var enemies: Array = []
-var camera_rig: CameraRig
-var hud: PlayHud
-var env: Environment
 var _rng := RandomNumberGenerator.new()
+
+
+func build_level(_spawn: String = "") -> Level:
+	return build()
 
 
 func build() -> TestArena:
 	name = "TestArena"
+	id = "arena"
+	Game.reset(true)      # тренировка: вся магия открыта, всё с начала
+	init_combat()
 	_rng.seed = 12345
 	_build_environment()
 	_build_ground()
@@ -33,10 +33,7 @@ func build() -> TestArena:
 	_build_landmark()
 	_build_dummies()
 	_build_player()
-	Game.reset()
 	PuzzleYard.new().build(self)
-	combat = Content.load_json("res://data/combat.json")
-	tokens = AttackTokens.new(combat.get("tokens", {}))
 	spawn_enemies()
 	Fx.prewarm(self)
 	Audio.set_zone("outdoor")
@@ -51,8 +48,7 @@ func ground_y(x: float, z: float) -> float:
 # ---------------------------------------------------------------- свет и небо
 
 func _build_environment() -> void:
-	var we := WorldEnvironment.new()
-	env = Environment.new()
+	var env := Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color(0.22, 0.42, 0.78)
 	sky_mat.sky_horizon_color = Color(0.74, 0.80, 0.86)
@@ -87,10 +83,7 @@ func _build_environment() -> void:
 	env.volumetric_fog_length = 70.0
 	env.volumetric_fog_ambient_inject = 0.25
 	env.adjustment_enabled = true
-	we.environment = env
-	add_child(we)
-	_apply_prefs()
-	Prefs.changed.connect(_apply_prefs)
+	use_environment(env)
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-34.0, 38.0, 0.0)
@@ -102,22 +95,7 @@ func _build_environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.light_volumetric_fog_energy = 1.4
 	add_child(sun)
-
-
-## Настройки изображения применяются сразу (окно настроек меняет Prefs на лету).
-func _apply_prefs() -> void:
-	if env == null:
-		return
-	var q := str(Prefs.get_value("quality"))
-	env.ssao_enabled = q != "low"
-	env.sdfgi_enabled = q == "high"
-	env.volumetric_fog_enabled = q == "high"
-	env.adjustment_brightness = float(Prefs.get_value("brightness"))
-	env.adjustment_contrast = float(Prefs.get_value("contrast"))
-	env.adjustment_saturation = float(Prefs.get_value("saturation")) * 1.02
-	var sun := get_node_or_null("Sun") as DirectionalLight3D
-	if sun != null:
-		sun.shadow_enabled = q != "low"
+	apply_prefs()
 
 
 # ---------------------------------------------------------------- земля и вода
@@ -464,25 +442,8 @@ func spawn_enemies() -> void:
 	tokens.clear()
 	for c in CAMP:
 		var p: Vector3 = c[2]
-		spawn_enemy(str(c[0]), str(c[1]), Vector3(p.x, terrain.height(p.x, p.z) + 0.1, p.z))
-
-
-func spawn_enemy(kind: String, title: String, pos: Vector3) -> Enemy:
-	var e := Enemy.new()
-	e.position = pos
-	add_child(e)
-	e.setup(kind, combat.get("enemies", {}), tokens, title)
-	e.facing_yaw = PlayerRules.yaw_of(Vector3(SPAWN.x, 0, SPAWN.z) - Vector3(pos.x, 0, pos.z))
-	e.died.connect(_on_enemy_died)
-	enemies.append(e)
-	return e
-
-
-func enemy_named(title: String) -> Enemy:
-	for e in enemies:
-		if is_instance_valid(e) and str(e.name) == title:
-			return e
-	return null
+		var at := Vector3(p.x, terrain.height(p.x, p.z) + 0.1, p.z)
+		spawn_enemy(str(c[0]), str(c[1]), at, PlayerRules.yaw_of(Vector3(SPAWN.x, 0, SPAWN.z) - Vector3(at.x, 0, at.z)))
 
 
 func _on_enemy_died(_e: Enemy) -> void:
@@ -499,27 +460,5 @@ func _on_enemy_died(_e: Enemy) -> void:
 			spawn_enemies())
 
 
-func _on_player_died() -> void:
-	await get_tree().create_timer(float(combat.get("player", {}).get("respawn_sec", 2.5)), false).timeout
-	if not is_inside_tree():
-		return
-	Fx.reset()
-	player.respawn(Vector3(SPAWN.x, terrain.height(SPAWN.x, SPAWN.z) + 0.1, SPAWN.z), 0.0)
-
-
 func _build_player() -> void:
-	player = Player.new()
-	player.name = "Hero"
-	player.position = Vector3(SPAWN.x, terrain.height(SPAWN.x, SPAWN.z) + 0.05, SPAWN.z)
-	add_child(player)
-	camera_rig = CameraRig.new()
-	camera_rig.name = "CameraRig"
-	add_child(camera_rig)
-	camera_rig.setup(player)
-	player.died.connect(_on_player_died)
-	var layer := CanvasLayer.new()
-	layer.layer = 5
-	add_child(layer)
-	hud = PlayHud.new()
-	layer.add_child(hud)
-	hud.setup(player)
+	add_player(Vector3(SPAWN.x, terrain.height(SPAWN.x, SPAWN.z) + 0.05, SPAWN.z), 0.0)
