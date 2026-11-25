@@ -339,7 +339,8 @@ func _attack(dt: float) -> void:
 	var atk: Dictionary = d.get("attack", {})
 	if not _atk_done and target != null:
 		var center := global_position + _forward() * float(atk.get("reach", 1.2)) + Vector3.UP * _height * 0.6
-		if CombatRules.sphere_hits_capsule(center, float(atk.get("radius", 0.9)), target.global_position, 1.75, 0.32):
+		if CombatRules.sphere_hits_capsule(center, float(atk.get("radius", 0.9)), target.global_position, 1.75, 0.32) \
+				and Sight.clear(get_world_3d(), global_position + Vector3.UP * _height * 0.6, target.global_position + Vector3.UP * 1.0, [self, target]):
 			_atk_done = true
 			last_result = target.receive_hit({"source": self, "damage": int(atk.get("damage", 1)),
 				"knockback": float(atk.get("knockback", 4.0)), "kind": "melee", "pos": center})

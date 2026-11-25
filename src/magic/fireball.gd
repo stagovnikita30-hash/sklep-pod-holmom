@@ -101,12 +101,13 @@ func _explode() -> void:
 		if node == null or node == caster or not node.has_method("hurtbox"):
 			continue
 		var hb: Dictionary = node.call("hurtbox")
-		if CombatRules.sphere_hits_capsule(pos, blast, hb["base"], float(hb["height"]), float(hb["radius"])):
+		if CombatRules.sphere_hits_capsule(pos, blast, hb["base"], float(hb["height"]), float(hb["radius"])) and Sight.reaches(pos, node):
 			node.call("take_hit", {"source": self, "damage": int(spell.get("damage", 2)), "poise": float(spell.get("poise", 2)),
 				"knockback": float(spell.get("knockback", 3.0)), "kind": "fire", "pos": pos})
 	for n in get_tree().get_nodes_in_group("flammable"):
 		var f := n as Node3D
-		if f != null and f.global_position.distance_to(pos) < blast + 0.9 and f.has_method("ignite"):
+		if f != null and f.global_position.distance_to(pos) < blast + 0.9 and f.has_method("ignite") \
+				and Sight.clear(get_world_3d(), pos, f.global_position + Vector3.UP * 0.8, [f]):
 			f.call("ignite")
 	Fx.fire_burst(get_parent(), pos, blast)
 	Fx.shake(0.35)

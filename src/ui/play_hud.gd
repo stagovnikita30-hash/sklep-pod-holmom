@@ -10,6 +10,7 @@ var _prompt: Label
 var _say: PanelContainer
 var _say_text: Label
 var _say_t := 0.0
+var _banner_tw: Tween
 var _deny := {}
 var _t := 0.0
 var _flash := 0.0
@@ -69,10 +70,13 @@ func banner(text: String, sec: float) -> void:
 	_banner.text = text
 	_banner.visible = true
 	_banner.modulate.a = 1.0
-	var tw := create_tween()
-	tw.tween_interval(sec)
-	tw.tween_property(_banner, "modulate:a", 0.0, 0.4)
-	tw.tween_callback(func(): _banner.visible = false)
+	# прошлую надпись отменяем, иначе её затухание спрячет новую
+	if _banner_tw != null:
+		_banner_tw.kill()
+	_banner_tw = create_tween()
+	_banner_tw.tween_interval(sec)
+	_banner_tw.tween_property(_banner, "modulate:a", 0.0, 0.4)
+	_banner_tw.tween_callback(func(): _banner.visible = false)
 
 
 func _on_hp(hp: int, _max: int) -> void:

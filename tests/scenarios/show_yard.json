@@ -18,6 +18,15 @@
     {"at": 6.2, "expect": {"prompt": "Прочитать"}},
     {"at": 6.3, "press": "interact"},
     {"at": 6.8, "shot": "06_sign"},
-    {"at": 7.0, "end": true}
+    {"at": 7.0, "player": {"keys": 1}},
+    {"at": 7.0, "teleport": [19.0, 0.3, 14.2], "yaw": 180},
+    {"at": 7.2, "press": "interact"},
+    {"at": 8.2, "teleport": [18.0, 0.3, 17.3], "yaw": 200},
+    {"at": 8.4, "shot": "07_chest_closed"},
+    {"at": 8.5, "press": "interact"},
+    {"at": 8.7, "look": [-500, -80]},
+    {"at": 9.1, "shot": "08_chest_open"},
+    {"at": 9.6, "shot": "09_chest_item"},
+    {"at": 9.8, "end": true}
   ]
 }

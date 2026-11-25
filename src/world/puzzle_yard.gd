@@ -51,7 +51,8 @@ func _wall(x: float, z: float, yaw_deg: float = 0.0, half: bool = false) -> void
 	if half:
 		m.position.x = -W * 0.25      # у половинки начало отсчёта на краю
 	b.add_child(m)
-	b.add_child(Prop.box_shape(Vector3((W * 0.5 if half else W), 4.0 * S, S)))
+	# чуть шире модели: в шов между стенами не должен проходить ни луч, ни удар
+	b.add_child(Prop.box_shape(Vector3((W * 0.5 if half else W) + 0.06, 4.0 * S, S)))
 	b.position = Vector3(x, 0.0, z)
 	b.rotation.y = deg_to_rad(yaw_deg)
 	arena.add_child(b)

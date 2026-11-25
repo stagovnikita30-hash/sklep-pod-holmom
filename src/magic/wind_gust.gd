@@ -15,13 +15,14 @@ static func cast(caster: Node3D, origin: Vector3, forward: Vector3, spell: Dicti
 			continue
 		var hb: Dictionary = node.call("hurtbox")
 		var mid: Vector3 = hb["base"]
-		if SpellRules.in_cone(origin, forward, mid, rng, half):
+		if SpellRules.in_cone(origin, forward, mid, rng, half) and Sight.reaches(origin + Vector3.UP * 1.0, node, caster):
 			node.call("take_hit", {"source": caster, "damage": int(spell.get("damage", 0)), "poise": float(spell.get("poise", 3)),
 				"knockback": push, "kind": "wind", "pos": mid + Vector3.UP * float(hb["height"]) * 0.6})
 			hits += 1
 	for n in caster.get_tree().get_nodes_in_group("windable"):
 		var w := n as Node3D
-		if w != null and w.has_method("on_wind") and SpellRules.in_cone(origin, forward, w.global_position, rng, half):
+		if w != null and w.has_method("on_wind") and SpellRules.in_cone(origin, forward, w.global_position, rng, half) \
+				and Sight.clear(caster.get_world_3d(), origin + Vector3.UP * 1.0, w.global_position + Vector3.UP * 0.6, [w, caster]):
 			w.call("on_wind", forward, push)
 	Fx.gust(caster.get_parent(), origin + Vector3.UP * 1.0, atan2(-forward.x, -forward.z), rng)
 	Audio.play_at("magic_wind", origin, -2.0, randf_range(0.95, 1.1))

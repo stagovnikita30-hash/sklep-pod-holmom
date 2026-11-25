@@ -462,6 +462,8 @@ func _hit_check() -> void:
 		var hb: Dictionary = node.call("hurtbox")
 		if not CombatRules.sphere_hits_capsule(center, r, hb["base"], float(hb["height"]), float(hb["radius"])):
 			continue
+		if not Sight.reaches(global_position + Vector3.UP * 1.0, node, self):
+			continue
 		_atk_hit[node.get_instance_id()] = true
 		var res := str(node.call("take_hit", {
 			"source": self, "damage": int(_atk.get("damage", 1)), "poise": float(_atk.get("poise", 1)),
@@ -722,6 +724,12 @@ func _release_spell(sp: Dictionary) -> void:
 			var f := Fireball.new()
 			get_parent().add_child(f)
 			var from := global_position + Vector3.UP * 1.25 + _cast_dir * 0.7
+			# герой вплотную к стене: рука не должна «просунуть» огонь сквозь неё
+			var chest_at := global_position + Vector3.UP * 1.25
+			var q := PhysicsRayQueryParameters3D.create(chest_at, from + _cast_dir * 0.2, LAYER_WORLD)
+			var wall := get_world_3d().direct_space_state.intersect_ray(q)
+			if not wall.is_empty():
+				from = (wall["position"] as Vector3) - _cast_dir * 0.15
 			f.launch(self, from, _fire_dir(from, sp), sp)
 		"wind":
 			WindGust.cast(self, global_position, _cast_dir, sp)
