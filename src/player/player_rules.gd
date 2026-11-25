@@ -80,12 +80,10 @@ static func locomotion_clip(speed: float, cfg: Dictionary) -> Array:
 	var speeds: Dictionary = cfg.get("anim_speeds", {})
 	if speed < 0.25:
 		return ["Idle", 1.0]
-	var walk := float(cfg.get("walk_speed", 2.0))
-	var run := float(cfg.get("run_speed", 5.2))
 	var clip := "Walk"
-	if speed > (walk + run) * 0.5:
+	if speed > float(speeds.get("walk_max", 1.2)):
+		clip = "Jog_Slow"
+	if speed > float(speeds.get("jog_max", 3.4)):
 		clip = "Jog_Fwd"
-	if speed > run + 0.6:
-		clip = "Sprint"
 	var native := float(speeds.get(clip, speed))
-	return [clip, clampf(speed / maxf(0.1, native), 0.6, 1.6)]
+	return [clip, clampf(speed / maxf(0.1, native), 0.6, 2.2)]

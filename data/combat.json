@@ -22,7 +22,7 @@
       "parry_window": 0.3,
       "tell_lead": 0.42,
       "parry_spam_window": 0.15,
-      "spam_gap": 0.4,
+      "spam_gap": 0.0,
       "parry_clip": "Block_Attack",
       "parry_speed": 1.6,
       "block_push": 2.5,

@@ -25,7 +25,7 @@
   "roll_iframes": [0.033, 0.433],
   "roll_buffer_from": 0.35,
   "buffer_sec": 0.15,
-  "anim_speeds": {"Walk": 1.5, "Jog_Fwd": 4.2, "Sprint": 6.2},
+  "anim_speeds": {"Walk": 0.62, "Jog_Slow": 1.9, "Jog_Fwd": 3.5, "walk_max": 1.2, "jog_max": 3.4},
   "camera": {
     "distance": 4.3,
     "lock_distance": 4.8,

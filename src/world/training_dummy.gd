@@ -24,7 +24,8 @@ func setup(model_path: String, h: float, title: String) -> TrainingDummy:
 	add_child(col)
 	view = ActorView.new()
 	add_child(view)
-	view.setup(model_path, h, 180.0)   # модели из старого конвейера смотрят на +Z
+	view.setup(model_path, h, 180.0)
+	view.show_items([])   # у готовых моделей в руках сразу несколько предметов — убираем
 	if view.has_clip("Sword_Idle"):
 		view.play("Sword_Idle", 0.0)
 	add_to_group("lock_target")

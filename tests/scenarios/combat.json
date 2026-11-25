@@ -41,7 +41,7 @@
     {"at": 11.1, "teleport": [-12.0, 0.5, -6.0], "yaw": 0},
     {"at": 11.3, "hold": ["block"]},
     {"at": 12.0, "enemy": {"name": "Рубака-2", "do": "attack"}},
-    {"at": 12.9, "expect": {"defense": "block", "hp": 10}},
+    {"at": 12.9, "expect": {"defense": "block", "hp": 10, "yaw_min": -10, "yaw_max": 10}},
     {"at": 12.92, "expect_enemy": {"name": "Рубака-2", "state_not": "stunned"}},
     {"at": 13.0, "release": ["block"]},
     {"at": 14.4, "enemy": {"name": "Рубака-2", "teleport": [-12.0, 0.6, -7.7], "face_player": true, "do": "attack"}},

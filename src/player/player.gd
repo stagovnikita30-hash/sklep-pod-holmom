@@ -198,8 +198,10 @@ func _steer(dt: float, input: Vector2, wish: Vector3, speed_mul: float, sprint: 
 	velocity.z = horiz.z
 	if lock_target != null:
 		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(lock_target.global_position - global_position), float(cfg.get("turn_rate", 14.0)), dt)
-	elif horiz.length() > 0.3:
-		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(horiz), float(cfg.get("turn_rate", 14.0)), dt)
+	elif input.length() > 0.2 and wish.length() > 0.05:
+		# поворот — туда, куда жмёт игрок. НЕ туда, куда герой летит: толчок от удара врага не должен
+		# разворачивать его спиной к врагу (щит тогда не закрывает)
+		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(wish), float(cfg.get("turn_rate", 14.0)), dt)
 
 
 func _start_roll(dir: Vector3) -> void:
@@ -283,10 +285,16 @@ func _play_locomotion(speed: float) -> void:
 		var v := Vector3(velocity.x, 0.0, velocity.z).normalized()
 		var fw := _forward().dot(v)
 		var rt := v.dot(_forward().cross(Vector3.UP))
-		var clip := "Walk_Back" if fw < -0.5 else ("Strafe_R" if rt > 0.4 else ("Strafe_L" if rt < -0.4 else str(lc[0])))
-		if clip != str(lc[0]):
-			view.play(clip, 0.18, clampf(speed / 4.0, 0.6, 1.5))
+		var clip := "" if absf(fw) >= absf(rt) else ("Strafe_R" if rt > 0.0 else "Strafe_L")
+		if fw < -0.3 and absf(fw) >= absf(rt):
+			# назад — бег задом наперёд (отдельного клипа бега назад нет)
+			view.play("Jog_Fwd", 0.18, -clampf(speed / 3.5, 0.6, 1.6))
 			return
+		if clip != "":
+			view.play(clip, 0.18, clampf(speed / 3.5, 0.6, 1.6))
+			return
+	if not view.has_clip(str(lc[0])):
+		lc[0] = "Jog_Fwd"
 	view.play(str(lc[0]), 0.18, float(lc[1]))
 
 
@@ -503,7 +511,9 @@ func receive_hit(hit: Dictionary) -> String:
 				_set_state(State.HURT)
 				view.restart("Hit_Chest", 0.04, 1.0)
 	var ang := rad_to_deg(_forward().angle_to(Vector3(src_pos.x - global_position.x, 0, src_pos.z - global_position.z).normalized()))
-	last_hit_info = "%s от %s, %.0f° от взгляда, щит=%s" % [res, str(src.name) if is_instance_valid(src) else "?", ang, str(guarding)]
+	last_hit_info = "%s от %s, %.0f° от взгляда, щит=%s, нажат за %.2f с до удара (прошлое нажатие %.2f с назад)" % [res,
+		str(src.name) if is_instance_valid(src) else "?", ang, str(guarding), _now - _guard_at if _guard_at > -INF else -1.0,
+		_guard_at - _prev_guard_at if _prev_guard_at > -INF and _guard_at > -INF else -1.0]
 	Trace.line("player defend " + last_hit_info)
 	combat_event.emit(res)
 	return res
@@ -588,7 +598,7 @@ func _try_grab() -> void:
 
 ## Где держать пойманного: перед грудью.
 func hold_point() -> Vector3:
-	return global_position + _forward() * 0.9 + Vector3.UP * 0.35
+	return global_position + _forward() * 0.85 + Vector3.UP * 1.0
 
 
 func _grab(dt: float, input: Vector2, wish: Vector3) -> void:

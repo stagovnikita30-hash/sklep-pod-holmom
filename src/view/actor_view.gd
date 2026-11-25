@@ -11,7 +11,8 @@ const CLIPS := ["Idle", "Walk", "Jog_Fwd", "Sprint", "Roll", "Jump_Start", "Jump
 ## Логическое имя → клип готовой модели (первый существующий из списка).
 const ALIAS := {
 	"Idle": ["Idle"], "Sword_Idle": ["Idle_Combat", "Idle"],
-	"Walk": ["Walking_A"], "Walk_Back": ["Walking_Backwards"], "Jog_Fwd": ["Running_A"], "Sprint": ["Running_B", "Running_A"],
+	"Walk": ["Walking_A"], "Walk_Back": ["Walking_Backwards"], "Jog_Slow": ["Running_B"], "Jog_Fwd": ["Running_A"],
+	"Sprint": ["Running_A"],
 	"Strafe_L": ["Running_Strafe_Left"], "Strafe_R": ["Running_Strafe_Right"],
 	"Roll": ["Dodge_Forward"], "Dodge_F": ["Dodge_Forward"], "Dodge_B": ["Dodge_Backward"], "Dodge_L": ["Dodge_Left"], "Dodge_R": ["Dodge_Right"],
 	"Jump_Start": ["Jump_Start"], "Jump": ["Jump_Idle"], "Jump_Land": ["Jump_Land"],

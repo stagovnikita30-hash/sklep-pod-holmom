@@ -7,7 +7,7 @@
     {"at": 2.2, "expect": {"state": "move", "speed_min": 4.8, "clip": "Running_A"}},
     {"at": 2.25, "shot": "02_run"},
     {"at": 2.3, "hold": ["sprint"]},
-    {"at": 3.0, "expect": {"speed_min": 7.0, "clip": "Running_B"}},
+    {"at": 3.0, "expect": {"speed_min": 7.0, "clip": "Running_A"}},
     {"at": 3.05, "shot": "03_sprint"},
     {"at": 3.1, "release": ["sprint"]},
     {"at": 3.3, "press": "roll"},

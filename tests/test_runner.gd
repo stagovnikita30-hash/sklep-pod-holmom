@@ -165,7 +165,7 @@ func test_input_setup() -> bool:
 func test_player_rules() -> bool:
 	var cfg := {"walk_speed": 2.0, "run_speed": 5.0, "sprint_speed": 7.5, "walk_input": 0.5, "accel": 10.0, "decel": 20.0,
 		"air_accel": 3.0, "turn_rate": 14.0, "roll_iframes": [0.05, 0.4], "roll_time": 0.5, "roll_speed": 8.0, "roll_end_speed": 3.0,
-		"auto_jump_min_speed": 3.0, "anim_speeds": {"Walk": 2.0, "Jog_Fwd": 5.0, "Sprint": 7.5}}
+		"auto_jump_min_speed": 3.0, "anim_speeds": {"Walk": 0.6, "Jog_Slow": 1.9, "Jog_Fwd": 3.5, "walk_max": 1.2, "jog_max": 3.4}}
 	# сглаживание не зависит от FPS: 60 шагов по 1/60 = 30 шагов по 1/30
 	var a := 0.0
 	for i in 60:
@@ -200,10 +200,11 @@ func test_player_rules() -> bool:
 	ok(not PlayerRules.should_auto_jump(true, false, 1.0, 0.0, cfg), "сошёл шагом — просто падает")
 	ok(not PlayerRules.should_auto_jump(false, false, 5.0, 0.0, cfg), "уже в воздухе — без второго прыжка")
 	eq(PlayerRules.locomotion_clip(0.0, cfg)[0], "Idle", "стоя — стойка")
-	eq(PlayerRules.locomotion_clip(2.0, cfg)[0], "Walk", "шаг")
+	eq(PlayerRules.locomotion_clip(1.0, cfg)[0], "Walk", "шаг")
+	eq(PlayerRules.locomotion_clip(2.0, cfg)[0], "Jog_Slow", "трусца")
 	eq(PlayerRules.locomotion_clip(5.0, cfg)[0], "Jog_Fwd", "бег")
-	eq(PlayerRules.locomotion_clip(7.5, cfg)[0], "Sprint", "спринт")
-	ok(absf(float(PlayerRules.locomotion_clip(5.0, cfg)[1]) - 1.0) < 0.001, "бег на родной скорости клипа — без ускорения")
+	eq(PlayerRules.locomotion_clip(7.5, cfg)[0], "Jog_Fwd", "спринт — быстрый бег")
+	ok(absf(float(PlayerRules.locomotion_clip(3.5, cfg)[1]) - 1.0) < 0.001, "бег на родной скорости клипа — без ускорения")
 	return true
 
 
