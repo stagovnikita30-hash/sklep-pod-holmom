@@ -76,7 +76,11 @@ Godot 4.7.2, GDScript. Сдаём на Dungeon GameJam SU 2026: заморозк
 ## Лицензии (правила джема)
 
 - Ассеты в сборке — только CC0, SIL OFL и своё. Каждый файл — в `docs/THIRD_PARTY.md`, всё сделанное до джема — в `docs/PREFAB_LOG.md`.
-- Код MIT в сборке (Dialogue Manager, Terrain3D) — пока вопрос к организаторам; запасной вариант свой.
+- Код MIT в сборке (Dialogic 2.0 alpha 20 стоит с 25.11.2026 и попадает в .exe; Terrain3D) — пока вопрос к организаторам; запасной
+  вариант свой. Внутри Dialogic есть чужие ассеты (`addons/dialogic/Example Assets`: шрифт Roboto, звуки печати, портреты) — в игре их
+  не использовать, перед сдачей убрать из сборки.
+- MCP для разработки (25.11.2026, область user): `godot` (`C:\GD\_tools\godot-mcp`, запуск игры и чтение вывода) и `blender-mcp`
+  (mcp-for-blender 2.3.1, порт 9877; официальный Blender MCP живёт на 9876). Точка отката — метка git `before-tools`.
 - Инструменты разработки (навыки `.claude/skills`, MCP, Blender) в сборку не попадают.
 - Нельзя: Mixamo, Meshy free (CC BY), Quaternius Bestiary (не CC0), GDQuest-арт (NC), бесплатные Tripo/Suno/ElevenLabs.
 
