@@ -16,7 +16,8 @@ extends Node
 ##   {"at": 4.0, "enemy": {"name": "Гоблин", "freeze": true, "teleport": [x, y, z], "face_player": true, "do": "attack"}}
 ##                                                       — управление врагом: замереть (ИИ не решает сам), поставить, ударить сейчас
 ##   {"at": 4.5, "expect_enemy": {"name": "Гоблин", "state": "stunned", "hp_max": 1}} — проверка врага или манекена
-##   {"at": 4.6, "player": {"hp": 1}}                    — поправить героя (здоровье)
+##   {"at": 4.5, "expect_gone": "Бочка-5"}              — предмет должен исчезнуть
+##   {"at": 4.6, "player": {"hp": 1}}                    — поправить героя (здоровье, mana, keys)
 ## Журнал состояния героя — <out>/trace.jsonl (каждые 0,1 с и на шагах). В конце «SCENARIO PASS/FAIL» и код выхода.
 
 signal finished(passed: bool)
@@ -118,6 +119,11 @@ func _run(s: Dictionary) -> void:
 		if pl.has("hp"):
 			p.hp = int(pl["hp"])
 			p.hp_changed.emit(p.hp, p.max_hp)
+		if pl.has("mana"):
+			p.mana = float(pl["mana"])
+			p.mana_changed.emit(p.mana, p.max_mana)
+		if pl.has("keys"):
+			Game.add_item("key", int(pl["keys"]) - Game.item_count("key"))
 	if s.has("expect"):
 		_check(s["expect"], p.debug_state())
 	if s.has("expect_enemy"):
@@ -128,6 +134,8 @@ func _run(s: Dictionary) -> void:
 			_fails.append("t=%.2f: нет врага %s" % [_t, str(s["expect_enemy"].get("name", ""))])
 		else:
 			_check(ee, node.call("debug_state"))
+	if s.has("expect_gone") and _actor(str(s["expect_gone"])) != null:
+		_fails.append("t=%.2f: %s должен был исчезнуть" % [_t, str(s["expect_gone"])])
 	_write({"t": snappedf(_t, 0.01), "step": s}.merged(p.debug_state()))
 	if s.has("shot"):
 		await _shot(str(s["shot"]))

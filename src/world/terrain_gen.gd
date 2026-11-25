@@ -9,6 +9,8 @@ const POND := Vector2(-20.0, -12.0)
 const POND_R := 9.0
 const WATER_Y := -0.9
 const HILL := Vector2(0.0, -72.0)
+const YARD := Rect2(-10.4, 7.0, 33.8, 13.6)   # двор головоломок: ровная площадка на высоте 0
+const YARD_FADE := 5.0
 
 var _n1 := FastNoiseLite.new()
 var _n2 := FastNoiseLite.new()
@@ -34,7 +36,14 @@ func height(x: float, z: float) -> float:
 	h -= 2.4 * (1.0 - smoothstep(POND_R * 0.35, POND_R, dp))       # пруд
 	if r > 80.0:
 		h += (r - 80.0) * 0.7                                        # горы по краю — граница арены
-	return h
+	return h * smoothstep(0.0, YARD_FADE, yard_distance(x, z))
+
+
+## Сколько метров от точки до двора головоломок (0 — внутри).
+static func yard_distance(x: float, z: float) -> float:
+	var dx := maxf(maxf(YARD.position.x - x, x - YARD.end.x), 0.0)
+	var dz := maxf(maxf(YARD.position.y - z, z - YARD.end.y), 0.0)
+	return Vector2(dx, dz).length()
 
 
 func normal(x: float, z: float) -> Vector3:
@@ -65,7 +74,7 @@ func grass_density(x: float, z: float) -> float:
 
 ## Можно ли растить траву: не в воде и не на крутом склоне.
 func grass_ok(x: float, z: float) -> bool:
-	if height(x, z) < WATER_Y + 0.25:
+	if height(x, z) < WATER_Y + 0.25 or PuzzleYard.paved(x, z):
 		return false
 	return normal(x, z).y > 0.86
 

@@ -27,6 +27,7 @@ Content="*res://src/autoload/content.gd"
 Audio="*res://src/autoload/audio.gd"
 Prefs="*res://src/autoload/prefs.gd"
 Fx="*res://src/core/fx.gd"
+Game="*res://src/core/game_state.gd"
 
 [debug]
 

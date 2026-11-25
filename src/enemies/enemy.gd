@@ -426,18 +426,23 @@ func take_hit(hit: Dictionary) -> String:
 	_since_hit = 0.0
 	alerted = true
 	Audio.combat_ping()
+	var wind := str(hit.get("kind", "")) == "wind"
 	Fx.spark(get_parent(), hit.get("pos", global_position + Vector3.UP), "hit")
-	Fx.spark(get_parent(), global_position + Vector3.UP * _height * 0.6, "blood")
+	if not wind:
+		Fx.spark(get_parent(), global_position + Vector3.UP * _height * 0.6, "blood")
 	view.flash(Color(1.0, 1.0, 1.0), 0.16)
 	Audio.play_at("hit_physical", global_position, 1.5, randf_range(0.95, 1.15))
-	if int(hit.get("damage", 1)) >= 2:
+	if wind:
+		Audio.play_at("magic_wind", global_position, -8.0, 1.2)
+	elif int(hit.get("damage", 1)) >= 2:
 		Audio.play_at("crash", global_position, -8.0, 0.8)
 	if is_instance_valid(src):
 		_knock = CombatRules.knockback(src.global_position, global_position, float(hit.get("knockback", 2.0)))
 	if hp <= 0:
 		_die()
 		return "hit"
-	_cry("hurt")
+	if not wind:
+		_cry("hurt")
 	var pr := CombatRules.poise_hit(poise, float(hit.get("poise", 1.0)), float(d.get("poise", 3)))
 	poise = float(pr["left"])
 	if pr["broken"] or counter:

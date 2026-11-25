@@ -1,0 +1,23 @@
+{
+  "_comment": "Показ двора головоломок: общий вид, загоны вблизи, таблички. Проверок почти нет — снимки для глаз.",
+  "steps": [
+    {"at": 0.5, "enemy": {"name": "Рубака", "freeze": true}},
+    {"at": 0.5, "enemy": {"name": "Рубака-2", "freeze": true}},
+    {"at": 0.5, "enemy": {"name": "Лучник", "freeze": true}},
+    {"at": 0.6, "teleport": [6.0, 0.3, 1.0], "yaw": 180},
+    {"at": 1.6, "shot": "01_yard"},
+    {"at": 1.8, "teleport": [11.0, 0.3, 9.0], "yaw": 180},
+    {"at": 2.6, "shot": "02_torches"},
+    {"at": 2.8, "teleport": [19.0, 0.3, 11.5], "yaw": 180},
+    {"at": 3.6, "shot": "03_door"},
+    {"at": 3.8, "teleport": [3.0, 0.3, 7.6], "yaw": 180},
+    {"at": 4.6, "shot": "04_block"},
+    {"at": 4.8, "teleport": [-5.0, 0.3, 10.5], "yaw": 180},
+    {"at": 5.6, "shot": "05_lever"},
+    {"at": 5.8, "teleport": [6.9, 0.3, 10.8], "yaw": 180},
+    {"at": 6.2, "expect": {"prompt": "Прочитать"}},
+    {"at": 6.3, "press": "interact"},
+    {"at": 6.8, "shot": "06_sign"},
+    {"at": 7.0, "end": true}
+  ]
+}

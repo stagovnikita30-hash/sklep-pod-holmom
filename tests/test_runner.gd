@@ -14,6 +14,7 @@ const TESTS := [
 	"test_actor_view_anim",
 	"test_combat_phases", "test_combat_defend", "test_combat_misc", "test_attack_tokens", "test_combat_data", "test_hitstop",
 	"test_kaykit_view", "test_impact",
+	"test_spell_rules", "test_spell_data", "test_game_state", "test_yard",
 ]
 
 
@@ -451,6 +452,72 @@ func test_impact() -> bool:
 	await get_tree().create_timer(0.12, true, false, true).timeout
 	ok(is_equal_approx(Engine.time_scale, 1.0), "время вернулось")
 	Fx.reset()
+	return true
+
+
+func test_spell_rules() -> bool:
+	var m := {"max": 10.0, "regen": 0.5, "regen_delay": 1.5}
+	ok(SpellRules.can_cast(2.0, 2.0) and not SpellRules.can_cast(1.9, 2.0), "хватает маны ровно на заклинание")
+	ok(SpellRules.regen(3.0, 1.0, 1.0, m) == 3.0, "сразу после заклинания мана не растёт")
+	ok(absf(SpellRules.regen(3.0, 1.0, 2.0, m) - 3.5) < 0.001, "через задержку — 0,5 в секунду")
+	ok(SpellRules.regen(9.9, 5.0, 5.0, m) == 10.0, "не выше максимума")
+	ok(SpellRules.in_cone(Vector3.ZERO, Vector3(0, 0, -1), Vector3(0.5, 0, -4), 6.5, 38.0), "впереди в конусе")
+	ok(not SpellRules.in_cone(Vector3.ZERO, Vector3(0, 0, -1), Vector3(4, 0, -1), 6.5, 38.0), "сбоку — вне конуса")
+	ok(not SpellRules.in_cone(Vector3.ZERO, Vector3(0, 0, -1), Vector3(0, 0, -8), 6.5, 38.0), "дальше дистанции — вне")
+	var a := SpellRules.absorb(2)
+	ok(a["absorbed"] and a["left"] == 1, "оберег поглотил, остался один заряд")
+	ok(not SpellRules.absorb(0)["absorbed"], "без зарядов не поглощает")
+	eq(SpellRules.heal(8, 10, 3), 10, "лечение не выше максимума")
+	eq(SpellRules.heal(2, 10, 3), 5, "лечение на 3")
+	eq(SpellRules.snap_axis(Vector3(0.3, 0, -0.9)), Vector3(0, 0, -1), "толчок по ближайшей оси")
+	var pts := [Vector3(1.0, 0, -6), Vector3(0.2, 0, -8), Vector3(0, 0, -30)]
+	eq(SpellRules.best_aim(Vector3.ZERO, Vector3(0, 0, -1), pts, 14.0, 10.0), 1, "наведение: ближе к прицелу, а не к герою")
+	eq(SpellRules.best_aim(Vector3.ZERO, Vector3(0, 0, 1), pts, 14.0, 10.0), -1, "наведение: сзади никого")
+	return true
+
+
+## Двор головоломок: ровная площадка, всё стоит на ней, трава не растёт на камне, ящик ходит по прямой до плиты.
+func test_yard() -> bool:
+	var t := TerrainGen.new()
+	for k in PuzzleYard.PENS:
+		var c: Vector2 = PuzzleYard.PENS[k]
+		ok(absf(t.height(c.x, c.y)) < 0.001, "загон %s стоит на ровном" % k)
+		ok(TerrainGen.yard_distance(c.x, c.y) == 0.0, "загон %s внутри двора" % k)
+		ok(PuzzleYard.paved(c.x, c.y + 1.8) and not t.grass_ok(c.x, c.y + 1.8), "в загоне %s нет травы" % k)
+	ok(not PuzzleYard.paved(0.0, 0.0), "середина арены не замощена")
+	ok(TerrainGen.yard_distance(-20.0, 8.0) > 2.0, "лагерь врагов вне двора")
+	return true
+
+
+func test_spell_data() -> bool:
+	var d := Content.load_json("res://data/spells.json")
+	ok(not d.is_empty(), "data/spells.json читается")
+	var keys := {}
+	for id in ["fire", "wind", "ward", "heal"]:
+		ok(d["spells"].has(id), "есть заклинание " + id)
+		var s: Dictionary = d["spells"][id]
+		ok(float(s["cost"]) <= float(d["mana"]["max"]), id + ": стоит не дороже всей маны")
+		keys[int(s["key"])] = true
+	ok(keys.has(1) and keys.has(2) and keys.has(3) and keys.has(4), "клавиши 1–4 заняты по одной")
+	var v := ActorView.new()
+	add_child(v)
+	v.setup("res://assets/kaykit/adventurers/characters/Knight.glb", 1.8, 180.0)
+	for id in d["spells"].keys():
+		ok(v.has_clip(str(d["spells"][id]["clip"])), "%s: клип %s есть" % [id, d["spells"][id]["clip"]])
+	v.queue_free()
+	return true
+
+
+func test_game_state() -> bool:
+	Game.reset()
+	ok(Game.item_count("key") == 0 and not Game.use_item("key"), "ключа нет — не потратить")
+	Game.add_item("key", 2)
+	ok(Game.use_item("key"), "ключ потрачен")
+	eq(Game.item_count("key"), 1, "остался один ключ")
+	Game.set_flag("chest_1")
+	ok(Game.has_flag("chest_1") and not Game.has_flag("chest_2"), "флаги сундуков")
+	Game.reset()
+	ok(not Game.has_flag("chest_1"), "сброс состояния")
 	return true
 
 

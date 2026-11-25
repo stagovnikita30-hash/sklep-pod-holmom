@@ -10,13 +10,15 @@ extends CharacterBody3D
 signal state_changed(state: String)
 signal lock_changed(target: Node3D)
 signal hp_changed(hp: int, max_hp: int)
+signal mana_changed(mana: float, max_mana: float)
+signal spell_denied(id: String)
 signal died
 signal combat_event(kind: String)
 
-enum State { MOVE, ROLL, AIR, ATTACK, CHARGE, BLOCK, PARRY, HURT, GRAB, THROW, DEAD }
+enum State { MOVE, ROLL, AIR, ATTACK, CHARGE, BLOCK, PARRY, HURT, GRAB, THROW, DEAD, CAST, USE }
 const STATE_NAMES := {State.MOVE: "move", State.ROLL: "roll", State.AIR: "air", State.ATTACK: "attack",
 	State.CHARGE: "charge", State.BLOCK: "block", State.PARRY: "parry", State.HURT: "hurt", State.GRAB: "grab",
-	State.THROW: "throw", State.DEAD: "dead"}
+	State.THROW: "throw", State.DEAD: "dead", State.CAST: "cast", State.USE: "use"}
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
 const LAYER_ACTORS := 4
@@ -33,6 +35,18 @@ var invulnerable := false
 var buffer: InputBuffer
 var hp := 10
 var max_hp := 10
+var mana := 10.0
+var max_mana := 10.0
+var scfg := {}             # data/spells.json
+var spell_id := ""
+var ward_left := 0
+var ward_until := -INF
+var nearest: Interactable
+var _use_target: Interactable
+var _use_fired := false
+var _since_cast := 99.0
+var _cast_fired := false
+var _cast_dir := Vector3.FORWARD
 var attack_id := ""
 var last_defense := ""      # parry / block / hit / dodged — для сценариев
 var parry_flash := 0.0
@@ -54,6 +68,8 @@ var _counter_target: Node3D
 var _counter_until := -INF
 var _knock := Vector3.ZERO
 var _slash_done := false
+var ward_mesh: Node3D
+var _push_t := 0.0          # сколько герой упирается в толкаемый ящик
 var _was_pressed := {}      # действие → было ли нажато в прошлом кадре (свой «только что нажал»)
 var _atk_held := 0.0        # сколько держат кнопку удара
 
@@ -63,6 +79,11 @@ func _ready() -> void:
 	ccfg = Content.load_json("res://data/combat.json").get("player", {})
 	max_hp = int(ccfg.get("hp", 10))
 	hp = max_hp
+	scfg = Content.load_json("res://data/spells.json")
+	max_mana = float(scfg.get("mana", {}).get("max", 10))
+	mana = max_mana
+	ward_mesh = WardShell.make()
+	add_child(ward_mesh)
 	buffer = InputBuffer.new(float(cfg.get("buffer_sec", 0.15)))
 	collision_layer = LAYER_PLAYER
 	collision_mask = LAYER_WORLD | LAYER_ACTORS
@@ -95,6 +116,8 @@ func _physics_process(dt: float) -> void:
 	state_time += dt
 	_read_buttons()
 	_update_lock(dt)
+	_update_magic(dt)
+	_update_interact()
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var cam_yaw := camera_rig.yaw if camera_rig != null else 0.0
 	var wish := PlayerRules.cam_relative(input, cam_yaw)
@@ -115,6 +138,10 @@ func _physics_process(dt: float) -> void:
 			_parry(dt)
 		State.HURT:
 			_hurt(dt)
+		State.CAST:
+			_cast(dt)
+		State.USE:
+			_use(dt)
 		State.GRAB:
 			_grab(dt, input, wish)
 		State.THROW:
@@ -126,6 +153,7 @@ func _physics_process(dt: float) -> void:
 		velocity.y = -0.5
 	move_and_slide()
 	_after_move()
+	_push_blocks(dt, wish)
 	rotation.y = facing_yaw
 
 
@@ -162,6 +190,11 @@ func _read_buttons() -> void:
 		_guard_at = _now
 	if lock:
 		_toggle_lock()
+	for i in range(1, 5):
+		if _pressed_now("spell_%d" % i):
+			buffer.push("spell_%d" % i, _now)
+	if _pressed_now("interact"):
+		buffer.push("interact", _now)
 
 
 # ---------------------------------------------------------------- передвижение
@@ -180,6 +213,11 @@ func _move(dt: float, input: Vector2, wish: Vector3, speed_mul: float) -> void:
 		_try_grab()
 		if state != State.MOVE:
 			return
+	if _try_spell():
+		return
+	if buffer.consume("interact", _now) and nearest != null:
+		_start_use(nearest)
+		return
 	if Input.is_action_pressed("block"):
 		_set_state(State.BLOCK)
 		view.play(str(ccfg.get("block", {}).get("clip", "Spell_Simple_Idle")), 0.08)
@@ -298,6 +336,25 @@ func _play_locomotion(speed: float) -> void:
 	view.play(str(lc[0]), 0.18, float(lc[1]))
 
 
+## Упёрся в ящик и давит в его сторону — через 0,25 с ящик сдвигается на клетку.
+## Лучом, а не по столкновениям скольжения: прижатый вплотную герой сообщает о них только в первый кадр.
+func _push_blocks(dt: float, wish: Vector3) -> void:
+	var b: PushBlock = null
+	if state == State.MOVE and is_on_floor() and wish.length() > 0.2:
+		var from := global_position + Vector3.UP * 0.4
+		var q := PhysicsRayQueryParameters3D.create(from, from + wish.normalized() * (float(cfg.get("capsule_radius", 0.32)) + 0.18), LAYER_WORLD)
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty() and wish.normalized().dot(-(hit["normal"] as Vector3)) > 0.75:
+			b = hit["collider"] as PushBlock
+	if b == null:
+		_push_t = 0.0
+		return
+	_push_t += dt
+	if _push_t >= 0.25 and not b.busy:
+		_push_t = 0.0
+		b.try_push(wish)
+
+
 # ---------------------------------------------------------------- удары
 
 func _attacks() -> Dictionary:
@@ -413,6 +470,8 @@ func _hit_check() -> void:
 		if res != "ignored":
 			landed = true
 			hits_landed += 1
+	if landed:
+		_give_mana(float(scfg.get("mana", {}).get("per_hit", 0.5)))
 	if landed and first:
 		Fx.hitstop(float(_atk.get("hitstop", 0.05)))
 		Fx.shake(float(_atk.get("trauma", 0.3)))
@@ -439,6 +498,8 @@ func _block(dt: float, input: Vector2, wish: Vector3) -> void:
 		return
 	if buffer.consume("roll", _now):
 		_start_roll(wish if input.length() > 0.2 else _forward())
+	elif _try_spell():
+		return
 	elif _counter_until >= _now and buffer.peek(_now) == "attack":
 		_set_state(State.MOVE)
 		_try_attack()
@@ -463,6 +524,19 @@ func receive_hit(hit: Dictionary) -> String:
 	if invulnerable:
 		last_defense = "dodged"
 		return "dodged"
+	if ward_left > 0 and _now < ward_until:
+		# оберег поглощает удар целиком
+		ward_left = int(SpellRules.absorb(ward_left)["left"])
+		last_defense = "ward"
+		Fx.hitstop(0.04)
+		Fx.shake(0.25)
+		Fx.spark(get_parent(), hit.get("pos", global_position + Vector3.UP * 1.2), "parry")
+		Audio.play_at("ward", global_position, -2.0, randf_range(0.95, 1.05))
+		if ward_left == 0:
+			ward_until = -INF
+		Trace.line("player ward absorb, left %d" % ward_left)
+		combat_event.emit("ward")
+		return "ward"
 	var src := hit.get("source") as Node3D
 	var src_pos: Vector3 = src.global_position if is_instance_valid(src) else hit.get("pos", global_position)
 	var blk: Dictionary = ccfg.get("block", {})
@@ -551,6 +625,9 @@ func respawn(pos: Vector3, yaw: float) -> void:
 	hp = max_hp
 	hp_changed.emit(hp, max_hp)
 	_hurt_until = _now + 1.0
+	mana = max_mana
+	mana_changed.emit(mana, max_mana)
+	ward_left = 0
 	buffer.clear()
 	_set_state(State.MOVE)
 	view.play("Idle", 0.0)
@@ -558,6 +635,175 @@ func respawn(pos: Vector3, yaw: float) -> void:
 	if camera_rig != null:
 		camera_rig.yaw = yaw
 		camera_rig.snap()
+
+
+# ---------------------------------------------------------------- магия
+
+func _update_magic(dt: float) -> void:
+	_since_cast += dt
+	var before := mana
+	mana = SpellRules.regen(mana, dt, _since_cast, scfg.get("mana", {}))
+	if absf(before - mana) > 0.0001:
+		mana_changed.emit(mana, max_mana)
+	if ward_mesh != null:
+		ward_mesh.visible = ward_left > 0 and _now < ward_until
+		if ward_left > 0 and _now >= ward_until:
+			ward_left = 0
+
+
+func _give_mana(n: float) -> void:
+	mana = minf(max_mana, mana + n)
+	mana_changed.emit(mana, max_mana)
+
+
+## Нажата клавиша заклинания (1–4) и хватает маны — начать. Не хватает — сухой звук и вспышка слота.
+func _try_spell() -> bool:
+	for i in range(1, 5):
+		if not buffer.consume("spell_%d" % i, _now):
+			continue
+		for id in scfg.get("spells", {}).keys():
+			var sp: Dictionary = scfg["spells"][id]
+			if int(sp.get("key", 0)) != i:
+				continue
+			if not SpellRules.can_cast(mana, float(sp.get("cost", 1))):
+				spell_denied.emit(id)
+				Audio.play_at("refusal", global_position, -6.0)
+				return false
+			if id == "ward" and ward_left > 0 and _now < ward_until:
+				spell_denied.emit(id)
+				return false
+			_start_cast(id, sp)
+			return true
+	return false
+
+
+func _start_cast(id: String, sp: Dictionary) -> void:
+	spell_id = id
+	mana -= float(sp.get("cost", 1))
+	mana_changed.emit(mana, max_mana)
+	_since_cast = 0.0
+	_cast_fired = false
+	_release_grab(false)
+	# смотреть туда, куда целится камера; с захватом — на цель
+	if lock_target != null:
+		facing_yaw = PlayerRules.yaw_of(lock_target.global_position - global_position)
+	elif camera_rig != null:
+		facing_yaw = camera_rig.yaw
+	_cast_dir = _forward()
+	_set_state(State.CAST)
+	view.play_from(str(sp.get("clip", "Spellcast_Shoot")), float(sp.get("clip_from", 0.0)), float(sp.get("clip_speed", 1.0)), 0.06)
+	Audio.play_at("conjure", global_position, -8.0, 1.1)
+	Trace.line("player cast " + id)
+	combat_event.emit("cast_" + id)
+
+
+func _cast(dt: float) -> void:
+	var sp: Dictionary = scfg.get("spells", {}).get(spell_id, {})
+	var slow := 8.0 if spell_id in ["ward", "heal"] else 16.0
+	var v := Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, slow * dt)
+	velocity.x = v.x
+	velocity.z = v.z
+	if not _cast_fired and state_time >= float(sp.get("cast", 0.3)):
+		_cast_fired = true
+		_release_spell(sp)
+	if _cast_fired and buffer.peek(_now) == "roll":
+		buffer.consume("roll", _now)
+		var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		var cam_yaw := camera_rig.yaw if camera_rig != null else 0.0
+		_start_roll(PlayerRules.cam_relative(input, cam_yaw) if input.length() > 0.2 else _forward())
+		return
+	if state_time >= float(sp.get("cast", 0.3)) + float(sp.get("recover", 0.2)):
+		_set_state(State.MOVE)
+
+
+func _release_spell(sp: Dictionary) -> void:
+	match spell_id:
+		"fire":
+			var f := Fireball.new()
+			get_parent().add_child(f)
+			var from := global_position + Vector3.UP * 1.25 + _cast_dir * 0.7
+			f.launch(self, from, _fire_dir(from, sp), sp)
+		"wind":
+			WindGust.cast(self, global_position, _cast_dir, sp)
+			Fx.shake(0.15)
+		"ward":
+			ward_left = int(sp.get("charges", 3))
+			ward_until = _now + float(sp.get("duration", 7.0))
+			Audio.play_at("ward", global_position, -1.0)
+			Fx.spark(get_parent(), global_position + Vector3.UP, "parry")
+		"heal":
+			var was := hp
+			hp = SpellRules.heal(hp, max_hp, int(sp.get("amount", 3)))
+			hp_changed.emit(hp, max_hp)
+			Fx.heal_burst(get_parent(), global_position + Vector3.UP * 0.9)
+			Audio.play_at("heal", global_position, -2.0)
+			Trace.line("player heal %d -> %d" % [was, hp])
+
+
+## Куда летит огонь: в захваченную цель, иначе в ближайшего к прицелу врага или незажжённый факел, иначе прямо.
+func _fire_dir(from: Vector3, sp: Dictionary) -> Vector3:
+	if lock_target != null:
+		return (lock_point(lock_target) - from).normalized()
+	var pts: Array = []
+	for n in get_tree().get_nodes_in_group("hurtable"):
+		var node := n as Node3D
+		if node == null or not node.has_method("hurtbox") or (node.has_method("is_dead") and node.call("is_dead")):
+			continue
+		var hb: Dictionary = node.call("hurtbox")
+		pts.append(hb["base"] + Vector3.UP * float(hb["height"]) * 0.6)
+	for n in get_tree().get_nodes_in_group("flammable"):
+		var t := n as Torch
+		if t != null and not t.lit:
+			pts.append(t.global_position + Vector3.UP * 1.3)
+	var i := SpellRules.best_aim(from, _cast_dir, pts, float(sp.get("aim_range", 14.0)), float(sp.get("aim_assist", 10.0)))
+	return (pts[i] - from).normalized() if i >= 0 else _cast_dir
+
+
+## Потянуться к предмету: лицом к нему, короткое движение, посередине — само действие.
+func _start_use(it: Interactable) -> void:
+	var to := it.global_position - global_position
+	to.y = 0.0
+	if to.length() > 0.05:
+		facing_yaw = PlayerRules.yaw_of(to)
+	if it.use_time <= 0.0:
+		it.interact(self)
+		return
+	_use_target = it
+	_use_fired = false
+	_set_state(State.USE)
+	view.play_from("Interact", 0.1, 1.5, 0.08)
+
+
+func _use(dt: float) -> void:
+	var v := Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, 30.0 * dt)
+	velocity.x = v.x
+	velocity.z = v.z
+	var total := _use_target.use_time if is_instance_valid(_use_target) else 0.0
+	if not _use_fired and state_time >= total * 0.5:
+		_use_fired = true
+		if is_instance_valid(_use_target) and _use_target.can_interact(self):
+			_use_target.interact(self)
+	if state_time >= total:
+		_set_state(State.MOVE)
+
+
+## Ближайший предмет, с которым можно взаимодействовать (E): впереди и рядом.
+func _update_interact() -> void:
+	var best: Interactable = null
+	var best_d := INF
+	for n in get_tree().get_nodes_in_group("interactable"):
+		var it := n as Interactable
+		if it == null or not it.can_interact(self):
+			continue
+		var to := it.global_position - global_position
+		to.y = 0.0
+		var d := to.length()
+		if d > it.reach or (d > 0.6 and _forward().angle_to(to.normalized()) > deg_to_rad(75.0)):
+			continue
+		if d < best_d:
+			best_d = d
+			best = it
+	nearest = best
 
 
 func heal(n: int) -> void:
@@ -768,6 +1014,11 @@ func debug_state() -> Dictionary:
 		"hits": hits_landed,
 		"grabbed": str(grabbed.name) if is_instance_valid(grabbed) else "",
 		"counter_ready": _counter_until >= _now,
+		"mana": snappedf(mana, 0.1),
+		"spell": spell_id if state == State.CAST else "",
+		"ward": ward_left if _now < ward_until else 0,
+		"prompt": nearest.prompt if nearest != null else "",
+		"keys": Game.item_count("key"),
 	}
 
 

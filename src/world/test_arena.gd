@@ -33,6 +33,8 @@ func build() -> TestArena:
 	_build_landmark()
 	_build_dummies()
 	_build_player()
+	Game.reset()
+	PuzzleYard.new().build(self)
 	combat = Content.load_json("res://data/combat.json")
 	tokens = AttackTokens.new(combat.get("tokens", {}))
 	spawn_enemies()
@@ -274,7 +276,7 @@ func _build_trees() -> void:
 		var r := _rng.randf_range(24.0, 70.0)
 		var x := cos(a) * r
 		var z := sin(a) * r
-		if terrain.height(x, z) < TerrainGen.WATER_Y + 0.6 or terrain.normal(x, z).y < 0.82:
+		if terrain.height(x, z) < TerrainGen.WATER_Y + 0.6 or terrain.normal(x, z).y < 0.82 or TerrainGen.yard_distance(x, z) < 2.0:
 			continue
 		holder.add_child(_tree(Vector3(x, terrain.height(x, z), z), trunk_mat, leaf_mats[placed % leaf_mats.size()]))
 		placed += 1
@@ -335,6 +337,9 @@ func _build_rocks() -> void:
 		var x := cos(a) * r
 		var z := sin(a) * r
 		var s := _rng.randf_range(0.5, 2.2)
+		var tilt := Vector3(_rng.randf() * 0.5, _rng.randf() * TAU, _rng.randf() * 0.5)
+		if TerrainGen.yard_distance(x, z) < s + 0.5:
+			continue
 		var rock := StaticBody3D.new()
 		rock.collision_layer = Player.LAYER_WORLD
 		var mi := MeshInstance3D.new()
@@ -352,7 +357,7 @@ func _build_rocks() -> void:
 		col.shape = sh
 		rock.add_child(col)
 		rock.position = Vector3(x, terrain.height(x, z) + s * 0.25, z)
-		rock.rotation = Vector3(_rng.randf() * 0.5, _rng.randf() * TAU, _rng.randf() * 0.5)
+		rock.rotation = tilt
 		add_child(rock)
 
 

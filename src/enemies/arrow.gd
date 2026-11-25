@@ -93,6 +93,9 @@ func _physics_process(dt: float) -> void:
 				"hit":
 					queue_free()
 					return
+				"ward":
+					queue_free()
+					return
 				"dodged", "ignored":
 					_dodged = true
 					result = ""

@@ -15,6 +15,20 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+## Искры летят по настоящим часам: во время стоп-кадра мир замер, а брызги от удара видны сразу.
+var _live: Array = []
+
+func _process(_dt: float) -> void:
+	if _live.is_empty():
+		return
+	var k := 1.0 / clampf(Engine.time_scale, 0.02, 1.0)
+	for i in range(_live.size() - 1, -1, -1):
+		if not is_instance_valid(_live[i]):
+			_live.remove_at(i)
+			continue
+		(_live[i] as CPUParticles3D).speed_scale = k
+
+
 func hitstop(duration: float) -> void:
 	if duration <= 0.0:
 		return
@@ -56,6 +70,9 @@ func reset() -> void:
 func prewarm(parent: Node) -> void:
 	for k in ["hit", "block", "parry", "blood", "tell"]:
 		spark(parent, Vector3(0, -60, 0), k)
+	fire_burst(parent, Vector3(0, -60, 0), 1.0)
+	gust(parent, Vector3(0, -60, 0), 0.0, 5.0)
+	heal_burst(parent, Vector3(0, -60, 0))
 	slash(parent, Vector3(0, -60, 0), 0.0, 0.0)
 	slash(parent, Vector3(0, -60, 0), 0.0, 0.0, true)
 
@@ -92,7 +109,7 @@ func slash(parent: Node, origin: Vector3, yaw: float, tilt_deg: float, full: boo
 	mat.set_shader_parameter("col", col)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
+	_place(parent, mi)
 	mi.top_level = true
 	mi.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, deg_to_rad(tilt_deg)), origin)
 	mi.scale = Vector3.ONE * 0.75
@@ -164,6 +181,250 @@ func shake(amount: float) -> void:
 		trauma_added.emit(amount * shake_strength)
 
 
+## Взрыв огня: огненный шар-частицы, искры, дым, вспышка света.
+func fire_burst(parent: Node, pos: Vector3, radius: float = 1.6) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var p := _burst(parent, pos, 56, 0.6, radius * 4.0, 1.2, Color(1.0, 0.62, 0.18), Color(0.9, 0.15, 0.05, 0.0), 0.75)
+	p.gravity = Vector3(0, 3.0, 0)
+	p.damping_min = 6.0
+	p.damping_max = 10.0
+	_ball(parent, pos, radius * 0.95, Color(1.0, 0.55, 0.15), 0.28)
+	var smoke := _burst(parent, pos, 18, 1.1, radius * 1.6, 1.0, Color(0.2, 0.17, 0.15), Color(0.15, 0.13, 0.12, 0.0), 1.1, false)
+	smoke.gravity = Vector3(0, 1.6, 0)
+	var light := OmniLight3D.new()
+	light.light_bake_mode = Light3D.BAKE_DISABLED   # мимо SDFGI: дешевле и без вспышек-артефактов
+	light.light_color = Color(1.0, 0.6, 0.25)
+	light.light_energy = 6.0
+	light.omni_range = radius * 5.0
+	_place(parent, light)
+	light.global_position = pos
+	var tw := light.create_tween()
+	tw.tween_property(light, "light_energy", 0.0, 0.35)
+	tw.tween_callback(light.queue_free)
+
+
+## Шлейф за огненным шаром (дочерний узел снаряда).
+func fire_trail() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 24
+	p.lifetime = 0.35
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.18
+	p.direction = Vector3.UP
+	p.spread = 60.0
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 1.0
+	p.gravity = Vector3(0, 1.0, 0)
+	p.scale_amount_min = 0.15
+	p.scale_amount_max = 0.3
+	p.color_ramp = _ramp(Color(1.0, 0.7, 0.25, 0.9), Color(0.8, 0.1, 0.02, 0.0))
+	p.mesh = _quad(Color(1.0, 0.6, 0.2))
+	return p
+
+
+## Порыв ветра: поток полупрозрачных клочьев вперёд по направлению yaw на длину rng.
+func gust(parent: Node, pos: Vector3, yaw: float, rng: float) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.85
+	p.lifetime = 0.55
+	p.amount = 60
+	p.direction = Vector3.FORWARD
+	p.spread = 20.0
+	p.flatness = 0.3
+	p.initial_velocity_min = rng * 1.3
+	p.initial_velocity_max = rng * 2.1
+	p.gravity = Vector3.ZERO
+	p.scale_amount_min = 0.3
+	p.scale_amount_max = 0.8
+	p.color_ramp = _ramp(Color(0.75, 0.9, 1.0, 0.28), Color(0.75, 0.9, 1.0, 0.0))
+	p.mesh = _quad(Color(0.85, 0.95, 1.0))
+	p.rotation.y = yaw
+	_place(parent, p)
+	p.global_position = pos
+	get_tree().create_timer(1.2, false).timeout.connect(p.queue_free)
+	for k in 3:
+		_wind_ring(parent, pos, yaw, rng, 0.09 * k)
+
+
+## Кольцо ветра: дуга из тора, летит вперёд, расширяется и тает.
+func _wind_ring(parent: Node, pos: Vector3, yaw: float, rng: float, delay: float) -> void:
+	var mi := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.87
+	t.outer_radius = 1.0
+	t.rings = 32
+	t.ring_segments = 6
+	mi.mesh = t
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(0.75, 0.92, 1.0, 0.0)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_place(parent, mi)
+	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	mi.global_position = pos + fwd * 0.6
+	mi.rotation = Vector3(PI * 0.5, yaw, 0.0)
+	mi.scale = Vector3.ONE * 0.35
+	var tw := mi.create_tween().set_parallel(true)
+	tw.tween_property(mat, "albedo_color:a", 0.42, 0.06).set_delay(delay)
+	tw.tween_property(mi, "global_position", pos + fwd * rng * 0.9, 0.42).set_delay(delay).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(mi, "scale", Vector3.ONE * 2.2, 0.42).set_delay(delay)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.3).set_delay(delay + 0.14)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+## Вспышка-шар: быстро растёт и гаснет (сердце взрыва).
+func _ball(parent: Node, pos: Vector3, radius: float, col: Color, sec: float) -> void:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 24
+	sm.rings = 12
+	mi.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(col, 0.85)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_place(parent, mi)
+	mi.global_position = pos
+	mi.scale = Vector3.ONE * radius * 0.3
+	var tw := mi.create_tween().set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3.ONE * radius, sec).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(mat, "albedo_color:a", 0.0, sec).set_ease(Tween.EASE_IN)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+## Лечение: зелёные искры поднимаются вокруг героя.
+func heal_burst(parent: Node, pos: Vector3) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var p := _burst(parent, pos + Vector3.DOWN * 0.6, 46, 1.2, 1.0, 2.6, Color(0.45, 1.0, 0.5), Color(0.2, 0.9, 0.4, 0.0), 0.3)
+	p.gravity = Vector3(0, 2.6, 0)
+	# столб света
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.75
+	cyl.bottom_radius = 0.85
+	cyl.height = 2.6
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	mi.mesh = cyl
+	var mat := ShaderMaterial.new()
+	mat.shader = _pillar_shader()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_place(parent, mi)
+	mi.global_position = pos + Vector3.UP * 0.4
+	var tw := mi.create_tween()
+	tw.tween_method(func(v: float): mat.set_shader_parameter("power", v), 1.0, 0.0, 0.9)
+	tw.tween_callback(mi.queue_free)
+	var light := OmniLight3D.new()
+	light.light_bake_mode = Light3D.BAKE_DISABLED   # мимо SDFGI: дешевле и без вспышек-артефактов
+	light.light_color = Color(0.4, 1.0, 0.5)
+	light.light_energy = 3.0
+	light.omni_range = 5.0
+	_place(parent, light)
+	light.global_position = pos
+	var tl := light.create_tween()
+	tl.tween_property(light, "light_energy", 0.0, 0.8)
+	tl.tween_callback(light.queue_free)
+
+
+var _pillar: Shader
+
+func _pillar_shader() -> Shader:
+	if _pillar == null:
+		_pillar = Shader.new()
+		_pillar.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float power = 1.0;
+void fragment() {
+	float rise = 1.0 - clamp(UV.y * 2.0, 0.0, 1.0);
+	float fade = pow(clamp(1.0 - rise, 0.0, 1.0), 1.4) * 0.8 + 0.1;
+	float streak = 0.6 + 0.4 * sin(UV.x * 40.0 + TIME * 4.0);
+	ALBEDO = vec3(0.35, 1.0, 0.45);
+	ALPHA = clamp(fade * streak * power * 0.45, 0.0, 1.0);
+}
+"""
+	return _pillar
+
+
+## Искры собираются по цвету и радиусу: общая заготовка.
+func _burst(parent: Node, pos: Vector3, amount: int, life: float, speed: float, spread_r: float, c0: Color, c1: Color, scale_max: float, additive: bool = true) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.9
+	p.lifetime = life
+	p.amount = amount
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = spread_r * 0.3
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.initial_velocity_min = speed * 0.4
+	p.initial_velocity_max = speed
+	p.scale_amount_min = scale_max * 0.4
+	p.scale_amount_max = scale_max
+	p.color_ramp = _ramp(Color(c0, 1.0), c1)
+	p.mesh = _quad(c0, additive)
+	_place(parent, p)
+	p.global_position = pos
+	get_tree().create_timer(life + 0.8, false).timeout.connect(p.queue_free)
+	return p
+
+
+## Добавить разовый эффект. Интерполяцию физики выключаем ДО входа в дерево: иначе узел, поставленный на место
+## после add_child, первый кадр рисуется (а частицы вылетают) из начала координат.
+func _place(parent: Node, n: Node3D) -> void:
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var parts := n as CPUParticles3D
+	if parts != null:
+		# частицы берут сглаженное положение, а оно обновится только к следующему кадру — тогда и вылетаем
+		parts.emitting = false
+		_live.append(parts)
+		get_tree().process_frame.connect(func():
+			if is_instance_valid(parts):
+				parts.emitting = true, CONNECT_ONE_SHOT)
+	parent.add_child(n)
+
+
+func _ramp(a: Color, b: Color) -> Gradient:
+	var g := Gradient.new()
+	g.set_color(0, a)
+	g.set_color(1, b)
+	return g
+
+
+func _quad(col: Color, additive: bool = true) -> QuadMesh:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1, 1)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if additive else BaseMaterial3D.BLEND_MODE_MIX
+	mat.albedo_texture = _dot_texture()
+	mat.emission_enabled = additive
+	mat.emission = col
+	mat.emission_energy_multiplier = 0.35
+	mat.proximity_fade_enabled = true      # мягкий край у земли и стен
+	mat.proximity_fade_distance = 0.35
+	quad.material = mat
+	return quad
+
+
 ## Искры в точке: kind = hit (жёлтые), block (серые), parry (голубые, крупные, со вспышкой), blood.
 func spark(parent: Node, pos: Vector3, kind: String = "hit") -> void:
 	if parent == null or not parent.is_inside_tree():
@@ -180,8 +441,8 @@ func spark(parent: Node, pos: Vector3, kind: String = "hit") -> void:
 	p.initial_velocity_min = 3.0
 	p.initial_velocity_max = 6.5
 	p.gravity = Vector3(0, -9.0, 0)
-	p.scale_amount_min = 0.04
-	p.scale_amount_max = 0.09
+	p.scale_amount_min = 0.05
+	p.scale_amount_max = 0.11
 	var col := Color(1.0, 0.82, 0.4)
 	match kind:
 		"block":
@@ -218,16 +479,34 @@ func spark(parent: Node, pos: Vector3, kind: String = "hit") -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_texture = _dot_texture()
+	mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # искра у самой камеры не закрывает экран
+	mat.distance_fade_min_distance = 0.8
+	mat.distance_fade_max_distance = 2.2
 	mat.emission_enabled = kind != "blood"
 	mat.emission = col
 	mat.emission_energy_multiplier = 2.0
-	quad.material = mat
-	p.mesh = quad
-	parent.add_child(p)
+	if kind in ["hit", "block", "parry"]:
+		# искры стали — вытянутые чёрточки вдоль полёта, а не круглые точки
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+		mat.albedo_texture = null
+		mat.albedo_color = Color(3.0, 3.0, 3.0)
+		mat.emission_energy_multiplier = 3.5
+		var streak := BoxMesh.new()
+		streak.size = Vector3(0.22, 2.6, 0.22)
+		streak.material = mat
+		p.particle_flag_align_y = true
+		p.amount += 8
+		p.initial_velocity_min *= 1.2
+		p.initial_velocity_max *= 1.3
+		p.mesh = streak
+	else:
+		quad.material = mat
+		p.mesh = quad
+	_place(parent, p)
 	p.global_position = pos
-	p.emitting = true
 	if kind == "parry":
 		var light := OmniLight3D.new()
+		light.light_bake_mode = Light3D.BAKE_DISABLED   # мимо SDFGI: дешевле и без вспышек-артефактов
 		light.light_color = col
 		light.light_energy = 3.0
 		light.omni_range = 4.0

@@ -6,6 +6,11 @@ extends Control
 var player: Player
 var _hint: Label
 var _banner: Label
+var _prompt: Label
+var _say: PanelContainer
+var _say_text: Label
+var _say_t := 0.0
+var _deny := {}
 var _t := 0.0
 var _flash := 0.0
 var _last_hp := -1
@@ -13,21 +18,49 @@ var _last_hp := -1
 
 func setup(p: Player) -> void:
 	player = p
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# именно and_offsets: иначе у узла, уже стоящего в дереве, размер остаётся нулевым и всё нижнее уезжает за экран
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint = UiKit.label("WASD — идти · Shift — бег · Пробел — перекат · ЛКМ — меч (держать — сильный) · ПКМ — щит (вовремя — парирование, затем ЛКМ) · F — схватить / бросить · Tab — захват цели · Esc — пауза", 15, Color(UiKit.INK, 0.55))
+	_hint = UiKit.label("WASD — идти · Shift — бег · Пробел — перекат · ЛКМ — меч (держать — сильный) · ПКМ — щит (вовремя — парирование, затем ЛКМ) · F — схватить / бросить · 1–4 — магия · E — действие · Tab — захват цели · Esc — пауза", 15, Color(UiKit.INK, 0.85))
+	_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	_hint.anchor_top = 1.0
 	_hint.anchor_bottom = 1.0
 	_hint.offset_left = 20
-	_hint.offset_top = -34
+	_hint.offset_top = -30
 	add_child(_hint)
 	_banner = UiKit.label("", 44, Color(1.0, 0.85, 0.6))
 	_banner.set_anchors_preset(Control.PRESET_CENTER)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.offset_left = -400
 	_banner.offset_right = 400
+	_banner.offset_top = -290         # выше головы героя, чтобы надпись не закрывала бой
+	_banner.offset_bottom = -230
+	_banner.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	_banner.visible = false
 	add_child(_banner)
+	_prompt = UiKit.label("", 22, Color(1.0, 0.9, 0.7))
+	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.offset_left = -300
+	_prompt.offset_right = 300
+	_prompt.offset_top = -170
+	_prompt.offset_bottom = -135
+	add_child(_prompt)
+	_say = PanelContainer.new()
+	_say.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.06, 0.045, 0.04, 0.93), UiKit.ACCENT, 10))
+	_say.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_say.offset_left = -430
+	_say.offset_right = 430
+	_say.offset_top = -270
+	_say.offset_bottom = -190
+	_say_text = UiKit.label("", 22, UiKit.INK)
+	_say_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_say.add_child(_say_text)
+	_say.visible = false
+	add_child(_say)
+	Game.toast.connect(func(t: String): banner(t, 1.6))
+	Game.say.connect(_on_say)
+	p.spell_denied.connect(func(id: String): _deny[id] = 1.0)
 	p.hp_changed.connect(_on_hp)
 	p.died.connect(func(): banner("Повержен…", 2.2))
 
@@ -48,8 +81,22 @@ func _on_hp(hp: int, _max: int) -> void:
 	_last_hp = hp
 
 
+func _on_say(text: String) -> void:
+	_say_text.text = text
+	_say.visible = true
+	_say_t = maxf(3.5, text.length() * 0.07)
+
+
 func _process(dt: float) -> void:
 	_t += dt
+	if _say.visible:
+		_say_t -= dt
+		if _say_t <= 0.0:
+			_say.visible = false
+	for id in _deny.keys():
+		_deny[id] = maxf(0.0, float(_deny[id]) - dt * 2.5)
+	if player != null:
+		_prompt.text = ("E — " + player.nearest.prompt) if player.nearest != null and player.state == Player.State.MOVE else ""
 	_flash = maxf(0.0, _flash - dt * 3.0)
 	queue_redraw()
 
@@ -58,6 +105,9 @@ func _draw() -> void:
 	if player == null:
 		return
 	_draw_health()
+	_draw_mana()
+	_draw_spells()
+	_draw_keys()
 	if player.lock_target == null or player.camera_rig == null:
 		return
 	var cam := player.camera_rig.camera
@@ -73,6 +123,82 @@ func _draw() -> void:
 		var d := Vector2(cos(a), sin(a))
 		draw_line(sp + d * (r + 3.0), sp + d * (r + 11.0), col, 3.0, true)
 	draw_circle(sp, 2.5, col)
+
+
+## Мана: короткие синие дольки под здоровьем.
+func _draw_mana() -> void:
+	var n := int(player.max_mana)
+	for i in n:
+		var c := Vector2(36 + i * 22.0, 72.0)
+		var fill := clampf(player.mana - float(i), 0.0, 1.0)
+		var pts := PackedVector2Array([c + Vector2(0, -7), c + Vector2(6, 0), c + Vector2(0, 7), c + Vector2(-6, 0)])
+		draw_colored_polygon(pts, Color(0.08, 0.1, 0.2, 0.65))
+		if fill > 0.02:
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -6 * fill), c + Vector2(5 * fill, 0), c + Vector2(0, 6 * fill), c + Vector2(-5 * fill, 0)]), Color(0.3, 0.6, 1.0))
+		pts.append(pts[0])
+		draw_polyline(pts, Color(0.05, 0.1, 0.3, 0.9), 1.5, true)
+
+
+## Четыре заклинания внизу: значок, клавиша, цена; тускнеет без маны, вспыхивает красным при отказе.
+func _draw_spells() -> void:
+	var list: Array = []
+	for id in player.scfg.get("spells", {}).keys():
+		list.append([id, player.scfg["spells"][id]])
+	list.sort_custom(func(a, b): return int(a[1]["key"]) < int(b[1]["key"]))
+	var size_px := 54.0
+	var y := size.y - 112.0
+	var x0 := size.x * 0.5 - list.size() * (size_px + 10.0) * 0.5
+	var colors := {"fire": Color(1.0, 0.5, 0.2), "wind": Color(0.6, 0.9, 1.0), "ward": Color(0.45, 0.65, 1.0), "heal": Color(0.4, 1.0, 0.5)}
+	for i in list.size():
+		var id: String = list[i][0]
+		var sp: Dictionary = list[i][1]
+		var rect := Rect2(x0 + i * (size_px + 10.0), y, size_px, size_px)
+		var afford := SpellRules.can_cast(player.mana, float(sp["cost"]))
+		draw_rect(rect, Color(0.07, 0.06, 0.06, 0.75))
+		var deny := float(_deny.get(id, 0.0))
+		draw_rect(rect, Color(1.0, 0.2, 0.15, deny) if deny > 0.0 else Color(0.85, 0.7, 0.4, 0.85 if afford else 0.3), false, 2.0)
+		_icon(id, rect.get_center(), 15.0, Color(colors.get(id, Color.WHITE), 1.0 if afford else 0.25))
+		draw_string(ThemeDB.fallback_font, rect.position + Vector2(5, 17), str(int(sp["key"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.85))
+		draw_string(ThemeDB.fallback_font, rect.position + Vector2(size_px - 13, size_px - 5), str(int(sp["cost"])), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.5, 0.75, 1.0, 0.95))
+		draw_string_outline(ThemeDB.fallback_font, rect.position + Vector2(-5, size_px + 15), str(sp["name"]), HORIZONTAL_ALIGNMENT_CENTER, size_px + 10, 13, 4, Color(0, 0, 0, 0.8))
+		draw_string(ThemeDB.fallback_font, rect.position + Vector2(-5, size_px + 15), str(sp["name"]), HORIZONTAL_ALIGNMENT_CENTER, size_px + 10, 13, Color(1, 0.97, 0.88, 0.95 if afford else 0.4))
+
+
+## Значки рисуются кодом: пламя, вихрь, щит, крест.
+func _icon(id: String, c: Vector2, r: float, col: Color) -> void:
+	match id:
+		"fire":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.6, 0), c + Vector2(r * 0.5, r * 0.7), c + Vector2(0, r), c + Vector2(-r * 0.5, r * 0.7), c + Vector2(-r * 0.6, 0)]), col)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -r * 0.2), c + Vector2(r * 0.25, r * 0.4), c + Vector2(0, r * 0.75), c + Vector2(-r * 0.25, r * 0.4)]), Color(1, 0.95, 0.6, col.a))
+		"wind":
+			# три струи с завитком на конце
+			for k in 3:
+				var w: float = r * [1.5, 1.9, 1.2][k]
+				var a := c + Vector2(-r, (k - 1) * r * 0.6)
+				var pts := PackedVector2Array()
+				for j in 9:
+					pts.append(a + Vector2(w * j / 8.0, sin(j / 8.0 * TAU) * 1.5))
+				draw_polyline(pts, col, 2.5, true)
+				draw_arc(a + Vector2(w, -r * 0.22), r * 0.22, -PI * 0.9, PI * 0.5, 10, col, 2.5, true)
+		"ward":
+			draw_arc(c, r * 0.85, 0.0, TAU, 28, col, 3.0, true)
+			draw_circle(c, r * 0.28, Color(col, col.a * 0.6))
+		"heal":
+			draw_rect(Rect2(c + Vector2(-r * 0.22, -r * 0.8), Vector2(r * 0.44, r * 1.6)), col)
+			draw_rect(Rect2(c + Vector2(-r * 0.8, -r * 0.22), Vector2(r * 1.6, r * 0.44)), col)
+
+
+## Ключи: значок и число справа сверху.
+func _draw_keys() -> void:
+	var n := Game.item_count("key")
+	if n <= 0:
+		return
+	var c := Vector2(size.x - 92, 40)
+	draw_circle(c, 11.0, Color(1.0, 0.82, 0.3))
+	draw_circle(c, 5.0, Color(0.15, 0.1, 0.05))
+	draw_line(c + Vector2(8, 4), c + Vector2(34, 20), Color(1.0, 0.82, 0.3), 5.0)
+	draw_line(c + Vector2(28, 16), c + Vector2(24, 24), Color(1.0, 0.82, 0.3), 4.0)
+	draw_string(ThemeDB.fallback_font, c + Vector2(44, 10), "× %d" % n, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 0.95, 0.8))
 
 
 ## Здоровье: ромбы слева сверху; полный — янтарный, пустой — тёмный контур; при ранении вспыхивают.

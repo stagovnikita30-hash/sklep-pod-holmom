@@ -29,7 +29,7 @@
   "camera": {
     "distance": 4.3,
     "lock_distance": 4.8,
-    "height": 1.5,
+    "height": 1.72,
     "pitch_min": -60.0,
     "pitch_max": 40.0,
     "pitch_default": -14.0,
