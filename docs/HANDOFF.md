@@ -242,7 +242,7 @@ ode`
 - **Blender MCP** (ahujasid, пакет mcp-for-blender 2.3.1, закреплён): `uvx` (uv 0.13.10 из winget), Python из Microsoft Store. Встроенный Python от uv
   **заблокировал Smart App Control** — его не обходили, папку удалили. Запись `blender-mcp`, область user, `DISABLE_TELEMETRY=true`,
   **порт 9877** (на 9876 уже живёт официальный аддон Blender Lab с автозапуском). Проверено в отдельном чистом Blender 5.3: куб создан и
-  удалён. Аддон в Blender капитана не ставили — ставит сам, файл `C:\GD\_toolslender-mcpddon.py`. Снять: `claude mcp remove blender-mcp -s user`.
+  удалён. Аддон в Blender капитана не ставили — ставит сам, файл `C:\GD\_tools\blender-mcp\addon.py`. Снять: `claude mcp remove blender-mcp -s user`.
   Ловушка: порт аддона хранится в сцене; в старых .blend он 9876.
 - **Dialogic 2.0 alpha 20** (Godot 4.5+, MIT): `addons/dialogic`, включён через редактор (плагин, автозагрузка `Dialogic`, действие
   `dialogic_default_action`). Заменяет план «Dialogue Manager». Игру не меняли; 1388 проверок, 9 сценариев и меню, `.exe` (240 МБ) — всё проходит.
