@@ -25,6 +25,7 @@
 |---|---|---|---|
 | `assets/kaykit/adventurers` (рыцарь, варвар, маг, плут, оружие, щиты) | Kay Lousberg, github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 (коммит 672074b) | **CC0 1.0**, текст в `LICENSE_CC0.txt` рядом | герой, манекены, анимации |
 | `assets/kaykit/skeletons` (воин, маг, плут, миньон, оружие) | Kay Lousberg, github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0 (коммит 15b62b9) | **CC0 1.0**, текст в `LICENSE_CC0.txt` рядом | враги, анимации |
+| `assets/kaykit/dungeon` (стены, пол, двери, решётки, сундуки, бочки, ящики, факелы, ключ, флаги, бутылки) | Kay Lousberg, github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0 (коммит b0ca9bd) | **CC0 1.0**, текст в `LICENSE_CC0.txt` рядом | двор головоломок, подземелье, предметы |
 
 Шаблон Cat's Godot4 Souls-Like Template (Unlicense) скачивали для просмотра и **не используем**: происхождение анимаций не доказано
 (следы Mixamo в исходнике), в репозиторий игры он не попал.

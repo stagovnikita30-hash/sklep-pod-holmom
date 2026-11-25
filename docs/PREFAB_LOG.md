@@ -104,4 +104,8 @@
 | `src/enemies/enemy.gd`, `arrow.gd`, `src/world/test_arena.gd` (лагерь), `src/ui/play_hud.gd` (здоровье) | враги-рубаки и лучник, стрелы, лагерь, возрождение, интерфейс здоровья | 2026-11-23 | Claude Code |
 | `tests/scenarios/{combat,ranged_death,brawl}.json`, `tools/clip_probe.gd` | сценарии боя, замер махов в клипах | 2026-11-23 | Claude Code |
 | `assets/kaykit/*` | готовые модели и анимации KayKit (CC0, Kay Lousberg, GitHub) — герой, враги, манекены | 2026-11-25 | готовое (CC0), отбор — Claude Code |
+| `assets/kaykit/dungeon/*` | готовый набор подземелья KayKit Dungeon Remastered 1.0 (CC0, GitHub) — стены, двери, сундуки, бочки, факелы, ключ | 2026-11-25 | готовое (CC0), отбор — Claude Code |
+| `data/spells.json`, `src/magic/*` | магия этапа 3: огонь, ветер, оберег, лечение, мана | 2026-11-25 | Claude Code |
+| `src/world/interact/*`, `src/world/puzzle_yard.gd`, `src/core/game_state.gd`, `src/combat/sight.gd` | предметы мира (сундук, дверь, решётка, рычаг, ящик, плита, факел, бочка, табличка), двор головоломок, флаги и ключи, прямая видимость ударов | 2026-11-25 | Claude Code |
+| `src/ui/play_hud.gd`, `src/core/fx.gd`, `src/player/player.gd`, `enemy.gd`, `terrain_gen.gd` (дополнения), `tests/scenarios/{magic,show_magic,show_yard}.json` | мана, слоты заклинаний, подсказка действия, окно таблички; эффекты магии, искры-чёрточки; сценарии | 2026-11-25 | Claude Code |
 | `src/view/bone_scale.gd`, `actor_view.gd` (переработан), `src/core/fx.gd` (дуга меча, удар с замедлением), `enemy.gd` (блик перед ударом), `data/combat.json`, `tests/*` (сценарий show_combat) | ощущение удара и парирование по отзыву капитана | 2026-11-25 | Claude Code |

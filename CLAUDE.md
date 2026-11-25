@@ -47,7 +47,7 @@ Godot 4.7.2, GDScript. Сдаём на Dungeon GameJam SU 2026: заморозк
   Шаги: hold/release/press (действия), look (мышь), wheel, teleport+yaw, shot, expect (state, clip, locked, invulnerable,
   ключ — равенство, <ключ>_min/_max — границы, <ключ>_not — неравенство; x/y/z, pelvis_h/head_h/low_h — высоты тела), end.
   Враги: `{"enemy": {"name", "freeze", "teleport", "face_player", "do": "attack"}}`, проверка — `expect_enemy`;
-  `{"player": {"hp": 1}}`. `tools\scenarios.bat` ещё гоняет меню (`-- --ui-smoke`). Новая механика — новый сценарий.
+  `{"player": {"hp": 1, "mana": 10, "keys": 1}}`, `{"expect_gone": "Бочка-2"}`. `tools\scenarios.bat` ещё гоняет меню (`-- --ui-smoke`). Новая механика — новый сценарий.
 - Нажатия героя — свой переход «не нажато → нажато» (`Player._pressed_now`), не голый `is_action_just_pressed`:
   иначе нажатие теряется или считается дважды в зависимости от порядка узлов.
 - Модели старого конвейера (`art/models/*.glb`) смотрят на +Z: в игре их разворачивают на 180° (`model_yaw_deg`).
@@ -61,6 +61,12 @@ Godot 4.7.2, GDScript. Сдаём на Dungeon GameJam SU 2026: заморозк
 
 - GDScript: `var x := dict.get(...)` — ошибка вывода типа; писать `var x: String = ...` или `str(...)`.
   `max/min` возвращают Variant — `maxi/mini/clampi/ceili`. Имя функции не должно совпадать с переменной.
+- Разовый эффект ставить через `Fx._place`: частицы, поставленные на место после `add_child`, первый кадр вылетают из центра карты.
+- Интерфейс, добавленный в дерево: `set_anchors_and_offsets_preset`, не `set_anchors_preset` (иначе нулевой размер).
+- `AnimatableBody3D`, который двигает Tween: `sync_to_physics = false` в `_init`, положение — до `add_child`.
+- Контакт вплотную ловить лучом, не `get_slide_collision` (сообщает только в первый кадр).
+- Маленьким лампам — `light_bake_mode = BAKE_DISABLED` (мимо SDFGI).
+- Удары и взрывы проверять через `Sight` (стена гасит); предметы мира — потомки `Interactable`, флаги и ключи — автозагрузка `Game`.
 - Сглаживание камеры не через `lerp(a, b, 0.1)` каждый кадр (зависит от FPS) — через `1 - exp(-rate * dt)`.
 - Python-правки файлов — скриптом через Write и `python -I файл.py`; PowerShell 5.1 портит кавычки в `python -c`.
 - Smart App Control включён: свежие DLL и exe может блокировать. Не выключать (решение капитана). Любую DLL сначала проверить.
