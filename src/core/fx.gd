@@ -28,6 +28,22 @@ func hitstop(duration: float) -> void:
 		stopping = false
 
 
+## Удар-парирование: сперва стоп-кадр, затем замедление, затем обычное время. Миг «вау».
+func impact(stop: float, slow_scale: float, slow_sec: float) -> void:
+	_stop_id += 1
+	var my_id := _stop_id
+	stopping = true
+	Engine.time_scale = SLOW
+	await get_tree().create_timer(stop, true, false, true).timeout
+	if my_id != _stop_id:
+		return
+	Engine.time_scale = slow_scale
+	await get_tree().create_timer(slow_sec, true, false, true).timeout
+	if my_id == _stop_id:
+		Engine.time_scale = 1.0
+		stopping = false
+
+
 ## Немедленно вернуть нормальное время (смерть героя, выход в меню).
 func reset() -> void:
 	_stop_id += 1
@@ -40,6 +56,8 @@ func reset() -> void:
 func prewarm(parent: Node) -> void:
 	for k in ["hit", "block", "parry", "blood", "tell"]:
 		spark(parent, Vector3(0, -60, 0), k)
+	slash(parent, Vector3(0, -60, 0), 0.0, 0.0)
+	slash(parent, Vector3(0, -60, 0), 0.0, 0.0, true)
 
 
 static var _dot: GradientTexture2D
@@ -60,6 +78,85 @@ static func _dot_texture() -> GradientTexture2D:
 		_dot.width = 64
 		_dot.height = 64
 	return _dot
+
+
+## След меча: светящаяся дуга перед героем, расширяется и гаснет за ~0,18 с.
+## yaw — куда смотрит герой, tilt — наклон дуги в градусах (0 — горизонтальный взмах, 80 — почти сверху вниз), full — круг.
+func slash(parent: Node, origin: Vector3, yaw: float, tilt_deg: float, full: bool = false, col: Color = Color(1.0, 0.93, 0.72)) -> void:
+	if parent == null or not parent.is_inside_tree():
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = _arc_mesh(TAU * 0.98 if full else 2.2)
+	var mat := ShaderMaterial.new()
+	mat.shader = _slash_shader()
+	mat.set_shader_parameter("col", col)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.top_level = true
+	mi.global_transform = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, deg_to_rad(tilt_deg)), origin)
+	mi.scale = Vector3.ONE * 0.75
+	var tw := mi.create_tween().set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3.ONE * 1.15, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_method(func(a: float): mat.set_shader_parameter("fade", a), 1.0, 0.0, 0.2)
+	tw.chain().tween_callback(mi.queue_free)
+
+
+## Плоская дуга в плоскости XZ, выгнутая вперёд (-Z). UV.x — вдоль дуги, UV.y — от внутреннего края к внешнему.
+static var _arc_cache := {}
+
+
+static func _arc_mesh(sweep: float) -> ArrayMesh:
+	var key := int(sweep * 100)
+	if _arc_cache.has(key):
+		return _arc_cache[key]
+	var n := 24
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for i in n + 1:
+		var k := float(i) / n
+		var a := -sweep * 0.5 + sweep * k
+		var dir := Vector3(sin(a), 0.0, -cos(a))
+		verts.append(dir * 0.55)
+		verts.append(dir * 1.6)
+		uvs.append(Vector2(k, 0.0))
+		uvs.append(Vector2(k, 1.0))
+	for i in n:
+		var a := i * 2
+		idx.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_arc_cache[key] = m
+	return m
+
+
+static var _slash_sh: Shader
+
+
+static func _slash_shader() -> Shader:
+	if _slash_sh == null:
+		_slash_sh = Shader.new()
+		_slash_sh.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 col : source_color = vec4(1.0);
+uniform float fade = 1.0;
+void fragment() {
+	// ярче к внешнему краю и к концу взмаха, к началу — сходит на нет
+	// UV может чуть выйти за 0 — pow от отрицательного даёт «не число» и разгорается в свечении
+	float v = clamp(UV.y, 0.0, 1.0);
+	float edge = pow(v, 2.2) * (1.0 - smoothstep(0.92, 1.0, v));
+	float tail = smoothstep(0.0, 0.55, clamp(UV.x, 0.0, 1.0));
+	ALBEDO = col.rgb * 1.4;
+	ALPHA = edge * tail * fade * 0.85;
+}
+"""
+	return _slash_sh
 
 
 func shake(amount: float) -> void:

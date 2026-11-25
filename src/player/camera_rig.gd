@@ -21,6 +21,7 @@ var _last_mode := -1
 var _pivot := Vector3.ZERO
 var _sphere := SphereShape3D.new()
 ## Тряска: «травма» 0..1 спадает по реальному времени (и во время стоп-кадра), смещение = травма².
+var _fov_punch := 0.0
 var trauma := 0.0
 var _shake_t := 0.0
 const SHAKE_DECAY := 1.4
@@ -46,6 +47,11 @@ func setup(p: Player) -> void:
 	camera.current = true
 	p.camera_rig = self
 	Fx.trauma_added.connect(add_trauma)
+
+
+## Краткий «толчок» поля зрения на сильном попадании.
+func fov_punch(deg: float) -> void:
+	_fov_punch = maxf(_fov_punch, deg)
 
 
 func add_trauma(amount: float) -> void:
@@ -181,6 +187,8 @@ func _apply(dt: float) -> void:
 ## Тряска поворотом камеры (тело и прицел не трогает); суммы синусов — плавно, без «дребезга».
 func _shake(dt: float) -> void:
 	var real_dt := dt / maxf(Engine.time_scale, 0.0001)
+	_fov_punch = maxf(0.0, _fov_punch - real_dt * 28.0)
+	camera.fov = float(cfg.get("fov", 62.0)) - _fov_punch
 	trauma = maxf(0.0, trauma - SHAKE_DECAY * real_dt)
 	var k := trauma * trauma * float(Prefs.get_value("shake")) if Prefs.v.has("shake") else trauma * trauma
 	_shake_t += real_dt * 30.0

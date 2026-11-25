@@ -1,0 +1,29 @@
+{
+  "_comment": "Показ боя сбоку для снимков (проверок мало): взмахи с дугой меча, круговой удар, блик перед ударом рубаки, парирование и контратака.",
+  "steps": [
+    {"at": 0.5, "teleport": [-5.0, 0.5, -3.1], "yaw": 0},
+    {"at": 0.6, "look": [520, 60]},
+    {"at": 1.0, "press": "attack"},
+    {"at": 1.17, "shot": "01_light1"},
+    {"at": 1.36, "press": "attack"},
+    {"at": 1.55, "shot": "02_light2"},
+    {"at": 1.76, "press": "attack"},
+    {"at": 2.1, "shot": "03_light3"},
+    {"at": 3.2, "hold": ["attack"]},
+    {"at": 4.0, "shot": "04_charge"},
+    {"at": 4.1, "release": ["attack"]},
+    {"at": 4.3, "shot": "05_spin"},
+
+    {"at": 5.6, "teleport": [-12.0, 0.5, -6.0], "yaw": 0},
+    {"at": 5.65, "look": [-450, 60]},
+    {"at": 5.7, "enemy": {"name": "Рубака", "freeze": true, "teleport": [-12.0, 0.6, -8.0], "face_player": true}},
+    {"at": 6.5, "enemy": {"name": "Рубака", "do": "attack"}},
+    {"at": 6.85, "shot": "06_tell"},
+    {"at": 6.97, "hold": ["block"]},
+    {"at": 7.17, "shot": "07_parry"},
+    {"at": 7.6, "release": ["block"]},
+    {"at": 7.9, "press": "attack"},
+    {"at": 8.02, "shot": "08_counter"},
+    {"at": 9.0, "end": true}
+  ]
+}

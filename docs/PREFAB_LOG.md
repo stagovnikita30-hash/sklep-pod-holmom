@@ -103,3 +103,5 @@
 | `src/player/player.gd` (дополнение), `src/view/gear.gd` | бой героя, меч и щит из примитивов | 2026-11-23 | Claude Code |
 | `src/enemies/enemy.gd`, `arrow.gd`, `src/world/test_arena.gd` (лагерь), `src/ui/play_hud.gd` (здоровье) | враги-рубаки и лучник, стрелы, лагерь, возрождение, интерфейс здоровья | 2026-11-23 | Claude Code |
 | `tests/scenarios/{combat,ranged_death,brawl}.json`, `tools/clip_probe.gd` | сценарии боя, замер махов в клипах | 2026-11-23 | Claude Code |
+| `assets/kaykit/*` | готовые модели и анимации KayKit (CC0, Kay Lousberg, GitHub) — герой, враги, манекены | 2026-11-25 | готовое (CC0), отбор — Claude Code |
+| `src/view/bone_scale.gd`, `actor_view.gd` (переработан), `src/core/fx.gd` (дуга меча, удар с замедлением), `enemy.gd` (блик перед ударом), `data/combat.json`, `tests/*` (сценарий show_combat) | ощущение удара и парирование по отзыву капитана | 2026-11-25 | Claude Code |

@@ -158,3 +158,11 @@ ElevenLabs free, Suno free, Udio — **НЕТ**.
 - Лицензии: Meshy free (CC BY), Bestiary (QAL), GDQuest-арт (NC), Vefects (противоречит сама себе), «CC-BY» на Sketchfab
   с перезалитыми моделями из чужих игр.
 - Smart App Control проверяет и `.pyd`/DLL Python-инструментов.
+
+## 10. Обновление 25.11: готовый бой с GitHub
+
+- **KayKit Adventurers 1.0 и Skeletons 1.0** (CC0, официальный GitHub KayKit-Game-Assets, ссылки из Godot Asset Library №2129 и №2566) —
+  **ВЗЯЛИ**: в каждой модели 76–95 клипов (взмахи, выпад, рубка, круговой удар, блок, отпрыжки в 4 стороны, стрейф, ранение, смерть, бросок, заклинания).
+- **catprisbrey Cats-Godot4-Modular-Souls-like-Template** (Unlicense, 435★) — **НЕ ВЗЯЛИ**: 121 клип, но в исходном .blend 212 следов
+  Mixamo-скелета и клип «mixamo_com» в библиотеке. Код можно читать, ассеты — нет.
+- Замеры пиков взмаха в клипах KayKit: горизонтальный 0,27 с, диагональный 0,40, рубящий 0,60, выпад 0,40, вращение 0,7–1,3.

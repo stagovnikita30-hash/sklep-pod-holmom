@@ -426,10 +426,10 @@ func _build_landmark() -> void:
 # ---------------------------------------------------------------- манекены и герой
 
 const DUMMIES := [
-	["Гоблин", "res://art/models/goblin.glb", 1.25, Vector3(4.0, 0, -4.0)],
-	["Скелет", "res://art/models/skeleton.glb", 1.8, Vector3(-5.0, 0, -5.0)],
-	["Огр", "res://art/models/ogre.glb", 2.7, Vector3(1.0, 0, -12.0)],
-	["Рыцарь", "res://art/models/knight.glb", 1.9, Vector3(-10.0, 0, 3.0)],
+	["Гоблин", "res://assets/kaykit/skeletons/characters/Skeleton_Minion.glb", 1.5, Vector3(4.0, 0, -4.0)],
+	["Скелет", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb", 1.75, Vector3(-5.0, 0, -5.0)],
+	["Огр", "res://assets/kaykit/adventurers/characters/Barbarian.glb", 2.6, Vector3(1.0, 0, -12.0)],
+	["Рыцарь", "res://assets/kaykit/adventurers/characters/Mage.glb", 1.8, Vector3(-10.0, 0, 3.0)],
 ]
 
 

@@ -32,6 +32,7 @@ var _since_hit := 99.0
 var _cooldown := 0.0
 var _knock := Vector3.ZERO
 var _atk_done := false
+var _told := false          # блик перед ударом уже показан
 var _circle_dir := 1.0
 var _stun_len := 1.2
 var _holder: Player
@@ -69,7 +70,9 @@ func setup(kind_: String, defs: Dictionary, tok: AttackTokens, title: String = "
 	view = ActorView.new()
 	add_child(view)
 	view.setup(str(d.get("model", "")), _height, 180.0)
-	view.play("Idle", 0.0)
+	for it in d.get("items", []):
+		view.attach_item(str(it[0]), str(it[1]))
+	view.play("Sword_Idle", 0.0)
 	_build_bar()
 	add_to_group("lock_target")
 	add_to_group("hurtable")
@@ -302,9 +305,9 @@ func _start_telegraph() -> void:
 	var atk: Dictionary = d.get("attack", {})
 	_go(S.TELEGRAPH)
 	_atk_done = false
+	_told = false
 	view.play_from(str(atk.get("clip", "Sword_Attack")), float(atk.get("clip_from", 0.0)), float(atk.get("clip_speed", 0.85)), 0.06)
-	Fx.spark(get_parent(), global_position + Vector3.UP * _height * 0.9 + _forward() * 0.3, "tell")
-	Audio.play_at("ui_quill", global_position, -10.0, 1.6)
+	Audio.play_at("cry_growl" if kind == "swordsman" else "step", global_position, -12.0, 1.2)
 
 
 func _telegraph(dt: float) -> void:
@@ -312,6 +315,15 @@ func _telegraph(dt: float) -> void:
 	_face_player(dt, 6.0)
 	var atk: Dictionary = d.get("attack", {})
 	var tele := float(atk.get("telegraph", 0.47))
+	# блик и щелчок — чуть раньше окна парирования (реакция человека ~0,25 с): увидел блик → поднимай щит
+	var lead := 0.42
+	if target != null:
+		lead = float(target.ccfg.get("block", {}).get("tell_lead", 0.42))
+	if not _told and state_time >= tele - lead:
+		_told = true
+		Fx.spark(get_parent(), global_position + Vector3.UP * _height * 0.85 + _forward() * 0.45, "tell")
+		view.flash(Color(1.0, 0.85, 0.45), 0.25)
+		Audio.play_at("ui_quill", global_position, -2.0, 1.8)
 	var k := 1.0 - state_time / maxf(0.01, tele)
 	if state_time > tele * 0.6:
 		var f := _forward() * float(atk.get("lunge", 3.0)) * clampf(k + 0.4, 0.0, 1.0)
@@ -359,7 +371,7 @@ func _draw(dt: float) -> void:
 	_face_player(dt, 8.0)
 	var sh: Dictionary = d.get("shoot", {})
 	if state_time > 0.5:
-		view.play("Spell_Simple_Idle", 0.15)
+		view.play(str(sh.get("hold_clip", "Spell_Simple_Idle")), 0.15)
 	if state_time >= float(sh.get("draw", 0.8)):
 		_shoot()
 		_go(S.RECOVER)
@@ -416,7 +428,10 @@ func take_hit(hit: Dictionary) -> String:
 	Audio.combat_ping()
 	Fx.spark(get_parent(), hit.get("pos", global_position + Vector3.UP), "hit")
 	Fx.spark(get_parent(), global_position + Vector3.UP * _height * 0.6, "blood")
-	Audio.play_at("hit_physical", global_position, -1.0, randf_range(0.95, 1.15))
+	view.flash(Color(1.0, 1.0, 1.0), 0.16)
+	Audio.play_at("hit_physical", global_position, 1.5, randf_range(0.95, 1.15))
+	if int(hit.get("damage", 1)) >= 2:
+		Audio.play_at("crash", global_position, -8.0, 0.8)
 	if is_instance_valid(src):
 		_knock = CombatRules.knockback(src.global_position, global_position, float(hit.get("knockback", 2.0)))
 	if hp <= 0:

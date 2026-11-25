@@ -35,6 +35,7 @@ var hp := 10
 var max_hp := 10
 var attack_id := ""
 var last_defense := ""      # parry / block / hit / dodged — для сценариев
+var parry_flash := 0.0
 var last_hit_info := ""     # кто ударил и откуда — для журнала
 var hits_landed := 0
 var grabbed: Node3D
@@ -52,6 +53,7 @@ var _hurt_until := -INF
 var _counter_target: Node3D
 var _counter_until := -INF
 var _knock := Vector3.ZERO
+var _slash_done := false
 var _was_pressed := {}      # действие → было ли нажато в прошлом кадре (свой «только что нажал»)
 var _atk_held := 0.0        # сколько держат кнопку удара
 
@@ -77,9 +79,13 @@ func _ready() -> void:
 	view.name = "View"
 	add_child(view)
 	view.setup(str(cfg.get("model", "")), float(cfg.get("model_height", 1.75)), float(cfg.get("model_yaw_deg", 0.0)))
-	Gear.hide_bone(view, "weapon_r")
-	Gear.attach_sword(view)
-	Gear.attach_shield(view)
+	if view.scene_mode:
+		view.show_items(cfg.get("items", []))
+		view.set_proportions(cfg.get("proportions", {}))
+	else:
+		Gear.hide_bone(view, "weapon_r")
+		Gear.attach_sword(view)
+		Gear.attach_shield(view)
 	facing_yaw = rotation.y
 	add_to_group("player")
 
@@ -204,8 +210,21 @@ func _start_roll(dir: Vector3) -> void:
 		facing_yaw = PlayerRules.yaw_of(_roll_dir)
 	_release_grab(false)
 	_set_state(State.ROLL)
-	var length := view.clip_length("Roll")
-	view.restart("Roll", 0.06, length / maxf(0.1, float(cfg.get("roll_time", 0.55))) if length > 0.0 else 1.0)
+	var clip := _dodge_clip(_roll_dir)
+	var length := view.clip_length(clip)
+	view.restart(clip, 0.06, length / maxf(0.1, float(cfg.get("roll_time", 0.55))) if length > 0.0 else 1.0)
+
+
+
+## Клип отпрыжки по стороне относительно взгляда (при захвате цели герой смотрит на врага).
+func _dodge_clip(dir: Vector3) -> String:
+	if lock_target == null or not view.has_clip("Dodge_L"):
+		return "Dodge_F" if view.has_clip("Dodge_F") else "Roll"
+	var f := _forward().dot(dir)
+	var r := dir.dot(_forward().cross(Vector3.UP))
+	if absf(f) >= absf(r):
+		return "Dodge_F" if f >= 0.0 else "Dodge_B"
+	return "Dodge_R" if r > 0.0 else "Dodge_L"
 
 
 func _roll(_dt: float) -> void:
@@ -259,6 +278,15 @@ func _play_locomotion(speed: float) -> void:
 	if _land_lock > 0.0 and view.current == "Jump_Land":
 		return
 	var lc := PlayerRules.locomotion_clip(speed, cfg)
+	if lock_target != null and speed > 0.3 and view.has_clip("Strafe_L"):
+		# герой смотрит на цель, а ноги идут боком, вперёд или назад
+		var v := Vector3(velocity.x, 0.0, velocity.z).normalized()
+		var fw := _forward().dot(v)
+		var rt := v.dot(_forward().cross(Vector3.UP))
+		var clip := "Walk_Back" if fw < -0.5 else ("Strafe_R" if rt > 0.4 else ("Strafe_L" if rt < -0.4 else str(lc[0])))
+		if clip != str(lc[0]):
+			view.play(clip, 0.18, clampf(speed / 4.0, 0.6, 1.5))
+			return
 	view.play(str(lc[0]), 0.18, float(lc[1]))
 
 
@@ -289,6 +317,7 @@ func _start_attack(id: String) -> void:
 	attack_id = id
 	_atk = atk
 	_atk_hit.clear()
+	_slash_done = false
 	_set_state(State.ATTACK)
 	var spd := float(atk.get("clip_speed", 1.0))
 	view.play_from(str(atk.get("clip", "Sword_Attack")), float(atk.get("clip_from", 0.0)), spd, 0.05)
@@ -310,6 +339,12 @@ func _attack(dt: float, input: Vector2, wish: Vector3) -> void:
 	velocity.x = horiz.x
 	velocity.z = horiz.z
 	if ph == "active":
+		if not _slash_done:
+			_slash_done = true
+			var tilt := float(_atk.get("slash", 0.0))
+			Fx.slash(get_parent(), global_position + Vector3.UP * (1.1 if float(_atk.get("reach", 1.0)) > 0.0 else 1.0),
+				facing_yaw, tilt, float(_atk.get("reach", 1.0)) <= 0.01,
+				Color(1.0, 0.75, 0.5) if attack_id in ["heavy", "counter"] else Color(1.0, 0.95, 0.78))
 		_hit_check()
 	# зарядка: держит кнопку с самого нажатия — после удара переходит в зарядку сильного
 	var holding := _atk_held >= float(ccfg.get("heavy_hold", 0.32)) and attack_id in ["light1", "light2", "light3"]
@@ -320,7 +355,9 @@ func _attack(dt: float, input: Vector2, wish: Vector3) -> void:
 			return
 		if holding and ph != "startup":
 			_set_state(State.CHARGE)
-			view.play("Sword_Idle", 0.12)
+			var ch: Dictionary = ccfg.get("charge", {})
+			view.play_from(str(ch.get("clip", "Sword_Idle")), float(ch.get("from", 0.0)), 0.0, 0.12)
+			Fx.spark(get_parent(), global_position + _forward() * 0.6 + Vector3.UP * 1.3, "tell")
 			return
 		if CombatRules.can_chain(state_time, _atk) and buffer.peek(_now) == "attack":
 			buffer.consume("attack", _now)
@@ -371,11 +408,12 @@ func _hit_check() -> void:
 	if landed and first:
 		Fx.hitstop(float(_atk.get("hitstop", 0.05)))
 		Fx.shake(float(_atk.get("trauma", 0.3)))
+		if camera_rig != null and attack_id in ["light3", "heavy", "counter"]:
+			camera_rig.fov_punch(5.0 if attack_id != "light3" else 3.0)
 
 
 func _charge(dt: float, input: Vector2, wish: Vector3) -> void:
 	_steer(dt, input, wish, 0.4, false)
-	view.play("Sword_Idle", 0.12)
 	if not Input.is_action_pressed("attack"):
 		_start_attack("heavy")
 	elif buffer.consume("roll", _now):
@@ -428,12 +466,16 @@ func receive_hit(hit: Dictionary) -> String:
 	match res:
 		"parry":
 			_set_state(State.PARRY)
-			view.restart(str(blk.get("parry_clip", "Spell_Simple_Shoot")), 0.04, 1.4)
+			view.restart(str(blk.get("parry_clip", "Spell_Simple_Shoot")), 0.04, float(blk.get("parry_speed", 1.6)))
+			parry_flash = 1.0
 			if str(hit.get("kind", "melee")) == "melee" and is_instance_valid(src):
 				_counter_target = src
 				_counter_until = _now + 1.3
-			Fx.hitstop(float(blk.get("parry_hitstop", 0.12)))
+			Fx.impact(float(blk.get("parry_hitstop", 0.12)), float(blk.get("parry_slowmo", 0.35)), float(blk.get("parry_slowmo_sec", 0.5)))
 			Fx.shake(float(blk.get("parry_trauma", 0.45)))
+			if camera_rig != null:
+				camera_rig.fov_punch(6.0)
+			view.flash(Color(0.6, 0.85, 1.0), 0.2)
 			Fx.spark(get_parent(), hit_pos, "parry")
 			Audio.play_at("break_metal", global_position, -2.0, randf_range(1.05, 1.2))
 		"block":
@@ -450,10 +492,11 @@ func receive_hit(hit: Dictionary) -> String:
 			_knock = CombatRules.knockback(src_pos, global_position, float(hit.get("knockback", 3.0)))
 			_hurt_until = _now + float(ccfg.get("hurt_iframes", 0.6))
 			_release_grab(false)
-			Fx.hitstop(0.07)
-			Fx.shake(0.5)
+			Fx.hitstop(0.09)
+			Fx.shake(0.65)
+			view.flash(Color(1.0, 0.25, 0.2), 0.25)
 			Fx.spark(get_parent(), hit_pos, "blood")
-			Audio.play_at("hit_physical", global_position, 0.0, randf_range(0.85, 0.95))
+			Audio.play_at("hit_physical", global_position, 1.0, randf_range(0.8, 0.92))
 			if hp <= 0:
 				_die()
 			else:
@@ -537,7 +580,7 @@ func _try_grab() -> void:
 	grabbed = best
 	grabbed.call("on_grabbed", self)
 	_set_state(State.GRAB)
-	view.play(str(g.get("hold_clip", "Push")), 0.1, 0.0)
+	view.play_from(str(g.get("hold_clip", "Push")), float(g.get("hold_from", 0.0)), 0.0, 0.1)
 	Audio.play_at("push", global_position, -4.0)
 	Trace.line("player grab " + str(best.name))
 	combat_event.emit("grab")
@@ -554,10 +597,9 @@ func _grab(dt: float, input: Vector2, wish: Vector3) -> void:
 		_set_state(State.MOVE)
 		return
 	_steer(dt, input, wish, float(g.get("carry_speed_mul", 0.55)), false)
-	view.play(str(g.get("hold_clip", "Push")), 0.1, 0.0)
 	if buffer.consume("grab", _now) or buffer.consume("attack", _now):
 		_set_state(State.THROW)
-		view.play_from(str(g.get("throw_clip", "Punch_Cross")), 0.05, 1.4, 0.04)
+		view.play_from(str(g.get("throw_clip", "Punch_Cross")), float(g.get("throw_from", 0.05)), 1.4, 0.04)
 		return
 	if state_time >= float(g.get("hold_max", 3.0)):
 		_release_grab(true)
@@ -724,6 +766,8 @@ func _bone_height(bone: String) -> float:
 	if view == null or view.skeleton == null:
 		return 0.0
 	var i := view.skeleton.find_bone(bone)
+	if i < 0 and bone == "pelvis":
+		i = view.skeleton.find_bone("hips")
 	if i < 0:
 		return 0.0
 	return (view.skeleton.global_transform * view.skeleton.get_bone_global_pose(i)).origin.y - global_position.y
@@ -735,7 +779,8 @@ func _lowest_bone_height() -> float:
 	var lo := INF
 	var sk := view.skeleton
 	for i in sk.get_bone_count():
-		if sk.get_bone_name(i).begins_with("weapon"):
+		var nm := sk.get_bone_name(i)
+		if nm.begins_with("weapon") or nm.begins_with("handslot") or "IK" in nm or "control" in nm or nm == "root":
 			continue
 		lo = minf(lo, (sk.global_transform * sk.get_bone_global_pose(i)).origin.y - global_position.y)
 	return lo

@@ -19,6 +19,16 @@
 - Остаются: шрифт Alegreya (OFL), анимации UAL1 (CC0), звуки (CC0 и синтез), модели старых персонажей — временные заглушки, кровь (CC0).
 - **Риск:** музыка меню «Ashbringer» — CC-BY 4.0, а правила джема разрешают CC0, OFL и своё. Заменить или получить разрешение организаторов.
 
+## KayKit (Kay Lousberg) — с 25.11.2026
+
+| Материал | Автор / источник | Лицензия | Где используется |
+|---|---|---|---|
+| `assets/kaykit/adventurers` (рыцарь, варвар, маг, плут, оружие, щиты) | Kay Lousberg, github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0 (коммит 672074b) | **CC0 1.0**, текст в `LICENSE_CC0.txt` рядом | герой, манекены, анимации |
+| `assets/kaykit/skeletons` (воин, маг, плут, миньон, оружие) | Kay Lousberg, github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0 (коммит 15b62b9) | **CC0 1.0**, текст в `LICENSE_CC0.txt` рядом | враги, анимации |
+
+Шаблон Cat's Godot4 Souls-Like Template (Unlicense) скачивали для просмотра и **не используем**: происхождение анимаций не доказано
+(следы Mixamo в исходнике), в репозиторий игры он не попал.
+
 ## ИИ-сервисы внутри игры
 
 | Сервис | Для чего | Условия |

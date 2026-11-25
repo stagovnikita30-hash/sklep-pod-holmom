@@ -13,6 +13,7 @@ const TESTS := [
 	"test_input_setup", "test_player_rules", "test_lock_rules", "test_input_buffer", "test_player_data",
 	"test_actor_view_anim",
 	"test_combat_phases", "test_combat_defend", "test_combat_misc", "test_attack_tokens", "test_combat_data", "test_hitstop",
+	"test_kaykit_view", "test_impact",
 ]
 
 
@@ -370,20 +371,35 @@ func test_attack_tokens() -> bool:
 func test_combat_data() -> bool:
 	var c := Content.load_json("res://data/combat.json")
 	ok(not c.is_empty(), "data/combat.json читается")
-	var lib := AnimLib.get_lib()
+	var v := ActorView.new()
+	add_child(v)
+	v.setup(str(Content.load_json("res://data/player.json").get("model", "")), 1.8, 180.0)
 	var attacks: Dictionary = c.get("player", {}).get("attacks", {})
 	for id in ["light1", "light2", "light3", "heavy", "counter"]:
 		ok(attacks.has(id), "есть удар " + id)
 		var a: Dictionary = attacks.get(id, {})
 		for k in ["clip", "startup", "active", "recovery", "damage", "reach", "radius", "hitstop"]:
 			ok(a.has(k), "%s.%s задано" % [id, k])
-		ok(lib.anims.has(str(a.get("clip", ""))), "клип удара %s есть: %s" % [id, a.get("clip", "")])
+		ok(v.has_clip(str(a.get("clip", ""))), "клип удара %s есть у модели героя: %s" % [id, a.get("clip", "")])
+		ok(float(a.get("startup", 0)) + float(a.get("active", 0)) <= CombatRules.total(a), "удар %s: тайминги сходятся" % id)
 		ok(float(a.get("hitstop", 0)) <= 0.15, "%s: стоп-кадр не дольше 0,15 с" % id)
 	var blk: Dictionary = c["player"]["block"]
-	ok(float(blk["parry_window"]) >= 0.15 and float(blk["parry_window"]) <= 0.25, "окно парирования 150–250 мс")
+	ok(float(blk["parry_window"]) >= 0.2 and float(blk["parry_window"]) <= 0.35, "окно парирования 200–350 мс")
+	for k in ["clip", "parry_clip"]:
+		ok(v.has_clip(str(blk.get(k, ""))), "клип щита %s есть: %s" % [k, blk.get(k, "")])
+	v.queue_free()
 	for e in c.get("enemies", {}).keys():
 		var d: Dictionary = c["enemies"][e]
 		ok(ResourceLoader.exists(str(d.get("model", ""))), "модель врага %s есть" % e)
+		var ev := ActorView.new()
+		add_child(ev)
+		ok(ev.setup(str(d.get("model", "")), float(d.get("height", 1.7)), 180.0), "модель врага %s загружается" % e)
+		for it in d.get("items", []):
+			ok(ResourceLoader.exists(str(it[1])), "предмет врага %s есть: %s" % [e, it[1]])
+		var acts: Array = [str(d.get("attack", d.get("shoot", {})).get("clip", ""))] + ([str(d["shoot"].get("release_clip", ""))] if d.has("shoot") else [])
+		for nm in acts:
+			ok(ev.has_clip(nm), "%s: клип %s есть" % [e, nm])
+		ev.queue_free()
 		var tele := float(d.get("attack", d.get("shoot", {})).get("telegraph", d.get("shoot", {}).get("draw", 0.0)))
 		ok(tele >= 0.34, "%s: замах не короче 340 мс (%.2f)" % [e, tele])
 	return true
@@ -399,6 +415,40 @@ func test_hitstop() -> bool:
 	ok(Engine.time_scale < 0.5, "первый таймер не вернул время раньше второго")
 	await get_tree().create_timer(0.08, true, false, true).timeout
 	ok(is_equal_approx(Engine.time_scale, 1.0), "после последнего стоп-кадра время нормальное")
+	Fx.reset()
+	return true
+
+
+## Готовая модель KayKit: видно только нужное оружие, логические имена клипов переводятся, удары и щит на месте.
+func test_kaykit_view() -> bool:
+	var v := ActorView.new()
+	add_child(v)
+	ok(v.setup("res://assets/kaykit/adventurers/characters/Knight.glb", 1.8, 180.0), "рыцарь загружен")
+	ok(v.scene_mode, "рыцарь — готовая модель с клипами (%d)" % v.player.get_animation_list().size())
+	for clip in ["Idle", "Walk", "Jog_Fwd", "Sprint", "Strafe_L", "Strafe_R", "Walk_Back", "Dodge_F", "Dodge_B", "Dodge_L", "Dodge_R",
+			"Jump_Start", "Jump", "Jump_Land", "Hit_Chest", "Death01", "Blocking", "Block_Attack", "2H_Melee_Attack_Spin", "Throw"]:
+		ok(v.has_clip(clip), "клип рыцаря: " + clip)
+	ok(v.player.get_animation(v.resolve("Idle")).loop_mode == Animation.LOOP_LINEAR, "стойка зациклена")
+	ok(v.player.get_animation(v.resolve("1H_Melee_Attack_Chop")).loop_mode == Animation.LOOP_NONE, "удар не зациклен")
+	ok(absf(v.native_height - 2.5) < 0.6, "высота модели без оружия: %.2f" % v.native_height)
+	v.show_items(["1H_Sword", "Badge_Shield"])
+	var shown := 0
+	for m in ActorView._meshes(v.model):
+		if (m as Node).get_parent() is BoneAttachment3D and str((m as Node).get_parent().name).begins_with("handslot") and (m as MeshInstance3D).visible:
+			shown += 1
+	eq(shown, 2, "в руках только меч и щит")
+	v.queue_free()
+	return true
+
+
+## Удар с замедлением: стоп-кадр → замедление → обычное время.
+func test_impact() -> bool:
+	Fx.impact(0.05, 0.4, 0.06)
+	ok(Engine.time_scale < 0.1, "сначала стоп-кадр")
+	await get_tree().create_timer(0.08, true, false, true).timeout
+	ok(absf(Engine.time_scale - 0.4) < 0.01, "затем замедление (%.2f)" % Engine.time_scale)
+	await get_tree().create_timer(0.12, true, false, true).timeout
+	ok(is_equal_approx(Engine.time_scale, 1.0), "время вернулось")
 	Fx.reset()
 	return true
 
