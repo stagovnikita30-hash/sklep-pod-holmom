@@ -204,8 +204,10 @@ func _camera_step(c) -> void:
 		_cam.fov = float(c.get("fov", 60.0))
 		_cam.look_at_from_position(Vector3(float(f[0]), float(f[1]), float(f[2])), Vector3(float(t[0]), float(t[1]), float(t[2])))
 		_cam.make_current()
+		arena.set_overview(true)
 	elif arena.camera_rig != null:
 		arena.camera_rig.camera.make_current()
+		arena.set_overview(false)
 
 
 func _actor(nm: String) -> Node:

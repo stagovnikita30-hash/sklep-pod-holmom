@@ -133,3 +133,10 @@ func grass_ok(x: float, z: float) -> bool:
 	if road_distance(x, z) < road_w + 0.3 or Vector2(x, z).distance_to(square) < square_r + 0.5:
 		return false
 	return normal(x, z).y > 0.86
+
+
+func masks(x: float, z: float) -> Vector2:
+	var rd := road_distance(x, z)
+	var road := 1.0 - smoothstep(road_w * 0.55, road_w + 0.7, rd)
+	var sq := 1.0 - smoothstep(square_r - 1.2, square_r + 0.4, Vector2(x, z).distance_to(square))
+	return Vector2(road, sq)

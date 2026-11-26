@@ -32,6 +32,7 @@ func build_level(spawn: String = "") -> Level:
 	var sp: Dictionary = data["spawns"].get(spawn, data["spawns"]["start"])
 	var p := xz(sp["at"])
 	add_player(p + Vector3.UP * 0.05, deg_to_rad(float(sp.get("yaw", 0))))
+	grow_grass_now()
 	Fx.prewarm(self)
 	Audio.set_zone("outdoor")
 	Audio.music("calm")
@@ -421,3 +422,161 @@ func _tree_ok(x: float, z: float) -> bool:
 		if Vector2(x, z).distance_to(p["c"]) < float(p["r"]) + 1.5:
 			return false
 	return true
+
+
+# ---------------------------------------------------------------- вид: земля, небо, трава, деревья
+
+const PH := "res://assets/polyhaven/"
+
+
+func _tex(id: String, kind: String) -> Texture2D:
+	return load("%s%s/%s_%s_1k.jpg" % [PH, id, id, kind]) as Texture2D
+
+
+## Земля: PBR-текстуры Poly Haven (CC0) по маскам — трава, тропа, площадь, камень на склонах.
+func _build_ground() -> void:
+	var body := StaticBody3D.new()
+	body.name = "Ground"
+	body.collision_layer = Player.LAYER_WORLD
+	body.collision_mask = 0
+	var mi := MeshInstance3D.new()
+	mi.mesh = terrain.build_mesh()
+	var mat := ShaderMaterial.new()
+	mat.shader = load("res://art/shaders/terrain_pbr.gdshader")
+	var g: Dictionary = data.get("ground", {})
+	for slot in [["grass", str(g.get("grass", "leafy_grass"))], ["path", str(g.get("path", "forest_ground_04"))],
+			["rock", str(g.get("rock", "mossy_rock"))], ["cobble", str(g.get("cobble", "cobblestone_floor_04"))]]:
+		mat.set_shader_parameter(slot[0] + "_alb", _tex(slot[1], "diff"))
+		mat.set_shader_parameter(slot[0] + "_nrm", _tex(slot[1], "nor_gl"))
+		mat.set_shader_parameter(slot[0] + "_arm", _tex(slot[1], "arm"))
+	mat.set_shader_parameter("macro", _noise_tex(0.05, 256, false))
+	for k in ["grass_size", "path_size", "rock_size", "cobble_size", "tint_amount", "recolor"]:
+		if g.has(k):
+			mat.set_shader_parameter(k, float(g[k]))
+	if g.has("grass_tint"):
+		mat.set_shader_parameter("grass_tint", Color(str(g["grass_tint"])))
+	mi.material_override = mat
+	body.add_child(mi)
+	var col := CollisionShape3D.new()
+	col.shape = terrain.build_shape()
+	body.add_child(col)
+	add_child(body)
+
+
+## Небо: HDR-панорама Poly Haven (CC0) — облака, свет и отражения от неё; солнце — по её солнцу.
+func _build_environment() -> void:
+	super._build_environment()
+	var sk: Dictionary = data.get("sky", {})
+	var path := str(sk.get("hdr", ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return
+	var pm := PanoramaSkyMaterial.new()
+	pm.panorama = load(path)
+	pm.energy_multiplier = float(sk.get("energy", 1.0))
+	env.sky.sky_material = pm
+	env.sky_rotation = Vector3(0.0, deg_to_rad(float(sk.get("rotate", 0.0))), 0.0)
+	env.ambient_light_energy = float(sk.get("ambient", 0.8))
+	env.tonemap_exposure = float(sk.get("exposure", 0.95))
+	env.ssr_enabled = true
+	env.ssr_max_steps = 48
+	var fg: Dictionary = sk.get("fog", {})
+	env.fog_density = float(fg.get("density", 0.0009))
+	env.fog_aerial_perspective = float(fg.get("aerial", 0.25))
+	env.fog_light_color = Color(str(fg.get("color", "#9fb4cc")))
+	env.volumetric_fog_density = float(fg.get("volumetric", 0.0018))
+	env.adjustment_saturation = float(sk.get("saturation", 1.1))
+	var sun := get_node_or_null("Sun") as DirectionalLight3D
+	if sun != null and sk.has("sun"):
+		var a: Array = sk["sun"]
+		sun.rotation_degrees = Vector3(float(a[0]), float(a[1]), 0.0)
+		sun.light_energy = float(sk.get("sun_energy", 1.5))
+
+
+## Трава растёт кусками вокруг героя (весь мир травой не засеять — слишком много), дальние куски убираются.
+var _grass_holder: Node3D
+var _grass_blade: Mesh
+var _grass_mat: Material
+var _grass_chunks := {}           # Vector2i → MultiMeshInstance3D (или null — пусто)
+const GRASS_NEAR := 56.0
+const GRASS_FAR := 80.0
+
+
+func _build_grass() -> void:
+	_grass_blade = _blade_mesh()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://art/shaders/grass.gdshader")
+	var gc: Dictionary = data.get("grass", {})
+	if gc.has("base"):
+		m.set_shader_parameter("base_color", Color(str(gc["base"])))
+	if gc.has("tip"):
+		m.set_shader_parameter("tip_color", Color(str(gc["tip"])))
+	_grass_mat = m
+	_grass_holder = Node3D.new()
+	_grass_holder.name = "Grass"
+	add_child(_grass_holder)
+
+
+func _process(_dt: float) -> void:
+	if player == null or _grass_holder == null:
+		return
+	var hp := Vector2(player.global_position.x, player.global_position.z)
+	var c := Vector2i(floori(hp.x / GRASS_CHUNK), floori(hp.y / GRASS_CHUNK))
+	var r := ceili(GRASS_NEAR / GRASS_CHUNK)
+	var built := 0
+	# ближние — сначала (по кольцам)
+	for ring in r + 1:
+		for dz in range(-ring, ring + 1):
+			for dx in range(-ring, ring + 1):
+				if maxi(absi(dx), absi(dz)) != ring:
+					continue
+				var key := Vector2i(c.x + dx, c.y + dz)
+				if _grass_chunks.has(key):
+					continue
+				var mid := (Vector2(key) + Vector2(0.5, 0.5)) * GRASS_CHUNK
+				if mid.distance_to(hp) > GRASS_NEAR + GRASS_CHUNK * 0.7:
+					continue
+				var mmi := _grass_chunk(key.x * GRASS_CHUNK, key.y * GRASS_CHUNK, _grass_blade, _grass_mat, 0.0, float(data.get("grass", {}).get("density", GRASS_DENSITY)))
+				_grass_chunks[key] = mmi
+				if mmi != null:
+					_grass_holder.add_child(mmi)
+				built += 1
+				if built >= 3:
+					return
+	for key in _grass_chunks.keys():
+		var mid := (Vector2(key) + Vector2(0.5, 0.5)) * GRASS_CHUNK
+		if mid.distance_to(hp) > GRASS_FAR:
+			var n = _grass_chunks[key]
+			if n != null and is_instance_valid(n):
+				(n as Node).queue_free()
+			_grass_chunks.erase(key)
+
+
+## Сразу засеять траву вокруг точки появления (не ждать кадров).
+func grow_grass_now() -> void:
+	for i in 60:
+		var before := _grass_chunks.size()
+		_process(0.0)
+		if _grass_chunks.size() == before:
+			break
+
+
+## Деревья: стилизованные KayKit (как дома) вместо шаров-заглушек арены.
+func _tree(pos: Vector3, _trunk_mat: Material, _leaf_mat: Material) -> Node3D:
+	var kinds: Array = data.get("trees", {}).get("models", ["hex/tree_single_A.gltf", "hex/tree_single_B.gltf"])
+	var t := StaticBody3D.new()
+	t.collision_layer = Player.LAYER_WORLD
+	t.position = pos
+	var m := (load(KAYKIT + str(kinds[_rng.randi() % kinds.size()])) as PackedScene).instantiate() as Node3D
+	var s := _rng.randf_range(4.6, 6.4)
+	m.scale = Vector3.ONE * s
+	m.rotation.y = _rng.randf() * TAU
+	m.position.y = -0.15
+	t.add_child(m)
+	var col := CollisionShape3D.new()
+	var cs := CylinderShape3D.new()
+	cs.radius = 0.35
+	cs.height = 3.0
+	col.shape = cs
+	col.position.y = 1.5
+	t.add_child(col)
+	return t

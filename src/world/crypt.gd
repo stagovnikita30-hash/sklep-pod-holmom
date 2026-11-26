@@ -25,8 +25,10 @@ func build_level(spawn: String = "") -> Level:
 	_cell = float(data.get("cell", 4.0))
 	_origin = Vector2(float(data["origin"][0]), float(data["origin"][1]))
 	init_combat()
+	_look_setup()
 	_environment()
 	_floor_and_walls()
+	_build_ceiling()
 	_build_links()
 	var sp: Dictionary = data["spawns"].get(spawn, data["spawns"]["door"])
 	add_player(at(sp["at"]) + Vector3.UP * 0.1, deg_to_rad(float(sp.get("yaw", 0))))
@@ -86,13 +88,16 @@ func _environment() -> void:
 	e.volumetric_fog_ambient_inject = 0.35
 	e.adjustment_enabled = true
 	use_environment(e)
-	# слабый холодный свет сверху — чтобы формы читались вдали от факелов
-	var moon := DirectionalLight3D.new()
-	moon.rotation_degrees = Vector3(-72.0, 30.0, 0.0)
-	moon.light_color = Color(0.55, 0.66, 1.0)
-	moon.light_energy = 0.28
-	moon.shadow_enabled = false
-	add_child(moon)
+	var lk: Dictionary = data.get("look", {})
+	e.ambient_light_energy = float(lk.get("ambient", 0.42))
+	if not bool(lk.get("ceiling", false)):
+		# без потолка — слабый холодный свет сверху, чтобы формы читались вдали от факелов
+		var moon := DirectionalLight3D.new()
+		moon.rotation_degrees = Vector3(-72.0, 30.0, 0.0)
+		moon.light_color = Color(0.55, 0.66, 1.0)
+		moon.light_energy = 0.28
+		moon.shadow_enabled = false
+		add_child(moon)
 
 
 func _floor_and_walls() -> void:
@@ -121,6 +126,7 @@ func _floor_and_walls() -> void:
 			if h % 7 == 0:
 				f = "floor_tile_large_rocks.gltf.glb"
 			var m := Prop.model(f, _cell / 4.0)
+			_skin(m, _floor_mat)
 			m.position = at([c, r]) + Vector3(0, -0.05, 0)
 			m.rotation.y = PI * 0.5 * (h % 4)
 			add_child(m)
@@ -152,7 +158,9 @@ func _wall(pos: Vector3, yaw: float, file: String) -> void:
 	var b := StaticBody3D.new()
 	b.collision_layer = Player.LAYER_WORLD
 	b.collision_mask = 0
-	b.add_child(Prop.model(file, _cell / 4.0))
+	var wm := Prop.model(file, _cell / 4.0)
+	_skin(wm, _wall_mat)
+	b.add_child(wm)
 	b.add_child(Prop.box_shape(Vector3(_cell + 0.06, _cell, 1.0)))
 	b.position = pos
 	b.rotation.y = yaw
@@ -169,6 +177,7 @@ func _doorway(pos: Vector3, yaw: float, title: String) -> void:
 	var leaf := Prop.find_mesh(m, "wall_doorway_door")
 	if leaf != null:
 		leaf.visible = false
+	_skin(m, _wall_mat)
 	b.add_child(m)
 	for side in [-1.0, 1.0]:
 		var c := Prop.box_shape(Vector3(1.0, _cell, 1.0))
@@ -202,6 +211,7 @@ func _build_links() -> void:
 				var g := Gate.new()
 				add_child(g)
 				g.setup(lid, _cell / 4.0)
+				_stone_skin(g)
 				g.position = pos
 				g.rotation.y = yaw
 				_links[lid] = g
@@ -211,6 +221,9 @@ func _build_links() -> void:
 				var k := KeyDoor.new()
 				add_child(k)
 				k.setup(lid, lid, _cell / 4.0, str(l.get("item", "key")))
+				var frame := Prop.find_mesh(k, "wall_doorway")
+				if frame != null:
+					_stone_skin(frame)
 				k.position = pos
 				k.rotation.y = yaw
 				_links[lid] = k
@@ -316,6 +329,9 @@ func _object(o: Dictionary) -> Node3D:
 			var sp := SpikeTrap.new()
 			add_child(sp)
 			sp.setup(nm, float(o.get("phase", 0.0)))
+			var tile := Prop.find_mesh(sp, "floor_tile_big_spikes")
+			if tile != null:
+				_stone_skin(tile)
 			n = sp
 		"barrier":
 			n = _barrier(nm)
@@ -356,7 +372,9 @@ func _barrier(title: String) -> Node3D:
 	b.name = title
 	b.collision_layer = Player.LAYER_ACTORS
 	b.collision_mask = 0
-	b.add_child(Prop.model("barrier.gltf.glb", _cell / 4.0))
+	var bm := Prop.model("barrier.gltf.glb", _cell / 4.0)
+	_stone_skin(bm)
+	b.add_child(bm)
 	b.add_child(Prop.box_shape(Vector3(_cell + 0.1, 1.15, 0.6)))
 	add_child(b)
 	return b
@@ -385,7 +403,9 @@ func _pillar(title: String) -> Node3D:
 	b.name = title
 	b.collision_layer = Player.LAYER_WORLD
 	b.collision_mask = 0
-	b.add_child(Prop.model("pillar_decorated.gltf.glb" if _hash(title.hash(), 3, 1) % 2 == 0 else "pillar.gltf.glb", _cell / 4.0))
+	var pm := Prop.model("pillar_decorated.gltf.glb" if _hash(title.hash(), 3, 1) % 2 == 0 else "pillar.gltf.glb", _cell / 4.0)
+	_skin(pm, _wall_mat)
+	b.add_child(pm)
 	b.add_child(Prop.box_shape(Vector3(1.35, 4.0, 1.35)))
 	add_child(b)
 	return b
@@ -444,10 +464,11 @@ func _torches() -> void:
 		var edge := at([c.x + dir.x * 0.5, c.y + dir.y * 0.5])
 		var inward := Vector3(-dir.x, 0, -dir.y)
 		var m := Prop.model("torch_mounted.gltf.glb", 1.2)
+		_no_shadow(m)
 		m.position = edge + inward * 0.5 + Vector3.UP * 2.0
 		m.rotation.y = atan2(inward.x, inward.z)
 		add_child(m)
-		lamp(edge + inward * 1.3 + Vector3.UP * 2.7, Color(1.0, 0.62, 0.3), 2.4, 8.5)
+		lamp(edge + inward * 1.3 + Vector3.UP * 2.7, Color(1.0, 0.62, 0.3), float(data.get("look", {}).get("torch_energy", 2.4)), 8.5, bool(data.get("look", {}).get("torch_shadows", false)))
 		var fl := Fx.fire_trail()
 		fl.amount = 10
 		fl.position = edge + inward * 0.95 + Vector3.UP * 2.62
@@ -694,3 +715,111 @@ func _trial_leave() -> void:
 
 func trial_state() -> Dictionary:
 	return {"room": _trial_room, "t": _trial_t, "damage": _trial_dmg, "deaths": _trial_deaths}
+
+
+# ---------------------------------------------------------------- вид: камень (Poly Haven, CC0), потолок
+
+const PH := "res://assets/polyhaven/"
+var _wall_mat: Material
+var _floor_mat: Material
+var _ceiling: Node3D
+
+
+## PBR-материал с проекцией по миру (стыков тайлов не видно); size — метров на повтор текстуры.
+func _pbr(id: String, size: float, tint: Color = Color.WHITE) -> ORMMaterial3D:
+	var m := ORMMaterial3D.new()
+	m.albedo_texture = load("%s%s/%s_diff_1k.jpg" % [PH, id, id])
+	m.albedo_color = tint
+	m.normal_enabled = true
+	m.normal_texture = load("%s%s/%s_nor_gl_1k.jpg" % [PH, id, id])
+	m.orm_texture = load("%s%s/%s_arm_1k.jpg" % [PH, id, id])
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / size
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+
+func _look_setup() -> void:
+	var lk: Dictionary = data.get("look", {})
+	if lk.is_empty():
+		return
+	_wall_mat = _pbr(str(lk.get("wall", "castle_wall_slates")), float(lk.get("wall_size", 3.0)), Color(str(lk.get("wall_tint", "#ffffff"))))
+	_floor_mat = _pbr(str(lk.get("floor", "monastery_stone_floor")), float(lk.get("floor_size", 3.0)), Color(str(lk.get("floor_tint", "#ffffff"))))
+
+
+var _stone_cache := {}
+
+
+## Модели KayKit: серые «каменные» участки — камнем стен, остальное (дерево, железо) — как было.
+func _stone_skin(n: Node) -> void:
+	var lk: Dictionary = data.get("look", {})
+	if lk.is_empty():
+		return
+	var id := str(lk.get("wall", "castle_wall_slates"))
+	for mi_n in n.find_children("*", "MeshInstance3D", true, false):
+		var mi := mi_n as MeshInstance3D
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			continue
+		var src := mi.get_active_material(0) as BaseMaterial3D
+		if src == null or src.albedo_texture == null:
+			continue
+		var key := src.albedo_texture.get_rid()
+		if not _stone_cache.has(key):
+			var sm := ShaderMaterial.new()
+			sm.shader = load("res://art/shaders/kaykit_stone.gdshader")
+			sm.set_shader_parameter("kk", src.albedo_texture)
+			sm.set_shader_parameter("st_alb", load("%s%s/%s_diff_1k.jpg" % [PH, id, id]))
+			sm.set_shader_parameter("st_arm", load("%s%s/%s_arm_1k.jpg" % [PH, id, id]))
+			sm.set_shader_parameter("size", float(lk.get("wall_size", 3.0)))
+			sm.set_shader_parameter("tint", Color(str(lk.get("wall_tint", "#d8d2c8"))))
+			_stone_cache[key] = sm
+		mi.material_override = _stone_cache[key]
+
+
+static func _no_shadow(n: Node) -> void:
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		(mi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Покрыть модель материалом (все её сетки).
+static func _skin(n: Node, mat: Material) -> void:
+	if mat == null:
+		return
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = mat
+
+
+## Потолок над каждой клеткой: тёмный камень, тени не отбрасывает (свет факелов внутри).
+func _build_ceiling() -> void:
+	var lk: Dictionary = data.get("look", {})
+	if not bool(lk.get("ceiling", false)):
+		return
+	var mat := _pbr(str(lk.get("ceiling_tex", "dark_rock")), float(lk.get("ceiling_size", 4.0)), Color(str(lk.get("ceiling_tint", "#9a9590"))))
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(_cell, _cell)
+	pm.flip_faces = true
+	var map: Array = data["map"]
+	var xf: Array = []
+	for r in map.size():
+		for c in str(map[r]).length():
+			if DungeonRules.cell(map, c, r) != " ":
+				xf.append(Transform3D(Basis.IDENTITY, at([c, r]) + Vector3.UP * float(lk.get("ceiling_y", 4.0))))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = pm
+	mm.instance_count = xf.size()
+	for i in xf.size():
+		mm.set_instance_transform(i, xf[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Ceiling"
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	_ceiling = mmi
+
+
+func set_overview(on: bool) -> void:
+	if _ceiling != null:
+		_ceiling.visible = not on

@@ -1009,5 +1009,49 @@
    "item": "heart",
    "id": "лагерь"
   }
+ },
+ "ground": {
+  "grass": "leafy_grass",
+  "path": "forest_ground_04",
+  "rock": "mossy_rock",
+  "cobble": "cobblestone_floor_04",
+  "grass_size": 3.2,
+  "path_size": 3.0,
+  "rock_size": 5.0,
+  "cobble_size": 2.4,
+  "tint_amount": 0.35,
+  "recolor": 0.75,
+  "grass_tint": "#d8f0b0"
+ },
+ "sky": {
+  "hdr": "res://assets/polyhaven/sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
+  "energy": 1.0,
+  "ambient": 0.55,
+  "exposure": 0.82,
+  "rotate": 0,
+  "sun": [
+   -34,
+   38
+  ],
+  "sun_energy": 1.45,
+  "saturation": 1.12,
+  "fog": {
+   "density": 0.0009,
+   "aerial": 0.25,
+   "color": "#9fb4cc",
+   "volumetric": 0.0018
+  }
+ },
+ "grass": {
+  "density": 22,
+  "base": "#2a3a14",
+  "tip": "#7d9440"
+ },
+ "trees": {
+  "models": [
+   "hex/tree_single_A.gltf",
+   "hex/tree_single_B.gltf",
+   "hex/trees_A_medium.gltf"
+  ]
  }
 }

@@ -61,9 +61,14 @@ func wants_sdfgi() -> bool:
 
 
 ## Тёплая лампа без теней, мимо SDFGI (факел, жаровня).
-func lamp(pos: Vector3, color: Color = Color(1.0, 0.66, 0.32), energy: float = 2.2, rng: float = 7.0) -> OmniLight3D:
+func lamp(pos: Vector3, color: Color = Color(1.0, 0.66, 0.32), energy: float = 2.2, rng: float = 7.0, shadow: bool = false) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.light_bake_mode = Light3D.BAKE_DISABLED
+	if shadow and str(Prefs.get_value("quality")) == "high":
+		l.shadow_enabled = true
+		l.shadow_bias = 0.06
+		l.shadow_normal_bias = 1.2
+		l.omni_shadow_mode = OmniLight3D.SHADOW_CUBE
 	l.light_color = color
 	l.light_energy = energy
 	l.omni_range = rng
@@ -160,4 +165,9 @@ func enemy_named(title: String) -> Enemy:
 
 
 func _on_enemy_died(_e: Enemy) -> void:
+	pass
+
+
+## Обзорная камера сценария сверху: уровень может убрать потолок (склеп). on — обзор включён.
+func set_overview(_on: bool) -> void:
 	pass

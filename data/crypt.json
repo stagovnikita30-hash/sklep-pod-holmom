@@ -5,6 +5,9 @@
   "start": "E",
   "goal": "R",
   "start_spells": ["fire", "heal"],
+  "look": {"wall": "castle_wall_slates", "wall_size": 3.0, "wall_tint": "#d8d2c8", "floor": "monastery_stone_floor", "floor_size": 3.2, "floor_tint": "#e0d8cc",
+    "ceiling": true, "ceiling_tex": "dark_rock", "ceiling_size": 4.0, "ceiling_tint": "#8a847c", "ceiling_y": 4.0,
+    "ambient": 0.3, "torch_energy": 2.8, "torch_shadows": true},
   "map": [
     "         RRR VVVVV",
     "         RRR VVVVV",

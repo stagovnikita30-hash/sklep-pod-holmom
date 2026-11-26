@@ -85,10 +85,12 @@ func build_mesh() -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
+	var uv2 := PackedVector2Array()
 	var idx := PackedInt32Array()
 	verts.resize(n * n)
 	norms.resize(n * n)
 	cols.resize(n * n)
+	uv2.resize(n * n)
 	for iz in n:
 		for ix in n:
 			var x := ix - half
@@ -98,6 +100,7 @@ func build_mesh() -> ArrayMesh:
 			verts[i] = Vector3(x, height(x, z), z)
 			norms[i] = nr
 			cols[i] = ground_color(x, z, nr)
+			uv2[i] = masks(x, z)
 	for iz in SIZE:
 		for ix in SIZE:
 			var a := iz * n + ix
@@ -110,6 +113,7 @@ func build_mesh() -> ArrayMesh:
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
 	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_TEX_UV2] = uv2
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -129,3 +133,8 @@ func build_shape() -> HeightMapShape3D:
 	s.map_depth = n
 	s.map_data = data
 	return s
+
+
+## Маски для шейдера земли (UV2): x — тропа, y — площадь. У арены их нет.
+func masks(_x: float, _z: float) -> Vector2:
+	return Vector2.ZERO

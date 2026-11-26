@@ -21,6 +21,7 @@ signal finished(passed: bool)
 
 const MOVES := ["move_left", "move_right", "move_forward", "move_back"]
 const MAX_DEATHS := 4
+const DEADZONE := 0.2       # как у действий движения (InputSetup)
 
 var level: Level
 var tasks: Array = []
@@ -197,6 +198,17 @@ func _goto(t: Dictionary, p: Player, dt: float) -> bool:
 		return false
 	var to := _xz(path[_wp])
 	var d := _flat(to - p.global_position).length()
+	# перед шипами: дождаться, когда они только что спрятались (spikes: [имена] у задачи), и сразу идти
+	if _wp == 0 and t.has("spikes") and not _sub.has("spikes_ok"):
+		var sp := _node(str(t["spikes"][0]))
+		var st := str((sp.call("debug_state") as Dictionary).get("state", "")) if sp != null else "down"
+		var was := str(_sub.get("spike_prev", "down" if sp == null else "?"))
+		_sub["spike_prev"] = st
+		if sp == null or (st == "down" and was != "down"):
+			_sub["spikes_ok"] = true
+		else:
+			_steer(p, Vector3.ZERO)
+			return false
 	var tol := float(t.get("tol", 0.9)) if _wp == path.size() - 1 else 1.2
 	if d <= tol:
 		_wp += 1
@@ -233,11 +245,13 @@ func _use(t: Dictionary, p: Player, dt: float) -> bool:
 	var n := _node(str(t.get("name", "")))
 	if n == null:
 		return true                                # уже исчез (трава сорвана) — дальше
-	if n.has_method("debug_state"):
+	if n.has_method("debug_state") and not _sub.has("pressed"):
 		var st: Dictionary = n.call("debug_state")
 		if bool(st.get("open", false)) or bool(st.get("used", false)):
-			return true                            # уже открыто
+			return true                            # уже было открыто до нас
 	_combat(p, dt, [], 0.0, false)
+	if _unlock(p):
+		return false
 	var to := _flat(n.global_position - p.global_position)
 	var reach := float(n.get("reach")) if "reach" in n else 1.9
 	if p.nearest == n:
@@ -263,7 +277,7 @@ func _cast(t: Dictionary, p: Player, dt: float) -> bool:
 	var tn: Node3D = null
 	if t.get("at") is String:
 		tn = _node(str(t["at"]))
-		if tn == null:
+		if tn == null or (tn is Enemy and (tn as Enemy).is_dead()):
 			return true
 		if tn.has_method("debug_state") and bool((tn.call("debug_state") as Dictionary).get("lit", false)) and int(t.get("spell", 1)) == 1:
 			return true                            # факел уже горит
@@ -280,9 +294,13 @@ func _cast(t: Dictionary, p: Player, dt: float) -> bool:
 			return false
 		_sub["there"] = true
 	var dir := _flat(target - p.global_position).normalized()
+	if _unlock(p):
+		return false
 	if not _sub.has("faced"):
-		_steer(p, dir * 0.3)
-		if absf(wrapf(p.facing_yaw - PlayerRules.yaw_of(dir), -PI, PI)) < 0.12:
+		# прицел — камерой (заклинание летит туда, куда она смотрит): довернуть «мышью», стоя на месте
+		_sub["face_t"] = float(_sub.get("face_t", 0.0)) + dt
+		_steer(p, Vector3.ZERO)
+		if (_aim(dir, dt) and p.velocity.length() < 0.6) or float(_sub["face_t"]) > 1.5:
 			_sub["faced"] = true
 		return false
 	_steer(p, Vector3.ZERO)
@@ -293,7 +311,16 @@ func _cast(t: Dictionary, p: Player, dt: float) -> bool:
 		_sub["cast"] = clock
 		_tap_action("spell_%d" % int(t.get("spell", 1)))
 		return false
-	return clock - float(_sub["cast"]) > float(t.get("wait", 1.2))
+	if clock - float(_sub["cast"]) <= float(t.get("wait", 1.2)):
+		return false
+	# огонь по факелу: не зажёгся — промах, ещё раз (как живой игрок), до трёх попыток
+	if tn is Torch and int(t.get("spell", 1)) == 1 and not (tn as Torch).lit:
+		var tries := int(_sub.get("tries", 0)) + 1
+		if tries < 3:
+			_note("огонь мимо %s — ещё раз" % str(t["at"]))
+			_sub = {"tries": tries, "there": true}
+			return false
+	return true
 
 
 func _push(t: Dictionary, p: Player, dt: float) -> bool:
@@ -309,6 +336,8 @@ func _push(t: Dictionary, p: Player, dt: float) -> bool:
 		_steer(p, Vector3.ZERO)
 		return true
 	if b.busy:
+		return false
+	if _unlock(p):
 		return false
 	var dir := Vector3(0, 0, signf(left)) if axis == "z" else Vector3(signf(left), 0, 0)
 	var behind := bp - dir * 0.95
@@ -371,6 +400,8 @@ func _foes(p: Player, radius: float, only_alerted: bool) -> Array:
 			continue
 		if e.kind == "archer" and _flat(e.global_position - p.global_position).length() > 4.0:
 			continue                               # лучник: бьём, только если он рядом
+		if not Sight.clear(p.get_world_3d(), p.global_position + Vector3.UP * 1.0, e.global_position + Vector3.UP * 1.0, [p, e]):
+			continue                               # за стеной — не наш
 		out.append(e)
 	out.sort_custom(func(a, b): return _flat(a.global_position - p.global_position).length() < _flat(b.global_position - p.global_position).length())
 	return out
@@ -414,7 +445,7 @@ func _combat(p: Player, dt: float, foes: Array, radius: float, attack: bool) -> 
 			guard = true                            # щит за ~0,16 с до удара — окно парирования 0,3 с
 	# стрелы в полёте к герою
 	for n in level.get_children():
-		if n is Arrow and is_instance_valid(n):
+		if n is Arrow and is_instance_valid(n) and not bool(n.get("_stuck")):
 			var ar := n as Arrow
 			var rel := p.global_position - ar.global_position
 			if rel.length() < 9.0 and ar.velocity.normalized().dot(rel.normalized()) > 0.85:
@@ -444,6 +475,13 @@ func _combat(p: Player, dt: float, foes: Array, radius: float, attack: bool) -> 
 	if p.hp <= 3 and p.mana >= 4.0 and Game.knows("heal") and _sub.get("heal_at", -9.0) + 3.0 < clock:
 		_sub["heal_at"] = clock
 		_tap_action("spell_4")
+		return
+	# лучник держит дистанцию: захватить и бить огнём издалека (огонь летит в захваченную цель)
+	if str(tgt.kind) == "archer" and dist2 > 4.5 and p.mana >= 2.0 and Game.knows("fire"):
+		_steer(p, Vector3.ZERO)
+		if p.lock_target == tgt and clock >= float(_sub.get("fire_at", -9.0)) + 1.3:
+			_sub["fire_at"] = clock
+			_tap_action("spell_1")
 		return
 	var big := tgt is Boss or str(tgt.kind) == "brute"
 	var greedy := rng.randf() < (1.0 - skill) * 0.02          # обычный игрок иногда лезет бить крупного врага в лоб
@@ -510,11 +548,16 @@ func _track_hits(p: Player) -> void:
 func _steer(p: Player, wish: Vector3, run: bool = false) -> void:
 	if _roll_at < 0.0 and _sub.has("roll_dir") and clock < _block_until:
 		wish = _sub["roll_dir"]
+	elif wish.length() > 0.3 and clock < float(_sub.get("dodge_until", -9.0)):
+		wish = (_sub["dodge_dir"] as Vector3).normalized()      # обходим препятствие
 	var yaw := level.camera_rig.yaw if level.camera_rig != null else 0.0
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
-	var x := wish.dot(right)
-	var y := -wish.dot(fwd)
+	# мёртвая зона ввода (0,2) срезает слабый наклон «стика»: сила нажатия = 0,2 + 0,8·нужная доля
+	var m := minf(wish.length(), 1.0)
+	var raw := wish.normalized() * (DEADZONE + (1.0 - DEADZONE) * m) if m > 0.02 else Vector3.ZERO
+	var x := raw.dot(right)
+	var y := -raw.dot(fwd)
 	_axis("move_right", "move_left", x)
 	_axis("move_back", "move_forward", y)
 	if run:
@@ -524,10 +567,10 @@ func _steer(p: Player, wish: Vector3, run: bool = false) -> void:
 
 
 func _axis(pos_a: String, neg_a: String, v: float) -> void:
-	if v > 0.05:
+	if v > 0.005:
 		Input.action_press(pos_a, clampf(v, 0.0, 1.0))
 		Input.action_release(neg_a)
-	elif v < -0.05:
+	elif v < -0.005:
 		Input.action_press(neg_a, clampf(-v, 0.0, 1.0))
 		Input.action_release(pos_a)
 	else:
@@ -535,20 +578,48 @@ func _axis(pos_a: String, neg_a: String, v: float) -> void:
 		Input.action_release(neg_a)
 
 
-## Застрял: 2,5 с без приближения — шаг в сторону; 10 с — записать находку.
+## Застрял: 1,2 с без приближения — обойти: полсекунды вбок (по очереди влево и вправо) и снова к цели;
+## 10 с — записать находку.
 func _unstick(p: Player, d: float, dt: float) -> void:
-	if d < _best_d - 0.3:
+	if d < _best_d - 0.25:
 		_best_d = d
 		_stuck_t = 0.0
 		return
 	_stuck_t += dt
-	if _stuck_t > 2.5 and fmod(_stuck_t, 2.5) < dt:
-		var side := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
-		_steer(p, side)
+	if _stuck_t > 1.2 and clock >= float(_sub.get("dodge_until", -9.0)) + 0.4:
+		var side := 1.0 if int(_sub.get("dodges", 0)) % 2 == 0 else -1.0
+		_sub["dodges"] = int(_sub.get("dodges", 0)) + 1
+		var fwd := _flat(p.velocity).normalized() if p.velocity.length() > 0.1 else -p.global_transform.basis.z
+		_sub["dodge_dir"] = Vector3(-fwd.z, 0.0, fwd.x) * side + (-fwd * 0.3)
+		_sub["dodge_until"] = clock + 0.55 + 0.15 * int(_sub["dodges"])
+		_best_d = INF
 	if _stuck_t > 10.0 and not _sub.has("stuck_noted"):
 		_sub["stuck_noted"] = true
 		stats["stuck"] = int(stats["stuck"]) + 1
 		_note("застрял у %s (задача %d)" % [_pos_str(p.global_position), _i])
+
+
+## Повернуть камеру к направлению dir движением «мыши» (до 7 рад/с, как быстрый поворот руки). true — уже смотрит.
+func _aim(dir: Vector3, dt: float) -> bool:
+	var rig := level.camera_rig
+	if rig == null:
+		return true
+	var delta := wrapf(PlayerRules.yaw_of(dir) - rig.yaw, -PI, PI)
+	if absf(delta) < 0.025:
+		return true
+	var step := clampf(delta, -7.0 * dt, 7.0 * dt)
+	rig.look(-step / float(rig.cfg.get("sens", 0.0026)), 0.0)
+	return false
+
+
+## Снять захват цели (иначе герой смотрит на врага, а не на факел или сундук). true — нажали, ждём кадр.
+func _unlock(p: Player) -> bool:
+	if p.lock_target == null:
+		return false
+	if clock >= float(_sub.get("unlock_at", -9.0)) + 0.3:
+		_sub["unlock_at"] = clock
+		_tap_action("lock")
+	return true
 
 
 func _tap_action(a: String) -> void:
@@ -579,8 +650,29 @@ func _expect(t: Dictionary, p: Player) -> void:
 			have = Game.item_count(key.trim_prefix("item_"))
 		elif key.begins_with("spell_"):
 			have = Game.knows(key.trim_prefix("spell_"))
-		if str(have) != str(t["game"][k]):
+		var want = t["game"][k]
+		var same := str(have) == str(want)
+		if (have is int or have is float) and (want is int or want is float):
+			same = is_equal_approx(float(have), float(want))
+		if not same:
 			_fail("%s ожидалось %s, есть %s" % [key, str(t["game"][k]), str(have)])
+	for nm in (t.get("node", {}) as Dictionary).keys():
+		var nd := _node(str(nm))
+		if nd == null or not nd.has_method("debug_state"):
+			_fail("нет %s" % str(nm))
+			continue
+		var ds: Dictionary = nd.call("debug_state")
+		var pos: Array = ds.get("pos", [nd.global_position.x, nd.global_position.y, nd.global_position.z])
+		ds["x"] = pos[0]
+		ds["z"] = pos[2]
+		for k in (t["node"][nm] as Dictionary).keys():
+			var want = t["node"][nm][k]
+			var have = ds.get(str(k))
+			var same := str(have) == str(want)
+			if (have is int or have is float) and (want is int or want is float):
+				same = absf(float(have) - float(want)) < 0.15
+			if not same:
+				_fail("%s.%s ожидалось %s, есть %s" % [str(nm), str(k), str(want), str(have)])
 	var st := p.debug_state()
 	for k in (t.get("hero", {}) as Dictionary).keys():
 		var key := str(k)

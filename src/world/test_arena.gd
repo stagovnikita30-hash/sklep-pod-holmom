@@ -168,42 +168,50 @@ func _build_grass() -> void:
 			var center := Vector2(x0 + GRASS_CHUNK * 0.5, z0 + GRASS_CHUNK * 0.5)
 			if center.length() > GRASS_RADIUS + GRASS_CHUNK * 0.7:
 				continue
-			var xf: Array = []
-			var colors: Array = []
-			var count := int(GRASS_CHUNK * GRASS_CHUNK * GRASS_DENSITY)
-			for i in count:
-				var x := x0 + _rng.randf() * GRASS_CHUNK
-				var z := z0 + _rng.randf() * GRASS_CHUNK
-				if Vector2(x, z).length() > GRASS_RADIUS or not terrain.grass_ok(x, z):
-					continue
-				var dens := terrain.grass_density(x, z)
-				if _rng.randf() > dens:
-					continue
-				var s := _rng.randf_range(0.55, 1.0) * lerpf(0.7, 1.15, dens)
-				var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.8, 1.3), s))
-				xf.append(Transform3D(basis, Vector3(x - center.x, terrain.height(x, z) - 0.02, z - center.y)))
-				var v := _rng.randf_range(0.82, 1.15)
-				colors.append(Color(v, v * _rng.randf_range(0.95, 1.05), v * 0.95))
-			if xf.is_empty():
-				continue
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.use_colors = true
-			mm.mesh = blade
-			mm.instance_count = xf.size()
-			for i in xf.size():
-				mm.set_instance_transform(i, xf[i])
-				mm.set_instance_color(i, colors[i])
-			var mmi := MultiMeshInstance3D.new()
-			mmi.multimesh = mm
-			mmi.material_override = mat
-			mmi.position = Vector3(center.x, 0.0, center.y)
-			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mmi.visibility_range_end = 48.0
-			mmi.visibility_range_end_margin = 6.0
-			holder.add_child(mmi)
-			total += xf.size()
+			var mmi := _grass_chunk(x0, z0, blade, mat, GRASS_RADIUS)
+			if mmi != null:
+				holder.add_child(mmi)
+				total += mmi.multimesh.instance_count
 	Trace.line("arena grass %d" % total)
+
+
+## Кусок травы GRASS_CHUNK×GRASS_CHUNK с углом в (x0, z0); limit — дальше от центра мира не сажать (0 — без предела).
+func _grass_chunk(x0: float, z0: float, blade: Mesh, mat: Material, limit: float = 0.0, density: float = GRASS_DENSITY) -> MultiMeshInstance3D:
+	var center := Vector2(x0 + GRASS_CHUNK * 0.5, z0 + GRASS_CHUNK * 0.5)
+	var xf: Array = []
+	var colors: Array = []
+	var count := int(GRASS_CHUNK * GRASS_CHUNK * density)
+	for i in count:
+		var x := x0 + _rng.randf() * GRASS_CHUNK
+		var z := z0 + _rng.randf() * GRASS_CHUNK
+		if (limit > 0.0 and Vector2(x, z).length() > limit) or not terrain.grass_ok(x, z):
+			continue
+		var dens := terrain.grass_density(x, z)
+		if _rng.randf() > dens:
+			continue
+		var s := _rng.randf_range(0.55, 1.0) * lerpf(0.7, 1.15, dens)
+		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.8, 1.3), s))
+		xf.append(Transform3D(basis, Vector3(x - center.x, terrain.height(x, z) - 0.02, z - center.y)))
+		var v := _rng.randf_range(0.82, 1.15)
+		colors.append(Color(v, v * _rng.randf_range(0.95, 1.05), v * 0.95))
+	if xf.is_empty():
+		return null
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = blade
+	mm.instance_count = xf.size()
+	for i in xf.size():
+		mm.set_instance_transform(i, xf[i])
+		mm.set_instance_color(i, colors[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.position = Vector3(center.x, 0.0, center.y)
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = 48.0
+	mmi.visibility_range_end_margin = 6.0
+	return mmi
 
 
 func _blade_mesh() -> ArrayMesh:
