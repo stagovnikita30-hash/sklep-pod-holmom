@@ -209,8 +209,8 @@ func _clear_level() -> void:
 
 func _make_level(id: String) -> Level:
 	match id:
-		"crypt":
-			return Crypt.new()
+		"crypt", "caves", "sanctum":
+			return Crypt.new(id)
 		"world":
 			return World.new()
 	return TestArena.new()

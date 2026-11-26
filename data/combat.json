@@ -1232,6 +1232,220 @@
       "resist": [
         "fire"
       ]
+    },
+    "ogre_chief": {
+      "name": "Огр-вожак",
+      "boss": true,
+      "height": 3.7,
+      "hp": 60,
+      "poise": 14,
+      "small": false,
+      "no_flinch": true,
+      "no_grab": true,
+      "wind_proof": true,
+      "knock_scale": 0.1,
+      "counter_stun": false,
+      "parries": 2,
+      "parry_memory": 9.0,
+      "poise_reset": 5.0,
+      "walk_speed": 2.0,
+      "run_speed": 3.4,
+      "notice": 30.0,
+      "lose": 60.0,
+      "circle_dist": 3.2,
+      "token": "melee",
+      "stun_sec": 2.6,
+      "hit_stun": 0.4,
+      "stagger_sec": 0.9,
+      "phase2": 0.5,
+      "phase2_speed": 1.2,
+      "attacks": {
+        "chop": {
+          "type": "melee",
+          "range": 3.2,
+          "clip": "2H_Melee_Attack_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 1.05,
+          "telegraph": 0.88,
+          "active": 0.16,
+          "recovery": 0.95,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 2.1,
+          "radius": 1.45,
+          "lunge": 4.2,
+          "cooldown": 0.6,
+          "growl_pitch": 0.6,
+          "use": {
+            "near": 1.0
+          },
+          "max_repeat": 2,
+          "chain": [
+            {
+              "to": "slice",
+              "p": 0.35
+            },
+            {
+              "to": "chop",
+              "p": 0.2,
+              "phase": 2
+            }
+          ]
+        },
+        "spin": {
+          "type": "melee",
+          "range": 3.4,
+          "clip": "2H_Melee_Attack_Spin",
+          "clip_from": 0.0,
+          "clip_speed": 0.8,
+          "telegraph": 1.0,
+          "active": 0.45,
+          "recovery": 1.0,
+          "damage": 2,
+          "knockback": 8.0,
+          "reach": 0.0,
+          "radius": 3.3,
+          "lunge": 1.5,
+          "cooldown": 0.8,
+          "unparryable": true,
+          "growl_pitch": 0.55,
+          "use": {
+            "near": 0.6,
+            "behind": 3.0
+          }
+        },
+        "slam": {
+          "type": "slam",
+          "range": 9.0,
+          "clip": "2H_Melee_Attack_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 0.8,
+          "telegraph": 1.15,
+          "active": 0.2,
+          "recovery": 1.3,
+          "damage": 2,
+          "knockback": 6.0,
+          "reach": 1.8,
+          "radius": 1.3,
+          "lunge": 0.0,
+          "cooldown": 0.9,
+          "unblockable": true,
+          "wave_speed": 8.5,
+          "wave_range": 8.5,
+          "growl_pitch": 0.5,
+          "use": {
+            "near": 0.15,
+            "mid": 0.9,
+            "far": 0.5
+          },
+          "chain": [
+            {
+              "to": "slam",
+              "p": 0.45,
+              "phase": 2
+            }
+          ]
+        },
+        "slice": {
+          "type": "melee",
+          "range": 3.4,
+          "clip": "2H_Melee_Attack_Slice",
+          "clip_from": 0.0,
+          "clip_speed": 0.5,
+          "telegraph": 0.85,
+          "active": 0.2,
+          "recovery": 0.9,
+          "damage": 2,
+          "knockback": 7.5,
+          "reach": 0.9,
+          "radius": 2.6,
+          "lunge": 2.0,
+          "cooldown": 0.6,
+          "unparryable": true,
+          "growl_pitch": 0.55,
+          "use": {
+            "near": 0.45
+          }
+        },
+        "thrust": {
+          "type": "melee",
+          "range": 7.0,
+          "clip": "2H_Melee_Attack_Stab",
+          "clip_from": 0.0,
+          "clip_speed": 0.45,
+          "telegraph": 0.9,
+          "active": 0.16,
+          "recovery": 1.0,
+          "damage": 2,
+          "knockback": 6.0,
+          "reach": 2.3,
+          "radius": 1.1,
+          "lunge": 3.0,
+          "leap_speed": 9.0,
+          "leap_from": 0.55,
+          "cooldown": 0.7,
+          "growl_pitch": 0.6,
+          "use": {
+            "near": 0.25,
+            "mid": 1.0
+          }
+        },
+        "leap": {
+          "type": "melee",
+          "range": 13.0,
+          "clip": "2H_Melee_Attack_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 0.66,
+          "telegraph": 1.15,
+          "active": 0.18,
+          "recovery": 1.2,
+          "damage": 3,
+          "knockback": 8.0,
+          "reach": 1.6,
+          "radius": 1.6,
+          "leap_speed": 14.0,
+          "leap_from": 0.35,
+          "hop": 1.4,
+          "cooldown": 0.9,
+          "growl_pitch": 0.5,
+          "use": {
+            "mid": 0.6,
+            "far": 1.4
+          }
+        },
+        "summon": {
+          "type": "summon",
+          "range": 99.0,
+          "clip": "Cheer",
+          "clip_from": 0.0,
+          "clip_speed": 1.0,
+          "telegraph": 1.3,
+          "active": 0.1,
+          "recovery": 0.6,
+          "cooldown": 1.0,
+          "unblockable": true,
+          "growl_pitch": 0.45,
+          "count": 2
+        }
+      },
+      "cries": {
+        "hurt": "cry_groan",
+        "death": "cry_beast",
+        "alert": "cry_beast"
+      },
+      "bands": {
+        "near": 3.6,
+        "mid": 7.5,
+        "far": 13.0
+      },
+      "chain_min": 0.62,
+      "chain_k": 0.8,
+      "first_attack": "chop",
+      "look": "ogre_chief",
+      "taunt_clip": "Cheer",
+      "summon_kind": "goblin",
+      "rage_text": "Вожак в ярости!",
+      "defeat_text": "Огр-вожак повержен!"
     }
   },
   "tokens": {

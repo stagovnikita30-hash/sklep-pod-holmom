@@ -249,7 +249,8 @@ func test_enemy_kinds() -> bool:
 		var view: ActorView = views[path]
 		var clips := ["Idle", "Walk", "Jog_Fwd", "Hit_Chest", "Hit_Head", "Death01", "Sword_Idle"]
 		if bool(d.get("boss", false)):
-			clips.append("Taunt_Longer")
+			clips.append(str(d.get("taunt_clip", "Taunt_Longer")))
+			clips.append("2H_Melee_Idle")
 		var atks: Array = []
 		if d.has("attack"):
 			atks.append(d["attack"])
@@ -547,6 +548,20 @@ func test_spell_rules() -> bool:
 
 ## Склеп: карта связна, данные без ошибок, пройти можно и застрять нельзя ни в каком порядке.
 func test_crypt_rules() -> bool:
+	for lv in ["caves"]:
+		var dd := Content.load_json("res://data/%s.json" % lv)
+		var bb := DungeonRules.problems(dd)
+		ok(bb.is_empty(), "данные %s: %s" % [lv, "; ".join(PackedStringArray(bb))])
+		var ss := DungeonRules.solve(dd)
+		ok(ss["ok"], "%s: до конца можно дойти: %s" % [lv, str(ss["why"])])
+		ok(not ss["stuck"], "%s: застрять нельзя: %s" % [lv, str(ss["why"])])
+		var kinds: Dictionary = Content.load_json("res://data/combat.json").get("enemies", {})
+		for o in dd["objects"]:
+			if str(o["type"]) == "enemy":
+				ok(kinds.has(str(o["kind"])), "%s: враг %s известного типа %s" % [lv, str(o["name"]), str(o["kind"])])
+		for sp in dd["spawns"]:
+			var at: Array = dd["spawns"][sp]["at"]
+			ok(DungeonRules.cell(dd["map"], int(round(float(at[0]))), int(round(float(at[1])))) != " ", "%s: точка %s в комнате" % [lv, sp])
 	var d := Content.load_json("res://data/crypt.json")
 	var bad := DungeonRules.problems(d)
 	ok(bad.is_empty(), "данные склепа: " + "; ".join(PackedStringArray(bad)))

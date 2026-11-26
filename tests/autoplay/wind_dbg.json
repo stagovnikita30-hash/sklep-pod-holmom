@@ -1,0 +1,70 @@
+{
+ "_comment": "Отладка: ветер толкает ящик за барьером в зале гномов пещер.",
+ "level": "caves",
+ "spawn": "hall",
+ "tasks": [
+  {
+   "do": "checkpoint"
+  },
+  {
+   "do": "grant",
+   "spells": [
+    "wind"
+   ]
+  },
+  {
+   "do": "clear_enemies"
+  },
+  {
+   "do": "goto",
+   "path": [
+    [
+     14.0,
+     -11.6
+    ]
+   ],
+   "fight": false,
+   "timeout": 10
+  },
+  {
+   "do": "expect",
+   "node": {
+    "Ящик-W": {
+     "z": -14.2
+    }
+   }
+  },
+  {
+   "do": "cast",
+   "spell": 2,
+   "at": "Ящик-W",
+   "from": [
+    14.0,
+    -11.6
+   ],
+   "timeout": 20,
+   "wait": 1.4
+  },
+  {
+   "do": "wait",
+   "sec": 1.5
+  },
+  {
+   "do": "expect",
+   "node": {
+    "Ящик-W": {
+     "z": -16.2
+    }
+   }
+  },
+  {
+   "do": "expect",
+   "flag": {
+    "caves.open_Решётка-Q": true
+   }
+  },
+  {
+   "do": "end"
+  }
+ ]
+}

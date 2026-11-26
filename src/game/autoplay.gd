@@ -203,6 +203,13 @@ func _run(t: Dictionary, p: Player, dt: float) -> bool:
 		"expect":
 			_expect(t, p)
 			return true
+		"grant":
+			# выдать заклинания и предметы (маршрут с середины игры: в пещеры герой приходит с ветром)
+			for sp in t.get("spells", []):
+				Game.learn(str(sp))
+			for it in t.get("items", {}):
+				Game.add_item(str(it), int(t["items"][it]))
+			return true
 		"clear_enemies":
 			# убрать всех врагов уровня (арена: смотр без помех от лагеря)
 			for e in level.enemies:
@@ -396,6 +403,16 @@ func _push(t: Dictionary, p: Player, dt: float) -> bool:
 	var behind := bp - dir * 0.95
 	var d := _flat(behind - p.global_position)
 	if d.length() > 0.35 and not _sub.get("touch", false):
+		# герой впереди ящика (после драки) — обойти сбоку, иначе по дороге назад толкнёт ящик не туда
+		var rel := _flat(p.global_position - bp)
+		var side := Vector3(-dir.z, 0.0, dir.x)
+		if rel.dot(dir) > -0.6 and absf(rel.dot(side)) < 1.5:
+			if rel.dot(side) < 0.0:
+				side = -side
+			var around := _flat(bp + side * 1.9 - dir * 0.4 - p.global_position)
+			_steer(p, around.normalized())
+			_unstick(p, around.length(), dt)
+			return false
 		_steer(p, d.normalized() * (1.0 if d.length() > 0.8 else 0.5))
 		_unstick(p, d.length(), dt)
 		return false

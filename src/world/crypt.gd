@@ -3,8 +3,8 @@ extends Level
 ## Подземелье из данных (data/crypt.json): стены и пол по карте из букв, проходы, предметы, враги, связи «что открывает что»,
 ## комнаты, что запираются на бой. Набор — KayKit Dungeon (CC0), клетка 4 м.
 
-const DATA := "res://data/crypt.json"
-
+## Какой уровень строить: "crypt" (склеп), "caves" (пещеры) … — файл data/<ключ>.json.
+var level_key := "crypt"
 var data := {}
 var _cell := 4.0
 var _origin := Vector2(10, 10)
@@ -14,14 +14,23 @@ var _locks: Array = []      # {room, rect, gates, enemies, boss, state: idle|fig
 var _late: Array = []       # предметы, что появятся после зачистки комнаты
 
 
+func _init(key: String = "crypt") -> void:
+	level_key = key
+
+
+## Флаг этого уровня: у склепа как был ("open_X"), у остальных с приставкой уровня ("caves.open_X") — имена не пересекаются.
+func fl(n: String) -> String:
+	return n if level_key == "crypt" else level_key + "." + n
+
+
 func wants_sdfgi() -> bool:
 	return false
 
 
 func build_level(spawn: String = "") -> Level:
-	name = "Crypt"
-	id = "crypt"
-	data = Content.load_json(DATA)
+	name = level_key.capitalize()
+	id = level_key
+	data = Content.load_json("res://data/%s.json" % level_key)
 	_cell = float(data.get("cell", 4.0))
 	_origin = Vector2(float(data["origin"][0]), float(data["origin"][1]))
 	init_combat()
@@ -30,7 +39,8 @@ func build_level(spawn: String = "") -> Level:
 	_floor_and_walls()
 	_build_ceiling()
 	_build_links()
-	var sp: Dictionary = data["spawns"].get(spawn, data["spawns"]["door"])
+	var sps: Dictionary = data["spawns"]
+	var sp: Dictionary = sps.get(spawn, sps.get("door", sps.values()[0]))
 	add_player(at(sp["at"]) + Vector3.UP * 0.1, deg_to_rad(float(sp.get("yaw", 0))))
 	_lantern()
 	_build_objects()
@@ -39,11 +49,11 @@ func build_level(spawn: String = "") -> Level:
 	_torches()
 	_trial_setup()
 	Fx.prewarm(self)
-	Audio.set_zone("crypt")
-	Audio.music("crypt")
-	if not Game.has_flag("seen_crypt"):
-		Game.set_flag("seen_crypt")
-		hud.banner("Склеп под холмом", 3.0)
+	Audio.set_zone(str(data.get("zone", "crypt")))
+	Audio.music(str(data.get("music", "crypt")))
+	if not Game.has_flag("seen_" + level_key):
+		Game.set_flag("seen_" + level_key)
+		hud.banner(str(data.get("title", "Склеп под холмом")), 3.0)
 	return self
 
 
@@ -215,7 +225,7 @@ func _build_links() -> void:
 				g.position = pos
 				g.rotation.y = yaw
 				_links[lid] = g
-				if bool(l.get("open", false)) or Game.has_flag("open_" + lid):
+				if bool(l.get("open", false)) or Game.has_flag(fl("open_" + lid)):
 					g.open_now()
 			"key":
 				var k := KeyDoor.new()
@@ -274,7 +284,7 @@ func _daylight(pos: Vector3, yaw: float) -> void:
 
 func _build_objects() -> void:
 	for o in data["objects"]:
-		if o.has("after") and not Game.has_flag("clear_" + str(o["after"])):
+		if o.has("after") and not Game.has_flag(fl("clear_" + str(o["after"]))):
 			_late.append(o)
 			continue
 		_object(o)
@@ -300,8 +310,8 @@ func _object(o: Dictionary) -> Node3D:
 		"torch":
 			var t := Torch.new()
 			add_child(t)
-			t.setup(nm, Game.has_flag("lit_" + nm))
-			t.lit_changed.connect(func(on: bool): Game.set_flag("lit_" + nm, on))
+			t.setup(nm, Game.has_flag(fl("lit_" + nm)))
+			t.lit_changed.connect(func(on: bool): Game.set_flag(fl("lit_" + nm), on))
 			n = t
 		"chest":
 			var c := Chest.new()
@@ -351,7 +361,7 @@ func _object(o: Dictionary) -> Node3D:
 		"prop":
 			n = _prop(o)
 		"enemy":
-			if Game.has_flag("dead_" + nm):
+			if Game.has_flag(fl("dead_" + nm)):
 				return null
 			var e := spawn_enemy(str(o["kind"]), nm, pos + Vector3.UP * 0.1, deg_to_rad(float(o.get("yaw", 180))))
 			e.leash = room_rect(str(o["room"]))
@@ -468,11 +478,15 @@ func _torches() -> void:
 		m.position = edge + inward * 0.5 + Vector3.UP * 2.0
 		m.rotation.y = atan2(inward.x, inward.z)
 		add_child(m)
-		lamp(edge + inward * 1.3 + Vector3.UP * 2.7, Color(1.0, 0.62, 0.3), float(data.get("look", {}).get("torch_energy", 2.4)), 8.5, bool(data.get("look", {}).get("torch_shadows", false)))
-		var fl := Fx.fire_trail()
-		fl.amount = 10
-		fl.position = edge + inward * 0.95 + Vector3.UP * 2.62
-		add_child(fl)
+		var tc := Color(str(data.get("look", {}).get("torch_color", "#ff9e4d")))
+		lamp(edge + inward * 1.3 + Vector3.UP * 2.7, tc, float(data.get("look", {}).get("torch_energy", 2.4)), 8.5, bool(data.get("look", {}).get("torch_shadows", false)))
+		var flame := Fx.fire_trail()
+		if data.get("look", {}).has("torch_color"):
+			flame.color_ramp = Fx._ramp(Color(tc.lightened(0.45), 0.9), Color(tc.darkened(0.3), 0.0))
+			flame.mesh = Fx._quad(tc)
+		flame.amount = 10
+		flame.position = edge + inward * 0.95 + Vector3.UP * 2.62
+		add_child(flame)
 
 
 ## Фонарь героя: мягкий тёплый свет вокруг, чтобы в тёмных углах было видно.
@@ -491,7 +505,7 @@ func _lantern() -> void:
 func open_link(lid: String) -> void:
 	var g = _links.get(lid)
 	if g is Gate:
-		Game.set_flag("open_" + lid)
+		Game.set_flag(fl("open_" + lid))
 		(g as Gate).open()
 
 
@@ -527,8 +541,8 @@ func _build_locks() -> void:
 	for l in data.get("locks", []):
 		var room := str(l["room"])
 		_locks.append({"room": room, "rect": room_rect(room), "gates": l.get("gates", []), "enemies": l.get("enemies", []),
-			"boss": str(l.get("boss", "")), "state": "done" if Game.has_flag("clear_" + room) else "idle"})
-		if not Game.has_flag("clear_" + room):
+			"boss": str(l.get("boss", "")), "state": "done" if Game.has_flag(fl("clear_" + room)) else "idle"})
+		if not Game.has_flag(fl("clear_" + room)):
 			_set_dormant(l.get("enemies", []), true)
 
 
@@ -543,14 +557,11 @@ func _set_dormant(names: Array, on: bool) -> void:
 func _physics_process(_dt: float) -> void:
 	if player == null:
 		return
-	# подсказки по комнатам: лучники за барьером, ящик за барьером
-	match room_at(player.global_position):
-		"V":
-			tip("archer")
-		"L":
-			tip("archer")
-			if Game.knows("wind"):
-				tip("wind")
+	# подсказки по комнатам (data → room_tips): лучники за барьером, ящик за барьером
+	var rt: Array = data.get("room_tips", {}).get(room_at(player.global_position), [])
+	for t in rt:
+		if str(t) != "wind" or Game.knows("wind"):
+			tip(str(t))
 	for l in _locks:
 		match str(l["state"]):
 			"idle":
@@ -593,9 +604,9 @@ func _lock_start(l: Dictionary) -> void:
 func _lock_clear(l: Dictionary) -> void:
 	l["state"] = "done"
 	var room := str(l["room"])
-	Game.set_flag("clear_" + room)
+	Game.set_flag(fl("clear_" + room))
 	for nm in l["enemies"]:
-		Game.set_flag("dead_" + str(nm))
+		Game.set_flag(fl("dead_" + str(nm)))
 	for g in l["gates"]:
 		(_links[str(g)] as Gate).open()
 	for w in data.get("wires", []):
@@ -609,9 +620,10 @@ func _lock_clear(l: Dictionary) -> void:
 			if n != null:
 				Fx.heal_burst(self, n.global_position + Vector3.UP * 0.8)
 	if str(l["boss"]) != "":
-		Audio.music("crypt")
+		Audio.music(str(data.get("music", "crypt")))
 		Audio.play("win", -2.0)
-		hud.banner("Воевода повержен!", 4.0)
+		var bd: Dictionary = (_objs.get(str(l["boss"])) as Enemy).d if _objs.get(str(l["boss"])) is Enemy else {}
+		hud.banner(str(bd.get("defeat_text", "Воевода повержен!")), 4.0)
 		for e in enemies.duplicate():
 			if is_instance_valid(e) and not e.is_dead() and str(e.name).begins_with("Помощник"):
 				e.take_hit({"source": null, "damage": 99, "poise": 0, "knockback": 0.0, "kind": "script", "pos": e.global_position + Vector3.UP})
@@ -637,7 +649,7 @@ func on_respawn() -> void:
 		_set_dormant(l["enemies"], true)
 		if str(l["boss"]) != "":
 			hud.show_boss(null, "")
-			Audio.music("crypt")
+			Audio.music(str(data.get("music", "crypt")))
 			for e in enemies.duplicate():
 				if is_instance_valid(e) and str(e.name).begins_with("Помощник"):
 					enemies.erase(e)
@@ -648,19 +660,23 @@ func on_respawn() -> void:
 
 func _boss_setup(b: Boss) -> void:
 	b.facing_yaw = PI
+	var room := "X"
+	for l in data.get("locks", []):
+		if str(l.get("boss", "")) == str(b.name):
+			room = str(l["room"])
 	b.summoned.connect(func(count: int) -> void:
-		var r := room_rect("X")
+		var r := room_rect(room)
 		var c := r.get_center()
 		for i in count:
 			var p := Vector3(c.x + (5.5 if i % 2 == 0 else -5.5), 0.1, c.y + (-4.0 if i < 2 else 4.0))
-			var e := spawn_enemy("minion", "Помощник-%d" % (i + 1), p, PI)
+			var e := spawn_enemy(str(b.d.get("summon_kind", "minion")), "Помощник-%d" % (i + 1), p, PI)
 			e.leash = r
 			e.alerted = true
 			e.view.play_from("Skeletons_Awaken_Floor", 0.0, 1.6, 0.0)
 			e._go(Enemy.S.HIT)
 			Fx.dust_ring(self, p, 1.2))
 	b.phase_changed.connect(func(_ph: int) -> void:
-		hud.banner("Воевода в ярости!", 1.8))
+		hud.banner(str(b.d.get("rage_text", "Воевода в ярости!")), 1.8))
 
 
 # ---------------------------------------------------------------- испытание (повторный бой с боссом из меню)

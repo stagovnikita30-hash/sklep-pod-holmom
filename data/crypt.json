@@ -4,6 +4,7 @@
   "origin": [10, 10],
   "start": "E",
   "goal": "R",
+  "room_tips": {"V": ["archer"], "L": ["archer", "wind"]},
   "start_spells": ["fire", "heal"],
   "look": {"wall": "castle_wall_slates", "wall_size": 3.0, "wall_tint": "#d8d2c8", "floor": "monastery_stone_floor", "floor_size": 3.2, "floor_tint": "#e0d8cc",
     "ceiling": true, "ceiling_tex": "dark_rock", "ceiling_size": 4.0, "ceiling_tint": "#8a847c", "ceiling_y": 4.0,
@@ -30,7 +31,8 @@
     "door": {"at": [10, 14.3], "yaw": 0},
     "hub": {"at": [10, 11.6], "yaw": 0},
     "boss": {"at": [10, 7.2], "yaw": 0},
-    "brute": {"at": [15, 9.4], "yaw": 0}
+    "brute": {"at": [15, 9.4], "yaw": 0},
+    "deep": {"at": [10, 1.2], "yaw": 180}
   },
   "links": [
     {"id": "Выход", "a": [10, 15], "b": [10, 16], "kind": "exit", "to": "world", "spawn": "crypt"},
@@ -45,7 +47,8 @@
     {"id": "Решётка-К", "a": [4, 6], "b": [5, 6], "kind": "gate"},
     {"id": "Дверь-босса", "a": [10, 8], "b": [10, 7], "kind": "key", "item": "boss_key"},
     {"id": "Ворота-X", "a": [10, 7], "b": [10, 6], "kind": "gate", "open": true},
-    {"id": "Ворота-R", "a": [10, 2], "b": [10, 1], "kind": "gate"}
+    {"id": "Ворота-R", "a": [10, 2], "b": [10, 1], "kind": "gate"},
+    {"id": "Спуск-в-пещеры", "a": [9, 0], "b": [9, -1], "kind": "exit", "to": "caves", "spawn": "top"}
   ],
   "objects": [
     {"type": "sign", "name": "Табличка-вход", "room": "E", "at": [9.2, 14.2], "yaw": 25, "text": "Склеп под холмом. Здесь спит тот, кто украл голос колокола."},

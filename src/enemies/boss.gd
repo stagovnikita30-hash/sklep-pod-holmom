@@ -28,7 +28,7 @@ func wake() -> void:
 	awake = true
 	alerted = true
 	_cooldown = 1.6
-	view.play_from("Taunt_Longer", 0.0, 1.0, 0.1)
+	view.play_from(str(d.get("taunt_clip", "Taunt_Longer")), 0.0, 1.0, 0.1)
 	_cry("alert")
 	Fx.shake(0.5)
 	_go(S.CHASE)
@@ -40,7 +40,7 @@ func reset_fight() -> void:
 	phase = 1
 	_want_summon = false
 	_summons = 0
-	atk_id = "chop"
+	atk_id = str(d.get("first_attack", "chop"))
 
 
 func _idle(dt: float) -> void:

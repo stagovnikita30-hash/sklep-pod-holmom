@@ -62,6 +62,11 @@ func _give(p: Player) -> void:
 			Game.set_flag("shard")
 			text = "Осколок зари: здоровья больше!"
 			_pop("coin_stack_large.gltf.glb")
+		"shard_caves":
+			Game.add_hp_bonus(2, p)
+			Game.set_flag("shard_caves")
+			text = "Осколок глубин: здоровья больше!"
+			_pop("coin_stack_large.gltf.glb")
 		"spell:wind", "spell:ward":
 			var sp := item.trim_prefix("spell:")
 			Game.learn(sp)
