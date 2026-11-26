@@ -89,6 +89,44 @@ func setup(p: Player) -> void:
 
 
 var _clock: Label
+var _tip: PanelContainer
+var _tip_text: Label
+var _tip_queue: Array = []
+var _tip_t := 0.0
+
+
+## Подсказка: панель вверху по центру на ~7 с; несколько — по очереди.
+func show_tip(text: String) -> void:
+	if _tip == null:
+		_tip = PanelContainer.new()
+		_tip.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.06, 0.045, 0.04, 0.9), UiKit.ACCENT, 10))
+		_tip.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_tip.offset_left = -440
+		_tip.offset_right = 440
+		_tip.offset_top = 96
+		_tip.offset_bottom = 170
+		_tip_text = UiKit.label("", 21, UiKit.INK)
+		_tip_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_tip_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_tip.add_child(_tip_text)
+		_tip.visible = false
+		add_child(_tip)
+	if _tip.visible:
+		_tip_queue.append(text)
+		return
+	_tip_text.text = text
+	_tip.visible = true
+	_tip_t = maxf(6.0, text.length() * 0.075)
+
+
+func _tip_tick(dt: float) -> void:
+	if _tip == null or not _tip.visible:
+		return
+	_tip_t -= dt
+	if _tip_t <= 0.0:
+		_tip.visible = false
+		if not _tip_queue.is_empty():
+			show_tip(str(_tip_queue.pop_front()))
 
 
 ## Часы испытания под полосой босса; пустая строка — спрятать.
@@ -153,6 +191,7 @@ func _on_say(text: String) -> void:
 
 
 func _process(dt: float) -> void:
+	_tip_tick(dt)
 	_t += dt
 	if _say.visible:
 		_say_t -= dt

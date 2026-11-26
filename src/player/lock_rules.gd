@@ -39,6 +39,23 @@ static func should_break(player_pos: Vector3, target_pos: Vector3, unseen_sec: f
 	return dist > float(cfg.get("break_dist", 20.0)) or unseen_sec > float(cfg.get("lost_sight_sec", 1.0))
 
 
+## Герой давит «от цели» (направление ввода смотрит от неё больше чем на ~110°).
+static func is_away(to_target: Vector3, wish: Vector3) -> bool:
+	var t := Vector2(to_target.x, to_target.z)
+	var w := Vector2(wish.x, wish.z)
+	if w.length() < 0.5 or t.length() < 0.01:
+		return false
+	return w.normalized().dot(t.normalized()) < -0.35
+
+
+## Убегает — отпустить цель, чтобы камера смотрела, куда бежим: с бегом (Shift) почти сразу,
+## без бега — когда уже отошёл дальше flee_dist и пятится дольше flee_sec.
+static func should_flee(away_sec: float, sprint: bool, dist: float, cfg: Dictionary) -> bool:
+	if sprint and away_sec > float(cfg.get("flee_sprint_sec", 0.15)):
+		return true
+	return away_sec > float(cfg.get("flee_sec", 1.0)) and dist > float(cfg.get("flee_dist", 8.0))
+
+
 ## Следующая цель при переключении: side = +1 вправо, -1 влево (относительно направления герой → текущая цель).
 ## Берётся ближайшая по углу в нужную сторону; нет такой — -1.
 static func switch_to(player_pos: Vector3, current_pos: Vector3, cands: Array, side: int, cfg: Dictionary) -> int:

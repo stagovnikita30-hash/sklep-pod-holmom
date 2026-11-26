@@ -123,8 +123,11 @@ func _physics_process(dt: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if talking:
 		input = Vector2.ZERO
-	var cam_yaw := camera_rig.yaw if camera_rig != null else 0.0
+	if camera_rig != null:
+		camera_rig.update_hold(input)
+	var cam_yaw := camera_rig.control_yaw() if camera_rig != null else 0.0
 	var wish := PlayerRules.cam_relative(input, cam_yaw)
+	_flee_check(dt, wish, input)
 	match state:
 		State.MOVE:
 			_move(dt, input, wish, 1.0)
@@ -995,6 +998,23 @@ func _update_lock(dt: float) -> void:
 	_unseen = 0.0 if _visible(lock_point(lock_target)) else _unseen + dt
 	if LockRules.should_break(global_position, lock_target.global_position, _unseen, cfg.get("lock", {})):
 		_set_lock(null)
+
+
+var _away := 0.0
+
+
+## Убегаем от захваченной цели — отпускаем её, камера разворачивается за спину.
+func _flee_check(dt: float, wish: Vector3, input: Vector2) -> void:
+	if lock_target == null or state != State.MOVE:
+		_away = 0.0
+		return
+	var to := lock_target.global_position - global_position
+	_away = _away + dt if LockRules.is_away(to, wish) else 0.0
+	if LockRules.should_flee(_away, Input.is_action_pressed("sprint"), Vector2(to.x, to.z).length(), cfg.get("lock", {})):
+		_away = 0.0
+		_set_lock(null)
+		if camera_rig != null:
+			camera_rig.swing_behind(PlayerRules.yaw_of(wish), input)
 
 
 func _candidates() -> Array:

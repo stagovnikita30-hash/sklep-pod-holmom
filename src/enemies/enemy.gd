@@ -429,6 +429,9 @@ func _telegraph(dt: float) -> void:
 		_told = true
 		# жёлтая вспышка — можно парировать; красная — только щит или перекат
 		var danger := bool(atk.get("unparryable", false)) or bool(atk.get("unblockable", false))
+		var lvl := get_parent() as Level
+		if lvl != null:
+			lvl.tip("slam" if str(atk.get("type", "")) == "slam" else ("danger" if danger else "first_enemy"))
 		Fx.spark(get_parent(), global_position + Vector3.UP * _height * 0.85 + _forward() * 0.45, "danger" if danger else "tell")
 		view.flash(Color(1.0, 0.2, 0.12) if danger else Color(1.0, 0.85, 0.45), 0.25 if not danger else 0.4)
 		Audio.play_at("ui_quill", global_position, -2.0, 1.1 if danger else 1.8)
@@ -563,6 +566,8 @@ func take_hit(hit: Dictionary) -> String:
 		return "ignored"
 	if dormant:
 		ignored_hits += 1
+		if get_parent() is Level:
+			(get_parent() as Level).tip("boss_door")
 		# спит до начала боя: удар отскакивает, видно и слышно, что так нельзя
 		Fx.spark(get_parent(), hit.get("pos", global_position + Vector3.UP), "block")
 		Audio.play_at("hit_wall", global_position, -6.0, 0.7)

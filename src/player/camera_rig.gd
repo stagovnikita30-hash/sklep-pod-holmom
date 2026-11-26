@@ -16,6 +16,8 @@ var scripted := false
 var _dist := 4.3
 var _idle_mouse := 0.0
 var _recenter_to := NAN
+var _hold_yaw := NAN
+var _hold_input := Vector2.ZERO
 var _captured_at := 0
 var _last_mode := -1
 var _pivot := Vector3.ZERO
@@ -81,6 +83,8 @@ func _mouse(rel: Vector2) -> void:
 	var sens := float(cfg.get("sens", 0.0026))
 	if player.lock_target == null:
 		yaw -= rel.x * sens
+		if not is_nan(_hold_yaw):
+			_hold_yaw -= rel.x * sens
 	pitch = clampf(pitch - rel.y * sens, deg_to_rad(float(cfg.get("pitch_min", -60.0))), deg_to_rad(float(cfg.get("pitch_max", 40.0))))
 	_idle_mouse = 0.0
 	_recenter_to = NAN
@@ -105,6 +109,25 @@ func look(dx: float, dy: float) -> void:
 ## Для сценариев: колесо мыши (1 — вниз, смена цели вправо; -1 — вверх, влево).
 func wheel(dir: int) -> void:
 	_wheel(MOUSE_BUTTON_WHEEL_DOWN if dir > 0 else MOUSE_BUTTON_WHEEL_UP)
+
+
+## Убегаем от врага: камера плавно встаёт за спину по направлению бега, а управление
+## «держит» прежний поворот, пока игрок не сменит направление — герой бежит ровно, без кругов.
+func swing_behind(run_yaw: float, input: Vector2) -> void:
+	_hold_yaw = yaw
+	_hold_input = input
+	_recenter_to = run_yaw
+
+
+## Поворот, от которого считается направление WASD.
+func control_yaw() -> float:
+	return yaw if is_nan(_hold_yaw) else _hold_yaw
+
+
+## Игрок сменил направление или отпустил клавиши — управление снова от камеры.
+func update_hold(input: Vector2) -> void:
+	if not is_nan(_hold_yaw) and (input.length() < 0.2 or input.distance_to(_hold_input) > 0.35):
+		_hold_yaw = NAN
 
 
 ## Плавно встать за спину героя (нажал захват, а целей нет).
@@ -141,7 +164,9 @@ func _process(dt: float) -> void:
 		# сама разворачивается за спину, когда бежим и мышь не трогаем
 		var hv := Vector2(player.velocity.x, player.velocity.z)
 		if hv.length() > 3.0:
-			yaw = PlayerRules.turn_toward(yaw, player.facing_yaw, float(cfg.get("auto_rate", 1.2)), dt)
+			# бежим на камеру — не крутим: иначе «назад» поворачивается вместе с камерой и герой бегает кругами
+			if absf(wrapf(player.facing_yaw - yaw, -PI, PI)) < float(cfg.get("auto_max_deg", 115.0)) * PI / 180.0:
+				yaw = PlayerRules.turn_toward(yaw, player.facing_yaw, float(cfg.get("auto_rate", 1.2)), dt)
 	_shake(dt)
 	_dist = lerpf(_dist, want_dist, PlayerRules.smooth(4.0, dt))
 	_pivot = _pivot.lerp(_pivot_target(), PlayerRules.smooth(float(cfg.get("follow_rate", 14.0)), dt))

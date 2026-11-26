@@ -1,5 +1,5 @@
 {
-  "_comment": "Этап 1: захват цели впереди, обход боком с целью в кадре, смена цели колесом, сброс захвата.",
+  "_comment": "Этап 1: захват цели впереди, обход боком с целью в кадре, смена цели колесом, отход без бега держит цель, бегство с Shift отпускает её, сброс захвата.",
   "steps": [
     {"at": 1.0, "press": "lock"},
     {"at": 1.1, "expect": {"locked": true, "lock": "Гоблин"}},
@@ -11,11 +11,19 @@
     {"at": 3.4, "wheel": -1},
     {"at": 3.5, "expect": {"locked": true, "lock_not": "Гоблин"}},
     {"at": 4.3, "shot": "03_switched"},
-    {"at": 4.4, "press": "lock"},
-    {"at": 4.5, "expect": {"locked": false}},
-    {"at": 4.6, "look": [700, 0]},
-    {"at": 4.7, "press": "lock"},
-    {"at": 4.8, "expect": {"locked": false}},
-    {"at": 5.0, "end": true}
+    {"at": 4.35, "hold": ["move_back"]},
+    {"at": 4.95, "expect": {"locked": true}},
+    {"at": 5.0, "hold": ["sprint"]},
+    {"at": 5.35, "expect": {"locked": false}},
+    {"at": 6.5, "expect": {"locked": false, "speed_min": 5.0}},
+    {"at": 6.6, "shot": "04_flee_camera_behind"},
+    {"at": 6.65, "release": ["move_back", "sprint"]},
+    {"at": 7.2, "press": "lock"},
+    {"at": 7.3, "press": "lock"},
+    {"at": 7.4, "expect": {"locked": false}},
+    {"at": 7.5, "look": [700, 0]},
+    {"at": 7.6, "press": "lock"},
+    {"at": 7.7, "expect": {"locked": false}},
+    {"at": 7.9, "end": true}
   ]
 }

@@ -229,6 +229,12 @@ func test_lock_rules() -> bool:
 	ok(not LockRules.should_break(me, Vector3(0, 0, -10), 0.0, cfg), "10 м и виден — держим")
 	ok(LockRules.should_break(me, Vector3(0, 0, -21), 0.0, cfg), "дальше 20 м — отпускаем")
 	ok(LockRules.should_break(me, Vector3(0, 0, -5), 1.2, cfg), "не виден дольше секунды — отпускаем")
+	ok(LockRules.is_away(Vector3(0, 0, -5), Vector3(0, 0, 1)), "давим назад от цели — убегаем")
+	ok(not LockRules.is_away(Vector3(0, 0, -5), Vector3(1, 0, 0)), "вбок от цели — не убегаем (кружим)")
+	ok(not LockRules.is_away(Vector3(0, 0, -5), Vector3.ZERO), "стоим — не убегаем")
+	ok(LockRules.should_flee(0.2, true, 3.0, cfg), "Shift от цели — сразу отпускаем")
+	ok(not LockRules.should_flee(0.5, false, 5.0, cfg), "пятимся близко без бега — держим (отход в бою)")
+	ok(LockRules.should_flee(1.1, false, 9.0, cfg), "пятимся дальше 8 м больше секунды — отпускаем")
 	var row := [
 		{"id": "left", "pos": Vector3(-4, 1, -8), "visible": true},
 		{"id": "mid", "pos": Vector3(0, 1, -8), "visible": true},

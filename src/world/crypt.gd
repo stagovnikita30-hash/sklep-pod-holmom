@@ -543,6 +543,14 @@ func _set_dormant(names: Array, on: bool) -> void:
 func _physics_process(_dt: float) -> void:
 	if player == null:
 		return
+	# подсказки по комнатам: лучники за барьером, ящик за барьером
+	match room_at(player.global_position):
+		"V":
+			tip("archer")
+		"L":
+			tip("archer")
+			if Game.knows("wind"):
+				tip("wind")
 	for l in _locks:
 		match str(l["state"]):
 			"idle":
@@ -698,6 +706,7 @@ func _on_trial_death() -> void:
 
 
 func _process(dt: float) -> void:
+	super._process(dt)
 	if _trial_t >= 0.0 and _trial_room != "" and hud != null:
 		_trial_t += dt
 		hud.set_trial_clock(TrialRules.clock(_trial_t) + ("   урон %d" % _trial_dmg if _trial_dmg > 0 else ""))

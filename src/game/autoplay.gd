@@ -573,7 +573,7 @@ func _steer(p: Player, wish: Vector3, run: bool = false) -> void:
 		wish = _sub["roll_dir"]
 	elif wish.length() > 0.3 and clock < float(_sub.get("dodge_until", -9.0)):
 		wish = (_sub["dodge_dir"] as Vector3).normalized()      # обходим препятствие
-	var yaw := level.camera_rig.yaw if level.camera_rig != null else 0.0
+	var yaw := level.camera_rig.control_yaw() if level.camera_rig != null else 0.0
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 	# мёртвая зона ввода (0,2) срезает слабый наклон «стика»: сила нажатия = 0,2 + 0,8·нужная доля

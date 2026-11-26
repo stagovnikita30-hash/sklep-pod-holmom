@@ -168,6 +168,43 @@ func _on_enemy_died(_e: Enemy) -> void:
 	pass
 
 
+var _tips := {}
+
+
+## Подсказка из data/tips.json — один раз за игру.
+func tip(id: String) -> void:
+	if hud == null or Game.has_flag("tip_" + id):
+		return
+	if _tips.is_empty():
+		_tips = Content.load_json("res://data/tips.json")
+	var text := str(_tips.get(id, ""))
+	if text == "":
+		return
+	Game.set_flag("tip_" + id)
+	hud.show_tip(text)
+
+
+var _tip_check := 0.0
+
+
+## Поводы для подсказок, общие для всех уровней: враг рядом, мало здоровья.
+func _tips_tick(dt: float) -> void:
+	_tip_check -= dt
+	if _tip_check > 0.0 or player == null:
+		return
+	_tip_check = 0.4
+	if player.hp > 0 and player.hp <= 3:
+		tip("low_hp")
+	for e in enemies:
+		if is_instance_valid(e) and not e.is_dead() and e.alerted and e.global_position.distance_to(player.global_position) < 10.0:
+			tip("first_enemy")
+			break
+
+
+func _process(dt: float) -> void:
+	_tips_tick(dt)
+
+
 ## Обзорная камера сценария сверху: уровень может убрать потолок (склеп). on — обзор включён.
 func set_overview(_on: bool) -> void:
 	pass

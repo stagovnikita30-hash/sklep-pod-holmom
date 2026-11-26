@@ -36,8 +36,9 @@
     "sens": 0.0026,
     "follow_rate": 14.0,
     "lock_rate": 7.0,
-    "auto_rate": 1.2,
-    "auto_delay": 1.2,
+    "auto_rate": 1.8,
+    "auto_delay": 0.8,
+    "auto_max_deg": 115.0,
     "fov": 62.0,
     "close_rise": 0.8,
     "hide_hero_dist": 0.75
@@ -46,6 +47,9 @@
     "range": 15.0,
     "cone_deg": 60.0,
     "break_dist": 20.0,
-    "lost_sight_sec": 1.0
+    "lost_sight_sec": 1.0,
+    "flee_sprint_sec": 0.15,
+    "flee_sec": 1.0,
+    "flee_dist": 8.0
   }
 }

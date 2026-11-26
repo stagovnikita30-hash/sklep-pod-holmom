@@ -41,6 +41,10 @@ func build_level(spawn: String = "") -> Level:
 	if not Game.has_flag("seen_world"):
 		Game.set_flag("seen_world")
 		hud.banner("Деревня у холма", 3.0)
+		get_tree().create_timer(3.2, false).timeout.connect(func() -> void:
+			if is_inside_tree():
+				tip("start")
+				tip("magic"))
 	Trace.line("world build %d ms, grass chunks %d" % [Time.get_ticks_msec() - t0, _grass_chunks.size()])
 	print("world build ms ", Time.get_ticks_msec() - t0)
 	return self
@@ -522,7 +526,8 @@ func _build_grass() -> void:
 	add_child(_grass_holder)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	super._process(dt)
 	if player == null or _grass_holder == null:
 		return
 	var hp := Vector2(player.global_position.x, player.global_position.z)
