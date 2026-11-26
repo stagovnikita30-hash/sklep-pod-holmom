@@ -263,7 +263,7 @@ func _build_bell() -> void:
 	var metal := StandardMaterial3D.new()
 	metal.albedo_color = Color(0.72, 0.55, 0.25) if Game.has_flag("bell_rings") else Color(0.32, 0.3, 0.28)
 	metal.metallic = 0.85
-	metal.roughness = 0.35
+	metal.roughness = 0.6       # матовее: иначе солнце на колоколе вспыхивает белым шаром
 	var cup := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.28

@@ -1021,13 +1021,13 @@
   "cobble_size": 2.4,
   "tint_amount": 0.35,
   "recolor": 0.75,
-  "grass_tint": "#d8f0b0"
+  "grass_tint": "#a9c886"
  },
  "sky": {
   "hdr": "res://assets/polyhaven/sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
   "energy": 1.0,
   "ambient": 0.55,
-  "exposure": 0.82,
+  "exposure": 0.78,
   "rotate": 0,
   "sun": [
    -34,
@@ -1045,7 +1045,7 @@
  "grass": {
   "density": 22,
   "base": "#2a3a14",
-  "tip": "#7d9440"
+  "tip": "#6f8a38"
  },
  "trees": {
   "models": [

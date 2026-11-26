@@ -497,6 +497,7 @@ func _combat(p: Player, dt: float, foes: Array, radius: float, attack: bool) -> 
 		return
 	if dist2 > want + 0.3:
 		_steer(p, to.normalized())
+		_unstick(p, dist2, dt)                         # враг за палаткой или колонной — обойти
 	elif dist2 < want - 0.6 and not open:
 		_steer(p, -to.normalized() * 0.6)
 	else:
