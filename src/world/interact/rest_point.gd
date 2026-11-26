@@ -22,9 +22,9 @@ func setup(title: String) -> RestPoint:
 	_light = OmniLight3D.new()
 	_light.light_bake_mode = Light3D.BAKE_DISABLED
 	_light.light_color = Color(0.5, 0.75, 1.0)
-	_light.light_energy = 0.45
+	_light.light_energy = 0.9
 	_light.light_specular = 0.2
-	_light.omni_range = 6.5
+	_light.omni_range = 8.0
 	_light.position.y = 2.5
 	add_child(_light)
 	_flame = Fx.fire_trail()
@@ -52,7 +52,7 @@ func interact(p: Player) -> void:
 		lvl.set_respawn(p.global_position, p.facing_yaw)
 	Fx.heal_burst(get_parent(), p.global_position + Vector3.UP * 0.9)
 	Audio.play_at("heal", global_position, -2.0, 0.9)
-	create_tween().tween_property(_light, "light_energy", 1.0, 0.4)
+	create_tween().tween_property(_light, "light_energy", 1.8, 0.4)
 	Game.toast.emit("Ты отдохнул. Если падёшь — очнёшься здесь")
 
 

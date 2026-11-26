@@ -464,7 +464,7 @@
    ],
    "yaw": 0,
    "scale": 1.0,
-   "solid": true
+   "solid": false
   },
   {
    "model": "halloween/fence.gltf",
@@ -864,6 +864,26 @@
    ],
    "yaw": 282,
    "scale": 5,
+   "solid": true
+  },
+  {
+   "model": "halloween/fence_pillar.gltf",
+   "at": [
+    -2.0,
+    -48.8
+   ],
+   "yaw": 0,
+   "scale": 1.0,
+   "solid": true
+  },
+  {
+   "model": "halloween/fence_pillar.gltf",
+   "at": [
+    2.0,
+    -48.8
+   ],
+   "yaw": 0,
+   "scale": 1.0,
    "solid": true
   }
  ],
