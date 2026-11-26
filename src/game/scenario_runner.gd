@@ -25,6 +25,7 @@ extends Node
 ##   {"at": 5.0, "expect_game": {"level": "crypt", "item_key": 1, "spell_wind": true, "hp_bonus": 2, "quest_bell": 1,
 ##                                "talking": true, "speaker": "Староста", "line": "…", "options": 2}} — разговор и задания
 ##   у врага "attack": "slam" — каким ударом бить по "do": "attack" (босс)
+##   {"at": 0.1, "photo": {"hud": false, "scale": 1.5}} — фоторежим: без интерфейса, картинка чётче
 ## Журнал состояния героя — <out>/trace.jsonl (каждые 0,1 с и на шагах). В конце «SCENARIO PASS/FAIL» и код выхода.
 
 signal finished(passed: bool)
@@ -119,6 +120,14 @@ func _run(s: Dictionary) -> void:
 		p.reset_physics_interpolation()
 		if arena.camera_rig != null:
 			arena.camera_rig.snap()
+	if s.has("photo"):
+		# фоторежим: без интерфейса (окно разговора остаётся), картинка считается крупнее и сжимается — чётче
+		var ph: Dictionary = s["photo"]
+		if arena.hud != null:
+			arena.hud.visible = bool(ph.get("hud", false))
+		var vp := get_viewport()
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = float(ph.get("scale", 1.0))
 	if s.has("camera"):
 		_camera_step(s["camera"])
 	if bool(s.get("freeze_all", false)):
@@ -204,7 +213,7 @@ func _camera_step(c) -> void:
 		_cam.fov = float(c.get("fov", 60.0))
 		_cam.look_at_from_position(Vector3(float(f[0]), float(f[1]), float(f[2])), Vector3(float(t[0]), float(t[1]), float(t[2])))
 		_cam.make_current()
-		arena.set_overview(true)
+		arena.set_overview(bool(c.get("overview", true)))     # false — потолок склепа на месте (красивые кадры)
 	elif arena.camera_rig != null:
 		arena.camera_rig.camera.make_current()
 		arena.set_overview(false)

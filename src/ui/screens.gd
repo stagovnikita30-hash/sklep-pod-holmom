@@ -32,7 +32,7 @@ func _ready() -> void:
 	_dim.color = Color(0, 0, 0, 0.6)
 	add_child(_dim)
 
-	_logo = UiKit.title("Приключение", 120, UiKit.INK)
+	_logo = UiKit.title("Склеп под холмом", 110, UiKit.INK)
 	_logo.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_logo.offset_top = 90
 	_logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -40,7 +40,7 @@ func _ready() -> void:
 	_logo.add_theme_constant_override("shadow_offset_y", 4)
 	_logo.add_theme_constant_override("shadow_outline_size", 18)
 	add_child(_logo)
-	_tagline = UiKit.label("рабочее название · меч, щит и магия", 22, Color(UiKit.INK, 0.8))
+	_tagline = UiKit.label("меч, щит и магия · костяной воевода ждёт", 22, Color(UiKit.INK, 0.8))
 	_tagline.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_tagline.offset_top = 250
 	_tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
