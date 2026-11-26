@@ -59,6 +59,16 @@ Godot 4.7.2, GDScript. Сдаём на Dungeon GameJam SU 2026: заморозк
 - «Чёрный ящик»: `%APPDATA%\Adventure\logs\trace.log` (`src/game/trace.gd`). Не гонять много прогонов подряд: Godot хранит 20 логов.
 - С этапа 2 каждый день заканчивается сборкой, которую можно пройти до конца.
 
+## Уровни и разговоры (этап 4)
+
+- Уровни: `world` (мир, `src/world/world.gd` + `data/world.json`), `crypt` (склеп, `data/crypt.json`), `arena` (тренировка, сбрасывает Game).
+  «Новая игра» → мир. Флаги, ключи, магия, задания живут в `Game` и переходят между уровнями.
+- Разговоры: `dialogue/*.dtl` (формат Dialogic) → `Dtl.parse` / `DtlRunner` (чистая логика, тест `test_dtl`) → окно `DialogueBox`.
+  Новый житель — запись в `npcs` в `data/world.json` и свой `.dtl`; сигнал `[signal arg="…"]` — в `World.on_dialogue_signal`.
+  В сценариях текст появляется сразу (без печати): каждое `press: interact` — следующая реплика, `spell_N` — вариант N.
+- Модели мира — KayKit Hexagon (масштаб ~6,5 у домов) и Halloween (1:1); габариты: `tools/measure_models.gd`. Снимки — сводным листом
+  `tools/contact_sheet.gd`. Перед запуском окна — проверить, не открыта ли у капитана игра.
+
 ## Подводные камни
 
 - GDScript: `var x := dict.get(...)` — ошибка вывода типа; писать `var x: String = ...` или `str(...)`.
