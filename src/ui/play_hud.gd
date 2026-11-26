@@ -88,6 +88,25 @@ func setup(p: Player) -> void:
 	p.died.connect(func(): banner("Повержен…", 2.2))
 
 
+var _clock: Label
+
+
+## Часы испытания под полосой босса; пустая строка — спрятать.
+func set_trial_clock(text: String) -> void:
+	if _clock == null:
+		_clock = UiKit.label("", 22, Color(1.0, 0.9, 0.7))
+		_clock.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_clock.offset_left = -200
+		_clock.offset_right = 200
+		_clock.offset_top = 46
+		_clock.offset_bottom = 76
+		_clock.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+		add_child(_clock)
+	_clock.text = text
+	_clock.visible = text != ""
+
+
 func banner(text: String, sec: float) -> void:
 	_banner.text = text
 	_banner.visible = true

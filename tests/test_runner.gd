@@ -15,7 +15,7 @@ const TESTS := [
 	"test_combat_phases", "test_combat_defend", "test_combat_misc", "test_attack_tokens", "test_combat_data", "test_hitstop",
 	"test_kaykit_view", "test_impact",
 	"test_spell_rules", "test_spell_data", "test_game_state", "test_yard", "test_crypt_rules", "test_boss_rules",
-	"test_dtl", "test_dialogue_files",
+	"test_dtl", "test_dialogue_files", "test_trials",
 ]
 
 
@@ -393,8 +393,8 @@ func test_combat_data() -> bool:
 	v.queue_free()
 	for e in c.get("enemies", {}).keys():
 		var d: Dictionary = c["enemies"][e]
-		if bool(d.get("boss", false)):
-			continue          # удары босса — test_boss_rules
+		if bool(d.get("boss", false)) or d.has("attacks"):
+			continue          # враги с несколькими ударами (босс, громила) — test_boss_rules
 		ok(ResourceLoader.exists(str(d.get("model", ""))), "модель врага %s есть" % e)
 		var ev := ActorView.new()
 		add_child(ev)
@@ -516,11 +516,48 @@ func test_crypt_rules() -> bool:
 
 ## Босс и ловушки: выбор удара, особые удары против щита, счёт парирований, кольцо, шипы; у врагов есть все клипы.
 func test_boss_rules() -> bool:
-	eq(Boss.choose(2.0, 0.9, "", true), "spin", "со спины — круговой")
-	ok(Boss.choose(2.0, 0.3, "spin", false) in ["chop", "slam"], "после кругового — не круговой")
-	eq(Boss.choose(7.0, 0.1, "", false), "slam", "издалека — оземь")
-	ok(Boss.choose(7.0, 0.1, "slam", false) != "slam", "оземь не дважды подряд")
-	eq(Boss.choose(14.0, 0.1, "", false), "", "слишком далеко — подходит")
+	var wl: Dictionary = Content.load_json("res://data/combat.json")["enemies"]["warlord"]
+	var A: Dictionary = wl["attacks"]
+	var bands: Dictionary = wl["bands"]
+	var behind := AttackPick.weights(A, 2.0, 1, [], true, {}, bands)
+	ok(behind.has("spin") and float(behind["spin"]) > float(behind.get("chop", 0.0)), "со спины чаще всего — круговой")
+	ok(not AttackPick.weights(A, 2.0, 1, ["spin"], false, {}, bands).has("spin"), "круговой не дважды подряд")
+	ok(AttackPick.weights(A, 2.0, 1, ["chop"], false, {}, bands).has("chop"), "рубящий можно дважды")
+	ok(not AttackPick.weights(A, 2.0, 1, ["chop", "chop"], false, {}, bands).has("chop"), "рубящий не трижды")
+	var far := AttackPick.weights(A, 10.0, 1, [], false, {}, bands)
+	ok(far.has("leap") and not far.has("chop"), "издалека — прыжок, не рубящий")
+	eq(AttackPick.choose(A, 20.0, 1, [], false, 0.5, {}, bands), "", "слишком далеко — подходит")
+	eq(AttackPick.choose(A, 2.0, 1, [], false, 0.5, {}, bands), AttackPick.choose(A, 2.0, 1, [], false, 0.5, {}, bands), "один roll — один удар")
+	ok(AttackPick.chain(A, "slam", 1, 0.0) == "", "двойной удар оземь — только во второй фазе")
+	eq(AttackPick.chain(A, "slam", 2, 0.0), "slam", "во второй фазе — двойной удар оземь")
+	eq(AttackPick.chain(A, "chop", 1, 0.99), "", "связка не всегда")
+	# характер: разные броски — разные веса; одинаковые — одинаковые
+	var m1 := AttackPick.make_mood(A.keys(), [0.1, 0.9, 0.5, 0.3, 0.7, 0.2, 0.8, 0.4, 0.6])
+	var m2 := AttackPick.make_mood(A.keys(), [0.1, 0.9, 0.5, 0.3, 0.7, 0.2, 0.8, 0.4, 0.6])
+	eq(m1, m2, "характер повторяем при тех же бросках")
+	ok(float(m1["chop"]) >= 0.6 and float(m1["chop"]) <= 1.6, "характер в границах")
+	# разнообразие: за 400 выборов вблизи встречаются все ближние удары, ни один не больше 60 %
+	var seen := {}
+	var hist: Array = []
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	for i in 400:
+		var id := AttackPick.choose(A, 2.5, 2, hist, false, r.randf(), {}, bands)
+		seen[id] = int(seen.get(id, 0)) + 1
+		hist.append(id)
+	for id in ["chop", "spin", "slice", "thrust"]:
+		ok(seen.has(id), "вблизи бывает " + id)
+	for id in seen:
+		ok(int(seen[id]) < 240, "%s не забивает остальные (%d из 400)" % [id, int(seen[id])])
+	# честность: каждый удар воеводы и громилы — с замахом не короче 0,6 с; связка не короче chain_min и блика
+	for kind in ["warlord", "brute"]:
+		var dd: Dictionary = Content.load_json("res://data/combat.json")["enemies"][kind]
+		ok(float(dd.get("chain_min", 0.6)) >= 0.6, kind + ": замах связки не короче 0,6 с")
+		for id in dd["attacks"]:
+			var a: Dictionary = dd["attacks"][id]
+			ok(float(a["telegraph"]) >= 0.6, "%s.%s: замах не короче 0,6 с" % [kind, id])
+			for c in a.get("chain", []):
+				ok((dd["attacks"] as Dictionary).has(str(c["to"])), "%s.%s: связка ведёт в существующий удар" % [kind, id])
 	eq(CombatRules.limit_defense("parry", {"unparryable": true}), "block", "красный удар парировать нельзя — только блок")
 	eq(CombatRules.limit_defense("block", {"unblockable": true}), "hit", "кольцо щит не держит")
 	eq(CombatRules.limit_defense("parry", {}), "parry", "обычный удар парируется")
@@ -715,3 +752,26 @@ func test_dialogue_files() -> bool:
 		ok(not nodes.is_empty(), "разговор не пустой: " + path)
 	return true
 
+
+## Испытания: оценка, рекорд, данные указывают на существующие точку, комнату и босса.
+func test_trials() -> bool:
+	eq(TrialRules.grade(50.0, 0, 0, 60.0), "S", "без урона и быстрее нормы — S")
+	eq(TrialRules.grade(70.0, 0, 0, 60.0), "A", "без урона, но медленнее — A")
+	eq(TrialRules.grade(50.0, 3, 0, 60.0), "A", "урон 3 — A")
+	eq(TrialRules.grade(50.0, 5, 0, 60.0), "B", "урон 5 — B")
+	eq(TrialRules.grade(30.0, 0, 1, 60.0), "C", "с гибелью — C")
+	eq(TrialRules.clock(75.4), "1:15", "часы")
+	ok(TrialRules.better({"grade": "A", "sec": 80}, {"grade": "B", "sec": 40}), "оценка выше важнее времени")
+	ok(TrialRules.better({"grade": "A", "sec": 40}, {"grade": "A", "sec": 50}), "при равной оценке — быстрее")
+	ok(not TrialRules.better({"grade": "B", "sec": 10}, {"grade": "A", "sec": 90}), "хуже — не рекорд")
+	var t := Content.load_json("res://data/trials.json")
+	var crypt := Content.load_json("res://data/crypt.json")
+	for id in t["order"]:
+		var tr: Dictionary = t[id]
+		ok((crypt["spawns"] as Dictionary).has(str(tr["spawn"])), "%s: точка старта есть" % id)
+		var found := false
+		for l in crypt["locks"]:
+			if str(l["room"]) == str(tr["room"]) and str(tr["boss"]) in l["enemies"]:
+				found = true
+		ok(found, "%s: комната запирается на этого босса" % id)
+	return true

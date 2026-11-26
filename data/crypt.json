@@ -26,7 +26,8 @@
   "spawns": {
     "door": {"at": [10, 14.3], "yaw": 0},
     "hub": {"at": [10, 11.6], "yaw": 0},
-    "boss": {"at": [10, 7.2], "yaw": 0}
+    "boss": {"at": [10, 7.2], "yaw": 0},
+    "brute": {"at": [15, 9.4], "yaw": 0}
   },
   "links": [
     {"id": "Выход", "a": [10, 15], "b": [10, 16], "kind": "exit", "to": "world", "spawn": "crypt"},

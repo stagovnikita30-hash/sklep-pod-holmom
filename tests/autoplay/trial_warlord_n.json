@@ -1,0 +1,15 @@
+{
+  "_comment": "Испытание «Кошмар»: бой с воеводой с часами и оценкой. Бот входит в зал и дерётся до победы; оценка — в журнале.",
+  "trial": "warlord",
+  "nightmare": true,
+  "level": "crypt",
+  "spawn": "boss",
+  "tasks": [
+    {"do": "checkpoint"},
+    {"do": "goto", "path": [[0, -14.5], [0, -19.0]], "fight": false, "timeout": 15},
+    {"do": "fight", "names": ["Воевода"], "timeout": 300},
+    {"do": "wait", "sec": 1.0},
+    {"do": "expect", "flag": {"clear_X": true}},
+    {"do": "end"}
+  ]
+}

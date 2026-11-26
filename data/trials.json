@@ -1,0 +1,7 @@
+{
+  "_comment": "Испытания из главного меню: повторный бой с боссом. spawn — точка в data/crypt.json, flags — что считать уже сделанным, room — запертая комната боя. par — время (с) для оценки S. nightmare — «Кошмар»: здоровье ×hp, связки ×chain, передышки ×rest (замахи не короче — честность та же).",
+  "order": ["warlord", "brute"],
+  "warlord": {"title": "Костяной воевода", "level": "crypt", "spawn": "boss", "flags": ["door_Дверь-босса", "seen_crypt"], "room": "X", "boss": "Воевода", "par": 75},
+  "brute": {"title": "Громила", "level": "crypt", "spawn": "brute", "flags": ["seen_crypt", "open_Решётка-М"], "room": "M", "boss": "Громила", "par": 40},
+  "nightmare": {"hp": 1.4, "chain": 1.35, "rest": 0.75}
+}

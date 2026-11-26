@@ -50,6 +50,12 @@ var _col: CollisionShape3D
 var home := Vector3.ZERO
 var leash := Rect2()        # прямоугольник комнаты по xz; пустой — без привязи
 var _leash_t := 0.0
+var atk_id := ""            # текущий удар (у врагов с несколькими ударами: attacks в combat.json)
+var history: Array = []     # какие удары уже были (чтобы не повторяться)
+var mood := {}              # характер этого боя (AttackPick.make_mood) — у каждой попытки свой
+var mood_bias := {}         # «Кошмар»: множители характера поверх броска (chain, rest)
+var _pending := ""          # выбранный, но ещё не начатый удар (подходит на дистанцию)
+var _chain_tele := -1.0     # замах удара в связке (короче обычного)
 var _parried := 0           # парирований подряд (сбрасывается ошеломлением и временем)
 var _parried_at := -99.0
 var _clock := 0.0
@@ -87,7 +93,24 @@ func setup(kind_: String, defs: Dictionary, tok: AttackTokens, title: String = "
 	add_to_group("hurtable")
 	add_to_group("enemy")
 	facing_yaw = rotation.y
+	if d.has("attacks"):
+		roll_mood()
+		atk_id = str(d.get("first_attack", (d["attacks"] as Dictionary).keys()[0]))
 	return self
+
+
+## Новый характер боя (веса ударов и связок) — при появлении и при каждом новом заходе в бой.
+func roll_mood() -> void:
+	var rolls: Array = []
+	for i in 12:
+		rolls.append(randf())
+	mood = AttackPick.make_mood((d.get("attacks", {}) as Dictionary).keys(), rolls)
+	for k in mood_bias:
+		mood[k] = float(mood.get(k, 1.0)) * float(mood_bias[k])
+
+
+func phase_level() -> int:
+	return 1
 
 
 func _physics_process(dt: float) -> void:
@@ -213,7 +236,19 @@ func _sword_engage(dt: float) -> void:
 	if not has_token and _cooldown <= 0.0 and dist < float(d.get("circle_dist", 5.5)) + 2.0 and tokens != null and on_screen():
 		has_token = tokens.request(get_instance_id(), "melee")
 		_token_t = 0.0
-	if has_token:
+	if has_token and d.has("attacks"):
+		if _pending == "":
+			_pending = AttackPick.choose(d["attacks"], dist, phase_level(), history, _behind(), randf(), mood, d.get("bands", {}))
+			if _pending == "":
+				_pending = str(d.get("first_attack", atk_id))
+		rng = float((d["attacks"] as Dictionary).get(_pending, {}).get("range", rng))
+		if dist > rng:
+			_move_toward_player(dt, float(d.get("run_speed", 4.2)), "Jog_Fwd")
+			state = S.CHASE
+		else:
+			begin_attack(_pending)
+			_pending = ""
+	elif has_token:
 		if dist > rng:
 			_move_toward_player(dt, float(d.get("run_speed", 4.2)), "Jog_Fwd")
 			state = S.CHASE
@@ -334,9 +369,38 @@ func start_attack_now() -> void:
 		_start_telegraph()
 
 
-## Данные текущего удара (у босса их несколько).
+## Данные текущего удара (у босса и громилы их несколько — attacks, у остальных один — attack).
 func atk_data() -> Dictionary:
+	if d.has("attacks"):
+		return (d["attacks"] as Dictionary).get(atk_id, {})
 	return d.get("attack", {})
+
+
+## Начать удар id (из attacks): запомнить в истории, замах.
+func begin_attack(id: String) -> void:
+	atk_id = id
+	history.append(id)
+	if history.size() > 12:
+		history.pop_front()
+	_chain_tele = -1.0
+	_start_telegraph()
+
+
+## Длина замаха: в связке — короче, но не меньше chain_min (по умолчанию 0,6 с) и не меньше времени до блика.
+func tele_len() -> float:
+	var tele := float(atk_data().get("telegraph", 0.47))
+	if _chain_tele > 0.0:
+		return _chain_tele
+	return tele
+
+
+## Герой за спиной (дальше 110° от взгляда).
+func _behind() -> bool:
+	if target == null:
+		return false
+	var to := target.global_position - global_position
+	to.y = 0.0
+	return to.length() > 0.1 and _forward().angle_to(to.normalized()) > deg_to_rad(110.0)
 
 
 func _start_telegraph() -> void:
@@ -352,7 +416,7 @@ func _telegraph(dt: float) -> void:
 	_slow(dt)
 	_face_player(dt, 6.0)
 	var atk: Dictionary = atk_data()
-	var tele := float(atk.get("telegraph", 0.47))
+	var tele := tele_len()
 	# блик и щелчок — чуть раньше окна парирования (реакция человека ~0,25 с): увидел блик → поднимай щит
 	var lead := 0.42
 	if target != null:
@@ -365,11 +429,26 @@ func _telegraph(dt: float) -> void:
 		view.flash(Color(1.0, 0.2, 0.12) if danger else Color(1.0, 0.85, 0.45), 0.25 if not danger else 0.4)
 		Audio.play_at("ui_quill", global_position, -2.0, 1.1 if danger else 1.8)
 	var k := 1.0 - state_time / maxf(0.01, tele)
-	if state_time > tele * 0.6:
+	if atk.has("leap_speed") and target != null:
+		# прыжок или рывок к герою: долетает к концу замаха, не дальше удара
+		var from := float(atk.get("leap_from", 0.45))
+		if state_time > tele * from:
+			var to := target.global_position - global_position
+			to.y = 0.0
+			var left := maxf(0.05, tele - state_time)
+			var spd := minf(float(atk["leap_speed"]), maxf(0.0, to.length() - float(atk.get("reach", 1.5))) / left)
+			var f := to.normalized() * spd
+			velocity.x = f.x
+			velocity.z = f.z
+			var hop := float(atk.get("hop", 0.0))
+			if hop > 0.0:
+				view.position.y = sin(clampf((state_time - tele * from) / (tele * (1.0 - from)), 0.0, 1.0) * PI) * hop
+	elif state_time > tele * 0.6:
 		var f := _forward() * float(atk.get("lunge", 3.0)) * clampf(k + 0.4, 0.0, 1.0)
 		velocity.x = f.x
 		velocity.z = f.z
 	if state_time >= tele:
+		view.position.y = 0.0
 		_go(S.ATTACK)
 		Audio.play_at("whoosh", global_position, -6.0, 0.85)
 
@@ -416,7 +495,7 @@ func _recover(dt: float) -> void:
 	var src: Dictionary = d.get("shoot", {}) if kind == "archer" else atk_data()
 	if state_time >= float(src.get("recovery", 0.9)):
 		_drop_token()
-		_cooldown = float(src.get("cooldown", 1.2))
+		_cooldown = float(src.get("cooldown", 1.2)) * float(mood.get("rest", 1.0))
 		_go(S.CHASE)
 
 
@@ -552,6 +631,10 @@ func reset_fight() -> void:
 	collision_layer = Player.LAYER_ACTORS
 	global_position = home
 	reset_physics_interpolation()
+	history.clear()
+	_pending = ""
+	if d.has("attacks"):
+		roll_mood()
 	_go(S.IDLE)
 
 
@@ -645,8 +728,29 @@ func _thrown(_dt: float) -> void:
 # ---------------------------------------------------------------- общее
 
 func _go(s: S) -> void:
+	if s == S.RECOVER and state == S.ATTACK and _try_chain():
+		return
 	state = s
 	state_time = 0.0
+	if view != null and s != S.TELEGRAPH:
+		view.position.y = 0.0
+
+
+## Связка: после удара сразу следующий (данные chain). Замах связки короче, но не меньше chain_min и блика.
+func _try_chain() -> bool:
+	if not d.has("attacks") or frozen or target == null or target.state == Player.State.DEAD:
+		return false
+	var nx := AttackPick.chain(d["attacks"], atk_id, phase_level(), randf(), mood)
+	if nx == "":
+		return false
+	var a: Dictionary = (d["attacks"] as Dictionary)[nx]
+	var lead := float(target.ccfg.get("block", {}).get("tell_lead", 0.42))
+	var ct := maxf(maxf(float(d.get("chain_min", 0.6)), lead + 0.18), float(a.get("telegraph", 0.6)) * float(d.get("chain_k", 0.8)))
+	atk_id = nx
+	history.append(nx)
+	_start_telegraph()
+	_chain_tele = ct
+	return true
 
 
 func _drop_token() -> void:

@@ -17,6 +17,8 @@ var level: Level
 var _fade: ColorRect
 var _traveling := false
 var scenario: ScenarioRunner
+var autoplay: Autoplay
+var _instant_text := false   # сценарий: текст разговоров сразу (бот — печатается, как у игрока)
 var _scripted := false   # идёт сценарий: курсор не захватываем, камера не слушает мышь
 var _fps_label: Label
 var _show_fps := false
@@ -61,6 +63,8 @@ func _ready() -> void:
 	_show_fps = args.has("--fps")
 	_fps_label.visible = _show_fps
 	var scen := ""
+	var auto := ""
+	var seed_ := 1
 	var out := ""
 	var lvl := ""
 	var spawn := ""
@@ -73,20 +77,40 @@ func _ready() -> void:
 			scen = a.trim_prefix("--scenario=")
 		elif a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
-	_scripted = scen != ""
-	if scen != "":
-		var sd := Content.load_json(scen)
+		elif a.begins_with("--autoplay="):
+			auto = a.trim_prefix("--autoplay=")
+		elif a.begins_with("--seed="):
+			seed_ = a.trim_prefix("--seed=").to_int()
+	_scripted = scen != "" or auto != ""
+	Game.dev_run = _scripted
+	_instant_text = scen != ""
+	if scen != "" or auto != "":
+		var sd := Content.load_json(scen if scen != "" else auto)
 		lvl = str(sd.get("level", "arena"))
 		spawn = str(sd.get("spawn", ""))
 	elif args.has("--arena"):
 		lvl = "arena"
-	if lvl != "":
+	var trial_id := ""
+	if scen != "" or auto != "":
+		trial_id = str(Content.load_json(scen if scen != "" else auto).get("trial", ""))
+	if trial_id != "":
+		start_trial(trial_id, bool(Content.load_json(scen if scen != "" else auto).get("nightmare", false)))
+	elif lvl != "":
 		Game.reset()
 		_start_level(lvl, spawn)
 	else:
 		screens.show_menu()
 	if scen != "":
 		_start_scenario(scen, out)
+	if auto != "":
+		autoplay = Autoplay.new()
+		autoplay.process_mode = Node.PROCESS_MODE_PAUSABLE
+		if not autoplay.load_file(auto, out, seed_):
+			_quit_code(2)
+		else:
+			autoplay.level = level
+			autoplay.finished.connect(func(passed: bool): _quit_code(0 if passed else 1))
+			add_child(autoplay)
 	if args.has("--ui-smoke"):
 		_ui_smoke()
 	_dev_shot(args)
@@ -124,6 +148,8 @@ func _on_action(id: String) -> void:
 			_start_level("world")
 		"sandbox":
 			_start_level("arena")
+		_ when id.begins_with("trial:"):
+			start_trial(id.trim_prefix("trial:"))
 		"resume":
 			_resume()
 		"saves":
@@ -140,6 +166,18 @@ func _on_action(id: String) -> void:
 			screens.show_menu()
 		"quit":
 			_quit()
+
+
+## Испытание: новая игра, всё до боя считается сделанным, старт у двери боя (data/trials.json).
+func start_trial(id: String, nightmare: bool = bool(Prefs.get_value("trial_nightmare"))) -> void:
+	var t: Dictionary = Content.load_json("res://data/trials.json").get(id, {})
+	if t.is_empty():
+		return
+	Game.reset(true)
+	Game.trial = {"id": id, "nightmare": nightmare}
+	for f in t.get("flags", []):
+		Game.set_flag(str(f))
+	_start_level(str(t.get("level", "crypt")), str(t.get("spawn", "")))
 
 
 func _back_to_screen() -> void:
@@ -189,9 +227,11 @@ func _start_level(id: String, spawn: String = "") -> void:
 	level.leave.connect(_travel)
 	if scenario != null:
 		scenario.arena = level
+	if autoplay != null:
+		autoplay.level = level
 	if _scripted:
 		level.camera_rig.scripted = true
-		level.dialogue.instant = true
+		level.dialogue.instant = _instant_text
 	elif DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Trace.line("level %s spawn %s" % [id, spawn])
@@ -200,6 +240,9 @@ func _start_level(id: String, spawn: String = "") -> void:
 ## Переход: затемнение, новый уровень, проявление. Герой несёт с собой здоровье и ману.
 func _travel(to: String, spawn: String) -> void:
 	if _traveling or level == null:
+		return
+	if to == "menu":
+		_on_action("menu")
 		return
 	_traveling = true
 	Game.store_hero(level.player)

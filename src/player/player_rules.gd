@@ -43,7 +43,11 @@ static func approach(current: Vector3, target: Vector3, dt: float, cfg: Dictiona
 		return tdir * new_len
 	var cdir := current / cur_len
 	var k := smooth(float(cfg.get("turn_rate", 14.0)) * 1.4, dt)
-	var ndir := cdir.slerp(tdir, k) if cdir.dot(tdir) > -0.999 else tdir
+	# поворот вокруг вертикали (slerp на почти горизонтальных векторах ругался на «ненормальную ось» при аналоговом вводе)
+	var ndir := tdir
+	if cdir.dot(tdir) > -0.999:
+		ndir = Vector3(cdir.x, 0.0, cdir.z).normalized().rotated(Vector3.UP, Vector3(cdir.x, 0.0, cdir.z).signed_angle_to(Vector3(tdir.x, 0.0, tdir.z), Vector3.UP) * k)
+		ndir.y = lerpf(cdir.y, tdir.y, k)
 	return ndir.normalized() * new_len
 
 

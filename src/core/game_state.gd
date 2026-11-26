@@ -14,6 +14,8 @@ var spells := {}            # id → true
 var quests := {}            # id → этап (0 — не начато)
 var hero := {}              # hp, mana — при переходе между уровнями
 var hp_bonus := 0           # прибавка к здоровью (осколок зари)
+var dev_run := false        # сценарий или бот: рекорды испытаний на диск не пишем
+var trial := {}             # идёт испытание (data/trials.json): {"id", "nightmare"}; пусто — обычная игра
 
 
 func _init() -> void:
@@ -27,6 +29,7 @@ func reset(all_spells: bool = false) -> void:
 	quests = {}
 	hero = {}
 	hp_bonus = 0
+	trial = {}
 	spells = {}
 	for s in (["fire", "wind", "ward", "heal"] if all_spells else START_SPELLS):
 		spells[s] = true

@@ -35,6 +35,7 @@ func build_level(spawn: String = "") -> Level:
 	_build_wires()
 	_build_locks()
 	_torches()
+	_trial_setup()
 	Fx.prewarm(self)
 	Audio.set_zone("crypt")
 	Audio.music("crypt")
@@ -223,7 +224,7 @@ func _build_links() -> void:
 				_doorway(pos, yaw, lid + "-арка")
 				var x := LevelExit.new()
 				add_child(x)
-				x.setup(lid, str(l.get("to", "world")), str(l.get("spawn", "")), true)
+				x.setup(lid, "menu" if not Game.trial.is_empty() else str(l.get("to", "world")), str(l.get("spawn", "")), true)
 				x.position = pos + Vector3(-d.x, 0, -d.y) * 0.4
 				x.rotation.y = yaw
 				_daylight(pos + Vector3(-d.x, 0, -d.y) * 1.2, yaw)
@@ -394,7 +395,7 @@ func _pillar(title: String) -> Node3D:
 func _portal(o: Dictionary) -> Node3D:
 	var x := LevelExit.new()
 	add_child(x)
-	x.setup(str(o["name"]), str(o.get("to", "world")), str(o.get("spawn", "")), false, str(o.get("text", "Войти")))
+	x.setup(str(o["name"]), "menu" if not Game.trial.is_empty() else str(o.get("to", "world")), str(o.get("spawn", "")), false, str(o.get("text", "Войти")))
 	var mi := MeshInstance3D.new()
 	var t := TorusMesh.new()
 	t.inner_radius = 0.95
@@ -545,6 +546,8 @@ func _lock_start(l: Dictionary) -> void:
 			hud.show_boss(e, str(e.d.get("name", "")))
 			Audio.music("boss")
 	Trace.line("lock %s start" % str(l["room"]))
+	if _trial_room == str(l["room"]) and _trial_t < 0.0:
+		_trial_t = 0.0
 
 
 func _lock_clear(l: Dictionary) -> void:
@@ -575,6 +578,8 @@ func _lock_clear(l: Dictionary) -> void:
 	else:
 		Audio.play("win", -6.0)
 	Trace.line("lock %s clear" % room)
+	if room == _trial_room:
+		_trial_finish()
 
 
 ## Герой погиб: незаконченные бои начинаются заново, ворота открыты.
@@ -615,3 +620,77 @@ func _boss_setup(b: Boss) -> void:
 			Fx.dust_ring(self, p, 1.2))
 	b.phase_changed.connect(func(_ph: int) -> void:
 		hud.banner("Воевода в ярости!", 1.8))
+
+
+# ---------------------------------------------------------------- испытание (повторный бой с боссом из меню)
+
+var _trial := {}
+var _trial_room := ""
+var _trial_t := -1.0          # часы боя (идут с запирания комнаты)
+var _trial_dmg := 0
+var _trial_deaths := 0
+var _trial_hp := 0
+
+
+func _trial_setup() -> void:
+	if Game.trial.is_empty():
+		return
+	var all := Content.load_json("res://data/trials.json")
+	_trial = all.get(str(Game.trial["id"]), {})
+	if _trial.is_empty():
+		return
+	_trial_room = str(_trial.get("room", ""))
+	var e := _objs.get(str(_trial.get("boss", ""))) as Enemy
+	if e != null and bool(Game.trial.get("nightmare", false)):
+		var n: Dictionary = all.get("nightmare", {})
+		e.max_hp = int(round(e.max_hp * float(n.get("hp", 1.4))))
+		e.hp = e.max_hp
+		e.mood_bias = {"chain": float(n.get("chain", 1.3)), "rest": float(n.get("rest", 0.8))}
+		e.roll_mood()
+	_trial_hp = player.hp
+	player.hp_changed.connect(_on_trial_hp)
+	player.died.connect(_on_trial_death)
+	hud.banner("Испытание: " + str(_trial.get("title", "")) + (" — Кошмар" if bool(Game.trial.get("nightmare", false)) else ""), 3.0)
+
+
+func _on_trial_hp(hp: int, _max: int) -> void:
+	if hp < _trial_hp and _trial_t >= 0.0:
+		_trial_dmg += _trial_hp - hp
+	_trial_hp = hp
+
+
+func _on_trial_death() -> void:
+	if _trial_t >= 0.0:
+		_trial_deaths += 1
+
+
+func _process(dt: float) -> void:
+	if _trial_t >= 0.0 and _trial_room != "" and hud != null:
+		_trial_t += dt
+		hud.set_trial_clock(TrialRules.clock(_trial_t) + ("   урон %d" % _trial_dmg if _trial_dmg > 0 else ""))
+
+
+func _trial_finish() -> void:
+	var sec := _trial_t
+	var grade := TrialRules.grade(sec, _trial_dmg, _trial_deaths, float(_trial.get("par", 60)))
+	var key := str(Game.trial["id"]) + (":кошмар" if bool(Game.trial.get("nightmare", false)) else "")
+	var best: Dictionary = (Prefs.get_value("trials") as Dictionary).duplicate(true)
+	var res := {"sec": snappedf(sec, 0.1), "grade": grade, "damage": _trial_dmg, "deaths": _trial_deaths}
+	var record := TrialRules.better(res, best.get(key, {}))
+	if record and not Game.dev_run:
+		best[key] = res
+		Prefs.set_value("trials", best)
+	_trial_room = ""
+	hud.set_trial_clock("")
+	hud.banner("Оценка %s — %s%s" % [grade, TrialRules.clock(sec), "  · новый рекорд!" if record else ""], 6.0)
+	Trace.line("trial %s %s %.1f dmg %d deaths %d" % [key, grade, sec, _trial_dmg, _trial_deaths])
+	get_tree().create_timer(6.0, false).timeout.connect(_trial_leave)
+
+
+func _trial_leave() -> void:
+	if is_inside_tree():
+		go_to("menu", "")
+
+
+func trial_state() -> Dictionary:
+	return {"room": _trial_room, "t": _trial_t, "damage": _trial_dmg, "deaths": _trial_deaths}

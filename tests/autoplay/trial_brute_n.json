@@ -1,0 +1,15 @@
+{
+  "_comment": "Испытание «Кошмар»: бой с громилой. Старт в комнате с ящиком, решётка в комнату громилы открыта.",
+  "trial": "brute",
+  "nightmare": true,
+  "level": "crypt",
+  "spawn": "brute",
+  "tasks": [
+    {"do": "checkpoint"},
+    {"do": "goto", "path": [[20, -5.0], [20, -10.0]], "fight": false, "timeout": 15},
+    {"do": "fight", "names": ["Громила"], "timeout": 200},
+    {"do": "wait", "sec": 1.0},
+    {"do": "expect", "flag": {"clear_M": true}},
+    {"do": "end"}
+  ]
+}

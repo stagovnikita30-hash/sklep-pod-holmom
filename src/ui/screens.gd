@@ -156,6 +156,13 @@ func _pressed(id: String) -> void:
 			show_codex(current)
 		"back":
 			back()
+		"back_menu":
+			show_menu()
+		"trials":
+			show_trials()
+		"trial_nightmare":
+			Prefs.set_value("trial_nightmare", not bool(Prefs.get_value("trial_nightmare")))
+			show_trials()
 		_:
 			action.emit(id)
 
@@ -182,9 +189,31 @@ func show_menu() -> void:
 	var btns: Array = []
 	if not SaveGame.latest().is_empty():
 		btns.append(["Продолжить", "continue"])
-	btns.append_array([["Новая игра", "start_run"], ["Сохранения", "saves"], ["Арена", "sandbox"],
+	btns.append_array([["Новая игра", "start_run"], ["Испытания", "trials"], ["Сохранения", "saves"], ["Арена", "sandbox"],
 		["Как играть", "howto"], ["Слова джема", "codex"], ["Настройки", "settings"], ["Выход", "quit"]])
-	_open("menu", "", "", btns, Vector2(380, 560), 0.0, true)
+	_open("menu", "", "", btns, Vector2(380, 620), 0.0, true)
+
+
+## Испытания: повторный бой с боссом, рекорд и оценка; «Кошмар» — злее, но так же честно.
+func show_trials() -> void:
+	var t := Content.load_json("res://data/trials.json")
+	var best: Dictionary = Prefs.get_value("trials")
+	var night := bool(Prefs.get_value("trial_nightmare"))
+	var btns: Array = []
+	var lines := PackedStringArray()
+	for id in t.get("order", []):
+		var tr: Dictionary = t[id]
+		var key := str(id) + (":кошмар" if night else "")
+		var r: Dictionary = best.get(key, {})
+		btns.append([str(tr["title"]), "trial:" + str(id)])
+		lines.append("%s — %s" % [str(tr["title"]), ("рекорд %s, оценка %s" % [TrialRules.clock(float(r["sec"])), str(r["grade"])]) if not r.is_empty() else "ещё не пройдено"])
+	btns.append(["Кошмар: " + ("вкл" if night else "выкл"), "trial_nightmare"])
+	btns.append(["Назад", "back_menu"])
+	var bb := "Бой с боссом заново, с часами. S — без урона и быстрее нормы, A — почти без урона, B — без гибели, C — с гибелью.
+
+" + "
+".join(lines)
+	_open("trials", "Испытания", bb, btns, Vector2(620, 620), 0.62, true)
 
 
 # ---------------------------------------------------------------- киношный фон меню

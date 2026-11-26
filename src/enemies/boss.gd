@@ -7,17 +7,12 @@ extends Enemy
 signal phase_changed(phase: int)
 signal summoned(count: int)
 
-var atk_id := "chop"
 var phase := 1
 var awake := false          # пока не разбужен (дверь закрылась) — стоит
 var _last_atk := ""
 var _want_summon := false
 var _summons := 0
 var _crown: Node3D
-
-
-func atk_data() -> Dictionary:
-	return d.get("attacks", {}).get(atk_id, {})
 
 
 func setup(kind_: String, defs: Dictionary, tok: AttackTokens, title: String = "") -> Enemy:
@@ -68,7 +63,7 @@ func _sword_engage(dt: float) -> void:
 			_want_summon = false
 			_begin("summon")
 			return
-		var next := choose(dist, randf(), _last_atk, _behind())
+		var next := AttackPick.choose(d["attacks"], dist, phase, history, _behind(), randf(), mood, d.get("bands", {}))
 		if next != "":
 			_begin(next)
 			return
@@ -80,34 +75,13 @@ func _sword_engage(dt: float) -> void:
 		view.play("2H_Melee_Idle", 0.2)
 
 
-## Что бить с этой дистанции (чистое правило): близко — рубит или кружит (со спины — только круговой), средне и далеко — оземь.
-## Один и тот же удар дважды подряд — только рубящий.
-static func choose(dist: float, roll: float, last: String, behind: bool) -> String:
-	if dist <= 3.6:
-		if behind and last != "spin":
-			return "spin"
-		if roll < 0.55 or last == "spin":
-			return "slam" if last == "chop" and roll < 0.2 else "chop"
-		return "spin"
-	if dist <= 9.0 and last != "slam" and roll < 0.6:
-		return "slam"
-	if dist <= 4.4:
-		return "chop"
-	return ""
-
-
-func _behind() -> bool:
-	if target == null:
-		return false
-	var to := target.global_position - global_position
-	to.y = 0.0
-	return to.length() > 0.1 and _forward().angle_to(to.normalized()) > deg_to_rad(110.0)
+func phase_level() -> int:
+	return phase
 
 
 func _begin(id: String) -> void:
 	_last_atk = id
-	atk_id = id
-	_start_telegraph()
+	begin_attack(id)
 
 
 ## Сценарии: ударить выбранным ударом сейчас.

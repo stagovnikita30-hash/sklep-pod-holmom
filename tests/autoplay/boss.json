@@ -1,0 +1,13 @@
+{
+  "_comment": "Бот дерётся с воеводой по-настоящему: от сеней входит в зал, бой до победы или 4 гибелей. Для замеров по разным --seed.",
+  "level": "crypt",
+  "spawn": "boss",
+  "tasks": [
+    {"do": "checkpoint"},
+    {"do": "goto", "path": [[0, -14.5], [0, -19.0]], "fight": false, "timeout": 15},
+    {"do": "fight", "names": ["Воевода"], "timeout": 240},
+    {"do": "wait", "sec": 2.5},
+    {"do": "expect", "flag": {"clear_X": true}},
+    {"do": "end"}
+  ]
+}

@@ -7,13 +7,111 @@
     "respawn_sec": 2.5,
     "attack_turn_rate": 18.0,
     "heavy_hold": 0.32,
-    "charge": {"clip": "1H_Melee_Attack_Chop", "from": 0.3},
+    "charge": {
+      "clip": "1H_Melee_Attack_Chop",
+      "from": 0.3
+    },
     "attacks": {
-      "light1": {"clip": "1H_Melee_Attack_Slice_Horizontal", "clip_from": 0.08, "clip_speed": 1.35, "startup": 0.12, "active": 0.1, "recovery": 0.34, "chain_from": 0.35, "damage": 1, "poise": 1, "knockback": 2.2, "hitstop": 0.075, "trauma": 0.42, "reach": 1.2, "radius": 1.0, "lunge": 3.6, "next": "light2", "sound": "whoosh", "slash": 0.0},
-      "light2": {"clip": "1H_Melee_Attack_Slice_Diagonal", "clip_from": 0.12, "clip_speed": 1.35, "startup": 0.17, "active": 0.1, "recovery": 0.36, "chain_from": 0.35, "damage": 1, "poise": 1, "knockback": 2.2, "hitstop": 0.08, "trauma": 0.45, "reach": 1.25, "radius": 1.0, "lunge": 3.6, "next": "light3", "sound": "whoosh", "slash": -35.0},
-      "light3": {"clip": "1H_Melee_Attack_Chop", "clip_from": 0.2, "clip_speed": 1.35, "startup": 0.26, "active": 0.12, "recovery": 0.5, "chain_from": 0.7, "damage": 2, "poise": 2, "knockback": 5.0, "hitstop": 0.13, "trauma": 0.7, "reach": 1.3, "radius": 1.15, "lunge": 4.5, "next": "", "sound": "whoosh", "slash": 80.0},
-      "heavy": {"clip": "2H_Melee_Attack_Spin", "clip_from": 0.6, "clip_speed": 1.5, "startup": 0.08, "active": 0.4, "recovery": 0.55, "chain_from": 0.8, "damage": 3, "poise": 3, "knockback": 6.5, "hitstop": 0.12, "trauma": 0.75, "reach": 0.0, "radius": 2.1, "lunge": 1.5, "next": "", "sound": "whoosh", "slash": 0.0},
-      "counter": {"clip": "1H_Melee_Attack_Stab", "clip_from": 0.2, "clip_speed": 1.7, "startup": 0.09, "active": 0.1, "recovery": 0.42, "chain_from": 0.6, "damage": 4, "poise": 5, "knockback": 7.0, "hitstop": 0.15, "trauma": 0.9, "reach": 1.3, "radius": 1.2, "lunge": 3.5, "next": "", "sound": "whoosh", "slash": 10.0}
+      "light1": {
+        "clip": "1H_Melee_Attack_Slice_Horizontal",
+        "clip_from": 0.08,
+        "clip_speed": 1.35,
+        "startup": 0.12,
+        "active": 0.1,
+        "recovery": 0.34,
+        "chain_from": 0.35,
+        "damage": 1,
+        "poise": 1,
+        "knockback": 2.2,
+        "hitstop": 0.075,
+        "trauma": 0.42,
+        "reach": 1.2,
+        "radius": 1.0,
+        "lunge": 3.6,
+        "next": "light2",
+        "sound": "whoosh",
+        "slash": 0.0
+      },
+      "light2": {
+        "clip": "1H_Melee_Attack_Slice_Diagonal",
+        "clip_from": 0.12,
+        "clip_speed": 1.35,
+        "startup": 0.17,
+        "active": 0.1,
+        "recovery": 0.36,
+        "chain_from": 0.35,
+        "damage": 1,
+        "poise": 1,
+        "knockback": 2.2,
+        "hitstop": 0.08,
+        "trauma": 0.45,
+        "reach": 1.25,
+        "radius": 1.0,
+        "lunge": 3.6,
+        "next": "light3",
+        "sound": "whoosh",
+        "slash": -35.0
+      },
+      "light3": {
+        "clip": "1H_Melee_Attack_Chop",
+        "clip_from": 0.2,
+        "clip_speed": 1.35,
+        "startup": 0.26,
+        "active": 0.12,
+        "recovery": 0.5,
+        "chain_from": 0.7,
+        "damage": 2,
+        "poise": 2,
+        "knockback": 5.0,
+        "hitstop": 0.13,
+        "trauma": 0.7,
+        "reach": 1.3,
+        "radius": 1.15,
+        "lunge": 4.5,
+        "next": "",
+        "sound": "whoosh",
+        "slash": 80.0
+      },
+      "heavy": {
+        "clip": "2H_Melee_Attack_Spin",
+        "clip_from": 0.6,
+        "clip_speed": 1.5,
+        "startup": 0.08,
+        "active": 0.4,
+        "recovery": 0.55,
+        "chain_from": 0.8,
+        "damage": 3,
+        "poise": 3,
+        "knockback": 6.5,
+        "hitstop": 0.12,
+        "trauma": 0.75,
+        "reach": 0.0,
+        "radius": 2.1,
+        "lunge": 1.5,
+        "next": "",
+        "sound": "whoosh",
+        "slash": 0.0
+      },
+      "counter": {
+        "clip": "1H_Melee_Attack_Stab",
+        "clip_from": 0.2,
+        "clip_speed": 1.7,
+        "startup": 0.09,
+        "active": 0.1,
+        "recovery": 0.42,
+        "chain_from": 0.6,
+        "damage": 4,
+        "poise": 5,
+        "knockback": 7.0,
+        "hitstop": 0.15,
+        "trauma": 0.9,
+        "reach": 1.3,
+        "radius": 1.2,
+        "lunge": 3.5,
+        "next": "",
+        "sound": "whoosh",
+        "slash": 10.0
+      }
     },
     "block": {
       "clip": "Blocking",
@@ -51,7 +149,16 @@
       "name": "Скелет-рубака",
       "model": "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb",
       "height": 1.75,
-      "items": [["handslot.r", "res://assets/kaykit/skeletons/props/Skeleton_Blade.gltf"], ["handslot.l", "res://assets/kaykit/skeletons/props/Skeleton_Shield_Small_A.gltf"]],
+      "items": [
+        [
+          "handslot.r",
+          "res://assets/kaykit/skeletons/props/Skeleton_Blade.gltf"
+        ],
+        [
+          "handslot.l",
+          "res://assets/kaykit/skeletons/props/Skeleton_Shield_Small_A.gltf"
+        ]
+      ],
       "hp": 6,
       "poise": 3,
       "small": false,
@@ -62,16 +169,39 @@
       "lose": 22.0,
       "circle_dist": 5.5,
       "token": "melee",
-      "attack": {"range": 1.9, "clip": "1H_Melee_Attack_Chop", "clip_from": 0.0, "clip_speed": 0.97, "telegraph": 0.62, "active": 0.14, "recovery": 0.9, "damage": 1, "knockback": 4.5, "reach": 1.2, "radius": 0.95, "lunge": 3.0, "cooldown": 1.0},
+      "attack": {
+        "range": 1.9,
+        "clip": "1H_Melee_Attack_Chop",
+        "clip_from": 0.0,
+        "clip_speed": 0.97,
+        "telegraph": 0.62,
+        "active": 0.14,
+        "recovery": 0.9,
+        "damage": 1,
+        "knockback": 4.5,
+        "reach": 1.2,
+        "radius": 0.95,
+        "lunge": 3.0,
+        "cooldown": 1.0
+      },
       "stun_sec": 1.4,
       "hit_stun": 0.32,
-      "cries": {"hurt": "cry_bones", "death": "cry_bones", "alert": "cry_growl"}
+      "cries": {
+        "hurt": "cry_bones",
+        "death": "cry_bones",
+        "alert": "cry_growl"
+      }
     },
     "archer": {
       "name": "Скелет-стрелок",
       "model": "res://assets/kaykit/skeletons/characters/Skeleton_Rogue.glb",
       "height": 1.65,
-      "items": [["handslot.r", "res://assets/kaykit/skeletons/props/Skeleton_Crossbow.gltf"]],
+      "items": [
+        [
+          "handslot.r",
+          "res://assets/kaykit/skeletons/props/Skeleton_Crossbow.gltf"
+        ]
+      ],
       "hp": 3,
       "poise": 2,
       "small": false,
@@ -83,16 +213,36 @@
       "keep_min": 7.0,
       "keep_max": 13.0,
       "token": "ranged",
-      "shoot": {"clip": "2H_Ranged_Aiming", "hold_clip": "2H_Ranged_Aiming", "release_clip": "2H_Ranged_Shoot", "draw": 0.9, "recovery": 0.8, "cooldown": 1.6, "arrow_speed": 17.0, "damage": 1, "knockback": 2.0, "spread_deg": 1.0},
+      "shoot": {
+        "clip": "2H_Ranged_Aiming",
+        "hold_clip": "2H_Ranged_Aiming",
+        "release_clip": "2H_Ranged_Shoot",
+        "draw": 0.9,
+        "recovery": 0.8,
+        "cooldown": 1.6,
+        "arrow_speed": 17.0,
+        "damage": 1,
+        "knockback": 2.0,
+        "spread_deg": 1.0
+      },
       "stun_sec": 1.4,
       "hit_stun": 0.32,
-      "cries": {"hurt": "cry_bones", "death": "cry_bones", "alert": "cry_bones"}
+      "cries": {
+        "hurt": "cry_bones",
+        "death": "cry_bones",
+        "alert": "cry_bones"
+      }
     },
     "minion": {
       "name": "Костяшка",
       "model": "res://assets/kaykit/skeletons/characters/Skeleton_Minion.glb",
       "height": 1.35,
-      "items": [["handslot.r", "res://assets/kaykit/skeletons/props/Skeleton_Blade.gltf"]],
+      "items": [
+        [
+          "handslot.r",
+          "res://assets/kaykit/skeletons/props/Skeleton_Blade.gltf"
+        ]
+      ],
       "hp": 2,
       "poise": 2,
       "small": true,
@@ -103,24 +253,48 @@
       "lose": 20.0,
       "circle_dist": 4.5,
       "token": "melee",
-      "attack": {"range": 1.6, "clip": "1H_Melee_Attack_Stab", "clip_from": 0.0, "clip_speed": 0.73, "telegraph": 0.55, "active": 0.12, "recovery": 0.8, "damage": 1, "knockback": 3.0, "reach": 1.0, "radius": 0.8, "lunge": 3.2, "cooldown": 1.2, "growl_pitch": 1.6},
+      "attack": {
+        "range": 1.6,
+        "clip": "1H_Melee_Attack_Stab",
+        "clip_from": 0.0,
+        "clip_speed": 0.73,
+        "telegraph": 0.55,
+        "active": 0.12,
+        "recovery": 0.8,
+        "damage": 1,
+        "knockback": 3.0,
+        "reach": 1.0,
+        "radius": 0.8,
+        "lunge": 3.2,
+        "cooldown": 1.2,
+        "growl_pitch": 1.6
+      },
       "stun_sec": 1.6,
       "hit_stun": 0.35,
-      "cries": {"hurt": "cry_bones", "death": "cry_bones", "alert": "cry_bones"}
+      "cries": {
+        "hurt": "cry_bones",
+        "death": "cry_bones",
+        "alert": "cry_bones"
+      }
     },
     "brute": {
       "name": "Громила",
       "model": "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb",
       "height": 2.5,
-      "items": [["handslot.r", "res://assets/kaykit/skeletons/props/Skeleton_Axe.gltf"]],
-      "hp": 16,
-      "poise": 6,
+      "items": [
+        [
+          "handslot.r",
+          "res://assets/kaykit/skeletons/props/Skeleton_Axe.gltf"
+        ]
+      ],
+      "hp": 30,
+      "poise": 10,
       "small": false,
       "no_flinch": true,
       "no_grab": true,
       "knock_scale": 0.35,
       "counter_stun": false,
-      "parries": 1,
+      "parries": 2,
       "poise_reset": 3.0,
       "walk_speed": 2.0,
       "run_speed": 3.6,
@@ -128,19 +302,130 @@
       "lose": 30.0,
       "circle_dist": 3.5,
       "token": "melee",
-      "attack": {"range": 2.6, "clip": "2H_Melee_Attack_Chop", "clip_from": 0.0, "clip_speed": 0.95, "telegraph": 0.97, "active": 0.16, "recovery": 1.1, "damage": 2, "knockback": 7.0, "reach": 1.7, "radius": 1.25, "lunge": 3.4, "cooldown": 0.8, "growl_pitch": 0.8},
-      "stun_sec": 2.2,
+      "stun_sec": 1.8,
       "hit_stun": 0.4,
       "stagger_sec": 0.8,
-      "cries": {"hurt": "cry_bones", "death": "cry_bones", "alert": "cry_growl"}
+      "cries": {
+        "hurt": "cry_bones",
+        "death": "cry_bones",
+        "alert": "cry_growl"
+      },
+      "bands": {
+        "near": 3.2,
+        "mid": 7.0,
+        "far": 9.0
+      },
+      "first_attack": "chop",
+      "chain_min": 0.62,
+      "chain_k": 0.8,
+      "attacks": {
+        "chop": {
+          "range": 2.6,
+          "clip": "2H_Melee_Attack_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 0.95,
+          "telegraph": 0.97,
+          "active": 0.16,
+          "recovery": 1.1,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 1.7,
+          "radius": 1.25,
+          "lunge": 3.4,
+          "cooldown": 0.8,
+          "growl_pitch": 0.8,
+          "use": {
+            "near": 1.0
+          },
+          "chain": [
+            {
+              "to": "sweep",
+              "p": 0.3
+            }
+          ],
+          "max_repeat": 2
+        },
+        "sweep": {
+          "range": 3.0,
+          "clip": "2H_Melee_Attack_Slice",
+          "clip_from": 0.0,
+          "clip_speed": 0.48,
+          "telegraph": 0.9,
+          "active": 0.2,
+          "recovery": 1.0,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 0.8,
+          "radius": 2.4,
+          "lunge": 1.5,
+          "cooldown": 0.8,
+          "unparryable": true,
+          "growl_pitch": 0.75,
+          "use": {
+            "near": 0.6
+          }
+        },
+        "charge": {
+          "range": 7.0,
+          "clip": "2H_Melee_Attack_Stab",
+          "clip_from": 0.0,
+          "clip_speed": 0.42,
+          "telegraph": 0.95,
+          "active": 0.16,
+          "recovery": 1.2,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 2.0,
+          "radius": 1.1,
+          "lunge": 3.0,
+          "leap_speed": 10.0,
+          "leap_from": 0.5,
+          "cooldown": 0.9,
+          "growl_pitch": 0.8,
+          "use": {
+            "mid": 1.0
+          }
+        },
+        "kick": {
+          "range": 2.2,
+          "clip": "Unarmed_Melee_Attack_Kick",
+          "clip_from": 0.0,
+          "clip_speed": 0.46,
+          "telegraph": 0.7,
+          "active": 0.14,
+          "recovery": 0.8,
+          "damage": 1,
+          "knockback": 10.0,
+          "reach": 1.2,
+          "radius": 1.1,
+          "lunge": 2.0,
+          "cooldown": 0.6,
+          "growl_pitch": 0.9,
+          "use": {
+            "near": 0.55
+          },
+          "chain": [
+            {
+              "to": "chop",
+              "p": 0.3
+            }
+          ]
+        }
+      },
+      "parry_memory": 8.0
     },
     "warlord": {
       "name": "Костяной воевода",
       "boss": true,
       "model": "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb",
       "height": 3.2,
-      "items": [["handslot.r", "res://assets/kaykit/skeletons/props/Skeleton_Axe.gltf"]],
-      "hp": 44,
+      "items": [
+        [
+          "handslot.r",
+          "res://assets/kaykit/skeletons/props/Skeleton_Axe.gltf"
+        ]
+      ],
+      "hp": 60,
       "poise": 14,
       "small": false,
       "no_flinch": true,
@@ -163,13 +448,191 @@
       "phase2": 0.5,
       "phase2_speed": 1.2,
       "attacks": {
-        "chop": {"type": "melee", "range": 3.2, "clip": "2H_Melee_Attack_Chop", "clip_from": 0.0, "clip_speed": 1.05, "telegraph": 0.88, "active": 0.16, "recovery": 0.95, "damage": 2, "knockback": 7.0, "reach": 2.1, "radius": 1.45, "lunge": 4.2, "cooldown": 0.6, "growl_pitch": 0.6},
-        "spin": {"type": "melee", "range": 3.4, "clip": "2H_Melee_Attack_Spin", "clip_from": 0.0, "clip_speed": 0.8, "telegraph": 1.0, "active": 0.45, "recovery": 1.0, "damage": 2, "knockback": 8.0, "reach": 0.0, "radius": 3.3, "lunge": 1.5, "cooldown": 0.8, "unparryable": true, "growl_pitch": 0.55},
-        "slam": {"type": "slam", "range": 9.0, "clip": "2H_Melee_Attack_Chop", "clip_from": 0.0, "clip_speed": 0.8, "telegraph": 1.15, "active": 0.2, "recovery": 1.3, "damage": 2, "knockback": 6.0, "reach": 1.8, "radius": 1.3, "lunge": 0.0, "cooldown": 0.9, "unblockable": true, "wave_speed": 8.5, "wave_range": 8.5, "growl_pitch": 0.5},
-        "summon": {"type": "summon", "range": 99.0, "clip": "Taunt_Longer", "clip_from": 0.0, "clip_speed": 1.0, "telegraph": 1.3, "active": 0.1, "recovery": 0.6, "cooldown": 1.0, "unblockable": true, "growl_pitch": 0.45, "count": 2}
+        "chop": {
+          "type": "melee",
+          "range": 3.2,
+          "clip": "2H_Melee_Attack_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 1.05,
+          "telegraph": 0.88,
+          "active": 0.16,
+          "recovery": 0.95,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 2.1,
+          "radius": 1.45,
+          "lunge": 4.2,
+          "cooldown": 0.6,
+          "growl_pitch": 0.6,
+          "use": {
+            "near": 1.0
+          },
+          "max_repeat": 2,
+          "chain": [
+            {
+              "to": "slice",
+              "p": 0.35
+            },
+            {
+              "to": "chop",
+              "p": 0.2,
+              "phase": 2
+            }
+          ]
+        },
+        "spin": {
+          "type": "melee",
+          "range": 3.4,
+          "clip": "2H_Melee_Attack_Spin",
+          "clip_from": 0.0,
+          "clip_speed": 0.8,
+          "telegraph": 1.0,
+          "active": 0.45,
+          "recovery": 1.0,
+          "damage": 2,
+          "knockback": 8.0,
+          "reach": 0.0,
+          "radius": 3.3,
+          "lunge": 1.5,
+          "cooldown": 0.8,
+          "unparryable": true,
+          "growl_pitch": 0.55,
+          "use": {
+            "near": 0.6,
+            "behind": 3.0
+          }
+        },
+        "slam": {
+          "type": "slam",
+          "range": 9.0,
+          "clip": "2H_Melee_Attack_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 0.8,
+          "telegraph": 1.15,
+          "active": 0.2,
+          "recovery": 1.3,
+          "damage": 2,
+          "knockback": 6.0,
+          "reach": 1.8,
+          "radius": 1.3,
+          "lunge": 0.0,
+          "cooldown": 0.9,
+          "unblockable": true,
+          "wave_speed": 8.5,
+          "wave_range": 8.5,
+          "growl_pitch": 0.5,
+          "use": {
+            "near": 0.15,
+            "mid": 0.9,
+            "far": 0.5
+          },
+          "chain": [
+            {
+              "to": "slam",
+              "p": 0.45,
+              "phase": 2
+            }
+          ]
+        },
+        "slice": {
+          "type": "melee",
+          "range": 3.4,
+          "clip": "2H_Melee_Attack_Slice",
+          "clip_from": 0.0,
+          "clip_speed": 0.5,
+          "telegraph": 0.85,
+          "active": 0.2,
+          "recovery": 0.9,
+          "damage": 2,
+          "knockback": 7.5,
+          "reach": 0.9,
+          "radius": 2.6,
+          "lunge": 2.0,
+          "cooldown": 0.6,
+          "unparryable": true,
+          "growl_pitch": 0.55,
+          "use": {
+            "near": 0.45
+          }
+        },
+        "thrust": {
+          "type": "melee",
+          "range": 7.0,
+          "clip": "2H_Melee_Attack_Stab",
+          "clip_from": 0.0,
+          "clip_speed": 0.45,
+          "telegraph": 0.9,
+          "active": 0.16,
+          "recovery": 1.0,
+          "damage": 2,
+          "knockback": 6.0,
+          "reach": 2.3,
+          "radius": 1.1,
+          "lunge": 3.0,
+          "leap_speed": 9.0,
+          "leap_from": 0.55,
+          "cooldown": 0.7,
+          "growl_pitch": 0.6,
+          "use": {
+            "near": 0.25,
+            "mid": 1.0
+          }
+        },
+        "leap": {
+          "type": "melee",
+          "range": 13.0,
+          "clip": "1H_Melee_Attack_Jump_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 0.66,
+          "telegraph": 1.15,
+          "active": 0.18,
+          "recovery": 1.2,
+          "damage": 3,
+          "knockback": 8.0,
+          "reach": 1.6,
+          "radius": 1.6,
+          "leap_speed": 14.0,
+          "leap_from": 0.35,
+          "hop": 1.4,
+          "cooldown": 0.9,
+          "growl_pitch": 0.5,
+          "use": {
+            "mid": 0.6,
+            "far": 1.4
+          }
+        },
+        "summon": {
+          "type": "summon",
+          "range": 99.0,
+          "clip": "Taunt_Longer",
+          "clip_from": 0.0,
+          "clip_speed": 1.0,
+          "telegraph": 1.3,
+          "active": 0.1,
+          "recovery": 0.6,
+          "cooldown": 1.0,
+          "unblockable": true,
+          "growl_pitch": 0.45,
+          "count": 2
+        }
       },
-      "cries": {"hurt": "cry_bones", "death": "cry_beast", "alert": "cry_beast"}
+      "cries": {
+        "hurt": "cry_bones",
+        "death": "cry_beast",
+        "alert": "cry_beast"
+      },
+      "bands": {
+        "near": 3.6,
+        "mid": 7.5,
+        "far": 13.0
+      },
+      "chain_min": 0.62,
+      "chain_k": 0.8,
+      "first_attack": "chop"
     }
   },
-  "tokens": {"melee": 1, "ranged": 2}
+  "tokens": {
+    "melee": 1,
+    "ranged": 2
+  }
 }
