@@ -1,0 +1,21 @@
+{
+  "_comment": "Дыра из отзыва: воеводу нельзя убить огнём из-за порога. Из сеней три огня — урона нет, не проснулся; вошёл в зал — бой начался, огонь ранит.",
+  "level": "crypt",
+  "spawn": "boss",
+  "steps": [
+    {"at": 0.3, "player": {"mana": 10}},
+    {"at": 0.5, "press": "spell_1"},
+    {"at": 1.8, "press": "spell_1"},
+    {"at": 3.1, "press": "spell_1"},
+    {"at": 4.6, "expect_enemy": {"name": "Воевода", "hp": 60, "awake": false, "ignored_hits_min": 2}},
+    {"at": 4.7, "player": {"mana": 10}},
+    {"at": 4.8, "hold": ["move_forward"]},
+    {"at": 7.0, "release": ["move_forward"]},
+    {"at": 7.4, "expect_enemy": {"name": "Воевода", "awake": true}},
+    {"at": 7.5, "enemy": {"name": "Воевода", "freeze": true}},
+    {"at": 7.6, "press": "lock"},
+    {"at": 8.0, "press": "spell_1"},
+    {"at": 9.6, "expect_enemy": {"name": "Воевода", "hp_max": 58}},
+    {"at": 9.8, "end": true}
+  ]
+}

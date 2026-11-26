@@ -528,6 +528,16 @@ func _build_locks() -> void:
 		var room := str(l["room"])
 		_locks.append({"room": room, "rect": room_rect(room), "gates": l.get("gates", []), "enemies": l.get("enemies", []),
 			"boss": str(l.get("boss", "")), "state": "done" if Game.has_flag("clear_" + room) else "idle"})
+		if not Game.has_flag("clear_" + room):
+			_set_dormant(l.get("enemies", []), true)
+
+
+## Хозяева запертого зала спят, пока бой не начался (из-за двери их не убить).
+func _set_dormant(names: Array, on: bool) -> void:
+	for nm in names:
+		var e := _objs.get(str(nm)) as Enemy
+		if e != null and is_instance_valid(e):
+			e.dormant = on
 
 
 func _physics_process(_dt: float) -> void:
@@ -554,6 +564,7 @@ func _all_dead(names: Array) -> bool:
 
 func _lock_start(l: Dictionary) -> void:
 	l["state"] = "fight"
+	_set_dormant(l["enemies"], false)
 	for g in l["gates"]:
 		(_links[str(g)] as Gate).close()
 	Audio.play("wall_rise", -4.0, 0.8)
@@ -615,6 +626,7 @@ func on_respawn() -> void:
 			var e := _objs.get(str(nm)) as Enemy
 			if e != null and is_instance_valid(e):
 				e.reset_fight()
+		_set_dormant(l["enemies"], true)
 		if str(l["boss"]) != "":
 			hud.show_boss(null, "")
 			Audio.music("crypt")

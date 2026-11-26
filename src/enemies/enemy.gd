@@ -31,6 +31,10 @@ var alerted := false
 var last_result := ""       # чем кончился последний удар по герою: parry / block / hit / dodged
 ## Замер для сценариев: ИИ сам ничего не решает (стоит и смотрит на героя), удары — только по команде.
 var frozen := false
+## Хозяин запертого зала (босс, громила): до начала боя спит — не замечает героя и не получает урона
+## (из-за двери не убить огнём). Бой начинается, когда герой вошёл и двери закрылись (Crypt._lock_start).
+var dormant := false
+var ignored_hits := 0       # сколько ударов отскочило, пока спал (для проверок)
 var _since_hit := 99.0
 var _cooldown := 0.0
 var _knock := Vector3.ZERO
@@ -191,7 +195,7 @@ func _idle(dt: float) -> void:
 		return
 	_slow(dt)
 	view.play(rest, 0.2)
-	if target != null and in_leash() and _player_dist() < float(d.get("notice", 12.0)) and _sees_player():
+	if not dormant and target != null and in_leash() and _player_dist() < float(d.get("notice", 12.0)) and _sees_player():
 		alerted = true
 		_cry("alert")
 		Audio.combat_ping()
@@ -557,6 +561,12 @@ func can_be_grabbed() -> bool:
 func take_hit(hit: Dictionary) -> String:
 	if state in [S.DEAD, S.GRABBED]:
 		return "ignored"
+	if dormant:
+		ignored_hits += 1
+		# спит до начала боя: удар отскакивает, видно и слышно, что так нельзя
+		Fx.spark(get_parent(), hit.get("pos", global_position + Vector3.UP), "block")
+		Audio.play_at("hit_wall", global_position, -6.0, 0.7)
+		return "ignored"
 	var src := hit.get("source") as Node3D
 	var counter := str(hit.get("kind", "")) == "counter"
 	hp = maxi(0, hp - int(hit.get("damage", 1)))
@@ -812,5 +822,5 @@ func _update_bar() -> void:
 
 
 func debug_state() -> Dictionary:
-	return {"name": str(name), "state": NAMES[state], "hp": hp, "poise": poise, "last": last_result,
+	return {"name": str(name), "state": NAMES[state], "hp": hp, "poise": poise, "last": last_result, "ignored_hits": ignored_hits, "dormant": dormant,
 		"pos": [snappedf(global_position.x, 0.01), snappedf(global_position.y, 0.01), snappedf(global_position.z, 0.01)]}

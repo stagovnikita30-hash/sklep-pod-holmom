@@ -131,6 +131,8 @@ func _attack(dt: float) -> void:
 
 
 func take_hit(hit: Dictionary) -> String:
+	if dormant:
+		return super.take_hit(hit)
 	if not awake and state != S.DEAD:
 		wake()
 	var r := super.take_hit(hit)

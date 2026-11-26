@@ -98,6 +98,11 @@ func _raw_height(x: float, z: float) -> float:
 	var rd := road_distance(x, z)
 	if rd < road_w + 3.0:
 		h = lerpf(h, _road_y(x, z), (1.0 - smoothstep(road_w, road_w + 3.0, rd)) * 0.85)
+	# подъём к плато — пологая насыпь: по бокам дороги склон не круче 0,5 м на метр, без ям, откуда не вылезти
+	if rd < 14.0:
+		var ry := _road_y(x, z)
+		if ry > 0.05:
+			h = maxf(h, ry - maxf(0.0, rd - road_w) * 0.5)
 	# река: русло ниже воды, мягкие берега; у моста — та же река
 	var dz := absf(z - river_center(x))
 	var bank := 1.0 - smoothstep(river_half - 1.0, river_half + 2.5, dz)
@@ -122,9 +127,9 @@ func _road_y(x: float, z: float) -> float:
 			plateau_y = float(p["y"])
 			plateau_z = (p["c"] as Vector2).y + float(p["r"])
 	var from_z := river_center(x) - river_half - 1.0
-	if z < from_z and z > plateau_z:
+	if z < from_z and z >= plateau_z:
 		return lerpf(0.0, plateau_y, smoothstep(from_z, plateau_z, z))
-	return best if bd < 0.0 else 0.0
+	return best if bd <= 0.0 else 0.0          # на самой границе площадки — её высота (иначе на стыке была канава)
 
 
 func road_distance(x: float, z: float) -> float:
@@ -173,3 +178,47 @@ func masks(x: float, z: float) -> Vector2:
 	var road := 1.0 - smoothstep(road_w * 0.55, road_w + 0.7, rd)
 	var sq := 1.0 - smoothstep(square_r - 1.2, square_r + 0.4, Vector2(x, z).distance_to(square))
 	return Vector2(road, sq)
+
+
+## Ловушки рельефа: клетки сетки 1 м, куда от start можно дойти (спуск — любой, подъём — не круче max_rise на метр),
+## но откуда к start не вернуться. Нужен bake(). Возвращает мировые точки (x, z) таких клеток.
+func traps(start: Vector2, max_rise: float = 0.95) -> Array:
+	var n := SIZE + 1
+	var half := SIZE * 0.5
+	var sx := clampi(int(round(start.x + half)), 0, SIZE)
+	var sz := clampi(int(round(start.y + half)), 0, SIZE)
+	var s0 := sz * n + sx
+	var fwd := PackedByteArray()
+	var back := PackedByteArray()
+	fwd.resize(n * n)
+	back.resize(n * n)
+	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
+	for pass_ in 2:
+		var mark := fwd if pass_ == 0 else back
+		var q := PackedInt32Array([s0])
+		mark[s0] = 1
+		var head := 0
+		while head < q.size():
+			var c := q[head]
+			head += 1
+			var cx := c % n
+			var cz := c / n
+			for d in dirs:
+				var nx: int = cx + d.x
+				var nz: int = cz + d.y
+				if nx < 0 or nz < 0 or nx > SIZE or nz > SIZE:
+					continue
+				var nb := nz * n + nx
+				if mark[nb] == 1:
+					continue
+				var lim := max_rise * (1.4142 if d.x != 0 and d.y != 0 else 1.0)
+				var rise: float = (_grid[nb] - _grid[c]) if pass_ == 0 else (_grid[c] - _grid[nb])
+				if rise <= lim:
+					mark[nb] = 1
+					q.append(nb)
+	var out: Array = []
+	for i in n * n:
+		if fwd[i] == 1 and back[i] == 0:
+			out.append(Vector2(i % n - half, i / n - half))
+	return out
+

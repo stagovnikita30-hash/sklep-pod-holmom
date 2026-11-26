@@ -15,7 +15,7 @@ const TESTS := [
 	"test_combat_phases", "test_combat_defend", "test_combat_misc", "test_attack_tokens", "test_combat_data", "test_hitstop",
 	"test_kaykit_view", "test_impact",
 	"test_spell_rules", "test_spell_data", "test_game_state", "test_yard", "test_crypt_rules", "test_boss_rules",
-	"test_dtl", "test_dialogue_files", "test_trials",
+	"test_dtl", "test_dialogue_files", "test_trials", "test_world_traps",
 ]
 
 
@@ -775,3 +775,15 @@ func test_trials() -> bool:
 				found = true
 		ok(found, "%s: комната запирается на этого босса" % id)
 	return true
+
+
+## Мир: ни одной ямы, куда можно спуститься от старта, но откуда не подняться обратно (отзыв капитана: обрыв у холма).
+func test_world_traps() -> bool:
+	var d := Content.load_json("res://data/world.json")
+	var wt := WorldTerrain.new(d)
+	wt.bake()
+	var st: Array = d["spawns"]["start"]["at"]
+	var t := wt.traps(Vector2(float(st[0]), float(st[1])), 0.95)
+	ok(t.is_empty(), "в мире нет ловушек рельефа (%d клеток, первая %s)" % [t.size(), str(t[0]) if not t.is_empty() else "-"])
+	return true
+
