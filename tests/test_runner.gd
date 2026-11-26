@@ -548,6 +548,16 @@ func test_spell_rules() -> bool:
 
 ## Склеп: карта связна, данные без ошибок, пройти можно и застрять нельзя ни в каком порядке.
 func test_crypt_rules() -> bool:
+	# имена сундуков, дверей и решёток — в общих флагах игры: между этажами не повторяются
+	var names_seen := {}
+	for lv in ["crypt", "caves"]:
+		var dl := Content.load_json("res://data/%s.json" % lv)
+		for o in dl["objects"]:
+			ok(not names_seen.has(str(o["name"])), "%s: имя %s не повторяет другой этаж" % [lv, str(o["name"])])
+			names_seen[str(o["name"])] = lv
+		for l in dl["links"]:
+			ok(not names_seen.has(str(l["id"])), "%s: проход %s не повторяет другой этаж" % [lv, str(l["id"])])
+			names_seen[str(l["id"])] = lv
 	for lv in ["caves"]:
 		var dd := Content.load_json("res://data/%s.json" % lv)
 		var bb := DungeonRules.problems(dd)
@@ -684,12 +694,13 @@ func test_spell_data() -> bool:
 	var d := Content.load_json("res://data/spells.json")
 	ok(not d.is_empty(), "data/spells.json читается")
 	var keys := {}
-	for id in ["fire", "wind", "ward", "heal"]:
+	for id in ["fire", "wind", "ward", "heal", "golem"]:
 		ok(d["spells"].has(id), "есть заклинание " + id)
 		var s: Dictionary = d["spells"][id]
 		ok(float(s["cost"]) <= float(d["mana"]["max"]), id + ": стоит не дороже всей маны")
 		keys[int(s["key"])] = true
-	ok(keys.has(1) and keys.has(2) and keys.has(3) and keys.has(4), "клавиши 1–4 заняты по одной")
+	ok(keys.has(1) and keys.has(2) and keys.has(3) and keys.has(4) and keys.has(5), "клавиши 1–5 заняты по одной")
+	ok(InputMap.has_action("spell_5"), "клавиша 5 — голем")
 	var v := ActorView.new()
 	add_child(v)
 	v.setup("res://assets/kaykit/adventurers/characters/Knight.glb", 1.8, 180.0)

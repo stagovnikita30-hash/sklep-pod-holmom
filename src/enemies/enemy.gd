@@ -734,6 +734,11 @@ func _die() -> void:
 	if _bar != null:
 		_bar.visible = false
 	Trace.line("enemy died " + str(name))
+	var coins := int(d.get("coins", 0))
+	if coins > 0 and Game.trial.is_empty() and get_parent() != null:
+		var pk := Pickup.new()
+		get_parent().add_child(pk)
+		pk.setup("coin", global_position + Vector3.UP * 0.1, coins)
 	var od: Dictionary = d.get("on_death", {})
 	if od.has("zone") and get_parent() != null:
 		var hz := Hazard.new()

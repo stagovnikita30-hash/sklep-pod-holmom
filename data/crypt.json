@@ -54,7 +54,7 @@
     {"type": "sign", "name": "Табличка-вход", "room": "E", "at": [9.2, 14.2], "yaw": 25, "text": "Склеп под холмом. Здесь спит тот, кто украл голос колокола."},
     {"type": "barrel", "name": "Бочка-1", "room": "E", "at": [11.3, 13.0], "drop": "heart"},
     {"type": "barrel", "name": "Бочка-2", "room": "E", "at": [11.3, 13.35], "drop": "mana"},
-    {"type": "barrel", "name": "Бочка-3", "room": "E", "at": [8.75, 15.2], "drop": ""},
+    {"type": "barrel", "name": "Бочка-3", "room": "E", "at": [8.75, 15.2], "drop": "coin"},
     {"type": "enemy", "kind": "minion", "name": "Костяшка-1", "room": "E", "at": [10.0, 13.2]},
 
     {"type": "rest", "name": "Жаровня-зал", "room": "H", "at": [8.6, 12.2]},

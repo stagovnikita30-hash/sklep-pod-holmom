@@ -61,7 +61,7 @@ func _break() -> void:
 	if drop != "":
 		var pk := Pickup.new()
 		get_parent().add_child(pk)
-		pk.setup(drop, global_position + Vector3.UP * 0.4)
+		pk.setup(drop, global_position + Vector3.UP * 0.4, 3 if drop == "coin" else 1)
 	queue_free()
 
 

@@ -5,6 +5,7 @@
     "fire": {"key": 1, "name": "Огонь", "cost": 2, "cast": 0.28, "recover": 0.25, "clip": "Spellcast_Shoot", "clip_from": 0.1, "clip_speed": 1.4, "speed": 15.0, "radius": 0.35, "damage": 2, "poise": 2, "knockback": 3.0, "life": 2.5, "blast": 1.6, "aim_range": 16.0, "aim_assist": 26.0},
     "wind": {"key": 2, "name": "Ветер", "cost": 2, "cast": 0.3, "recover": 0.3, "clip": "Spellcast_Shoot", "clip_from": 0.1, "clip_speed": 1.3, "range": 6.5, "half_angle": 38.0, "push": 10.0, "poise": 3, "damage": 0},
     "ward": {"key": 3, "name": "Оберег", "cost": 3, "cast": 0.4, "recover": 0.2, "clip": "Spellcast_Raise", "clip_from": 0.3, "clip_speed": 1.6, "duration": 7.0, "charges": 3},
-    "heal": {"key": 4, "name": "Лечение", "cost": 4, "cast": 0.9, "recover": 0.2, "clip": "Spellcast_Raise", "clip_from": 0.2, "clip_speed": 1.1, "amount": 3}
+    "heal": {"key": 4, "name": "Лечение", "cost": 4, "cast": 0.9, "recover": 0.2, "clip": "Spellcast_Raise", "clip_from": 0.2, "clip_speed": 1.1, "amount": 3},
+    "golem": {"key": 5, "name": "Голем", "cost": 6, "cast": 0.7, "recover": 0.3, "clip": "Spellcast_Raise", "clip_from": 0.1, "clip_speed": 1.0, "life": 20.0, "height": 3.0, "damage": 2, "poise": 4.0, "knockback": 6.0, "rest": 1.3}
   }
 }

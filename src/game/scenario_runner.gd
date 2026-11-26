@@ -147,6 +147,10 @@ func _run(s: Dictionary) -> void:
 		if pl.has("hp"):
 			p.hp = int(pl["hp"])
 			p.hp_changed.emit(p.hp, p.max_hp)
+		if pl.has("items"):
+			for it in pl["items"]:
+				Game.items[str(it)] = int(pl["items"][it])
+			Game.changed.emit()
 		if pl.has("mana"):
 			p.mana = float(pl["mana"])
 			p.mana_changed.emit(p.mana, p.max_mana)
@@ -177,7 +181,7 @@ func _run(s: Dictionary) -> void:
 		var st := {"level": str(arena.id), "hp_bonus": Game.hp_bonus}
 		for it in Game.items.keys():
 			st["item_" + str(it)] = Game.items[it]
-		for sp in ["fire", "wind", "ward", "heal"]:
+		for sp in ["fire", "wind", "ward", "heal", "golem"]:
 			st["spell_" + sp] = Game.knows(sp)
 		for k in eg.keys():
 			var base := str(k).trim_suffix("_min").trim_suffix("_max").trim_suffix("_not")

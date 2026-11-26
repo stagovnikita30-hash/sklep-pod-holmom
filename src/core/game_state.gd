@@ -25,13 +25,13 @@ func _init() -> void:
 ## Новая игра. all_spells — тренировочная арена.
 func reset(all_spells: bool = false) -> void:
 	flags = {}
-	items = {"key": 0}
+	items = {"key": 0, "potion": 1, "coin": 0}
 	quests = {}
 	hero = {}
 	hp_bonus = 0
 	trial = {}
 	spells = {}
-	for s in (["fire", "wind", "ward", "heal"] if all_spells else START_SPELLS):
+	for s in (["fire", "wind", "ward", "heal", "golem"] if all_spells else START_SPELLS):
 		spells[s] = true
 	changed.emit()
 

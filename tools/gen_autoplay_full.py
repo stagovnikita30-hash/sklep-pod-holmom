@@ -149,7 +149,15 @@ shot("06_воевода")
 go((0.0, -30.0), (0.0, -35.2), timeout=20)
 use("Сундук-R", (0.0, -36.6), wait=2.4)
 expect(flag={"shard": True})
-use("Портал", (2.2, -39.2))
+# вниз, в пещеры: маршрут пещер из tests/autoplay/caves.json (собирает tools/gen_autoplay_caves.py), без «выдачи» ветра
+go((-1.0, -38.0), (-4.0, -40.0), (-4.0, -43.0), timeout=20, fight=False)
+T.append({"do": "wait_level", "id": "caves", "timeout": 10})
+with io.open(os.path.join(ROOT, "tests", "autoplay", "caves.json"), encoding="utf-8") as cf:
+    for ct in json.load(cf)["tasks"]:
+        if ct["do"] not in ("grant", "end"):
+            T.append(ct)
+T.append({"do": "goto", "path": [[-8.0, -28.6], [-6.4, -30.4]], "timeout": 15, "fight": False})
+T.append({"do": "use", "name": "Портал-пещеры", "path": [[-7.6, -30.4]], "timeout": 20})
 T.append({"do": "wait_level", "id": "world", "timeout": 10})
 
 # ---------------------------------------------------------------- домой: колокол

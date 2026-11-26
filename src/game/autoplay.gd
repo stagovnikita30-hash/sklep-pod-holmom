@@ -703,7 +703,7 @@ func _tap_action(a: String) -> void:
 
 
 func _release_all() -> void:
-	for a in MOVES + ["sprint", "block", "attack", "interact", "roll", "lock", "spell_1", "spell_2", "spell_3", "spell_4"]:
+	for a in MOVES + ["sprint", "block", "attack", "interact", "roll", "lock", "spell_1", "spell_2", "spell_3", "spell_4", "spell_5"]:
 		if Input.is_action_pressed(a):
 			Input.action_release(a)
 

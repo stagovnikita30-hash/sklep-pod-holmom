@@ -28,7 +28,7 @@ func setup(p: Player) -> void:
 	# именно and_offsets: иначе у узла, уже стоящего в дереве, размер остаётся нулевым и всё нижнее уезжает за экран
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint = UiKit.label("WASD — идти · Shift — бег · Пробел — перекат · ЛКМ — меч (держать — сильный) · ПКМ — щит (вовремя — парирование, затем ЛКМ) · F — схватить / бросить · 1–4 — магия · E — действие · Tab — захват цели · Esc — пауза", 15, Color(UiKit.INK, 0.85))
+	_hint = UiKit.label("WASD — идти · Shift — бег · Пробел — перекат · ЛКМ — меч (держать — сильный) · ПКМ — щит (вовремя — парирование, затем ЛКМ) · F — схватить / бросить · 1–5 — магия · Q — зелье · E — действие · Tab — захват цели · Esc — пауза", 15, Color(UiKit.INK, 0.85))
 	_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	_hint.anchor_top = 1.0
 	_hint.anchor_bottom = 1.0
@@ -214,6 +214,7 @@ func _draw() -> void:
 	_draw_mana()
 	_draw_spells()
 	_draw_keys()
+	_draw_purse()
 	_draw_boss()
 	if player.lock_target == null or player.camera_rig == null:
 		return
@@ -255,7 +256,8 @@ func _draw_spells() -> void:
 	var size_px := 54.0
 	var y := size.y - 112.0
 	var x0 := size.x * 0.5 - list.size() * (size_px + 10.0) * 0.5
-	var colors := {"fire": Color(1.0, 0.5, 0.2), "wind": Color(0.6, 0.9, 1.0), "ward": Color(0.45, 0.65, 1.0), "heal": Color(0.4, 1.0, 0.5)}
+	var colors := {"fire": Color(1.0, 0.5, 0.2), "wind": Color(0.6, 0.9, 1.0), "ward": Color(0.45, 0.65, 1.0), "heal": Color(0.4, 1.0, 0.5),
+		"golem": Color(0.8, 0.75, 0.65)}
 	for i in list.size():
 		var id: String = list[i][0]
 		var sp: Dictionary = list[i][1]
@@ -294,6 +296,12 @@ func _icon(id: String, c: Vector2, r: float, col: Color) -> void:
 		"ward":
 			draw_arc(c, r * 0.85, 0.0, TAU, 28, col, 3.0, true)
 			draw_circle(c, r * 0.28, Color(col, col.a * 0.6))
+		"golem":
+			# каменная фигура: голова, плечи-глыбы, туловище
+			draw_rect(Rect2(c + Vector2(-r * 0.3, -r * 0.95), Vector2(r * 0.6, r * 0.5)), col)
+			draw_rect(Rect2(c + Vector2(-r * 0.95, -r * 0.35), Vector2(r * 0.55, r * 0.6)), col)
+			draw_rect(Rect2(c + Vector2(r * 0.4, -r * 0.35), Vector2(r * 0.55, r * 0.6)), col)
+			draw_rect(Rect2(c + Vector2(-r * 0.4, -r * 0.4), Vector2(r * 0.8, r * 1.3)), Color(col, col.a * 0.85))
 		"heal":
 			draw_rect(Rect2(c + Vector2(-r * 0.22, -r * 0.8), Vector2(r * 0.44, r * 1.6)), col)
 			draw_rect(Rect2(c + Vector2(-r * 0.8, -r * 0.22), Vector2(r * 1.6, r * 0.44)), col)
@@ -317,6 +325,31 @@ func _draw_keys() -> void:
 	draw_line(c + Vector2(8, 4), c + Vector2(34, 20), Color(1.0, 0.82, 0.3), 5.0)
 	draw_line(c + Vector2(28, 16), c + Vector2(24, 24), Color(1.0, 0.82, 0.3), 4.0)
 	draw_string(ThemeDB.fallback_font, c + Vector2(44, 10), "× %d" % n, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 0.95, 0.8))
+
+
+## Кошелёк под маной (монеты) и зелья (Q) — слева от заклинаний.
+func _draw_purse() -> void:
+	var coins := Game.item_count("coin")
+	var c := Vector2(36, 100)
+	draw_circle(c, 9.0, Color(1.0, 0.8, 0.25))
+	draw_circle(c, 6.0, Color(0.85, 0.62, 0.15))
+	draw_string_outline(ThemeDB.fallback_font, c + Vector2(16, 7), str(coins), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 4, Color(0, 0, 0, 0.8))
+	draw_string(ThemeDB.fallback_font, c + Vector2(16, 7), str(coins), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.93, 0.7))
+	var pots := Game.item_count("potion")
+	var n_spells: int = player.scfg.get("spells", {}).size()
+	var size_px := 54.0
+	var x0 := size.x * 0.5 - n_spells * (size_px + 10.0) * 0.5 - size_px - 22.0
+	var rect := Rect2(x0, size.y - 112.0, size_px, size_px)
+	draw_rect(rect, Color(0.07, 0.06, 0.06, 0.75))
+	draw_rect(rect, Color(0.85, 0.7, 0.4, 0.85 if pots > 0 else 0.3), false, 2.0)
+	var ctr := rect.get_center() + Vector2(0, 4)
+	var col := Color(0.95, 0.3, 0.35, 1.0 if pots > 0 else 0.25)
+	draw_circle(ctr + Vector2(0, 4), 12.0, col)
+	draw_rect(Rect2(ctr + Vector2(-4, -16), Vector2(8, 10)), Color(0.8, 0.8, 0.85, col.a))
+	draw_string(ThemeDB.fallback_font, rect.position + Vector2(5, 17), "Q", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.85))
+	draw_string(ThemeDB.fallback_font, rect.position + Vector2(size_px - 18, size_px - 5), "×%d" % pots, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 0.9, 0.85, 0.95))
+	draw_string_outline(ThemeDB.fallback_font, rect.position + Vector2(-5, size_px + 15), "Зелье", HORIZONTAL_ALIGNMENT_CENTER, size_px + 10, 13, 4, Color(0, 0, 0, 0.8))
+	draw_string(ThemeDB.fallback_font, rect.position + Vector2(-5, size_px + 15), "Зелье", HORIZONTAL_ALIGNMENT_CENTER, size_px + 10, 13, Color(1, 0.97, 0.88, 0.95 if pots > 0 else 0.4))
 
 
 ## Полоса здоровья босса вверху по центру, с именем; жёлтая «догоняет» красную.

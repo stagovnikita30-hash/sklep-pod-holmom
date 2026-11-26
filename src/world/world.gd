@@ -404,6 +404,17 @@ func on_dialogue_signal(arg: String) -> void:
 			Audio.play("legend", -2.0, 0.55)
 			Fx.shake(0.25)
 			hud.banner("Колокол снова звонит!", 4.0)
+		"buy_potion", "buy_potion3":
+			var n := 3 if arg == "buy_potion3" else 1
+			var price := 22 if n == 3 else 8
+			if Game.use_item("coin", price):
+				Game.add_item("potion", n)
+				Audio.play("win", -8.0, 1.3)
+				Game.toast.emit("Зелье ×%d — пить на Q" % n)
+		"bounty_pay":
+			Game.add_item("coin", 30)
+			Audio.play("win", -4.0)
+			Game.toast.emit("+30 монет")
 		"heal":
 			player.heal(99)
 			Fx.heal_burst(self, player.global_position + Vector3.UP * 0.9)

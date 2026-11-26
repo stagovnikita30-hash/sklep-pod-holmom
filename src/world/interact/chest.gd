@@ -67,10 +67,12 @@ func _give(p: Player) -> void:
 			Game.set_flag("shard_caves")
 			text = "Осколок глубин: здоровья больше!"
 			_pop("coin_stack_large.gltf.glb")
-		"spell:wind", "spell:ward":
+		"spell:wind", "spell:ward", "spell:golem":
 			var sp := item.trim_prefix("spell:")
 			Game.learn(sp)
-			text = "Свиток: %s (клавиша %d)" % [{"wind": "ветер", "ward": "оберег"}[sp], {"wind": 2, "ward": 3}[sp]]
+			if sp == "golem" and p.get_parent() is Level:
+				(p.get_parent() as Level).tip("golem")
+			text = "Свиток: %s (клавиша %d)" % [{"wind": "ветер", "ward": "оберег", "golem": "каменный голем"}[sp], {"wind": 2, "ward": 3, "golem": 5}[sp]]
 			_pop("plate_small.gltf.glb")
 		"heart":
 			if is_instance_valid(p):

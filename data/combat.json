@@ -190,7 +190,8 @@
         "hurt": "cry_bones",
         "death": "cry_bones",
         "alert": "cry_growl"
-      }
+      },
+      "coins": 2
     },
     "archer": {
       "name": "Скелет-стрелок",
@@ -231,7 +232,8 @@
         "hurt": "cry_bones",
         "death": "cry_bones",
         "alert": "cry_bones"
-      }
+      },
+      "coins": 2
     },
     "minion": {
       "name": "Костяшка",
@@ -275,7 +277,8 @@
         "hurt": "cry_bones",
         "death": "cry_bones",
         "alert": "cry_bones"
-      }
+      },
+      "coins": 1
     },
     "brute": {
       "name": "Громила",
@@ -412,7 +415,8 @@
           ]
         }
       },
-      "parry_memory": 8.0
+      "parry_memory": 8.0,
+      "coins": 10
     },
     "warlord": {
       "name": "Костяной воевода",
@@ -628,7 +632,8 @@
       },
       "chain_min": 0.62,
       "chain_k": 0.8,
-      "first_attack": "chop"
+      "first_attack": "chop",
+      "coins": 20
     },
     "goblin": {
       "name": "Гоблин-воришка",
@@ -671,7 +676,8 @@
         "hurt": "cry_squeal",
         "death": "cry_squeal",
         "alert": "cry_laugh_hi"
-      }
+      },
+      "coins": 3
     },
     "gnome": {
       "name": "Гном-бородач",
@@ -712,7 +718,8 @@
       },
       "weak": [
         "wind"
-      ]
+      ],
+      "coins": 2
     },
     "ogre": {
       "name": "Огр",
@@ -844,7 +851,8 @@
       },
       "parry_memory": 8.0,
       "look": "ogre",
-      "wind_proof": true
+      "wind_proof": true,
+      "coins": 8
     },
     "bull": {
       "name": "Бык-мужик",
@@ -956,7 +964,8 @@
       },
       "parry_memory": 8.0,
       "look": "bull",
-      "wind_proof": true
+      "wind_proof": true,
+      "coins": 6
     },
     "dark_knight": {
       "name": "Тёмный рыцарь",
@@ -1001,7 +1010,8 @@
       "no_flinch": true,
       "parries": 2,
       "parry_memory": 8.0,
-      "counter_stun": false
+      "counter_stun": false,
+      "coins": 6
     },
     "cultist": {
       "name": "Культист",
@@ -1045,7 +1055,8 @@
         "death": "cry_death_g",
         "alert": "cry_laugh"
       },
-      "coward": true
+      "coward": true,
+      "coins": 3
     },
     "ice_mage": {
       "name": "Ледяная чародейка",
@@ -1091,7 +1102,8 @@
         "hurt": "cry_gasp_g",
         "death": "cry_death_g",
         "alert": "cry_laugh_hi"
-      }
+      },
+      "coins": 3
     },
     "witch": {
       "name": "Чёрная ведьма",
@@ -1139,7 +1151,8 @@
         "zone": "ink",
         "radius": 2.0,
         "sec": 7.0
-      }
+      },
+      "coins": 4
     },
     "mushroom": {
       "name": "Грибной шаман",
@@ -1187,7 +1200,8 @@
         "zone": "poison",
         "radius": 1.8,
         "sec": 6.0
-      }
+      },
+      "coins": 3
     },
     "skeleton_mage": {
       "name": "Скелет-маг",
@@ -1231,7 +1245,8 @@
       },
       "resist": [
         "fire"
-      ]
+      ],
+      "coins": 3
     },
     "ogre_chief": {
       "name": "Огр-вожак",
@@ -1445,7 +1460,8 @@
       "taunt_clip": "Cheer",
       "summon_kind": "goblin",
       "rage_text": "Вожак в ярости!",
-      "defeat_text": "Огр-вожак повержен!"
+      "defeat_text": "Огр-вожак повержен!",
+      "coins": 25
     }
   },
   "tokens": {

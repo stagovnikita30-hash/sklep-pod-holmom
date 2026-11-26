@@ -206,16 +206,19 @@ func _read_buttons() -> void:
 	if lock:
 		_toggle_lock()
 	var spell_keys: Array = []
-	for i in range(1, 5):
+	for i in range(1, 6):
 		spell_keys.append(_pressed_now("spell_%d" % i))
 	var use := _pressed_now("interact")
+	var drink := _pressed_now("potion")
 	if talking:
 		return                                   # в разговоре нажатия читает окно; здесь — только чтобы не «залипли»
-	for i in range(1, 5):
+	for i in range(1, 6):
 		if spell_keys[i - 1]:
 			buffer.push("spell_%d" % i, _now)
 	if use:
 		buffer.push("interact", _now)
+	if drink:
+		buffer.push("potion", _now)
 
 
 # ---------------------------------------------------------------- передвижение
@@ -689,15 +692,32 @@ func _give_mana(n: float) -> void:
 
 
 ## Нажата клавиша заклинания (1–4) и хватает маны — начать. Не хватает — сухой звук и вспышка слота.
+## Зелье (Q): лечит, но пока пьёшь — стоишь (уязвим). Нет зелий или здоровье полное — отказ.
+const POTION := {"cast": 0.55, "recover": 0.35, "clip": "Use_Item", "clip_speed": 1.2, "cost": 0, "heal": 6}
+
+
+func _try_potion() -> bool:
+	if not buffer.consume("potion", _now):
+		return false
+	if Game.item_count("potion") <= 0 or hp >= max_hp:
+		Audio.play_at("refusal", global_position, -6.0)
+		Game.toast.emit("Нет зелий" if Game.item_count("potion") <= 0 else "Здоровье и так полное")
+		return false
+	_start_cast("potion", POTION)
+	return true
+
+
 func _try_spell() -> bool:
-	for i in range(1, 5):
+	if _try_potion():
+		return true
+	for i in range(1, 6):
 		if not buffer.consume("spell_%d" % i, _now):
 			continue
 		for id in scfg.get("spells", {}).keys():
 			var sp: Dictionary = scfg["spells"][id]
 			if int(sp.get("key", 0)) != i:
 				continue
-			if not Game.knows(id):
+			if not Game.knows(id) or (id == "golem" and not Game.trial.is_empty()):
 				spell_denied.emit(id)
 				return false
 			if not SpellRules.can_cast(mana, float(sp.get("cost", 1))):
@@ -727,14 +747,15 @@ func _start_cast(id: String, sp: Dictionary) -> void:
 	_cast_dir = _forward()
 	_set_state(State.CAST)
 	view.play_from(str(sp.get("clip", "Spellcast_Shoot")), float(sp.get("clip_from", 0.0)), float(sp.get("clip_speed", 1.0)), 0.06)
-	Audio.play_at("conjure", global_position, -8.0, 1.1)
+	if id != "potion":
+		Audio.play_at("conjure", global_position, -8.0, 1.1)
 	Trace.line("player cast " + id)
 	combat_event.emit("cast_" + id)
 
 
 func _cast(dt: float) -> void:
-	var sp: Dictionary = scfg.get("spells", {}).get(spell_id, {})
-	var slow := 8.0 if spell_id in ["ward", "heal"] else 16.0
+	var sp: Dictionary = POTION if spell_id == "potion" else scfg.get("spells", {}).get(spell_id, {})
+	var slow := 8.0 if spell_id in ["ward", "heal", "potion"] else 16.0
 	var v := Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, slow * dt)
 	velocity.x = v.x
 	velocity.z = v.z
@@ -772,6 +793,14 @@ func _release_spell(sp: Dictionary) -> void:
 			ward_until = _now + float(sp.get("duration", 7.0))
 			Audio.play_at("ward", global_position, -1.0)
 			Fx.spark(get_parent(), global_position + Vector3.UP, "parry")
+		"golem":
+			_summon_golem(sp)
+		"potion":
+			if Game.use_item("potion"):
+				hp = mini(max_hp, hp + int(sp.get("heal", 6)))
+				hp_changed.emit(hp, max_hp)
+				Fx.heal_burst(get_parent(), global_position + Vector3.UP * 0.9)
+				Audio.play_at("heal", global_position, -2.0, 1.15)
 		"heal":
 			var was := hp
 			hp = SpellRules.heal(hp, max_hp, int(sp.get("amount", 3)))
@@ -779,6 +808,26 @@ func _release_spell(sp: Dictionary) -> void:
 			Fx.heal_burst(get_parent(), global_position + Vector3.UP * 0.9)
 			Audio.play_at("heal", global_position, -2.0)
 			Trace.line("player heal %d -> %d" % [was, hp])
+
+
+var golem: Golem
+
+
+## Каменный голем: встаёт из земли перед героем; если уже стоит — время заново.
+func _summon_golem(sp: Dictionary) -> void:
+	if golem != null and is_instance_valid(golem):
+		golem.refresh()
+		return
+	golem = Golem.new()
+	get_parent().add_child(golem)
+	golem.setup(self, sp)
+	var at := global_position + _forward() * 2.2
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 1.0, at + Vector3.UP * 1.0, LAYER_WORLD)
+	var wall := get_world_3d().direct_space_state.intersect_ray(q)
+	if not wall.is_empty():
+		at = global_position + _forward() * 0.6
+	golem.appear(at + Vector3.UP * 0.2, facing_yaw)
+	Trace.line("player golem")
 
 
 ## Куда летит огонь: в захваченную цель, иначе в ближайшего к прицелу врага или незажжённый факел, иначе прямо.

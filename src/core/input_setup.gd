@@ -17,6 +17,8 @@ const KEYS := {
 	"spell_2": [KEY_2],
 	"spell_3": [KEY_3],
 	"spell_4": [KEY_4],
+	"spell_5": [KEY_5],
+	"potion": [KEY_Q],
 }
 const MOUSE := {
 	"attack": MOUSE_BUTTON_LEFT,

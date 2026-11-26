@@ -605,6 +605,9 @@ func _lock_clear(l: Dictionary) -> void:
 	l["state"] = "done"
 	var room := str(l["room"])
 	Game.set_flag(fl("clear_" + room))
+	var qa: Array = l.get("quest", [])
+	if qa.size() == 3 and Game.quest(str(qa[0])) == int(qa[1]):
+		Game.set_quest(str(qa[0]), int(qa[2]))
 	for nm in l["enemies"]:
 		Game.set_flag(fl("dead_" + str(nm)))
 	for g in l["gates"]:
