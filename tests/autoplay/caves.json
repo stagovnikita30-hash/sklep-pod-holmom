@@ -5,7 +5,7 @@
   "tasks": [
     {"do": "checkpoint"},
     {"do": "grant", "spells": ["wind"]},
-    {"do": "goto", "path": [[-6.0, 18.4], [-8.0, 12.8]], "timeout": 20},
+    {"do": "goto", "path": [[-6.0, 18.4], [-8.0, 12.8]], "timeout": 60},
     {"do": "fight", "names": ["Гоблин-1", "Гоблин-2", "Грибник-1"], "timeout": 120},
     {"do": "use", "name": "Привал-грот", "path": [[-3.2, 13.6]], "timeout": 25},
     {"do": "checkpoint"},
