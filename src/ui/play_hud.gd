@@ -95,6 +95,54 @@ var _tip_queue: Array = []
 var _tip_t := 0.0
 
 
+var _bars: Array = []
+var _sub: Label
+
+
+## Сценка: чёрные полосы сверху и снизу, субтитр «Имя: реплика». on = false — убрать.
+func cinema(on: bool, speaker: String = "", line: String = "") -> void:
+	if _bars.is_empty():
+		for top in [true, false]:
+			var r := ColorRect.new()
+			r.color = Color(0, 0, 0, 0.92)
+			r.set_anchors_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
+			r.offset_bottom = 0.0 if not top else 0.0
+			if top:
+				r.offset_top = -110
+				r.offset_bottom = 0
+			else:
+				r.offset_top = 0
+				r.offset_bottom = 110
+			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(r)
+			_bars.append(r)
+		_sub = UiKit.label("", 26, UiKit.INK)
+		_sub.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_sub.offset_left = -560
+		_sub.offset_right = 560
+		_sub.offset_top = -100
+		_sub.offset_bottom = -20
+		add_child(_sub)
+	for i in 2:
+		var r: ColorRect = _bars[i]
+		var tw := r.create_tween()
+		if i == 0:
+			tw.tween_property(r, "offset_bottom", 110.0 if on else 0.0, 0.35)
+			tw.parallel().tween_property(r, "offset_top", 0.0 if on else -110.0, 0.35)
+		else:
+			tw.tween_property(r, "offset_top", -110.0 if on else 0.0, 0.35)
+			tw.parallel().tween_property(r, "offset_bottom", 0.0 if on else 110.0, 0.35)
+	_sub.text = ("%s: %s" % [speaker, line]) if on and line != "" else ""
+	_hint.visible = not on
+	queue_redraw()
+
+
+func cinema_on() -> bool:
+	return _sub != null and _sub.text != ""
+
+
 ## Подсказка: панель вверху по центру на ~7 с; несколько — по очереди.
 func show_tip(text: String, urgent: bool = false) -> void:
 	if _tip == null:
@@ -208,7 +256,7 @@ func _process(dt: float) -> void:
 
 
 func _draw() -> void:
-	if player == null:
+	if player == null or cinema_on():
 		return
 	_draw_health()
 	_draw_mana()

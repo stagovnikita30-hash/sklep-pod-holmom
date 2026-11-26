@@ -1,0 +1,21 @@
+{
+  "_comment": "Сценка перед боссом: двери логова закрылись — полосы, камера на воеводу, имя и реплика; герой стоит, босс не бьёт; через 3,4 с — бой. Второй раз не показывается.",
+  "level": "crypt",
+  "spawn": "boss",
+  "steps": [
+    {"at": 0.2, "set_flag": {"show_intros": true}},
+    {"at": 0.5, "hold": ["move_forward"]},
+    {"at": 2.6, "release": ["move_forward"]},
+    {"at": 2.9, "expect_game": {"intro": true}},
+    {"at": 2.95, "expect_enemy": {"name": "Воевода", "awake": false}},
+    {"at": 3.4, "shot": "01_сценка_воевода"},
+    {"at": 3.6, "hold": ["move_forward"]},
+    {"at": 4.2, "release": ["move_forward"]},
+    {"at": 4.3, "expect": {"hp": 10, "speed_max": 0.5}},
+    {"at": 6.6, "expect_game": {"intro": false}},
+    {"at": 6.7, "expect_enemy": {"name": "Воевода", "awake": true}},
+    {"at": 6.8, "expect_flag": {"intro_Воевода": true}},
+    {"at": 7.2, "shot": "02_бой_начался"},
+    {"at": 7.3, "end": true}
+  ]
+}

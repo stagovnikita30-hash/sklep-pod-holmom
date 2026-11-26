@@ -178,7 +178,8 @@ func _run(s: Dictionary) -> void:
 				printerr("SCENARIO FAIL флаг " + str(k))
 	if s.has("expect_game"):
 		var eg: Dictionary = s["expect_game"]
-		var st := {"level": str(arena.id), "hp_bonus": Game.hp_bonus}
+		var st := {"level": str(arena.id), "hp_bonus": Game.hp_bonus,
+			"intro": arena.has_method("intro_playing") and bool(arena.call("intro_playing"))}
 		for it in Game.items.keys():
 			st["item_" + str(it)] = Game.items[it]
 		for sp in ["fire", "wind", "ward", "heal", "golem"]:

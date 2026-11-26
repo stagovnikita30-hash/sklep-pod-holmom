@@ -593,7 +593,10 @@ func _lock_start(l: Dictionary) -> void:
 			continue
 		e.alerted = true
 		if e is Boss:
-			(e as Boss).wake()
+			if _wants_intro(e):
+				_boss_intro(e as Boss)
+			else:
+				(e as Boss).wake()
 			hud.show_boss(e, str(e.d.get("name", "")))
 			Audio.music("boss")
 	Trace.line("lock %s start" % str(l["room"]))
@@ -638,6 +641,76 @@ func _lock_clear(l: Dictionary) -> void:
 
 
 ## Герой погиб: незаконченные бои начинаются заново, ворота открыты.
+# ---------------------------------------------------------------- сценка перед боссом
+
+var _intro_boss: Boss
+var _intro_t := -1.0
+var _intro_cam: Camera3D
+const INTRO_SEC := 3.4
+
+
+## Сценка — один раз за игру на босса (флаг intro_<имя>); в прогонах ботов и сценариях — только если просили (show_intros).
+func _wants_intro(e: Enemy) -> bool:
+	if not Game.trial.is_empty() or Game.has_flag("intro_" + str(e.name)):
+		return false
+	return not Game.dev_run or Game.has_flag("show_intros")
+
+
+## Камера медленно наезжает на босса, полосы, имя и реплика; герой стоит, бой — когда сценка кончится (E/ЛКМ — пропустить).
+func _boss_intro(b: Boss) -> void:
+	Game.set_flag("intro_" + str(b.name))
+	_intro_boss = b
+	_intro_t = 0.0
+	b.frozen = true
+	player.talking = true
+	player.velocity = Vector3.ZERO
+	var fwd := Vector3(-sin(b.facing_yaw), 0.0, -cos(b.facing_yaw))
+	var h := float(b.d.get("height", 3.0))
+	var look := b.global_position + Vector3.UP * h * 0.72
+	_intro_cam = Camera3D.new()
+	_intro_cam.fov = 48.0
+	add_child(_intro_cam)
+	_intro_cam.look_at_from_position(b.global_position + fwd * (h * 1.9) + Vector3.UP * h * 0.55 + Vector3(0.6, 0, 0), look)
+	_intro_cam.current = true
+	var tw := _intro_cam.create_tween()
+	tw.tween_property(_intro_cam, "fov", 38.0, INTRO_SEC).set_trans(Tween.TRANS_SINE)
+	b.view.play_from(str(b.d.get("taunt_clip", "Taunt_Longer")), 0.0, 1.0, 0.1)
+	_cry_of(b)
+	hud.cinema(true, str(b.d.get("name", b.name)), str(b.d.get("intro_line", "")))
+	Trace.line("boss intro " + str(b.name))
+
+
+func _cry_of(b: Boss) -> void:
+	var ev := str(b.d.get("cries", {}).get("alert", ""))
+	if ev != "":
+		Audio.play_at(ev, b.global_position, 0.0, 0.85)
+
+
+func _intro_tick(dt: float) -> void:
+	if _intro_t < 0.0:
+		return
+	_intro_t += dt
+	var skip := _intro_t > 0.6 and (Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("attack"))
+	if _intro_t < INTRO_SEC and not skip:
+		return
+	_intro_t = -1.0
+	hud.cinema(false)
+	if _intro_cam != null:
+		_intro_cam.queue_free()
+		_intro_cam = null
+	if player.camera_rig != null:
+		player.camera_rig.camera.current = true
+		player.camera_rig.yaw = PlayerRules.yaw_of(_intro_boss.global_position - player.global_position) if is_instance_valid(_intro_boss) else player.camera_rig.yaw
+	player.talking = false
+	if is_instance_valid(_intro_boss):
+		_intro_boss.frozen = false
+		_intro_boss.wake()
+
+
+func intro_playing() -> bool:
+	return _intro_t >= 0.0
+
+
 func on_respawn() -> void:
 	for l in _locks:
 		if str(l["state"]) != "fight":
@@ -726,6 +799,7 @@ func _on_trial_death() -> void:
 
 func _process(dt: float) -> void:
 	super._process(dt)
+	_intro_tick(dt)
 	if _trial_t >= 0.0 and _trial_room != "" and hud != null:
 		_trial_t += dt
 		hud.set_trial_clock(TrialRules.clock(_trial_t) + ("   урон %d" % _trial_dmg if _trial_dmg > 0 else ""))
