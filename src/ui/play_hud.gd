@@ -12,6 +12,8 @@ var _hint: Label
 var _banner: Label
 var _prompt: Label
 var _say: PanelContainer
+var _quests: Label
+var _quest_data := {}
 var _say_text: Label
 var _say_t := 0.0
 var _banner_tw: Tween
@@ -65,6 +67,22 @@ func setup(p: Player) -> void:
 	add_child(_say)
 	Game.toast.connect(func(t: String): banner(t, 1.6))
 	Game.say.connect(_on_say)
+	_quests = UiKit.label("", 18, Color(1.0, 0.92, 0.78))
+	_quests.anchor_left = 1.0
+	_quests.anchor_right = 1.0
+	_quests.offset_left = -600
+	_quests.offset_right = -24
+	_quests.offset_top = 70
+	_quests.offset_bottom = 200
+	_quests.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_quests.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quests.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	_quests.add_theme_constant_override("shadow_offset_x", 1)
+	_quests.add_theme_constant_override("shadow_offset_y", 1)
+	add_child(_quests)
+	_quest_data = Content.load_json("res://data/quests.json")
+	Game.changed.connect(_update_quests)
+	_update_quests()
 	p.spell_denied.connect(func(id: String): _deny[id] = 1.0)
 	p.hp_changed.connect(_on_hp)
 	p.died.connect(func(): banner("Повержен…", 2.2))
@@ -87,6 +105,26 @@ func _on_hp(hp: int, _max: int) -> void:
 	if _last_hp >= 0 and hp < _last_hp:
 		_flash = 1.0
 	_last_hp = hp
+
+
+## Задания в углу: название и текущий этап (из data/quests.json); законченные — бледнее.
+func _update_quests() -> void:
+	if _quests == null:
+		return
+	var lines: PackedStringArray = []
+	for id in _quest_data.keys():
+		if str(id).begins_with("_"):
+			continue
+		var q: Dictionary = _quest_data[id]
+		var st := Game.quest(str(id))
+		if st <= 0:
+			continue
+		var text := str(q.get("stages", {}).get(str(st), ""))
+		text = Dtl.fill(text, DialogueVars.get_var, false)
+		var done := st >= int(q.get("done", 999))
+		lines.append(("✓ " if done else "◆ ") + str(q.get("title", id)) + ": " + text)
+	_quests.text = "
+".join(lines)
 
 
 func _on_say(text: String) -> void:

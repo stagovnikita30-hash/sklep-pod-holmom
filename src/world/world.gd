@@ -25,6 +25,7 @@ func build_level(spawn: String = "") -> Level:
 	_build_trees()
 	_build_bridge()
 	_build_crypt_door()
+	_build_people()
 	var sp: Dictionary = data["spawns"].get(spawn, data["spawns"]["start"])
 	var p := xz(sp["at"])
 	add_player(p + Vector3.UP * 0.05, deg_to_rad(float(sp.get("yaw", 0))))
@@ -57,6 +58,7 @@ func _build_water() -> void:
 	mat.shader = load("res://art/shaders/water.gdshader")
 	mat.set_shader_parameter("ripple_a", _noise_tex(0.05, 256, true))
 	mat.set_shader_parameter("ripple_b", _noise_tex(0.09, 256, true))
+	mat.set_shader_parameter("rough", float(data.get("terrain", {}).get("water_rough", 0.3)))
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -162,6 +164,39 @@ func _build_crypt_door() -> void:
 	add_child(x)
 	x.setup("Вход-склеп", "crypt", "door", false, "Войти в склеп")
 	x.position = base + Vector3(0.0, 0.0, 0.9)
+
+
+# ---------------------------------------------------------------- жители, травы, разговоры
+
+func _build_people() -> void:
+	for d in data.get("npcs", []):
+		var n := Npc.new()
+		n.setup(d)
+		add_child(n)
+		n.place(xz(d["at"]), deg_to_rad(float(d.get("yaw", 0))))
+	for h in data.get("herbs", []):
+		if Game.has_flag("herb_" + str(h["name"])):
+			continue
+		var hb := Herb.new()
+		add_child(hb)
+		hb.setup(str(h["name"]))
+		hb.position = xz(h["at"])
+
+
+## [signal arg="…"] из разговоров.
+func on_dialogue_signal(arg: String) -> void:
+	match arg:
+		"ring_bell":
+			Game.set_flag("bell_rings")
+			Audio.play("legend", -2.0, 0.55)
+			Fx.shake(0.25)
+			hud.banner("Колокол снова звонит!", 4.0)
+		"heal":
+			player.heal(99)
+			Fx.heal_burst(self, player.global_position + Vector3.UP * 0.9)
+			Audio.play("win", -6.0, 1.2)
+		_:
+			push_warning("разговор: неизвестный сигнал " + arg)
 
 
 # ---------------------------------------------------------------- деревья

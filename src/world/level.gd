@@ -9,6 +9,7 @@ var id := ""
 var player: Player
 var camera_rig: CameraRig
 var hud: PlayHud
+var dialogue: DialogueBox
 var tokens: AttackTokens
 var combat := {}            # data/combat.json
 var enemies: Array = []
@@ -93,6 +94,19 @@ func add_player(pos: Vector3, yaw: float) -> void:
 	hud = PlayHud.new()
 	layer.add_child(hud)
 	hud.setup(player)
+	dialogue = DialogueBox.new()
+	dialogue.name = "Разговор"
+	layer.add_child(dialogue)
+
+
+## Разговор из файла .dtl; [signal arg="…"] из разговора приходит в on_dialogue_signal.
+func talk(path: String) -> void:
+	if dialogue != null and not dialogue.talking:
+		dialogue.open(path, player, on_dialogue_signal)
+
+
+func on_dialogue_signal(_arg: String) -> void:
+	pass
 
 
 ## Место отдыха: отсюда герой продолжит после гибели.

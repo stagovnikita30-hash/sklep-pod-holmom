@@ -26,6 +26,8 @@ const LAYER_ACTORS := 4
 var cfg := {}
 var ccfg := {}            # data/combat.json → player
 var view: ActorView
+## Идёт разговор: герой стоит, нажатия читает окно разговора (DialogueBox).
+var talking := false
 var camera_rig: CameraRig
 var state := State.MOVE
 var state_time := 0.0
@@ -119,6 +121,8 @@ func _physics_process(dt: float) -> void:
 	_update_magic(dt)
 	_update_interact()
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if talking:
+		input = Vector2.ZERO
 	var cam_yaw := camera_rig.yaw if camera_rig != null else 0.0
 	var wish := PlayerRules.cam_relative(input, cam_yaw)
 	match state:
@@ -178,6 +182,12 @@ func _read_buttons() -> void:
 	var lock := _pressed_now("lock")
 	if state == State.DEAD:
 		return
+	if talking:
+		roll = false
+		atk = false
+		grab = false
+		blk = false
+		lock = false
 	if roll:
 		buffer.push("roll", _now)
 	if atk:
@@ -190,10 +200,16 @@ func _read_buttons() -> void:
 		_guard_at = _now
 	if lock:
 		_toggle_lock()
+	var spell_keys: Array = []
 	for i in range(1, 5):
-		if _pressed_now("spell_%d" % i):
+		spell_keys.append(_pressed_now("spell_%d" % i))
+	var use := _pressed_now("interact")
+	if talking:
+		return                                   # в разговоре нажатия читает окно; здесь — только чтобы не «залипли»
+	for i in range(1, 5):
+		if spell_keys[i - 1]:
 			buffer.push("spell_%d" % i, _now)
-	if _pressed_now("interact"):
+	if use:
 		buffer.push("interact", _now)
 
 
@@ -801,6 +817,9 @@ func _use(dt: float) -> void:
 
 ## Ближайший предмет, с которым можно взаимодействовать (E): впереди и рядом.
 func _update_interact() -> void:
+	if talking:
+		nearest = null
+		return
 	var best: Interactable = null
 	var best_d := INF
 	for n in get_tree().get_nodes_in_group("interactable"):

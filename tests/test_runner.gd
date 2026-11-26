@@ -15,6 +15,7 @@ const TESTS := [
 	"test_combat_phases", "test_combat_defend", "test_combat_misc", "test_attack_tokens", "test_combat_data", "test_hitstop",
 	"test_kaykit_view", "test_impact",
 	"test_spell_rules", "test_spell_data", "test_game_state", "test_yard", "test_crypt_rules", "test_boss_rules",
+	"test_dtl", "test_dialogue_files",
 ]
 
 
@@ -617,3 +618,100 @@ func test_trace_crash() -> bool:
 	for f in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(dir + "/" + f))
 	return true
+
+
+## Разговоры .dtl: разбор реплик, выбора, веток, set, сигналов, меток; проигрывание с переменными.
+func test_dtl() -> bool:
+	var src := "join Староста center
+# комментарий
+Староста (calm): Здравствуй, путник.
+\"Старый страж\": Тихо тут.
+Просто ветер.
+" 		+ "if {quest.bell} == 0:
+	Староста: Помоги нам.
+	- Помогу
+		set {quest.bell} = 1
+		[signal arg=\"took\"]
+" 		+ "	- Потом | [if {flag.brave} == false]
+		Староста: Жаль.
+		jump bye
+" 		+ "elif {quest.bell} == 1:
+	Староста: Иди в склеп.
+else:
+	Староста: Спасибо!
+" 		+ "set {item.herb} += 2
+Староста: Трав: {item.herb}.
+label bye
+Староста: Прощай.
+[end_timeline]
+Староста: не видно
+"
+	var nodes := Dtl.parse(src)
+	eq(str(nodes[0]["t"]), "say", "join пропущен, первая — реплика")
+	eq(str(nodes[0]["who"]), "Староста", "имя говорящего")
+	eq(str(nodes[0]["emotion"]), "calm", "эмоция в скобках")
+	eq(str(nodes[1]["who"]), "Старый страж", "имя в кавычках")
+	eq(str(nodes[2]["who"]), "", "строка без имени — рассказчик")
+	eq(str(nodes[3]["t"]), "if", "ветка")
+	eq((nodes[3]["branches"] as Array).size(), 3, "if, elif, else")
+	var ch: Dictionary = nodes[3]["branches"][0]["body"][1]
+	eq(str(ch["t"]), "choice", "выбор внутри ветки")
+	eq((ch["options"] as Array).size(), 2, "два варианта")
+	eq(str(ch["options"][1]["text"]), "Потом", "текст варианта без условия")
+	eq(str(ch["options"][1]["cond"]), "{flag.brave} == false", "условие варианта")
+	var vars := {"quest.bell": 0, "flag.brave": false, "item.herb": 1}
+	var sig: Array = []
+	var run := DtlRunner.new()
+	run.get_var = func(n: String): return vars.get(n, 0)
+	run.set_var = func(n: String, v): vars[n] = v
+	run.on_signal = func(a: String): sig.append(a)
+	run.start(nodes)
+	eq(str(run.next()["text"]), "Здравствуй, путник.", "первая реплика")
+	run.next()
+	run.next()
+	eq(str(run.next()["text"]), "Помоги нам.", "ветка quest.bell == 0")
+	var c := run.next()
+	eq(str(c["t"]), "choice", "выбор")
+	eq((c["options"] as Array).size(), 2, "оба варианта видны")
+	run.choose(0)
+	var after := run.next()
+	eq(int(vars["quest.bell"]), 1, "set выполнен")
+	eq(sig, ["took"], "сигнал отправлен")
+	eq(str(after["text"]), "Трав: 3.", "+= и подстановка переменной в текст")
+	eq(str(run.next()["text"]), "Прощай.", "метка не мешает")
+	eq(str(run.next()["t"]), "end", "end_timeline")
+	# второй разговор: теперь ветка elif; выбор «Потом» прыгает к метке
+	run.start(nodes)
+	for i in 3:
+		run.next()
+	eq(str(run.next()["text"]), "Иди в склеп.", "ветка elif")
+	vars["quest.bell"] = 0
+	vars["flag.brave"] = true
+	run.start(nodes)
+	for i in 4:
+		run.next()
+	var c2 := run.next()
+	eq((c2["options"] as Array).size(), 1, "вариант с ложным условием скрыт")
+	vars["flag.brave"] = false
+	run.start(nodes)
+	for i in 4:
+		run.next()
+	run.next()
+	run.choose(1)
+	eq(str(run.next()["text"]), "Жаль.", "второй вариант")
+	eq(str(run.next()["text"]), "Прощай.", "jump к метке")
+	ok(Dtl.check("{a} >= 3 and not {b}", func(n): return {"a": 3, "b": false}[n]), "условие с and/not")
+	ok(not Dtl.check("{a} >=", func(n): return 1), "сломанное условие — ложь, без падения")
+	return true
+
+
+## Файлы разговоров читаются, у каждого жителя из world.json есть свой файл и в нём хотя бы одна реплика.
+func test_dialogue_files() -> bool:
+	var w := Content.load_json("res://data/world.json")
+	for npc in w.get("npcs", []):
+		var path := str(npc["dialogue"])
+		ok(FileAccess.file_exists(path), "есть файл разговора " + path)
+		var nodes := Dtl.load_file(path)
+		ok(not nodes.is_empty(), "разговор не пустой: " + path)
+	return true
+

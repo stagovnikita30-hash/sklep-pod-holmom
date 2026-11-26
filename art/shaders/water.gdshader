@@ -5,6 +5,7 @@ render_mode cull_back, specular_schlick_ggx;
 uniform vec3 shallow : source_color = vec3(0.30, 0.66, 0.62);
 uniform vec3 deep : source_color = vec3(0.04, 0.20, 0.30);
 uniform float depth_fade = 1.6;
+uniform float rough = 0.05;          // мир — выше: иначе солнечные блики на ряби светятся «шариками»
 uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 uniform sampler2D ripple_a : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D ripple_b : hint_normal, filter_linear_mipmap, repeat_enable;
@@ -29,7 +30,7 @@ void fragment() {
 	vec3 c = mix(shallow, deep, d);
 	float foam = 1.0 - smoothstep(0.0, 0.22, under);
 	ALBEDO = mix(c, vec3(0.92, 0.96, 0.95), foam * 0.7);
-	ROUGHNESS = 0.05;
+	ROUGHNESS = rough;
 	SPECULAR = 0.55;
 	ALPHA = mix(0.5, 0.93, d) + foam * 0.2;
 }

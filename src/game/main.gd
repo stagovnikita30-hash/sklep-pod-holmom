@@ -191,6 +191,7 @@ func _start_level(id: String, spawn: String = "") -> void:
 		scenario.arena = level
 	if _scripted:
 		level.camera_rig.scripted = true
+		level.dialogue.instant = true
 	elif DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Trace.line("level %s spawn %s" % [id, spawn])

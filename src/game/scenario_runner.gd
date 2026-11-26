@@ -21,8 +21,9 @@ extends Node
 ##   {"at": 4.6, "player": {"hp": 1}}                    — поправить героя (здоровье, mana, keys)
 ##   {"at": 1.0, "camera": {"from": [x,y,z], "to": [x,y,z], "fov": 60}} — обзорная камера для снимков; "camera": "hero" — назад
 ##   {"at": 0.2, "freeze_all": true}                     — заморозить всех врагов
-##   {"at": 5.0, "expect_flag": {"clear_M": true}}       — флаги Game
-##   {"at": 5.0, "expect_game": {"level": "crypt", "item_key": 1, "spell_wind": true, "hp_bonus": 2}}
+##   {"at": 5.0, "expect_flag": {"clear_M": true}}       — флаги Game; "set_flag": {"shard": true} — поставить
+##   {"at": 5.0, "expect_game": {"level": "crypt", "item_key": 1, "spell_wind": true, "hp_bonus": 2, "quest_bell": 1,
+##                                "talking": true, "speaker": "Староста", "line": "…", "options": 2}} — разговор и задания
 ##   у врага "attack": "slam" — каким ударом бить по "do": "attack" (босс)
 ## Журнал состояния героя — <out>/trace.jsonl (каждые 0,1 с и на шагах). В конце «SCENARIO PASS/FAIL» и код выхода.
 
@@ -146,6 +147,10 @@ func _run(s: Dictionary) -> void:
 			_fails.append("t=%.2f: нет врага %s" % [_t, str(s["expect_enemy"].get("name", ""))])
 		else:
 			_check(ee, node.call("debug_state"))
+	if s.has("set_flag"):
+		var sf: Dictionary = s["set_flag"]
+		for k in sf.keys():
+			Game.set_flag(str(k), bool(sf[k]))
 	if s.has("expect_flag"):
 		var ef: Dictionary = s["expect_flag"]
 		for k in ef.keys():
@@ -159,6 +164,20 @@ func _run(s: Dictionary) -> void:
 			st["item_" + str(it)] = Game.items[it]
 		for sp in ["fire", "wind", "ward", "heal"]:
 			st["spell_" + sp] = Game.knows(sp)
+		for k in eg.keys():
+			var base := str(k).trim_suffix("_min").trim_suffix("_max").trim_suffix("_not")
+			if base.begins_with("quest_"):
+				st[base] = Game.quest(base.trim_prefix("quest_"))
+			elif base.begins_with("item_") and not st.has(base):
+				st[base] = 0
+			elif base.begins_with("flag_"):
+				st[base] = Game.has_flag(base.trim_prefix("flag_"))
+		if arena.dialogue != null:
+			var ds := arena.dialogue.debug_state()
+			st["talking"] = ds["open"]
+			st["speaker"] = ds["speaker"]
+			st["line"] = ds["line"]
+			st["options"] = ds["options"]
 		_check(eg, st)
 	if s.has("expect_gone") and _actor(str(s["expect_gone"])) != null:
 		_fails.append("t=%.2f: %s должен был исчезнуть" % [_t, str(s["expect_gone"])])

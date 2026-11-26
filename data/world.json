@@ -5,12 +5,13 @@
     "river_half": 4.5,
     "river_bed": -1.3,
     "water_y": -0.55,
+    "water_rough": 0.3,
     "bridge_x": 0.0,
     "edge": 82.0,
     "road_w": 2.2,
     "hill": [0, -88, 16, 13],
     "square": [0, 0, 7],
-    "pads": [[0, 0, 24, 0.0, 8], [0, -62, 12, 3.0, 5], [48, -12, 10, 0.0, 6]],
+    "pads": [[0, 0, 24, 0.0, 8], [0, -61, 14, 3.0, 5], [48, -12, 10, 0.0, 6]],
     "roads": [[0, 20, 0, -54], [6, -3, 46, -11]]
   },
   "spawns": {
@@ -18,5 +19,16 @@
     "crypt": {"at": [0, -69], "yaw": 180}
   },
   "crypt_door": {"at": [0, -73.6], "y": 3.0},
-  "bridge": {"x": 0.0, "width": 3.4, "deck_y": 0.25}
+  "bridge": {"x": 0.0, "width": 3.4, "deck_y": 0.25},
+  "npcs": [
+    {"id": "Староста", "name": "Староста", "model": "res://assets/kaykit/adventurers/characters/Mage.glb", "items": [], "height": 1.95, "at": [2.5, 3.0], "yaw": 160, "dialogue": "res://dialogue/elder.dtl"},
+    {"id": "Травница", "name": "Травница", "model": "res://assets/kaykit/adventurers/characters/Rogue_Hooded.glb", "items": [], "height": 1.85, "at": [-11.5, 4.0], "yaw": -90, "dialogue": "res://dialogue/herbalist.dtl"},
+    {"id": "Стражник", "name": "Стражник", "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb", "items": ["1H_Axe"], "height": 2.05, "at": [3.2, -21.0], "yaw": 180, "dialogue": "res://dialogue/guard.dtl"},
+    {"id": "Торговка", "name": "Торговка", "model": "res://assets/kaykit/adventurers/characters/Rogue.glb", "items": [], "height": 1.85, "at": [11.0, 3.5], "yaw": 90, "dialogue": "res://dialogue/merchant.dtl"}
+  ],
+  "herbs": [
+    {"name": "Трава-река", "at": [-22.0, -26.5]},
+    {"name": "Трава-лагерь", "at": [41.0, -21.0]},
+    {"name": "Трава-кладбище", "at": [8.5, -66.0]}
+  ]
 }
