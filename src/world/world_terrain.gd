@@ -48,7 +48,38 @@ func river_center(x: float) -> float:
 	return river_z + sin(x * 0.045) * 3.5
 
 
+var _grid := PackedFloat32Array()   # высоты на сетке 1 м — считаются один раз (bake), дальше берутся из таблицы
+var _baked := false
+
+
+## Посчитать таблицу высот (один раз при загрузке): трава, деревья и сетка земли потом не пересчитывают шум.
+func bake() -> void:
+	var n := SIZE + 1
+	var half := SIZE * 0.5
+	_grid.resize(n * n)
+	for iz in n:
+		for ix in n:
+			_grid[iz * n + ix] = _raw_height(ix - half, iz - half)
+	_baked = true
+
+
 func height(x: float, z: float) -> float:
+	if not _baked:
+		return _raw_height(x, z)
+	var n := SIZE + 1
+	var fx := clampf(x + SIZE * 0.5, 0.0, SIZE - 0.001)
+	var fz := clampf(z + SIZE * 0.5, 0.0, SIZE - 0.001)
+	var ix := int(fx)
+	var iz := int(fz)
+	var tx := fx - ix
+	var tz := fz - iz
+	var i := iz * n + ix
+	var a := lerpf(_grid[i], _grid[i + 1], tx)
+	var b := lerpf(_grid[i + n], _grid[i + n + 1], tx)
+	return lerpf(a, b, tz)
+
+
+func _raw_height(x: float, z: float) -> float:
 	var h := _n1.get_noise_2d(x, z) * 2.2 + 0.6
 	h += _n2.get_noise_2d(x, z) * 0.15
 	h = maxf(h, water_y + 0.35)          # лужи только в реке: низины выше воды (иначе блики-«шарики» по полю)

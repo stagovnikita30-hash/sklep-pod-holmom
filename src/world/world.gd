@@ -11,10 +11,12 @@ var wt: WorldTerrain
 
 
 func build_level(spawn: String = "") -> Level:
+	var t0 := Time.get_ticks_msec()
 	name = "World"
 	id = "world"
 	data = Content.load_json(DATA)
 	wt = WorldTerrain.new(data)
+	wt.bake()
 	terrain = wt
 	init_combat()
 	_rng.seed = 2026
@@ -39,6 +41,8 @@ func build_level(spawn: String = "") -> Level:
 	if not Game.has_flag("seen_world"):
 		Game.set_flag("seen_world")
 		hud.banner("Деревня у холма", 3.0)
+	Trace.line("world build %d ms, grass chunks %d" % [Time.get_ticks_msec() - t0, _grass_chunks.size()])
+	print("world build ms ", Time.get_ticks_msec() - t0)
 	return self
 
 
@@ -498,6 +502,8 @@ var _grass_blade: Mesh
 var _grass_mat: Material
 var _grass_chunks := {}           # Vector2i → MultiMeshInstance3D (или null — пусто)
 const GRASS_NEAR := 56.0
+const GRASS_BUDGET_US := 2500    # не больше ~2,5 мс травы за кадр (иначе рывки)
+var _grass_all := false          # при загрузке — засеять всё сразу
 const GRASS_FAR := 80.0
 
 
@@ -523,6 +529,7 @@ func _process(_dt: float) -> void:
 	var c := Vector2i(floori(hp.x / GRASS_CHUNK), floori(hp.y / GRASS_CHUNK))
 	var r := ceili(GRASS_NEAR / GRASS_CHUNK)
 	var built := 0
+	var t_start := Time.get_ticks_usec()
 	# ближние — сначала (по кольцам)
 	for ring in r + 1:
 		for dz in range(-ring, ring + 1):
@@ -540,7 +547,7 @@ func _process(_dt: float) -> void:
 				if mmi != null:
 					_grass_holder.add_child(mmi)
 				built += 1
-				if built >= 3:
+				if Time.get_ticks_usec() - t_start > GRASS_BUDGET_US and not _grass_all:
 					return
 	for key in _grass_chunks.keys():
 		var mid := (Vector2(key) + Vector2(0.5, 0.5)) * GRASS_CHUNK
@@ -553,11 +560,9 @@ func _process(_dt: float) -> void:
 
 ## Сразу засеять траву вокруг точки появления (не ждать кадров).
 func grow_grass_now() -> void:
-	for i in 60:
-		var before := _grass_chunks.size()
-		_process(0.0)
-		if _grass_chunks.size() == before:
-			break
+	_grass_all = true
+	_process(0.0)
+	_grass_all = false
 
 
 ## Деревья: стилизованные KayKit (как дома) вместо шаров-заглушек арены.

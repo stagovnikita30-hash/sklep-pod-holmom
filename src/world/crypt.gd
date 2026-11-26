@@ -821,6 +821,20 @@ func _build_ceiling() -> void:
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
 	_ceiling = mmi
+	var cy := float(lk.get("ceiling_y", 4.0))
+	var body := StaticBody3D.new()
+	body.name = "Ceiling-тело"
+	body.collision_layer = Player.LAYER_WORLD
+	body.collision_mask = 0
+	var w := float(str(map[0]).length()) * _cell
+	var h := float(map.size()) * _cell
+	var c := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(w + _cell * 2.0, 0.6, h + _cell * 2.0)
+	c.shape = bs
+	c.position = at([str(map[0]).length() * 0.5 - 0.5, map.size() * 0.5 - 0.5]) + Vector3.UP * (cy + 0.3)
+	body.add_child(c)
+	add_child(body)
 
 
 func set_overview(on: bool) -> void:

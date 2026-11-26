@@ -95,8 +95,8 @@ func start_attack_now() -> void:
 func _telegraph(dt: float) -> void:
 	# во второй фазе всё быстрее
 	super._telegraph(dt * 1.0)
-	if phase >= 2 and state == S.TELEGRAPH:
-		state_time += dt * (float(d.get("phase2_speed", 1.2)) - 1.0)
+	if phase >= 2 and state == S.TELEGRAPH and _chain_tele < 0.0:
+		state_time += dt * (float(d.get("phase2_speed", 1.2)) - 1.0)     # связки не ускоряем: их замах и так короче
 
 
 func _attack(dt: float) -> void:

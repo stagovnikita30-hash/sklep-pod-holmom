@@ -78,8 +78,24 @@ func load_file(path: String, out: String, seed_: int) -> bool:
 	return true
 
 
+var _max_dt := 0.0
+
+
+func _process(delta: float) -> void:
+	_max_dt = maxf(_max_dt, delta)
+
+
 func _physics_process(dt: float) -> void:
-	if _done or level == null or level.player == null or not is_instance_valid(level.player):
+	if _done:
+		return
+	if level == null or not is_instance_valid(level):
+		# уровень выгружен (вернулись в меню после испытания)
+		if str(_task().get("do", "")) == "wait_menu":
+			_next()
+		if _i >= tasks.size() or str(_task().get("do", "")) == "end":
+			_finish()
+		return
+	if level.player == null or not is_instance_valid(level.player):
 		return
 	for a in _tap:
 		Input.action_release(a)
@@ -117,7 +133,8 @@ func _physics_process(dt: float) -> void:
 		_next_log = clock + 0.25
 		_write({"t": snappedf(clock, 0.01), "task": _i, "do": str(t.get("do", "")), "level": str(level.id),
 			"hp": p.hp, "mana": snappedf(p.mana, 0.1), "pos": [snappedf(p.global_position.x, 0.1), snappedf(p.global_position.z, 0.1)],
-			"state": Player.STATE_NAMES[p.state], "fps": Engine.get_frames_per_second()})
+			"state": Player.STATE_NAMES[p.state], "fps": Engine.get_frames_per_second(), "max_ms": snappedf(_max_dt * 1000.0, 0.1)})
+		_max_dt = 0.0
 
 
 func _task() -> Dictionary:
@@ -154,6 +171,8 @@ func _run(t: Dictionary, p: Player, dt: float) -> bool:
 			return _tt >= float(t.get("sec", 1.0))
 		"wait_level":
 			return str(level.id) == str(t.get("id", ""))
+		"wait_menu":
+			return false                              # закончится, когда уровень выгрузят
 		"goto":
 			return _goto(t, p, dt)
 		"fight":

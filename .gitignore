@@ -9,6 +9,9 @@ config/ai_secret.cfg
 # Сборки (билд выкладывается в Releases или отдельной папкой по правилам джема)
 build/
 
+# Снимки без кражи фокуса (tools/shot_quiet.ps1) — временный, удаляется сразу
+override.cfg
+
 # Мусор
 *.tmp
 *.log
