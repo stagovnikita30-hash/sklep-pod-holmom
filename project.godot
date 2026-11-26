@@ -37,7 +37,12 @@ file_logging/max_log_files=20
 [dialogic]
 
 directories/dch_directory={}
-directories/dtl_directory={}
+directories/dtl_directory={
+"elder": "res://dialogue/elder.dtl",
+"guard": "res://dialogue/guard.dtl",
+"herbalist": "res://dialogue/herbalist.dtl",
+"merchant": "res://dialogue/merchant.dtl"
+}
 layout/style_directory={}
 
 [display]
