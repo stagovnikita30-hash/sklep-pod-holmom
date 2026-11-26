@@ -116,6 +116,137 @@ func attach_item(bone: String, path: String) -> Node3D:
 	return it
 
 
+## Облик персонажа из data/looks.json: предметы в руках, что спрятать, пропорции, перекраска, что прикрепить к костям,
+## парение. Так из нескольких моделей KayKit получаются гоблин, огр, ведьма, голем и другие в одном стиле.
+func apply_look(lk: Dictionary) -> void:
+	if lk.has("items"):
+		show_items(lk["items"])
+	for nm in lk.get("hide", []):
+		for mi in _meshes(model):
+			if str(mi.name) == str(nm):
+				(mi as Node3D).visible = false
+	if lk.has("proportions"):
+		set_proportions(lk["proportions"])
+	var rc: Dictionary = lk.get("recolor", {})
+	if not rc.is_empty():
+		_recolor(rc)
+	for a in lk.get("attach", []):
+		_attach(a)
+	var fl := float(lk.get("float", 0.0))
+	if fl > 0.0:
+		model.position.y += fl
+		_bob = fl * 0.25
+
+
+var _bob := 0.0
+var _bob_t := 0.0
+var _recolor_cache := {}
+
+
+func _process(dt: float) -> void:
+	if _bob > 0.0 and model != null:
+		_bob_t += dt
+		model.position.y += sin(_bob_t * 2.2) * _bob * dt * 2.2
+
+
+func _recolor(rc: Dictionary) -> void:
+	var sh := load("res://art/shaders/recolor_ghost.gdshader" if float(rc.get("alpha", 1.0)) < 0.999 else "res://art/shaders/recolor.gdshader") as Shader
+	for mi_n in _meshes(model):
+		var mi := mi_n as MeshInstance3D
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0:
+			continue
+		var src := mi.get_active_material(0) as BaseMaterial3D
+		if src == null or src.albedo_texture == null:
+			continue
+		var key := src.albedo_texture.get_rid()
+		if not _recolor_cache.has(key):
+			var m := ShaderMaterial.new()
+			m.shader = sh
+			m.set_shader_parameter("tex", src.albedo_texture)
+			if rc.has("skin"):
+				m.set_shader_parameter("skin", Color(str(rc["skin"])))
+				m.set_shader_parameter("skin_on", 1.0)
+			for k in ["hue_shift", "sat_mul", "val_mul", "emission_energy", "alpha", "rim"]:
+				if rc.has(k) and (k != "alpha" or float(rc[k]) < 0.999):
+					m.set_shader_parameter(k, float(rc[k]))
+			for k in ["metal", "emission", "rim_color"]:
+				if rc.has(k):
+					m.set_shader_parameter(k, Color(str(rc[k])))
+			_recolor_cache[key] = m
+		mi.material_override = _recolor_cache[key]
+
+
+## Прикрепить к кости модель или встроенную деталь: {"bone", "model" | "builtin", "pos", "rot", "scale", "color"}.
+func _attach(a: Dictionary) -> void:
+	if skeleton == null:
+		return
+	var b := skeleton.find_bone(str(a.get("bone", "head")))
+	if b < 0:
+		return
+	var att := BoneAttachment3D.new()
+	att.bone_name = skeleton.get_bone_name(b)
+	skeleton.add_child(att)
+	var node: Node3D
+	if a.has("model") and ResourceLoader.exists(str(a["model"])):
+		node = (load(str(a["model"])) as PackedScene).instantiate() as Node3D
+	else:
+		node = _builtin(str(a.get("builtin", "")), Color(str(a.get("color", "#c0392b"))))
+	if node == null:
+		return
+	var p: Array = a.get("pos", [0, 0, 0])
+	var r: Array = a.get("rot", [0, 0, 0])
+	node.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+	node.rotation_degrees = Vector3(float(r[0]), float(r[1]), float(r[2]))
+	node.scale = Vector3.ONE * float(a.get("scale", 1.0))
+	att.add_child(node)
+
+
+## Встроенные детали: шляпка гриба, светящиеся глаза.
+static func _builtin(kind: String, col: Color) -> Node3D:
+	var root := Node3D.new()
+	match kind:
+		"mushroom_cap":
+			var cap := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.5
+			sm.height = 0.55
+			sm.is_hemisphere = true
+			cap.mesh = sm
+			var m := StandardMaterial3D.new()
+			m.albedo_color = col
+			m.roughness = 0.6
+			cap.material_override = m
+			root.add_child(cap)
+			var dot := StandardMaterial3D.new()
+			dot.albedo_color = Color(0.96, 0.94, 0.88)
+			for i in 6:
+				var d := MeshInstance3D.new()
+				var ds := SphereMesh.new()
+				ds.radius = 0.07
+				ds.height = 0.05
+				d.mesh = ds
+				d.material_override = dot
+				var ang := TAU * i / 6.0
+				d.position = Vector3(cos(ang) * 0.3, 0.32, sin(ang) * 0.3)
+				root.add_child(d)
+		"eyes":
+			var em := StandardMaterial3D.new()
+			em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			em.albedo_color = col
+			for sx in [-1.0, 1.0]:
+				var e := MeshInstance3D.new()
+				var es := SphereMesh.new()
+				es.radius = 0.06
+				es.height = 0.12
+				e.mesh = es
+				e.material_override = em
+				e.position = Vector3(sx * 0.14, 0.0, 0.0)
+				root.add_child(e)
+		_:
+			return null
+	return root
+
+
 ## Имя клипа в проигрывателе: само имя, иначе перевод по таблице, иначе "".
 func resolve(clip: String) -> String:
 	if player == null:

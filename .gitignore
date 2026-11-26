@@ -24,3 +24,6 @@ ai/models/ollama/
 ai/ollama/
 ai/llama/
 ai/models/Modelfile
+
+# Временная проба моделей Словоплёта (не в git, пока капитан не решил)
+assets/_look_slovo/
