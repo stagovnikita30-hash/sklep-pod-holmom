@@ -159,6 +159,13 @@ func spawn_enemy(kind: String, title: String, pos: Vector3, yaw: float = 0.0) ->
 	return e
 
 
+## Высота пола под точкой (луч сверху вниз по миру); нет пола — y как есть.
+func ground_at(x: float, z: float, y: float = 0.0) -> float:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 80.0, z), Vector3(x, -80.0, z), Player.LAYER_WORLD)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return (hit["position"] as Vector3).y if not hit.is_empty() else y
+
+
 func enemy_named(title: String) -> Enemy:
 	for e in enemies:
 		if is_instance_valid(e) and str(e.name) == title:

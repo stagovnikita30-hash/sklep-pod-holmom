@@ -469,7 +469,13 @@ func spawn_enemies() -> void:
 		spawn_enemy(str(c[0]), str(c[1]), at, PlayerRules.yaw_of(Vector3(SPAWN.x, 0, SPAWN.z) - Vector3(at.x, 0, at.z)))
 
 
+## Новая волна лагеря после победы (для отработки); смотр врагов ботом её выключает.
+var waves := true
+
+
 func _on_enemy_died(_e: Enemy) -> void:
+	if not waves:
+		return
 	for e in enemies:
 		if is_instance_valid(e) and not e.is_dead():
 			return

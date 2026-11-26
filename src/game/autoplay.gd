@@ -141,6 +141,11 @@ func _physics_process(dt: float) -> void:
 			"foes": _foes(p, 6.5, true).map(func(e): return str(e.name)),
 			"in": [snappedf(Input.get_axis("move_left", "move_right"), 0.01), snappedf(Input.get_axis("move_forward", "move_back"), 0.01)]})
 		_max_dt = 0.0
+		if t.has("names") and not (t["names"] as Array).is_empty():
+			var fe := level.enemy_named(str(t["names"][0]))
+			if fe != null and is_instance_valid(fe):
+				_write({"t": snappedf(clock, 0.01), "foe": str(fe.name), "foe_hp": fe.hp, "foe_state": Enemy.NAMES[fe.state],
+					"foe_pos": [snappedf(fe.global_position.x, 0.1), snappedf(fe.global_position.y, 0.1), snappedf(fe.global_position.z, 0.1)]})
 		if t.has("block"):
 			var bn := _node(str(t["block"])) as Node3D
 			if bn != null:
@@ -197,6 +202,21 @@ func _run(t: Dictionary, p: Player, dt: float) -> bool:
 			return _talk(t, p, dt)
 		"expect":
 			_expect(t, p)
+			return true
+		"clear_enemies":
+			# убрать всех врагов уровня (арена: смотр без помех от лагеря)
+			for e in level.enemies:
+				if is_instance_valid(e):
+					e.queue_free()
+			level.enemies.clear()
+			if "waves" in level:
+				level.set("waves", false)
+			return true
+		"spawn":
+			# появить врага (арена: смотр новых типов) {"kind", "name", "at": [x, y, z]}
+			var at: Array = t.get("at", [0, 1, 0])
+			var gy := level.ground_at(float(at[0]), float(at[2]), float(at[1])) + 0.1
+			level.spawn_enemy(str(t["kind"]), str(t.get("name", t["kind"])), Vector3(float(at[0]), gy, float(at[2])))
 			return true
 		"shot":
 			if not _sub.has("asked"):

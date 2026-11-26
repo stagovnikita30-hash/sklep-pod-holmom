@@ -22,7 +22,7 @@
     "recolor": {"metal": "#3a3f58", "val_mul": 0.75, "hue_shift": 0.72, "sat_mul": 0.8, "rim": 0.4, "rim_color": "#6070ff"},
     "attach": [{"bone": "head", "builtin": "eyes", "color": "#ff4030", "pos": [0, 0.55, 0.5]}]},
   "cultist": {"name": "Культист", "base": "res://assets/kaykit/adventurers/characters/Rogue_Hooded.glb", "height": 2.1, "items": ["Knife"],
-    "recolor": {"skin": "#c8c0c8", "hue_shift": 0.72, "sat_mul": 0.9, "val_mul": 0.75}},
+    "recolor": {"skin": "#c8c0c8", "hue_shift": 0.38, "sat_mul": 1.1, "val_mul": 0.8}},
   "ice_mage": {"name": "Ледяная чародейка", "base": "res://assets/kaykit/adventurers/characters/Mage.glb", "height": 2.1, "items": ["1H_Wand"],
     "recolor": {"skin": "#f0e8f4", "hue_shift": 0.86, "sat_mul": 0.7, "val_mul": 1.35, "rim": 0.6, "rim_color": "#a8d8ff"}},
   "witch": {"name": "Чёрная ведьма", "base": "res://assets/kaykit/adventurers/characters/Mage.glb", "height": 2.1, "items": ["2H_Staff"],

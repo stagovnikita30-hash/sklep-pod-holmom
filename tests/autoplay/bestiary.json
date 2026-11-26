@@ -1,0 +1,295 @@
+{
+  "_comment": "Смотр врагов Словоплёта ботом: на арене (лагерь убран) по одному перед героем; бот должен победить каждого.",
+  "level": "arena",
+  "tasks": [
+    {
+      "do": "checkpoint"
+    },
+    {
+      "do": "clear_enemies"
+    },
+    {
+      "do": "goto",
+      "path": [
+        [
+          0.0,
+          6.0
+        ]
+      ],
+      "fight": false,
+      "timeout": 20
+    },
+    {
+      "do": "spawn",
+      "kind": "goblin",
+      "name": "goblin-1",
+      "at": [
+        0.0,
+        1.0,
+        -1.0
+      ]
+    },
+    {
+      "do": "fight",
+      "names": [
+        "goblin-1"
+      ],
+      "timeout": 120
+    },
+    {
+      "do": "goto",
+      "path": [
+        [
+          0.0,
+          6.0
+        ]
+      ],
+      "fight": false,
+      "timeout": 20
+    },
+    {
+      "do": "spawn",
+      "kind": "gnome",
+      "name": "gnome-1",
+      "at": [
+        0.0,
+        1.0,
+        -1.0
+      ]
+    },
+    {
+      "do": "fight",
+      "names": [
+        "gnome-1"
+      ],
+      "timeout": 120
+    },
+    {
+      "do": "goto",
+      "path": [
+        [
+          0.0,
+          6.0
+        ]
+      ],
+      "fight": false,
+      "timeout": 20
+    },
+    {
+      "do": "spawn",
+      "kind": "mushroom",
+      "name": "mushroom-1",
+      "at": [
+        0.0,
+        1.0,
+        -1.0
+      ]
+    },
+    {
+      "do": "fight",
+      "names": [
+        "mushroom-1"
+      ],
+      "timeout": 120
+    },
+    {
+      "do": "goto",
+      "path": [
+        [
+          0.0,
+          6.0
+        ]
+      ],
+      "fight": false,
+      "timeout": 20
+    },
+    {
+      "do": "spawn",
+      "kind": "cultist",
+      "name": "cultist-1",
+      "at": [
+        0.0,
+        1.0,
+        -1.0
+      ]
+    },
+    {
+      "do": "fight",
+      "names": [
+        "cultist-1"
+      ],
+      "timeout": 120
+    },
+    {
+      "do": "goto",
+      "path": [
+        [
+          0.0,
+          6.0
+        ]
+      ],
+      "fight": false,
+      "timeout": 20
+    },
+    {
+      "do": "spawn",
+      "kind": "ice_mage",
+      "name": "ice_mage-1",
+      "at": [
+        0.0,
+        1.0,
+        -1.0
+      ]
+    },
+    {
+      "do": "fight",
+      "names": [
+        "ice_mage-1"
+      ],
+      "timeout": 120
+    },
+    {
+      "do": "goto",
+      "path": [
+        [
+          0.0,
+          6.0
+        ]
+      ],
+      "fight": false,
+      "timeout": 20
+    },
+    {
+      "do": "spawn",
+      "kind": "witch",
+      "name": "witch-1",
+      "at": [
+        0.0,
+        1.0,
+        -1.0
+      ]
+    },
+    {
+      "do": "fight",
+      "names": [
+        "witch-1"
+      ],
+      "timeout": 120
+    },
+    {
+      "do": "goto",
+      "path": [
+        [
+          0.0,
+          6.0
+        ]
+      ],
+      "fight": false,
+      "timeout": 20
+    },
+    {
+      "do": "spawn",
+      "kind": "skeleton_mage",
+      "name": "skeleton_mage-1",
+      "at": [
+        0.0,
+        1.0,
+        -1.0
+      ]
+    },
+    {
+      "do": "fight",
+      "names": [
+        "skeleton_mage-1"
+      ],
+      "timeout": 120
+    },
+    {
+      "do": "goto",
+      "path": [
+        [
+          0.0,
+          6.0
+        ]
+      ],
+      "fight": false,
+      "timeout": 20
+    },
+    {
+      "do": "spawn",
+      "kind": "dark_knight",
+      "name": "dark_knight-1",
+      "at": [
+        0.0,
+        1.0,
+        -1.0
+      ]
+    },
+    {
+      "do": "fight",
+      "names": [
+        "dark_knight-1"
+      ],
+      "timeout": 120
+    },
+    {
+      "do": "goto",
+      "path": [
+        [
+          0.0,
+          6.0
+        ]
+      ],
+      "fight": false,
+      "timeout": 20
+    },
+    {
+      "do": "spawn",
+      "kind": "bull",
+      "name": "bull-1",
+      "at": [
+        0.0,
+        1.0,
+        -1.0
+      ]
+    },
+    {
+      "do": "fight",
+      "names": [
+        "bull-1"
+      ],
+      "timeout": 120
+    },
+    {
+      "do": "goto",
+      "path": [
+        [
+          0.0,
+          6.0
+        ]
+      ],
+      "fight": false,
+      "timeout": 20
+    },
+    {
+      "do": "spawn",
+      "kind": "ogre",
+      "name": "ogre-1",
+      "at": [
+        0.0,
+        1.0,
+        -1.0
+      ]
+    },
+    {
+      "do": "fight",
+      "names": [
+        "ogre-1"
+      ],
+      "timeout": 120
+    },
+    {
+      "do": "end"
+    }
+  ]
+}

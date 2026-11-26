@@ -138,7 +138,8 @@ func _run(s: Dictionary) -> void:
 	if s.has("spawn"):
 		var sp: Dictionary = s["spawn"]
 		var at: Array = sp.get("at", [0, 0, 0])
-		arena.spawn_enemy(str(sp["kind"]), str(sp.get("name", sp["kind"])), Vector3(float(at[0]), float(at[1]), float(at[2])), deg_to_rad(float(sp.get("yaw", 0.0))))
+		var gy := arena.ground_at(float(at[0]), float(at[2]), float(at[1])) + 0.1
+		arena.spawn_enemy(str(sp["kind"]), str(sp.get("name", sp["kind"])), Vector3(float(at[0]), gy, float(at[2])), deg_to_rad(float(sp.get("yaw", 0.0))))
 	if s.has("enemy"):
 		_enemy_step(s["enemy"])
 	if s.has("player"):
