@@ -329,9 +329,9 @@ func _object(o: Dictionary) -> Node3D:
 			var sp := SpikeTrap.new()
 			add_child(sp)
 			sp.setup(nm, float(o.get("phase", 0.0)))
-			var tile := Prop.find_mesh(sp, "floor_tile_big_spikes")
-			if tile != null:
-				_stone_skin(tile)
+			for tile in sp.find_children("floor_tile_big_spikes", "MeshInstance3D", true, false):
+				if _floor_mat != null:
+					(tile as MeshInstance3D).material_override = _floor_mat     # плита — как пол; шипы — железо
 			n = sp
 		"barrier":
 			n = _barrier(nm)
@@ -757,7 +757,10 @@ func _stone_skin(n: Node) -> void:
 	if lk.is_empty():
 		return
 	var id := str(lk.get("wall", "castle_wall_slates"))
-	for mi_n in n.find_children("*", "MeshInstance3D", true, false):
+	var meshes: Array = n.find_children("*", "MeshInstance3D", true, false)
+	if n is MeshInstance3D:
+		meshes.append(n)
+	for mi_n in meshes:
 		var mi := mi_n as MeshInstance3D
 		if mi.mesh == null or mi.mesh.get_surface_count() == 0:
 			continue

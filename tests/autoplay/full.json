@@ -54,7 +54,7 @@
     {"do": "wait", "sec": 1.2},
     {"do": "expect", "flag": {"open_Решётка-М": true}},
     {"do": "shot", "name": "04_ящик"},
-    {"do": "goto", "path": [[20.0, -3.5], [20.0, -10.0]], "timeout": 20},
+    {"do": "goto", "path": [[20.0, -3.5], [20.0, -10.0]], "timeout": 20, "fight": false},
     {"do": "fight", "names": ["Громила"], "timeout": 180},
     {"do": "wait", "sec": 1.5},
     {"do": "use", "name": "Сундук-М", "path": [[24.4, -13.6]], "timeout": 25, "wait": 2.4},

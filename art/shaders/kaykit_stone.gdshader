@@ -8,8 +8,8 @@ uniform sampler2D st_alb : source_color, filter_linear_mipmap_anisotropic, repea
 uniform sampler2D st_arm : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float size = 3.0;
 uniform vec3 tint : source_color = vec3(0.85, 0.82, 0.78);
-uniform float lum_lo = 0.22;
-uniform float sat_hi = 0.12;
+uniform float lum_lo = 0.05;     // яркость (линейная): прутья ~0,03 — железо, рамки 0,1+ — камень
+uniform float sat_hi = 0.26;
 
 varying vec3 wpos;
 varying vec3 wn;
@@ -27,7 +27,7 @@ void fragment() {
 	vec3 k = texture(kk, UV).rgb;
 	float l = dot(k, vec3(0.3, 0.59, 0.11));
 	float sat = max(k.r, max(k.g, k.b)) - min(k.r, min(k.g, k.b));
-	float stone = smoothstep(lum_lo, lum_lo + 0.12, l) * (1.0 - smoothstep(sat_hi * 0.6, sat_hi, sat));
+	float stone = smoothstep(lum_lo, lum_lo + 0.05, l) * (1.0 - smoothstep(sat_hi * 0.6, sat_hi, sat));
 	vec3 bw = pow(abs(wn), vec3(4.0));
 	bw /= (bw.x + bw.y + bw.z);
 	vec3 sa = tri(st_alb, bw) * tint;

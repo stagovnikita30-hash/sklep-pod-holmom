@@ -103,7 +103,7 @@ T.append({"do": "wait", "sec": 1.2})
 expect(flag={"open_Решётка-М": True})
 shot("04_ящик")
 # громила
-go((20.0, -3.5), (20.0, -10.0), timeout=20)
+go((20.0, -3.5), (20.0, -10.0), timeout=20, fight=False)
 fight("Громила", timeout=180)
 T.append({"do": "wait", "sec": 1.5})
 use("Сундук-М", (24.4, -13.6), wait=2.4)

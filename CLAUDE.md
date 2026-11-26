@@ -69,6 +69,19 @@ Godot 4.7.2, GDScript. Сдаём на Dungeon GameJam SU 2026: заморозк
 - Модели мира — KayKit Hexagon (масштаб ~6,5 у домов) и Halloween (1:1); габариты: `tools/measure_models.gd`. Снимки — сводным листом
   `tools/contact_sheet.gd`. Перед запуском окна — проверить, не открыта ли у капитана игра.
 
+## Бот-игрок и снимки без кражи фокуса
+
+- **Бот** (`src/game/autoplay.gd`): проходит игру только нажатиями — ходьба, бой с человеческой реакцией, прицел камерой,
+  головоломки, разговоры. Без окна и быстрее реального времени:
+  `godot --headless --fixed-fps 60 --path . -- --autoplay=res://tests/autoplay/full.json --seed=1 [--skill=0.6] --out=build/autoplay/full_1`.
+  `full.json` — вся игра (генератор `tools/gen_autoplay_full.py`), `trial_*.json` — испытания боссов, `perf.json` — замер кадров в окне.
+  Пачка: `tools/run_full_bots.ps1`; сводка: `python -I tools/autoplay_summary.py full full_s60 --seeds=3`.
+  `--skill` 1 — знаток, 0,6 — обычный игрок (медленнее реакция, иногда не узнаёт замах).
+- **Снимки, когда капитан за компьютером:** `powershell -File tools/shot_quiet.ps1 -GameArgs "--scenario=… --out=…"` — окно за краем
+  экрана и без фокуса (временный `override.cfg`, удаляется сразу). Скрипт печатает, какое окно было активным до, во время и после.
+- **Боссы:** удары и связки — `data/combat.json` (`attacks.<id>.use/chain/phase/max_repeat`, `bands`), правило — `AttackPick`.
+  Замах не короче 0,6 с, блик за 0,42 с до удара, красная вспышка — нельзя парировать. «Испытания» — `data/trials.json`.
+
 ## Подводные камни
 
 - GDScript: `var x := dict.get(...)` — ошибка вывода типа; писать `var x: String = ...` или `str(...)`.

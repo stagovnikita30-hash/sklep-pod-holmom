@@ -115,3 +115,7 @@
 | `src/world/{world,world_terrain,npc}.gd`, `src/world/interact/herb.gd`, `data/{world,quests}.json` | мир: рельеф, река, мост, вход в склеп, деревня, кладбище, лагерь, жители, лунные травы, колокол | 2026-11-26 | Claude Code |
 | `src/rules/{dtl,dtl_runner}.gd`, `src/world/dialogue_vars.gd`, `src/ui/dialogue_box.gd`, `dialogue/*.dtl` | разговоры: свой разбор формата Dialogic и своё окно; тексты временные | 2026-11-26 | Claude Code |
 | `assets/kaykit/hex/*`, `assets/kaykit/halloween/*` | готовые модели KayKit Medieval Hexagon и Halloween Bits (CC0) — дома, деревья, кладбище | 2026-11-26 | готовое (CC0), отбор — Claude Code |
+| `src/game/autoplay.gd`, `tests/autoplay/*.json`, `tools/{gen_autoplay_full.py,autoplay_summary.py,run_full_bots.ps1,shot_quiet.ps1}` | бот-игрок: проходит игру нажатиями, замеры боссов на разных раскладах и уровнях мастерства | 2026-11-26 | Claude Code |
+| `src/combat/attack_pick.gd`, `src/rules/trial_rules.gd`, `data/trials.json`, `src/enemies/{enemy,boss}.gd` (дополнения) | боссы: выбор ударов, связки, характер боя, «Испытания» с оценкой и «Кошмаром» | 2026-11-26 | Claude Code |
+| `art/shaders/{terrain_pbr,kaykit_stone}.gdshader`, `src/world/{world,crypt}.gd` (вид) | земля из PBR-текстур по маскам, камень на моделях KayKit, потолок и тени в склепе, небо HDR, трава вокруг героя | 2026-11-26 | Claude Code |
+| `assets/polyhaven/*` | готовые текстуры и небо Poly Haven (CC0) | 2026-11-26 | готовое (CC0), отбор — Claude Code |

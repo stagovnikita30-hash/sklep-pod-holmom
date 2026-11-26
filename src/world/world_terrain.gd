@@ -55,8 +55,10 @@ func height(x: float, z: float) -> float:
 	var dh := Vector2(x, z).distance_to(hill)
 	h += hill_h * exp(-dh * dh / (2.0 * hill_r * hill_r))
 	var m := maxf(absf(x), absf(z))
-	if m > edge:
-		h += (m - edge) * 0.9                                     # горы по краю
+	var e := m - edge + _n1.get_noise_2d(x * 0.7, z * 0.7) * 9.0
+	if e > 0.0:
+		# горы по краю: неровные, с гребнями (не плоский склон)
+		h += pow(e, 1.25) * 0.7 + absf(_n2.get_noise_2d(x * 0.12, z * 0.12)) * e * 0.9
 	for p in pads:
 		var d := Vector2(x, z).distance_to(p["c"])
 		var k := 1.0 - smoothstep(float(p["r"]), float(p["r"]) + float(p["fade"]), d)
