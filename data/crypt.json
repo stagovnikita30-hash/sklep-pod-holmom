@@ -24,7 +24,7 @@
     "         EEE      "
   ],
   "spawns": {
-    "door": {"at": [10, 15.2], "yaw": 0},
+    "door": {"at": [10, 14.3], "yaw": 0},
     "hub": {"at": [10, 11.6], "yaw": 0},
     "boss": {"at": [10, 7.2], "yaw": 0}
   },
@@ -110,7 +110,7 @@
     {"type": "barrel", "name": "Бочка-11", "room": "L", "at": [3.3, 8.25], "drop": "heart"},
     {"type": "chest", "name": "Сундук-К", "room": "K", "at": [3.0, 5.5], "yaw": 90, "item": "boss_key", "gold": true},
 
-    {"type": "rest", "name": "Жаровня-сени", "room": "C", "at": [9.75, 6.95]},
+    {"type": "rest", "name": "Жаровня-сени", "room": "C", "at": [9.62, 6.62]},
     {"type": "enemy", "kind": "warlord", "name": "Воевода", "room": "X", "at": [10.0, 3.0]},
     {"type": "pillar", "name": "Колонна-5", "room": "X", "at": [8.6, 2.6]},
     {"type": "pillar", "name": "Колонна-6", "room": "X", "at": [11.4, 2.6]},
@@ -118,7 +118,17 @@
     {"type": "pillar", "name": "Колонна-8", "room": "X", "at": [11.4, 5.4]},
 
     {"type": "chest", "name": "Сундук-R", "room": "R", "at": [10.0, 0.4], "yaw": 0, "item": "shard", "gold": true},
-    {"type": "portal", "name": "Портал", "room": "R", "at": [11.0, 0.2], "to": "world", "spawn": "crypt", "text": "Выйти наружу"}
+    {"type": "portal", "name": "Портал", "room": "R", "at": [11.0, 0.2], "to": "world", "spawn": "crypt", "text": "Выйти наружу"},
+
+    {"type": "prop", "name": "Декор-Е1", "room": "E", "at": [8.85, 13.0], "yaw": 90, "model": "crates_stacked", "solid": true, "size": [1.6, 1.6, 1.6]},
+    {"type": "prop", "name": "Декор-Е2", "room": "E", "at": [11.15, 15.1], "yaw": -30, "model": "rubble_half"},
+    {"type": "prop", "name": "Декор-Н1", "room": "H", "at": [12.15, 11.05], "yaw": 90, "model": "table_long_broken", "solid": true, "size": [2.2, 1.0, 1.0]},
+    {"type": "prop", "name": "Декор-Н2", "room": "H", "at": [7.85, 11.3], "yaw": 90, "model": "sword_shield_broken"},
+    {"type": "prop", "name": "Декор-Н3", "room": "H", "at": [8.7, 7.8], "yaw": 0, "model": "shelf_small_candles", "solid": true, "size": [1.6, 2.0, 0.6]},
+    {"type": "prop", "name": "Декор-Т1", "room": "T", "at": [5.5, 8.85], "yaw": 0, "model": "rubble_large"},
+    {"type": "prop", "name": "Декор-Т2", "room": "T", "at": [7.1, 8.95], "yaw": 15, "model": "box_stacked", "solid": true, "size": [1.4, 1.4, 1.4]},
+    {"type": "prop", "name": "Декор-Р1", "room": "R", "at": [9.3, 0.2], "yaw": 20, "model": "coin_stack_large"},
+    {"type": "prop", "name": "Декор-Р2", "room": "R", "at": [10.7, -0.15], "yaw": -10, "model": "coin_stack_medium"}
   ],
   "wires": [
     {"when": {"torches": ["Факел-1", "Факел-2", "Факел-3"]}, "open": ["Решётка-А"]},

@@ -113,6 +113,12 @@ func _run(s: Dictionary) -> void:
 		p.reset_physics_interpolation()
 		if arena.camera_rig != null:
 			arena.camera_rig.snap()
+	if s.has("camera"):
+		_camera_step(s["camera"])
+	if bool(s.get("freeze_all", false)):
+		for e in arena.get_tree().get_nodes_in_group("enemy"):
+			if "frozen" in e:
+				e.set("frozen", true)
 	if s.has("enemy"):
 		_enemy_step(s["enemy"])
 	if s.has("player"):
@@ -135,6 +141,20 @@ func _run(s: Dictionary) -> void:
 			_fails.append("t=%.2f: нет врага %s" % [_t, str(s["expect_enemy"].get("name", ""))])
 		else:
 			_check(ee, node.call("debug_state"))
+	if s.has("expect_flag"):
+		var ef: Dictionary = s["expect_flag"]
+		for k in ef.keys():
+			if Game.has_flag(str(k)) != bool(ef[k]):
+				_fails.append("t=%.2f: флаг %s ожидался %s" % [_t, str(k), str(ef[k])])
+				printerr("SCENARIO FAIL флаг " + str(k))
+	if s.has("expect_game"):
+		var eg: Dictionary = s["expect_game"]
+		var st := {"level": str(arena.id), "hp_bonus": Game.hp_bonus}
+		for it in Game.items.keys():
+			st["item_" + str(it)] = Game.items[it]
+		for sp in ["fire", "wind", "ward", "heal"]:
+			st["spell_" + sp] = Game.knows(sp)
+		_check(eg, st)
 	if s.has("expect_gone") and _actor(str(s["expect_gone"])) != null:
 		_fails.append("t=%.2f: %s должен был исчезнуть" % [_t, str(s["expect_gone"])])
 	_write({"t": snappedf(_t, 0.01), "step": s}.merged(p.debug_state()))
@@ -142,6 +162,26 @@ func _run(s: Dictionary) -> void:
 		await _shot(str(s["shot"]))
 	if bool(s.get("end", false)):
 		_finish()
+
+
+var _cam: Camera3D
+
+
+## Обзорная камера для снимков: {"from": [x,y,z], "to": [x,y,z], "fov": 60}; "hero" — снова камера героя.
+func _camera_step(c) -> void:
+	if c is Dictionary:
+		if _cam == null:
+			_cam = Camera3D.new()
+			_cam.far = 600.0
+			_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			arena.add_child(_cam)
+		var f: Array = c["from"]
+		var t: Array = c["to"]
+		_cam.fov = float(c.get("fov", 60.0))
+		_cam.look_at_from_position(Vector3(float(f[0]), float(f[1]), float(f[2])), Vector3(float(t[0]), float(t[1]), float(t[2])))
+		_cam.make_current()
+	elif arena.camera_rig != null:
+		arena.camera_rig.camera.make_current()
 
 
 func _actor(nm: String) -> Node:
@@ -170,6 +210,8 @@ func _enemy_step(e: Dictionary) -> void:
 		node.call("take_hit", {"source": arena.player, "damage": 9999, "poise": 0, "knockback": 0.0, "kind": "script", "pos": (node as Node3D).global_position + Vector3.UP})
 	if bool(e.get("face_player", false)) and "facing_yaw" in node:
 		node.set("facing_yaw", PlayerRules.yaw_of(arena.player.global_position - (node as Node3D).global_position))
+	if e.has("attack") and "atk_id" in node:
+		node.set("atk_id", str(e["attack"]))
 	match str(e.get("do", "")):
 		"attack":
 			node.call("start_attack_now")

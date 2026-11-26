@@ -22,9 +22,10 @@ func setup(title: String) -> RestPoint:
 	_light = OmniLight3D.new()
 	_light.light_bake_mode = Light3D.BAKE_DISABLED
 	_light.light_color = Color(0.5, 0.75, 1.0)
-	_light.light_energy = 1.4
-	_light.omni_range = 9.0
-	_light.position.y = 2.2
+	_light.light_energy = 0.75
+	_light.light_specular = 0.2
+	_light.omni_range = 7.5
+	_light.position.y = 2.5
 	add_child(_light)
 	_flame = Fx.fire_trail()
 	_flame.position.y = 1.75

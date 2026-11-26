@@ -181,7 +181,18 @@ func _apply(dt: float) -> void:
 		if r.size() == 2 and r[0] < 1.0:
 			want = maxf(0.4, _dist * r[0] - 0.1)
 	var cur := camera.position.z
-	camera.position = Vector3(0.0, 0.0, want if want < cur or dt >= 1.0 else lerpf(cur, want, PlayerRules.smooth(6.0, dt)))
+	var z := want if want < cur or dt >= 1.0 else lerpf(cur, want, PlayerRules.smooth(6.0, dt))
+	# прижали к стене — камера плавно приподнимается и смотрит поверх головы; совсем вплотную — героя не рисуем
+	var squeeze := clampf(1.0 - z / maxf(_dist, 0.1), 0.0, 1.0)
+	var rise := squeeze * float(cfg.get("close_rise", 0.8))
+	var y := rise if dt >= 1.0 else lerpf(camera.position.y, rise, PlayerRules.smooth(5.0, dt))
+	camera.position = Vector3(0.0, y, z)
+	if player.view != null:
+		var hide_at := float(cfg.get("hide_hero_dist", 0.75))
+		if player.view.visible and z < hide_at:
+			player.view.visible = false
+		elif not player.view.visible and z > hide_at + 0.3:
+			player.view.visible = true
 
 
 ## Тряска поворотом камеры (тело и прицел не трогает); суммы синусов — плавно, без «дребезга».

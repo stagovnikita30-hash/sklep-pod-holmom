@@ -38,7 +38,9 @@
     "lock_rate": 7.0,
     "auto_rate": 1.2,
     "auto_delay": 1.2,
-    "fov": 62.0
+    "fov": 62.0,
+    "close_rise": 0.8,
+    "hide_hero_dist": 0.75
   },
   "lock": {
     "range": 15.0,

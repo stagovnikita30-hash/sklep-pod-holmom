@@ -227,6 +227,15 @@ func _build_links() -> void:
 				x.position = pos + Vector3(-d.x, 0, -d.y) * 0.4
 				x.rotation.y = yaw
 				_daylight(pos + Vector3(-d.x, 0, -d.y) * 1.2, yaw)
+				# невидимая стена за проёмом: камера не вылетает наружу, в пустоту
+				var plug := StaticBody3D.new()
+				plug.name = lid + "-заслон"
+				plug.collision_layer = Player.LAYER_WORLD
+				plug.collision_mask = 0
+				plug.add_child(Prop.box_shape(Vector3(_cell, _cell, 0.6)))
+				plug.position = pos + Vector3(-d.x, 0, -d.y) * 2.0
+				plug.rotation.y = yaw
+				add_child(plug)
 
 
 ## Светлый проём наружу: плоскость дневного света и лампа.
@@ -318,6 +327,8 @@ func _object(o: Dictionary) -> Node3D:
 			n = r
 		"portal":
 			n = _portal(o)
+		"prop":
+			n = _prop(o)
 		"enemy":
 			if Game.has_flag("dead_" + nm):
 				return null
@@ -342,6 +353,24 @@ func _barrier(title: String) -> Node3D:
 	b.collision_mask = 0
 	b.add_child(Prop.model("barrier.gltf.glb", _cell / 4.0))
 	b.add_child(Prop.box_shape(Vector3(_cell + 0.1, 1.15, 0.6)))
+	add_child(b)
+	return b
+
+
+## Украшение из набора. Мир-слой не трогает (камера и ящики его не замечают); "solid" — герой и враги не пройдут насквозь.
+func _prop(o: Dictionary) -> Node3D:
+	var m := Prop.model(str(o["model"]) + ".gltf.glb", float(o.get("scale", _cell / 4.0)))
+	m.name = str(o["name"])
+	if not bool(o.get("solid", false)):
+		add_child(m)
+		return m
+	var b := StaticBody3D.new()
+	b.name = str(o["name"])
+	b.collision_layer = Player.LAYER_ACTORS
+	b.collision_mask = 0
+	b.add_child(m)
+	var sz: Array = o.get("size", [1.0, 1.0, 1.0])
+	b.add_child(Prop.box_shape(Vector3(float(sz[0]), float(sz[1]), float(sz[2]))))
 	add_child(b)
 	return b
 
