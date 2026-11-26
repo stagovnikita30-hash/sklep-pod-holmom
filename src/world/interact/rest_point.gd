@@ -22,9 +22,9 @@ func setup(title: String) -> RestPoint:
 	_light = OmniLight3D.new()
 	_light.light_bake_mode = Light3D.BAKE_DISABLED
 	_light.light_color = Color(0.5, 0.75, 1.0)
-	_light.light_energy = 0.75
+	_light.light_energy = 0.45
 	_light.light_specular = 0.2
-	_light.omni_range = 7.5
+	_light.omni_range = 6.5
 	_light.position.y = 2.5
 	add_child(_light)
 	_flame = Fx.fire_trail()
@@ -33,6 +33,13 @@ func setup(title: String) -> RestPoint:
 	_flame.color_ramp = Fx._ramp(Color(0.5, 0.8, 1.0, 0.9), Color(0.15, 0.3, 0.9, 0.0))
 	add_child(_flame)
 	return self
+
+
+## Свет сдвинуть к середине комнаты (в углу лампа засвечивает соседние стены). to — точка в мире.
+func light_toward(to: Vector3, most: float = 1.4) -> void:
+	var d := to - global_position
+	d.y = 0.0
+	_light.position = Vector3.UP * _light.position.y + (d.limit_length(most)).rotated(Vector3.UP, -global_rotation.y)
 
 
 func interact(p: Player) -> void:
@@ -45,7 +52,7 @@ func interact(p: Player) -> void:
 		lvl.set_respawn(p.global_position, p.facing_yaw)
 	Fx.heal_burst(get_parent(), p.global_position + Vector3.UP * 0.9)
 	Audio.play_at("heal", global_position, -2.0, 0.9)
-	create_tween().tween_property(_light, "light_energy", 2.6, 0.4)
+	create_tween().tween_property(_light, "light_energy", 1.0, 0.4)
 	Game.toast.emit("Ты отдохнул. Если падёшь — очнёшься здесь")
 
 

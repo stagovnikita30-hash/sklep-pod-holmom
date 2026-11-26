@@ -324,6 +324,10 @@ func _object(o: Dictionary) -> Node3D:
 			var r := RestPoint.new()
 			add_child(r)
 			r.setup(nm)
+			r.position = pos
+			r.rotation.y = yaw
+			var rc := room_rect(str(o["room"])).get_center()
+			r.light_toward(Vector3(rc.x, 0.0, rc.y))
 			n = r
 		"portal":
 			n = _portal(o)
