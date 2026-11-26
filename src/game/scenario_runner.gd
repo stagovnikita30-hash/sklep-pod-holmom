@@ -19,6 +19,11 @@ extends Node
 ##   {"at": 4.5, "expect_gone": "Бочка-5"}              — предмет должен исчезнуть
 ##   верхний уровень файла: "level": "crypt" и "spawn" — где начать; "enemy": {"name", "hp": 1} — поправить, {"kill": true} — убить
 ##   {"at": 4.6, "player": {"hp": 1}}                    — поправить героя (здоровье, mana, keys)
+##   {"at": 1.0, "camera": {"from": [x,y,z], "to": [x,y,z], "fov": 60}} — обзорная камера для снимков; "camera": "hero" — назад
+##   {"at": 0.2, "freeze_all": true}                     — заморозить всех врагов
+##   {"at": 5.0, "expect_flag": {"clear_M": true}}       — флаги Game
+##   {"at": 5.0, "expect_game": {"level": "crypt", "item_key": 1, "spell_wind": true, "hp_bonus": 2}}
+##   у врага "attack": "slam" — каким ударом бить по "do": "attack" (босс)
 ## Журнал состояния героя — <out>/trace.jsonl (каждые 0,1 с и на шагах). В конце «SCENARIO PASS/FAIL» и код выхода.
 
 signal finished(passed: bool)

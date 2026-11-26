@@ -47,7 +47,9 @@ Godot 4.7.2, GDScript. Сдаём на Dungeon GameJam SU 2026: заморозк
   Шаги: hold/release/press (действия), look (мышь), wheel, teleport+yaw, shot, expect (state, clip, locked, invulnerable,
   ключ — равенство, <ключ>_min/_max — границы, <ключ>_not — неравенство; x/y/z, pelvis_h/head_h/low_h — высоты тела), end.
   Враги: `{"enemy": {"name", "freeze", "teleport", "face_player", "do": "attack"}}`, проверка — `expect_enemy`;
-  `{"player": {"hp": 1, "mana": 10, "keys": 1}}`, `{"expect_gone": "Бочка-2"}`. `tools\scenarios.bat` ещё гоняет меню (`-- --ui-smoke`). Новая механика — новый сценарий.
+  `{"player": {"hp": 1, "mana": 10, "keys": 1}}`, `{"expect_gone": "Бочка-2"}`. Обзорная камера `{"camera": {"from", "to"}}` / `"hero"`,
+  `{"freeze_all": true}`, `{"expect_flag": {"clear_M": true}}`, `{"expect_game": {"level", "item_key", "spell_wind", "hp_bonus"}}`,
+  удар босса — `{"enemy": {"name", "attack": "slam", "do": "attack"}}`. Длинные сценарии собирают `tools/gen_*_scenario.py`. `tools\scenarios.bat` ещё гоняет меню (`-- --ui-smoke`). Новая механика — новый сценарий.
 - Нажатия героя — свой переход «не нажато → нажато» (`Player._pressed_now`), не голый `is_action_just_pressed`:
   иначе нажатие теряется или считается дважды в зависимости от порядка узлов.
 - Модели старого конвейера (`art/models/*.glb`) смотрят на +Z: в игре их разворачивают на 180° (`model_yaw_deg`).
