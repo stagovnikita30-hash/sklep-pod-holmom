@@ -369,8 +369,8 @@ func _push_blocks(dt: float, wish: Vector3) -> void:
 		if not hit.is_empty() and wish.normalized().dot(-(hit["normal"] as Vector3)) > 0.75:
 			b = hit["collider"] as PushBlock
 			axis = SpellRules.snap_axis(-(hit["normal"] as Vector3))
-	if b == null or b.busy:
-		_push_t = 0.0          # пока ящик едет, не копим: иначе сразу после остановки — лишний толчок
+	if b == null:
+		_push_t = 0.0
 		return
 	# прилипнуть к ящику: не скользить вдоль грани, а плавно встать напротив его середины (как в Зельде)
 	var off := b.global_position - global_position

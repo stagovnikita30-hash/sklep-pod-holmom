@@ -533,6 +533,7 @@ func _combat(p: Player, dt: float, foes: Array, radius: float, attack: bool) -> 
 	if tgt.ranged and dist2 > 4.5 and p.mana >= 2.0 and Game.knows("fire"):
 		if dist2 > 10.5 or p.lock_target != tgt:
 			_steer(p, to.normalized())                 # ближе — чтобы захватить
+			_unstick(p, dist2, dt)                     # лучник за палаткой — обойти, а не упираться
 			return
 		_steer(p, Vector3.ZERO)
 		if p.lock_target == tgt and clock >= float(_sub.get("fire_at", -9.0)) + 1.3:

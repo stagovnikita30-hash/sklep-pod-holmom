@@ -141,8 +141,16 @@ func _physics_process(dt: float) -> void:
 					_dodged = true
 					result = ""
 				"block":
+					if not style.is_empty():
+						Fx.spark(get_parent(), global_position, "block")
+						queue_free()
+						return
 					velocity = -velocity * 0.15 + Vector3.UP * 2.5
 				"parry":
+					if not style.is_empty():
+						Fx.spark(get_parent(), global_position, "parry")
+						queue_free()
+						return
 					velocity = velocity.reflect(Vector3.UP).rotated(Vector3.UP, randf_range(-1.0, 1.0)) * -0.6 + Vector3.UP * 4.0
 	global_position = to
 	_orient()
