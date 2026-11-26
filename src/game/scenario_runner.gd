@@ -20,6 +20,7 @@ extends Node
 ##   верхний уровень файла: "level": "crypt" и "spawn" — где начать; "enemy": {"name", "hp": 1} — поправить, {"kill": true} — убить
 ##   {"at": 4.6, "player": {"hp": 1}}                    — поправить героя (здоровье, mana, keys)
 ##   {"at": 1.0, "camera": {"from": [x,y,z], "to": [x,y,z], "fov": 60}} — обзорная камера для снимков; "camera": "hero" — назад
+##   {"at": 0.3, "spawn": {"kind": "goblin", "name": "Гоблин-1", "at": [0, 0.2, -6]}} — появить врага из combat.json
 ##   {"at": 0.2, "freeze_all": true}                     — заморозить всех врагов
 ##   {"at": 5.0, "expect_flag": {"clear_M": true}}       — флаги Game; "set_flag": {"shard": true} — поставить
 ##   {"at": 5.0, "expect_game": {"level": "crypt", "item_key": 1, "spell_wind": true, "hp_bonus": 2, "quest_bell": 1,
@@ -134,6 +135,10 @@ func _run(s: Dictionary) -> void:
 		for e in arena.get_tree().get_nodes_in_group("enemy"):
 			if "frozen" in e:
 				e.set("frozen", true)
+	if s.has("spawn"):
+		var sp: Dictionary = s["spawn"]
+		var at: Array = sp.get("at", [0, 0, 0])
+		arena.spawn_enemy(str(sp["kind"]), str(sp.get("name", sp["kind"])), Vector3(float(at[0]), float(at[1]), float(at[2])), deg_to_rad(float(sp.get("yaw", 0.0))))
 	if s.has("enemy"):
 		_enemy_step(s["enemy"])
 	if s.has("player"):

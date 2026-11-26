@@ -96,7 +96,7 @@ var _tip_t := 0.0
 
 
 ## Подсказка: панель вверху по центру на ~7 с; несколько — по очереди.
-func show_tip(text: String) -> void:
+func show_tip(text: String, urgent: bool = false) -> void:
 	if _tip == null:
 		_tip = PanelContainer.new()
 		_tip.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.06, 0.045, 0.04, 0.9), UiKit.ACCENT, 10))
@@ -111,9 +111,11 @@ func show_tip(text: String) -> void:
 		_tip.add_child(_tip_text)
 		_tip.visible = false
 		add_child(_tip)
-	if _tip.visible:
+	if _tip.visible and not urgent:
 		_tip_queue.append(text)
 		return
+	if _tip.visible:
+		_tip_queue.push_front(_tip_text.text)   # срочная — поверх, прежняя покажется после
 	_tip_text.text = text
 	_tip.visible = true
 	_tip_t = maxf(6.0, text.length() * 0.075)

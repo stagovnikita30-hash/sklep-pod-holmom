@@ -437,6 +437,27 @@ func _quad(col: Color, additive: bool = true) -> QuadMesh:
 
 
 ## Искры в точке: kind = hit (жёлтые), block (серые), parry (голубые, крупные, со вспышкой), blood.
+## Надпись над головой («слабость!», «не берёт»): всплывает и тает за 0,9 с.
+func float_text(parent: Node, pos: Vector3, text: String, col: Color) -> void:
+	if parent == null:
+		return
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = 72
+	l.outline_size = 22
+	l.outline_modulate = Color(0.05, 0.03, 0.02, 0.95)
+	l.modulate = col
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.pixel_size = 0.006
+	parent.add_child(l)
+	l.global_position = pos
+	var tw := l.create_tween().set_parallel(true)
+	tw.tween_property(l, "global_position", pos + Vector3.UP * 0.7, 0.9)
+	tw.tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.3)
+	tw.chain().tween_callback(l.queue_free)
+
+
 func spark(parent: Node, pos: Vector3, kind: String = "hit") -> void:
 	if parent == null or not parent.is_inside_tree():
 		return

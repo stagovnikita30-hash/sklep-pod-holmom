@@ -127,6 +127,8 @@ func _on_player_died() -> void:
 	Fx.reset()
 	tokens.clear()
 	player.respawn(respawn_pos, respawn_yaw)
+	for h in get_tree().get_nodes_in_group("hazard"):
+		h.queue_free()
 	on_respawn()
 
 
@@ -181,7 +183,7 @@ func tip(id: String) -> void:
 	if text == "":
 		return
 	Game.set_flag("tip_" + id)
-	hud.show_tip(text)
+	hud.show_tip(text, id in ["slam", "danger", "low_hp", "first_enemy"])   # про опасность — сразу, без очереди
 
 
 var _tip_check := 0.0

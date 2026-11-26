@@ -1,0 +1,13 @@
+{
+  "_comment": "Отладка: толкание ящика Б в комнате B (как задачи 45–48 полного прохода).",
+  "level": "crypt",
+  "spawn": "brute",
+  "tasks": [
+    {"do": "checkpoint"},
+    {"do": "goto", "path": [[16.0, 7.2]], "fight": false, "timeout": 20},
+    {"do": "push", "block": "Ящик-Б", "axis": "z", "to": [16.0, -1.0], "timeout": 30},
+    {"do": "goto", "path": [[14.4, 0.4], [14.4, -1.0]], "timeout": 15},
+    {"do": "push", "block": "Ящик-Б", "axis": "x", "to": [24.0, -1.0], "timeout": 30},
+    {"do": "end"}
+  ]
+}

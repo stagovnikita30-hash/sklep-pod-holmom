@@ -124,9 +124,12 @@ func control_yaw() -> float:
 	return yaw if is_nan(_hold_yaw) else _hold_yaw
 
 
-## Игрок сменил направление или отпустил клавиши — управление снова от камеры.
+## Игрок отпустил клавиши или сменил направление больше чем на ~60° — управление снова от камеры.
+## (Назад → назад-влево — это всё ещё бегство: держим, иначе «назад» вдруг поведёт обратно к врагу.)
 func update_hold(input: Vector2) -> void:
-	if not is_nan(_hold_yaw) and (input.length() < 0.2 or input.distance_to(_hold_input) > 0.35):
+	if is_nan(_hold_yaw):
+		return
+	if input.length() < 0.2 or absf(input.angle_to(_hold_input)) > deg_to_rad(float(cfg.get("hold_turn_deg", 60.0))):
 		_hold_yaw = NAN
 
 
@@ -164,9 +167,9 @@ func _process(dt: float) -> void:
 		# сама разворачивается за спину, когда бежим и мышь не трогаем
 		var hv := Vector2(player.velocity.x, player.velocity.z)
 		if hv.length() > 3.0:
-			# бежим на камеру — не крутим: иначе «назад» поворачивается вместе с камерой и герой бегает кругами
-			if absf(wrapf(player.facing_yaw - yaw, -PI, PI)) < float(cfg.get("auto_max_deg", 115.0)) * PI / 180.0:
-				yaw = PlayerRules.turn_toward(yaw, player.facing_yaw, float(cfg.get("auto_rate", 1.2)), dt)
+			# поворот по боковой составляющей бега (синус угла): вбок — быстро, прямо на камеру — никак
+			# (иначе «назад» поворачивается вместе с камерой и герой бегает кругами)
+			yaw += sin(wrapf(player.facing_yaw - yaw, -PI, PI)) * float(cfg.get("auto_rate", 1.2)) * dt
 	_shake(dt)
 	_dist = lerpf(_dist, want_dist, PlayerRules.smooth(4.0, dt))
 	_pivot = _pivot.lerp(_pivot_target(), PlayerRules.smooth(float(cfg.get("follow_rate", 14.0)), dt))

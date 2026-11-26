@@ -35,6 +35,14 @@ var frozen := false
 ## (из-за двери не убить огнём). Бой начинается, когда герой вошёл и двери закрылись (Crypt._lock_start).
 var dormant := false
 var ignored_hits := 0       # сколько ударов отскочило, пока спал (для проверок)
+var immune_hits := 0        # сколько ударов «не взяло» (стихия, к которой неуязвим)
+var weak_hits := 0          # сколько ударов попало в слабость
+var ranged := false         # стреляет издали (лучник, маги): в данных есть "shoot"
+var _frac := 0.0            # дробь урона при стойкости (каждый второй удар проходит)
+var _fled := false          # трус уже убегал
+var _flee_until := -1.0
+var _flee_pending := false  # решил удрать — побежит, как только снова сможет двигаться (после оглушения)
+static var _looks := {}
 var _since_hit := 99.0
 var _cooldown := 0.0
 var _knock := Vector3.ZERO
@@ -88,9 +96,14 @@ func setup(kind_: String, defs: Dictionary, tok: AttackTokens, title: String = "
 	add_child(_col)
 	view = ActorView.new()
 	add_child(view)
-	view.setup(str(d.get("model", "")), _height, 180.0)
-	for it in d.get("items", []):
-		view.attach_item(str(it[0]), str(it[1]))
+	var look := look_of(d)
+	view.setup(str(look.get("base", d.get("model", ""))), _height, 180.0)
+	if look.is_empty():
+		for it in d.get("items", []):
+			view.attach_item(str(it[0]), str(it[1]))
+	else:
+		view.apply_look(look)
+	ranged = d.has("shoot")
 	view.play("Sword_Idle", 0.0)
 	_build_bar()
 	add_to_group("lock_target")
@@ -101,6 +114,17 @@ func setup(kind_: String, defs: Dictionary, tok: AttackTokens, title: String = "
 		roll_mood()
 		atk_id = str(d.get("first_attack", (d["attacks"] as Dictionary).keys()[0]))
 	return self
+
+
+## Облик персонажа Словоплёта из data/looks.json (поле "look" у типа врага); пусто — своя модель "model".
+static func look_of(defs: Dictionary) -> Dictionary:
+	if not defs.has("look"):
+		return {}
+	if _looks.is_empty():
+		var f := FileAccess.open("res://data/looks.json", FileAccess.READ)
+		if f != null:
+			_looks = JSON.parse_string(f.get_as_text())
+	return _looks.get(str(defs["look"]), {})
 
 
 ## Новый характер боя (веса ударов и связок) — при появлении и при каждом новом заходе в бой.
@@ -180,7 +204,7 @@ func in_leash() -> bool:
 
 
 func _idle(dt: float) -> void:
-	var rest := "Idle" if kind == "archer" else "Sword_Idle"
+	var rest := "Idle" if ranged else "Sword_Idle"
 	if frozen:
 		_slow(dt)
 		_face_player(dt, 10.0)
@@ -218,11 +242,30 @@ func _engage(dt: float) -> void:
 		_drop_token()
 		_go(S.IDLE)
 		return
+	if _flee_pending:
+		_flee_pending = false
+		_flee_until = _clock + float(d.get("flee_sec", 2.5))
+	if _clock < _flee_until:
+		_run_away(dt)
+		return
 	_face_player(dt, 10.0)
-	if kind == "archer":
+	if ranged:
 		_archer_engage(dt)
 	else:
 		_sword_engage(dt)
+
+
+## Трус (гоблин): почти побит — пару секунд удирает от героя, потом возвращается.
+func _run_away(dt: float) -> void:
+	_drop_token()
+	var away := global_position - target.global_position
+	away.y = 0.0
+	if away.length() < 0.01:
+		away = -_forward()
+	facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(away), 10.0, dt)
+	_steer(away.normalized() * float(d.get("run_speed", 4.2)) * 1.1, dt)
+	view.play("Jog_Fwd", 0.15, 1.25)
+	state = S.CHASE
 
 
 func _sword_engage(dt: float) -> void:
@@ -366,7 +409,7 @@ func start_attack_now() -> void:
 		return
 	if tokens != null:
 		tokens.request(get_instance_id(), "melee")
-	if kind == "archer":
+	if ranged:
 		_go(S.DRAW)
 		view.play_from(str(d.get("shoot", {}).get("clip", "Spell_Simple_Enter")), 0.0, 0.66, 0.1)
 	else:
@@ -413,7 +456,7 @@ func _start_telegraph() -> void:
 	_atk_done = false
 	_told = false
 	view.play_from(str(atk.get("clip", "Sword_Attack")), float(atk.get("clip_from", 0.0)), float(atk.get("clip_speed", 0.85)), 0.06)
-	Audio.play_at("step" if kind == "archer" else "cry_growl", global_position, -12.0, float(atk.get("growl_pitch", 1.2)))
+	Audio.play_at("step" if ranged else "cry_growl", global_position, -12.0, float(atk.get("growl_pitch", 1.2)))
 
 
 func _telegraph(dt: float) -> void:
@@ -499,7 +542,7 @@ func _recover(dt: float) -> void:
 	_knock = _knock.move_toward(Vector3.ZERO, 10.0 * dt)
 	velocity.x = _knock.x
 	velocity.z = _knock.z
-	var src: Dictionary = d.get("shoot", {}) if kind == "archer" else atk_data()
+	var src: Dictionary = d.get("shoot", {}) if ranged else atk_data()
 	if state_time >= float(src.get("recovery", 0.9)):
 		_drop_token()
 		_cooldown = float(src.get("cooldown", 1.2)) * float(mood.get("rest", 1.0))
@@ -530,9 +573,10 @@ func _shoot() -> void:
 	var spread := deg_to_rad(float(sh.get("spread_deg", 2.0)))
 	dir = dir.rotated(Vector3.UP, randf_range(-spread, spread))
 	var arrow := Arrow.new()
+	arrow.style = sh.get("bolt", {})
 	get_parent().add_child(arrow)
 	arrow.launch(self, from, dir * float(sh.get("arrow_speed", 17.0)), int(sh.get("damage", 1)), float(sh.get("knockback", 2.0)))
-	Audio.play_at("shoot", from, -4.0, randf_range(1.1, 1.3))
+	Audio.play_at(str(sh.get("sound", "shoot")), from, -4.0, randf_range(1.1, 1.3))
 
 
 # ---------------------------------------------------------------- получить удар
@@ -574,7 +618,29 @@ func take_hit(hit: Dictionary) -> String:
 		return "ignored"
 	var src := hit.get("source") as Node3D
 	var counter := str(hit.get("kind", "")) == "counter"
-	hp = maxi(0, hp - int(hit.get("damage", 1)))
+	# стихия: слабость ×2, стойкость ×0,5 (дробь копится), неуязвимость — удар не берёт
+	var k := ElementRules.scale(ElementRules.element_of(str(hit.get("kind", ""))), d)
+	if k <= 0.0:
+		immune_hits += 1
+		Fx.spark(get_parent(), hit.get("pos", global_position + Vector3.UP), "block")
+		Fx.float_text(get_parent(), global_position + Vector3.UP * (_height + 0.6), "не берёт", Color(0.75, 0.8, 0.9))
+		Audio.play_at("hit_wall", global_position, -6.0, 0.8)
+		if get_parent() is Level:
+			(get_parent() as Level).tip("immune")
+		alerted = true
+		return "ignored"
+	var dealt := ElementRules.apply(int(hit.get("damage", 1)), k, _frac)
+	_frac = float(dealt["frac"])
+	if k > 1.0:
+		weak_hits += 1
+		Fx.float_text(get_parent(), global_position + Vector3.UP * (_height + 0.6), "слабость!", Color(1.0, 0.8, 0.3))
+		if get_parent() is Level:
+			(get_parent() as Level).tip("weak")
+	hp = maxi(0, hp - int(dealt["damage"]))
+	if bool(d.get("coward", false)) and not _fled and hp > 0 and hp <= ceili(max_hp * 0.4):
+		_fled = true
+		_flee_pending = true
+		Audio.play_at("flee", global_position, -4.0, 1.3)
 	_since_hit = 0.0
 	alerted = true
 	Audio.combat_ping()
@@ -597,7 +663,7 @@ func take_hit(hit: Dictionary) -> String:
 		_cry("hurt")
 	if state == S.STUNNED and bool(d.get("no_flinch", false)):
 		return "hit"          # крупный уже ошеломлён — бить можно, но не продлевать без конца
-	var pr := CombatRules.poise_hit(poise, 0.0 if wind and bool(d.get("wind_proof", false)) else float(hit.get("poise", 1.0)), float(d.get("poise", 3)))
+	var pr := CombatRules.poise_hit(poise, 0.0 if wind and bool(d.get("wind_proof", false)) else float(hit.get("poise", 1.0)) * k, float(d.get("poise", 3)))
 	poise = float(pr["left"])
 	if pr["broken"] or (counter and bool(d.get("counter_stun", true))):
 		_stun(float(d.get("stun_sec", 1.2)))
@@ -668,6 +734,13 @@ func _die() -> void:
 	if _bar != null:
 		_bar.visible = false
 	Trace.line("enemy died " + str(name))
+	var od: Dictionary = d.get("on_death", {})
+	if od.has("zone") and get_parent() != null:
+		var hz := Hazard.new()
+		get_parent().add_child(hz)
+		hz.global_position = global_position
+		hz.setup(str(od["zone"]), float(od.get("radius", 1.8)), float(od.get("sec", 6.0)))
+		Audio.play_at("surface_" + str(od["zone"]) if str(od["zone"]) != "ink" else "surface_oil", global_position, -2.0)
 	died.emit(self)
 	var tw := create_tween()
 	tw.tween_interval(4.0)
@@ -828,4 +901,6 @@ func _update_bar() -> void:
 
 func debug_state() -> Dictionary:
 	return {"name": str(name), "state": NAMES[state], "hp": hp, "poise": poise, "last": last_result, "ignored_hits": ignored_hits, "dormant": dormant,
+		"immune_hits": immune_hits, "weak_hits": weak_hits, "fleeing": _flee_pending or _clock < _flee_until,
+		"dist": snappedf(_player_dist(), 0.01) if target != null else -1.0,
 		"pos": [snappedf(global_position.x, 0.01), snappedf(global_position.y, 0.01), snappedf(global_position.z, 0.01)]}

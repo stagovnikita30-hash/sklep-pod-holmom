@@ -10,7 +10,7 @@ var _current := ""
 const TESTS := [
 	"test_scripts_compile", "test_content_loads", "test_secret_words_hook", "test_dialogue_queue", "test_audio_rules",
 	"test_audio_data", "test_trace_crash",
-	"test_input_setup", "test_player_rules", "test_lock_rules", "test_input_buffer", "test_player_data",
+	"test_element_rules", "test_enemy_kinds", "test_input_setup", "test_player_rules", "test_lock_rules", "test_input_buffer", "test_player_data",
 	"test_actor_view_anim",
 	"test_combat_phases", "test_combat_defend", "test_combat_misc", "test_attack_tokens", "test_combat_data", "test_hitstop",
 	"test_kaykit_view", "test_impact",
@@ -210,6 +210,66 @@ func test_player_rules() -> bool:
 	return true
 
 
+func test_element_rules() -> bool:
+	eq(ElementRules.element_of("fire"), "fire", "огонь — огонь")
+	eq(ElementRules.element_of("light3"), "blade", "удар мечом — меч")
+	eq(ElementRules.element_of("counter"), "blade", "контратака — меч")
+	eq(ElementRules.element_of("script"), "", "служебный удар — без стихии")
+	var gob := {"weak": ["fire"], "resist": ["blade"], "immune": ["wind"]}
+	eq(ElementRules.scale("fire", gob), 2.0, "слабость — вдвое")
+	eq(ElementRules.scale("blade", gob), 0.5, "стойкость — вполовину")
+	eq(ElementRules.scale("wind", gob), 0.0, "неуязвимость — ноль")
+	eq(ElementRules.scale("blade", {}), 1.0, "без особенностей — как есть")
+	var a := ElementRules.apply(1, 0.5, 0.0)
+	eq(int(a["damage"]), 0, "первый удар мечом по стойкому — не проходит")
+	var b := ElementRules.apply(1, 0.5, float(a["frac"]))
+	eq(int(b["damage"]), 1, "второй — проходит (дробь накопилась)")
+	ok(float(b["frac"]) < 0.01, "дробь обнулилась")
+	eq(int(ElementRules.apply(2, 2.0, 0.0)["damage"]), 4, "огонь по слабому — 4")
+	ok(Hazard.inside(Vector3.ZERO, 1.8, Vector3(1.0, 0.1, 1.0)), "в луже")
+	ok(not Hazard.inside(Vector3.ZERO, 1.8, Vector3(2.0, 0.0, 0.5)), "мимо лужи")
+	ok(not Hazard.inside(Vector3.ZERO, 1.8, Vector3(0.0, 2.0, 0.0)), "над лужей (прыжок с уступа) — не жжёт")
+	return true
+
+
+## Каждый тип врага: модель есть, все клипы из его данных находятся в модели (иначе удар молча не играется).
+func test_enemy_kinds() -> bool:
+	var defs: Dictionary = Content.load_json("res://data/combat.json").get("enemies", {})
+	var views := {}
+	for kind in defs:
+		var d: Dictionary = defs[kind]
+		var look := Enemy.look_of(d)
+		var path := str(look.get("base", d.get("model", "")))
+		ok(ResourceLoader.exists(path), "%s: модель %s" % [kind, path])
+		if not views.has(path):
+			var v := ActorView.new()
+			add_child(v)
+			v.setup(path, 1.8, 180.0)
+			views[path] = v
+		var view: ActorView = views[path]
+		var clips := ["Idle", "Walk", "Jog_Fwd", "Hit_Chest", "Hit_Head", "Death01", "Sword_Idle"]
+		if bool(d.get("boss", false)):
+			clips.append("Taunt_Longer")
+		var atks: Array = []
+		if d.has("attack"):
+			atks.append(d["attack"])
+		for k in d.get("attacks", {}):
+			atks.append(d["attacks"][k])
+		if d.has("shoot"):
+			atks.append(d["shoot"])
+		for a in atks:
+			for key in ["clip", "hold_clip", "release_clip", "parry_clip", "throw_clip"]:
+				if (a as Dictionary).has(key):
+					clips.append(str(a[key]))
+		for c in clips:
+			ok(view.has_clip(c), "%s: клип %s есть в модели" % [kind, c])
+		if not look.is_empty():
+			ok(float(look.get("height", 0.0)) > 0.0, "%s: облик %s с ростом" % [kind, str(d["look"])])
+	for v in views.values():
+		(v as Node).queue_free()
+	return true
+
+
 func test_lock_rules() -> bool:
 	var cfg := {"range": 15.0, "cone_deg": 60.0, "break_dist": 20.0, "lost_sight_sec": 1.0}
 	var cam := Vector3(0, 2, 4)
@@ -401,10 +461,10 @@ func test_combat_data() -> bool:
 		var d: Dictionary = c["enemies"][e]
 		if bool(d.get("boss", false)) or d.has("attacks"):
 			continue          # враги с несколькими ударами (босс, громила) — test_boss_rules
-		ok(ResourceLoader.exists(str(d.get("model", ""))), "модель врага %s есть" % e)
+		ok(ResourceLoader.exists(str(Enemy.look_of(d).get("base", d.get("model", "")))), "модель врага %s есть" % e)
 		var ev := ActorView.new()
 		add_child(ev)
-		ok(ev.setup(str(d.get("model", "")), float(d.get("height", 1.7)), 180.0), "модель врага %s загружается" % e)
+		ok(ev.setup(str(Enemy.look_of(d).get("base", d.get("model", ""))), float(d.get("height", 1.7)), 180.0), "модель врага %s загружается" % e)
 		for it in d.get("items", []):
 			ok(ResourceLoader.exists(str(it[1])), "предмет врага %s есть: %s" % [e, it[1]])
 		var acts: Array = [str(d.get("attack", d.get("shoot", {})).get("clip", ""))] + ([str(d["shoot"].get("release_clip", ""))] if d.has("shoot") else [])
@@ -578,10 +638,11 @@ func test_boss_rules() -> bool:
 	var defs: Dictionary = Content.load_json("res://data/combat.json")["enemies"]
 	for kind in defs:
 		var d: Dictionary = defs[kind]
-		ok(ResourceLoader.exists(str(d["model"])), kind + ": модель на месте")
+		var mp := str(Enemy.look_of(d).get("base", d.get("model", "")))
+		ok(ResourceLoader.exists(mp), kind + ": модель на месте")
 		var v := ActorView.new()
 		add_child(v)
-		v.setup(str(d["model"]), float(d["height"]), 180.0)
+		v.setup(mp, float(d["height"]), 180.0)
 		var atks: Array = (d.get("attacks", {}) as Dictionary).values() if d.has("attacks") else ([d["attack"]] if d.has("attack") else [])
 		for a in atks:
 			ok(v.has_clip(str(a["clip"])), "%s: есть клип %s" % [kind, str(a["clip"])])

@@ -66,6 +66,8 @@ var _atk_press_at := -INF
 var _guard_at := -INF
 var _prev_guard_at := -INF
 var _hurt_until := -INF
+var _slow_until := -INF
+var _slow_mul := 1.0
 var _counter_target: Node3D
 var _counter_until := -INF
 var _knock := Vector3.ZERO
@@ -130,7 +132,7 @@ func _physics_process(dt: float) -> void:
 	_flee_check(dt, wish, input)
 	match state:
 		State.MOVE:
-			_move(dt, input, wish, 1.0)
+			_move(dt, input, wish, _slow_mul if _now < _slow_until else 1.0)
 		State.ROLL:
 			_roll(dt)
 		State.AIR:
@@ -296,7 +298,7 @@ func _roll(_dt: float) -> void:
 		if buffer.peek(_now) == "roll":
 			buffer.consume("roll", _now)
 			var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-			var cam_yaw := camera_rig.yaw if camera_rig != null else 0.0
+			var cam_yaw := camera_rig.control_yaw() if camera_rig != null else 0.0
 			_start_roll(PlayerRules.cam_relative(input, cam_yaw) if input.length() > 0.2 else _roll_dir)
 		elif buffer.peek(_now) == "attack":
 			_set_state(State.MOVE)
@@ -359,15 +361,23 @@ func _play_locomotion(speed: float) -> void:
 ## Лучом, а не по столкновениям скольжения: прижатый вплотную герой сообщает о них только в первый кадр.
 func _push_blocks(dt: float, wish: Vector3) -> void:
 	var b: PushBlock = null
+	var axis := Vector3.ZERO
 	if state == State.MOVE and is_on_floor() and wish.length() > 0.2:
 		var from := global_position + Vector3.UP * 0.4
 		var q := PhysicsRayQueryParameters3D.create(from, from + wish.normalized() * (float(cfg.get("capsule_radius", 0.32)) + 0.18), LAYER_WORLD)
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if not hit.is_empty() and wish.normalized().dot(-(hit["normal"] as Vector3)) > 0.75:
 			b = hit["collider"] as PushBlock
-	if b == null:
-		_push_t = 0.0
+			axis = SpellRules.snap_axis(-(hit["normal"] as Vector3))
+	if b == null or b.busy:
+		_push_t = 0.0          # пока ящик едет, не копим: иначе сразу после остановки — лишний толчок
 		return
+	# прилипнуть к ящику: не скользить вдоль грани, а плавно встать напротив его середины (как в Зельде)
+	var off := b.global_position - global_position
+	off.y = 0.0
+	var lateral := off - axis * off.dot(axis)
+	velocity.x = lateral.x * 6.0
+	velocity.z = lateral.z * 6.0
 	_push_t += dt
 	if _push_t >= 0.25 and not b.busy:
 		_push_t = 0.0
@@ -1015,6 +1025,15 @@ func _flee_check(dt: float, wish: Vector3, input: Vector2) -> void:
 		_set_lock(null)
 		if camera_rig != null:
 			camera_rig.swing_behind(PlayerRules.yaw_of(wish), input)
+
+
+## Замедлить на sec секунд (чернила, ледяной заряд): скорость ×mul. Сильнее и дольше — побеждает.
+func slow(mul: float, sec: float) -> void:
+	if _now >= _slow_until or mul < _slow_mul:
+		_slow_mul = mul
+	if _now + sec > _slow_until and _now >= _slow_until:
+		view.flash(Color(0.4, 0.6, 1.0), 0.25)
+	_slow_until = maxf(_slow_until, _now + sec)
 
 
 func _candidates() -> Array:

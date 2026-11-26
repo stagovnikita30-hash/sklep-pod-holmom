@@ -16,6 +16,7 @@
     {"at": 7.6, "press": "lock"},
     {"at": 8.0, "press": "spell_1"},
     {"at": 9.6, "expect_enemy": {"name": "Воевода", "hp_max": 58}},
+    {"at": 9.75, "expect_flag": {"tip_boss_door": true}},
     {"at": 9.8, "end": true}
   ]
 }

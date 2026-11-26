@@ -629,6 +629,609 @@
       "chain_min": 0.62,
       "chain_k": 0.8,
       "first_attack": "chop"
+    },
+    "goblin": {
+      "name": "Гоблин-воришка",
+      "look": "goblin",
+      "height": 1.4,
+      "hp": 4,
+      "poise": 2,
+      "small": true,
+      "poise_reset": 2.0,
+      "walk_speed": 2.8,
+      "run_speed": 5.0,
+      "notice": 12.0,
+      "lose": 22.0,
+      "circle_dist": 4.0,
+      "token": "melee",
+      "weak": [
+        "fire"
+      ],
+      "coward": true,
+      "flee_sec": 2.5,
+      "attack": {
+        "range": 1.6,
+        "clip": "1H_Melee_Attack_Stab",
+        "clip_from": 0.0,
+        "clip_speed": 0.9,
+        "telegraph": 0.48,
+        "active": 0.12,
+        "recovery": 0.7,
+        "damage": 1,
+        "knockback": 3.0,
+        "reach": 1.0,
+        "radius": 0.8,
+        "lunge": 4.0,
+        "cooldown": 0.9,
+        "growl_pitch": 1.7
+      },
+      "stun_sec": 1.6,
+      "hit_stun": 0.35,
+      "cries": {
+        "hurt": "cry_squeal",
+        "death": "cry_squeal",
+        "alert": "cry_laugh_hi"
+      }
+    },
+    "gnome": {
+      "name": "Гном-бородач",
+      "look": "gnome",
+      "height": 1.35,
+      "hp": 3,
+      "poise": 2,
+      "small": true,
+      "poise_reset": 2.0,
+      "walk_speed": 2.2,
+      "run_speed": 4.2,
+      "notice": 12.0,
+      "lose": 22.0,
+      "circle_dist": 4.5,
+      "token": "melee",
+      "attack": {
+        "range": 1.7,
+        "clip": "1H_Melee_Attack_Chop",
+        "clip_from": 0.0,
+        "clip_speed": 0.9,
+        "telegraph": 0.55,
+        "active": 0.14,
+        "recovery": 0.8,
+        "damage": 1,
+        "knockback": 4.0,
+        "reach": 1.0,
+        "radius": 0.85,
+        "lunge": 3.5,
+        "cooldown": 1.0,
+        "growl_pitch": 1.5
+      },
+      "stun_sec": 1.5,
+      "hit_stun": 0.35,
+      "cries": {
+        "hurt": "cry_groan",
+        "death": "cry_death",
+        "alert": "cry_laugh_hi"
+      },
+      "weak": [
+        "wind"
+      ]
+    },
+    "ogre": {
+      "name": "Огр",
+      "height": 3.0,
+      "hp": 22,
+      "poise": 9,
+      "small": false,
+      "no_flinch": true,
+      "no_grab": true,
+      "knock_scale": 0.25,
+      "counter_stun": false,
+      "parries": 2,
+      "poise_reset": 3.0,
+      "walk_speed": 2.0,
+      "run_speed": 3.6,
+      "notice": 14.0,
+      "lose": 30.0,
+      "circle_dist": 3.5,
+      "token": "melee",
+      "stun_sec": 1.8,
+      "hit_stun": 0.4,
+      "stagger_sec": 0.8,
+      "cries": {
+        "hurt": "cry_groan",
+        "death": "cry_beast",
+        "alert": "cry_growl"
+      },
+      "bands": {
+        "near": 3.2,
+        "mid": 7.0,
+        "far": 9.0
+      },
+      "first_attack": "chop",
+      "chain_min": 0.62,
+      "chain_k": 0.8,
+      "attacks": {
+        "chop": {
+          "range": 2.6,
+          "clip": "2H_Melee_Attack_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 0.95,
+          "telegraph": 1.05,
+          "active": 0.16,
+          "recovery": 1.1,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 1.7,
+          "radius": 1.25,
+          "lunge": 3.4,
+          "cooldown": 0.8,
+          "growl_pitch": 0.8,
+          "use": {
+            "near": 1.0
+          },
+          "chain": [
+            {
+              "to": "sweep",
+              "p": 0.3
+            }
+          ],
+          "max_repeat": 2
+        },
+        "sweep": {
+          "range": 3.0,
+          "clip": "2H_Melee_Attack_Slice",
+          "clip_from": 0.0,
+          "clip_speed": 0.48,
+          "telegraph": 0.97,
+          "active": 0.2,
+          "recovery": 1.0,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 0.8,
+          "radius": 2.4,
+          "lunge": 1.5,
+          "cooldown": 0.8,
+          "unparryable": true,
+          "growl_pitch": 0.75,
+          "use": {
+            "near": 0.6
+          }
+        },
+        "charge": {
+          "range": 7.0,
+          "clip": "2H_Melee_Attack_Stab",
+          "clip_from": 0.0,
+          "clip_speed": 0.42,
+          "telegraph": 1.03,
+          "active": 0.16,
+          "recovery": 1.2,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 2.0,
+          "radius": 1.1,
+          "lunge": 3.0,
+          "leap_speed": 10.0,
+          "leap_from": 0.5,
+          "cooldown": 0.9,
+          "growl_pitch": 0.8,
+          "use": {
+            "mid": 1.0
+          }
+        },
+        "kick": {
+          "range": 2.2,
+          "clip": "Unarmed_Melee_Attack_Kick",
+          "clip_from": 0.0,
+          "clip_speed": 0.46,
+          "telegraph": 0.76,
+          "active": 0.14,
+          "recovery": 0.8,
+          "damage": 1,
+          "knockback": 10.0,
+          "reach": 1.2,
+          "radius": 1.1,
+          "lunge": 2.0,
+          "cooldown": 0.6,
+          "growl_pitch": 0.9,
+          "use": {
+            "near": 0.55
+          },
+          "chain": [
+            {
+              "to": "chop",
+              "p": 0.3
+            }
+          ]
+        }
+      },
+      "parry_memory": 8.0,
+      "look": "ogre",
+      "wind_proof": true
+    },
+    "bull": {
+      "name": "Бык-мужик",
+      "height": 2.8,
+      "hp": 16,
+      "poise": 8,
+      "small": false,
+      "no_flinch": true,
+      "no_grab": true,
+      "knock_scale": 0.3,
+      "counter_stun": false,
+      "parries": 2,
+      "poise_reset": 3.0,
+      "walk_speed": 2.0,
+      "run_speed": 3.6,
+      "notice": 14.0,
+      "lose": 30.0,
+      "circle_dist": 3.5,
+      "token": "melee",
+      "stun_sec": 1.8,
+      "hit_stun": 0.4,
+      "stagger_sec": 0.8,
+      "cries": {
+        "hurt": "cry_beast",
+        "death": "cry_beast",
+        "alert": "cry_beast"
+      },
+      "bands": {
+        "near": 3.2,
+        "mid": 7.0,
+        "far": 9.0
+      },
+      "first_attack": "charge",
+      "chain_min": 0.62,
+      "chain_k": 0.8,
+      "attacks": {
+        "charge": {
+          "range": 9.0,
+          "clip": "2H_Melee_Attack_Stab",
+          "clip_from": 0.0,
+          "clip_speed": 0.42,
+          "telegraph": 0.95,
+          "active": 0.16,
+          "recovery": 1.2,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 2.0,
+          "radius": 1.1,
+          "lunge": 3.0,
+          "leap_speed": 12.0,
+          "leap_from": 0.5,
+          "cooldown": 0.9,
+          "growl_pitch": 0.8,
+          "use": {
+            "mid": 1.0,
+            "far": 1.0
+          }
+        },
+        "kick": {
+          "range": 2.2,
+          "clip": "Unarmed_Melee_Attack_Kick",
+          "clip_from": 0.0,
+          "clip_speed": 0.46,
+          "telegraph": 0.7,
+          "active": 0.14,
+          "recovery": 0.8,
+          "damage": 1,
+          "knockback": 10.0,
+          "reach": 1.2,
+          "radius": 1.1,
+          "lunge": 2.0,
+          "cooldown": 0.6,
+          "growl_pitch": 0.9,
+          "use": {
+            "near": 0.55
+          },
+          "chain": [
+            {
+              "to": "chop",
+              "p": 0.3
+            }
+          ]
+        },
+        "punch": {
+          "range": 2.0,
+          "clip": "Unarmed_Melee_Attack_Punch_A",
+          "clip_from": 0.0,
+          "clip_speed": 0.8,
+          "telegraph": 0.62,
+          "active": 0.14,
+          "recovery": 0.9,
+          "damage": 2,
+          "knockback": 6.0,
+          "reach": 1.2,
+          "radius": 1.0,
+          "lunge": 2.5,
+          "cooldown": 0.8,
+          "growl_pitch": 0.8,
+          "use": {
+            "near": 1.0
+          },
+          "chain": [
+            {
+              "to": "kick",
+              "p": 0.35
+            }
+          ]
+        }
+      },
+      "parry_memory": 8.0,
+      "look": "bull",
+      "wind_proof": true
+    },
+    "dark_knight": {
+      "name": "Тёмный рыцарь",
+      "look": "dark_knight",
+      "height": 2.4,
+      "hp": 10,
+      "poise": 6,
+      "small": false,
+      "poise_reset": 2.0,
+      "walk_speed": 1.8,
+      "run_speed": 3.4,
+      "notice": 12.0,
+      "lose": 22.0,
+      "circle_dist": 4.5,
+      "token": "melee",
+      "attack": {
+        "range": 2.4,
+        "clip": "2H_Melee_Attack_Chop",
+        "clip_from": 0.0,
+        "clip_speed": 0.85,
+        "telegraph": 0.8,
+        "active": 0.16,
+        "recovery": 1.0,
+        "damage": 2,
+        "knockback": 6.0,
+        "reach": 1.5,
+        "radius": 1.1,
+        "lunge": 3.0,
+        "cooldown": 1.0,
+        "growl_pitch": 0.7
+      },
+      "stun_sec": 1.5,
+      "hit_stun": 0.35,
+      "cries": {
+        "hurt": "cry_groan",
+        "death": "cry_death",
+        "alert": "cry_growl"
+      },
+      "resist": [
+        "blade"
+      ],
+      "no_flinch": true,
+      "parries": 2,
+      "parry_memory": 8.0,
+      "counter_stun": false
+    },
+    "cultist": {
+      "name": "Культист",
+      "look": "cultist",
+      "height": 2.1,
+      "hp": 4,
+      "poise": 2,
+      "small": false,
+      "poise_reset": 2.0,
+      "walk_speed": 2.0,
+      "run_speed": 3.4,
+      "notice": 16.0,
+      "lose": 26.0,
+      "keep_min": 6.0,
+      "keep_max": 11.0,
+      "token": "ranged",
+      "weak": [
+        "fire"
+      ],
+      "shoot": {
+        "clip": "Spellcast_Raise",
+        "hold_clip": "Spellcasting",
+        "release_clip": "Spellcast_Shoot",
+        "draw": 1.0,
+        "recovery": 0.8,
+        "cooldown": 2.0,
+        "arrow_speed": 11.0,
+        "damage": 1,
+        "knockback": 2.0,
+        "spread_deg": 2.0,
+        "sound": "magic_shadow",
+        "bolt": {
+          "color": "#b050ff",
+          "size": 0.2
+        }
+      },
+      "stun_sec": 1.5,
+      "hit_stun": 0.35,
+      "cries": {
+        "hurt": "cry_hurt_g",
+        "death": "cry_death_g",
+        "alert": "cry_laugh"
+      },
+      "coward": true
+    },
+    "ice_mage": {
+      "name": "Ледяная чародейка",
+      "look": "ice_mage",
+      "height": 2.1,
+      "hp": 4,
+      "poise": 2,
+      "small": false,
+      "poise_reset": 2.0,
+      "walk_speed": 2.0,
+      "run_speed": 3.4,
+      "notice": 16.0,
+      "lose": 26.0,
+      "keep_min": 6.0,
+      "keep_max": 11.0,
+      "token": "ranged",
+      "weak": [
+        "fire"
+      ],
+      "shoot": {
+        "clip": "Spellcast_Raise",
+        "hold_clip": "Spellcasting",
+        "release_clip": "Spellcast_Shoot",
+        "draw": 1.0,
+        "recovery": 0.8,
+        "cooldown": 2.0,
+        "arrow_speed": 11.0,
+        "damage": 1,
+        "knockback": 2.0,
+        "spread_deg": 2.0,
+        "sound": "magic_frost",
+        "bolt": {
+          "color": "#8fd0ff",
+          "size": 0.2,
+          "effect": "slow",
+          "slow_mul": 0.55,
+          "slow_sec": 2.0
+        }
+      },
+      "stun_sec": 1.5,
+      "hit_stun": 0.35,
+      "cries": {
+        "hurt": "cry_gasp_g",
+        "death": "cry_death_g",
+        "alert": "cry_laugh_hi"
+      }
+    },
+    "witch": {
+      "name": "Чёрная ведьма",
+      "look": "witch",
+      "height": 2.1,
+      "hp": 5,
+      "poise": 2,
+      "small": false,
+      "poise_reset": 2.0,
+      "walk_speed": 2.0,
+      "run_speed": 3.4,
+      "notice": 16.0,
+      "lose": 26.0,
+      "keep_min": 6.0,
+      "keep_max": 11.0,
+      "token": "ranged",
+      "weak": [
+        "fire"
+      ],
+      "shoot": {
+        "clip": "Spellcast_Raise",
+        "hold_clip": "Spellcasting",
+        "release_clip": "Spellcast_Shoot",
+        "draw": 1.0,
+        "recovery": 0.8,
+        "cooldown": 2.0,
+        "arrow_speed": 11.0,
+        "damage": 1,
+        "knockback": 2.0,
+        "spread_deg": 2.0,
+        "sound": "magic_shadow",
+        "bolt": {
+          "color": "#7a40ff",
+          "size": 0.2
+        }
+      },
+      "stun_sec": 1.5,
+      "hit_stun": 0.35,
+      "cries": {
+        "hurt": "cry_scream_g",
+        "death": "cry_death_g",
+        "alert": "cry_laugh"
+      },
+      "on_death": {
+        "zone": "ink",
+        "radius": 2.0,
+        "sec": 7.0
+      }
+    },
+    "mushroom": {
+      "name": "Грибной шаман",
+      "look": "mushroom",
+      "height": 1.5,
+      "hp": 4,
+      "poise": 2,
+      "small": false,
+      "poise_reset": 2.0,
+      "walk_speed": 2.0,
+      "run_speed": 3.4,
+      "notice": 16.0,
+      "lose": 26.0,
+      "keep_min": 6.0,
+      "keep_max": 11.0,
+      "token": "ranged",
+      "weak": [
+        "fire"
+      ],
+      "shoot": {
+        "clip": "Spellcast_Raise",
+        "hold_clip": "Spellcasting",
+        "release_clip": "Spellcast_Shoot",
+        "draw": 1.0,
+        "recovery": 0.8,
+        "cooldown": 2.0,
+        "arrow_speed": 11.0,
+        "damage": 1,
+        "knockback": 2.0,
+        "spread_deg": 2.0,
+        "sound": "magic_nature",
+        "bolt": {
+          "color": "#9be05a",
+          "size": 0.2
+        }
+      },
+      "stun_sec": 1.5,
+      "hit_stun": 0.35,
+      "cries": {
+        "hurt": "cry_squeal",
+        "death": "cry_poof",
+        "alert": "cry_laugh_hi"
+      },
+      "on_death": {
+        "zone": "poison",
+        "radius": 1.8,
+        "sec": 6.0
+      }
+    },
+    "skeleton_mage": {
+      "name": "Скелет-маг",
+      "look": "skeleton_mage",
+      "height": 2.1,
+      "hp": 4,
+      "poise": 2,
+      "small": false,
+      "poise_reset": 2.0,
+      "walk_speed": 2.0,
+      "run_speed": 3.4,
+      "notice": 16.0,
+      "lose": 26.0,
+      "keep_min": 6.0,
+      "keep_max": 11.0,
+      "token": "ranged",
+      "weak": [],
+      "shoot": {
+        "clip": "Spellcast_Raise",
+        "hold_clip": "Spellcasting",
+        "release_clip": "Spellcast_Shoot",
+        "draw": 1.0,
+        "recovery": 0.8,
+        "cooldown": 2.0,
+        "arrow_speed": 11.0,
+        "damage": 1,
+        "knockback": 2.0,
+        "spread_deg": 2.0,
+        "sound": "magic_shadow",
+        "bolt": {
+          "color": "#6fe0d0",
+          "size": 0.2
+        }
+      },
+      "stun_sec": 1.5,
+      "hit_stun": 0.35,
+      "cries": {
+        "hurt": "cry_bones",
+        "death": "cry_bones",
+        "alert": "cry_bones"
+      },
+      "resist": [
+        "fire"
+      ]
     }
   },
   "tokens": {

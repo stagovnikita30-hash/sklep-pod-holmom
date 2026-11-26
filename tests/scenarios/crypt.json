@@ -243,6 +243,7 @@
     {"at": 74.87, "press": "interact"},
     {"at": 77.07},
     {"at": 77.09, "expect_game": {"level_not": "crypt"}},
+    {"at": 77.34, "expect_flag": {"tip_archer": true}},
     {"at": 77.39, "end": true}
   ]
 }

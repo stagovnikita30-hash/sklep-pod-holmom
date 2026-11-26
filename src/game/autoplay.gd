@@ -133,8 +133,18 @@ func _physics_process(dt: float) -> void:
 		_next_log = clock + 0.25
 		_write({"t": snappedf(clock, 0.01), "task": _i, "do": str(t.get("do", "")), "level": str(level.id),
 			"hp": p.hp, "mana": snappedf(p.mana, 0.1), "pos": [snappedf(p.global_position.x, 0.1), snappedf(p.global_position.z, 0.1)],
-			"state": Player.STATE_NAMES[p.state], "fps": Engine.get_frames_per_second(), "max_ms": snappedf(_max_dt * 1000.0, 0.1)})
+			"state": Player.STATE_NAMES[p.state], "fps": Engine.get_frames_per_second(), "max_ms": snappedf(_max_dt * 1000.0, 0.1),
+			"cam": roundi(rad_to_deg(level.camera_rig.yaw)) if level.camera_rig != null else 0, "face": roundi(rad_to_deg(p.facing_yaw)),
+			"vel": [snappedf(p.velocity.x, 0.1), snappedf(p.velocity.z, 0.1)],
+			"lock": str(p.lock_target.name) if p.lock_target != null else "",
+			"hold": level.camera_rig != null and not is_nan(level.camera_rig.get("_hold_yaw")),
+			"foes": _foes(p, 6.5, true).map(func(e): return str(e.name)),
+			"in": [snappedf(Input.get_axis("move_left", "move_right"), 0.01), snappedf(Input.get_axis("move_forward", "move_back"), 0.01)]})
 		_max_dt = 0.0
+		if t.has("block"):
+			var bn := _node(str(t["block"])) as Node3D
+			if bn != null:
+				_write({"t": snappedf(clock, 0.01), "block_pos": [snappedf(bn.global_position.x, 0.01), snappedf(bn.global_position.z, 0.01)], "busy": bn.get("busy")})
 
 
 func _task() -> Dictionary:
@@ -211,6 +221,9 @@ func _goto(t: Dictionary, p: Player, dt: float) -> bool:
 		if not foes.is_empty():
 			_combat(p, dt, foes, 6.5, true)
 			_stuck_t = 0.0
+			_best_d = INF          # после драки расстояние до точки другое — не считать это «застрял»
+			_sub.erase("dodge_until")
+			_sub["dodges"] = 0
 			return false
 	_combat(p, dt, [], 0.0, false)           # только защита (стрелы, удары)
 	if _block_until > clock or _roll_at > 0.0:
@@ -359,6 +372,7 @@ func _push(t: Dictionary, p: Player, dt: float) -> bool:
 	if _unlock(p):
 		return false
 	var dir := Vector3(0, 0, signf(left)) if axis == "z" else Vector3(signf(left), 0, 0)
+	_aim(dir, dt)                 # как человек: сначала мышью развернуть взгляд вдоль толчка
 	var behind := bp - dir * 0.95
 	var d := _flat(behind - p.global_position)
 	if d.length() > 0.35 and not _sub.get("touch", false):
@@ -417,7 +431,7 @@ func _foes(p: Player, radius: float, only_alerted: bool) -> Array:
 			continue
 		if _flat(e.global_position - p.global_position).length() > radius:
 			continue
-		if e.kind == "archer" and _flat(e.global_position - p.global_position).length() > 4.0:
+		if e.ranged and _flat(e.global_position - p.global_position).length() > 4.0:
 			continue                               # лучник: бьём, только если он рядом
 		if not Sight.clear(p.get_world_3d(), p.global_position + Vector3.UP * 1.0, e.global_position + Vector3.UP * 1.0, [p, e]):
 			continue                               # за стеной — не наш
@@ -458,7 +472,7 @@ func _combat(p: Player, dt: float, foes: Array, radius: float, attack: bool) -> 
 			_plan_roll(p, e, atk, left)
 		elif bool(atk.get("unparryable", false)):
 			guard = true
-		elif e.kind == "archer":
+		elif e.ranged:
 			guard = true
 		elif left <= 0.16 + float(rec["jit"]) or e.state == Enemy.S.ATTACK:
 			guard = true                            # щит за ~0,16 с до удара — окно парирования 0,3 с
@@ -496,7 +510,7 @@ func _combat(p: Player, dt: float, foes: Array, radius: float, attack: bool) -> 
 		_tap_action("spell_4")
 		return
 	# лучник держит дистанцию: захватить и бить огнём издалека (огонь летит в захваченную цель)
-	if str(tgt.kind) == "archer" and dist2 > 4.5 and p.mana >= 2.0 and Game.knows("fire"):
+	if tgt.ranged and dist2 > 4.5 and p.mana >= 2.0 and Game.knows("fire"):
 		if dist2 > 10.5 or p.lock_target != tgt:
 			_steer(p, to.normalized())                 # ближе — чтобы захватить
 			return

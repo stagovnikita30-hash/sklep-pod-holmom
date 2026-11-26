@@ -142,6 +142,7 @@
     {"at": 67.07, "expect_enemy": {"name": "Ворота-R", "open": true}},
     {"at": 67.09, "expect_enemy": {"name": "Ворота-X", "open": true}},
     {"at": 67.19, "shot": "09_победа"},
+    {"at": 67.44, "expect_flag": {"tip_slam": true}},
     {"at": 67.49, "end": true}
   ]
 }

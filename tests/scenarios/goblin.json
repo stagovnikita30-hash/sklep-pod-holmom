@@ -1,0 +1,32 @@
+{
+  "_comment": "Гоблин из Словоплёта (облик KayKit): замечает героя, бьёт ножом; огонь — его слабость (4 урона, «слабость!»); почти побитый — удирает.",
+  "steps": [
+    {"at": 0.3, "spawn": {"kind": "goblin", "name": "Гоблин-1", "at": [6.0, 0.2, 1.0], "yaw": -120}},
+    {"at": 0.35, "spawn": {"kind": "goblin", "name": "Гоблин-2", "at": [-6.0, 0.2, 1.0], "yaw": 120}},
+    {"at": 0.4, "enemy": {"name": "Гоблин-2", "freeze": true}},
+    {"at": 1.6, "expect_enemy": {"name": "Гоблин-1", "state_not": "idle"}},
+    {"at": 1.7, "enemy": {"name": "Гоблин-1", "freeze": true, "teleport": [0.0, 0.2, 4.3], "face_player": true}},
+    {"at": 1.8, "teleport": [0.0, 0.5, 6.0], "yaw": 0},
+    {"at": 2.2, "shot": "01_гоблин"},
+    {"at": 2.3, "enemy": {"name": "Гоблин-1", "do": "attack"}},
+    {"at": 2.6, "shot": "02_замах"},
+    {"at": 3.4, "expect": {"hp_max": 9}},
+    {"at": 3.5, "enemy": {"name": "Гоблин-1", "teleport": [0.0, 0.2, 1.0], "face_player": true}},
+    {"at": 3.6, "press": "lock"},
+    {"at": 3.7, "expect": {"locked": true, "lock": "Гоблин-1"}},
+    {"at": 4.0, "press": "spell_1"},
+    {"at": 4.55, "shot": "03_огонь_слабость"},
+    {"at": 4.8, "shot": "03б_надпись"},
+    {"at": 5.0, "expect_enemy": {"name": "Гоблин-1", "weak_hits": 1, "state": "dead"}},
+    {"at": 5.2, "enemy": {"name": "Гоблин-2", "teleport": [0.0, 0.2, 4.7], "face_player": true}},
+    {"at": 5.3, "teleport": [0.0, 0.5, 6.0], "yaw": 0},
+    {"at": 5.5, "press": "attack"},
+    {"at": 6.3, "press": "attack"},
+    {"at": 7.0, "expect_enemy": {"name": "Гоблин-2", "hp_max": 2, "fleeing": true}},
+    {"at": 7.05, "enemy": {"name": "Гоблин-2", "freeze": false}},
+    {"at": 9.0, "shot": "04_удирает"},
+    {"at": 9.4, "expect_enemy": {"name": "Гоблин-2", "dist_min": 4.0}},
+    {"at": 13.0, "expect_enemy": {"name": "Гоблин-2", "fleeing": false}},
+    {"at": 13.1, "end": true}
+  ]
+}
