@@ -121,7 +121,7 @@ func _on_action(id: String) -> void:
 	match id:
 		"start_run", "continue":
 			Game.reset()
-			_start_level("crypt")
+			_start_level("world")
 		"sandbox":
 			_start_level("arena")
 		"resume":
@@ -173,6 +173,8 @@ func _make_level(id: String) -> Level:
 	match id:
 		"crypt":
 			return Crypt.new()
+		"world":
+			return World.new()
 	return TestArena.new()
 
 

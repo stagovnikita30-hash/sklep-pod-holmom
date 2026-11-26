@@ -248,16 +248,31 @@ func _build_trees() -> void:
 	add_child(holder)
 	var placed := 0
 	var tries := 0
-	while placed < 46 and tries < 600:
+	var want := _tree_count()
+	while placed < want and tries < want * 14:
 		tries += 1
-		var a := _rng.randf() * TAU
-		var r := _rng.randf_range(24.0, 70.0)
-		var x := cos(a) * r
-		var z := sin(a) * r
-		if terrain.height(x, z) < TerrainGen.WATER_Y + 0.6 or terrain.normal(x, z).y < 0.82 or TerrainGen.yard_distance(x, z) < 2.0:
+		var spot := _tree_spot()
+		var x := spot.x
+		var z := spot.y
+		if not _tree_ok(x, z):
 			continue
 		holder.add_child(_tree(Vector3(x, terrain.height(x, z), z), trunk_mat, leaf_mats[placed % leaf_mats.size()]))
 		placed += 1
+
+
+func _tree_count() -> int:
+	return 46
+
+
+## Случайное место для дерева (уровень-потомок задаёт своё).
+func _tree_spot() -> Vector2:
+	var a := _rng.randf() * TAU
+	var r := _rng.randf_range(24.0, 70.0)
+	return Vector2(cos(a) * r, sin(a) * r)
+
+
+func _tree_ok(x: float, z: float) -> bool:
+	return not (terrain.height(x, z) < TerrainGen.WATER_Y + 0.6 or terrain.normal(x, z).y < 0.82 or TerrainGen.yard_distance(x, z) < 2.0)
 
 
 func _tree(pos: Vector3, trunk_mat: Material, leaf_mat: Material) -> Node3D:
