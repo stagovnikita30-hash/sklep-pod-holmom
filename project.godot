@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Приключение (рабочее название)"
-config/description="3D экшен-приключение: меч, щит, магия, открытый мир, подземелья. Прототип к Dungeon GameJam SU 2026."
+config/name="Склеп под холмом"
+config/description="Склеп под холмом — 3D экшен-приключение: меч, щит, магия, деревня у холма и склеп с костяным воеводой. Dungeon GameJam SU 2026."
 config/version="0.1.0"
 run/main_scene="res://scenes/main.tscn"
 config/use_custom_user_dir=true
@@ -19,7 +19,7 @@ config/custom_user_dir_name="Adventure"
 config/features=PackedStringArray("4.7", "Forward Plus")
 run/flush_stdout_on_print=true
 boot_splash/bg_color=Color(0.025, 0.02, 0.03, 1)
-config/icon="res://icon.svg"
+config/icon="res://art/icon/icon.png"
 
 [autoload]
 
