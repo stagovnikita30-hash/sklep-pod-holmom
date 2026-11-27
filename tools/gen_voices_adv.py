@@ -9,7 +9,7 @@
 Готовое с тем же текстом, голосом, манерой и моделью пропускается (audio/voice/manifest.json).
 Кончилась суточная квота (ошибка 429) — остальное ждёт следующего запуска.
 Запуск:  python -I tools/gen_voices_adv.py [--dry] [--limit N]
-Ключ — config/ai_secret.cfg ([gemini] api_key), не печатается и не попадает в сборку.
+Ключи — config/ai_secret.cfg: [gemini] api_key, второй аккаунт — [gemini2] api_key и т. д. Не печатаются и не попадают в сборку.
 """
 import array, base64, configparser, hashlib, io, json, os, re, shutil, sys, time, urllib.request, wave
 
@@ -73,13 +73,20 @@ def collect():
     return items, cfg.get("reuse", {})
 
 
-def gemini_key():
+def gemini_keys():
+    """Ключи всех аккаунтов: разделы [gemini], [gemini2], [gemini3]… в config/ai_secret.cfg (у каждого аккаунта свой лимит)."""
     c = configparser.ConfigParser()
+    keys = []
     try:
         c.read(os.path.join(ROOT, "config", "ai_secret.cfg"), encoding="utf-8")
-        return c.get("gemini", "api_key").strip().strip('"')
     except Exception:
-        return ""
+        return keys
+    for sec in sorted(c.sections(), key=lambda s: (len(s), s)):
+        if sec.startswith("gemini") and c.has_option(sec, "api_key"):
+            k = c.get(sec, "api_key").strip().strip('"')
+            if k and k not in keys:
+                keys.append(k)
+    return keys
 
 
 def _pcm(inline):
@@ -181,29 +188,35 @@ def main():
         for fn, text, prof, _ in todo:
             print("  %-22s %-12s %s" % (fn, prof["who"][:12], text))
         return
-    key = gemini_key()
-    if not key:
+    keys = gemini_keys()
+    if not keys:
         print("нет ключа Gemini в config/ai_secret.cfg — записи нет")
         json.dump(man, io.open(MANIFEST, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         return
+    print("аккаунтов Gemini: %d" % len(keys))
     done = 0
-    dead = set()
+    dead = set()               # (модель, номер аккаунта) — у этого аккаунта лимит модели на сегодня кончился
     for fn, text, prof, sig in todo:
         if done >= limit:
             break
-        if prof["model"] in dead:
-            continue
-        got = tts(text, prof, key)
-        if got == "quota":
-            # 429 бывает и «слишком часто в минуту»: подождать и повторить; второй отказ подряд — суточный лимит
-            print("  %s: подождать минуту…" % prof["model"])
-            time.sleep(65)
-            got = tts(text, prof, key)
-        if got == "quota":
-            print("квота %s на сегодня кончилась — её реплики ждут следующего запуска" % prof["model"])
-            dead.add(prof["model"])
-            continue
-        if got is None:
+        got = "quota"
+        key = ""
+        for ki, k in enumerate(keys):
+            if (prof["model"], ki) in dead:
+                continue
+            key = k
+            got = tts(text, prof, k)
+            if got == "quota":
+                # 429 бывает и «слишком часто в минуту»: подождать и повторить; второй отказ подряд — суточный лимит
+                print("  %s (аккаунт %d): подождать минуту…" % (prof["model"], ki + 1))
+                time.sleep(65)
+                got = tts(text, prof, k)
+            if got == "quota":
+                print("квота %s у аккаунта %d на сегодня кончилась" % (prof["model"], ki + 1))
+                dead.add((prof["model"], ki))
+                continue
+            break
+        if got == "quota" or got is None:
             continue
         dur = finish(got[0], got[1], os.path.join(OUT, fn))
         # модель иногда читает метку манеры вслух — запись выходит слишком длинной: повтор без метки
@@ -213,8 +226,6 @@ def main():
             got = tts(text, prof, key, with_tag=False)
             if got in ("quota", None):
                 os.remove(os.path.join(OUT, fn))
-                if got == "quota":
-                    dead.add(prof["model"])
                 continue
             dur = finish(got[0], got[1], os.path.join(OUT, fn))
         man[fn] = sig
