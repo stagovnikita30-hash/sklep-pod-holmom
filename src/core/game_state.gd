@@ -16,6 +16,10 @@ var hero := {}              # hp, mana — при переходе между у
 var hp_bonus := 0           # прибавка к здоровью (осколок зари)
 var dev_run := false        # сценарий или бот: рекорды испытаний на диск не пишем
 var trial := {}             # идёт испытание (data/trials.json): {"id", "nightmare"}; пусто — обычная игра
+var clock := 9.0            # час суток (0..24): игровой час — минута настоящего времени (SkyCycle)
+var day := 1
+var weather_force := ""     # погода задана вручную (сценарий, проверка); пусто — по расписанию дней
+const MIN_PER_HOUR := 1.0
 
 
 func _init() -> void:
@@ -30,6 +34,9 @@ func reset(all_spells: bool = false) -> void:
 	hero = {}
 	hp_bonus = 0
 	trial = {}
+	clock = 12.0 if dev_run else 9.0         # сценарии и боты — в полдень
+	day = 1
+	weather_force = ""
 	spells = {}
 	for s in (["fire", "wind", "ward", "heal", "golem"] if all_spells else START_SPELLS):
 		spells[s] = true
@@ -100,3 +107,18 @@ func add_hp_bonus(n: int, p: Player) -> void:
 		p.hp = p.max_hp
 		p.hp_changed.emit(p.hp, p.max_hp)
 	changed.emit()
+
+
+## Часы идут, пока игра не на паузе. В сценариях и у ботов (dev_run) — стоят: время задаёт сценарий.
+func _process(dt: float) -> void:
+	if dev_run:
+		return
+	advance(dt / (MIN_PER_HOUR * 60.0))
+
+
+## Перевести часы вперёд на hours (сон в кровати — до утра).
+func advance(hours: float) -> void:
+	clock += hours
+	while clock >= 24.0:
+		clock -= 24.0
+		day += 1

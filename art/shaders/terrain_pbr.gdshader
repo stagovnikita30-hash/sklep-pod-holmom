@@ -26,6 +26,9 @@ uniform float tint_amount = 0.35;
 uniform float recolor = 0.7;      // сколько цвета травы брать своего (0 — как на фото)
 uniform float slope_lo = 0.80;     // normal.y ниже — начинается камень
 uniform float slope_hi = 0.66;     // ниже — только камень
+uniform float snow_line = 40.0;    // выше — снег на ровных уступах и вершинах (м)
+uniform float snow_amount = 1.0;   // 0 — без снега (подземелье, арена)
+uniform float wetness = 0.0;       // дождь: земля темнее и блестит
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -93,6 +96,18 @@ void fragment() {
 	vec3 r_a = texture(rock_alb, wpos.zy / rock_size).rgb * bw.x + texture(rock_alb, wpos.xz / rock_size).rgb * bw.y + texture(rock_alb, wpos.xy / rock_size).rgb * bw.z;
 	vec3 r_r = texture(rock_arm, wpos.zy / rock_size).rgb * bw.x + texture(rock_arm, wpos.xz / rock_size).rgb * bw.y + texture(rock_arm, wpos.xy / rock_size).rgb * bw.z;
 	vec3 r_n = texture(rock_nrm, wpos.xz / rock_size).rgb;
+	// вдали та же порода крупнее — повтор текстуры не виден
+	float dist = length(wpos - CAMERA_POSITION_WORLD);
+	float far_k = smoothstep(25.0, 110.0, dist);
+	vec3 r_big = texture(rock_alb, wpos.zy / (rock_size * 5.0)).rgb * bw.x + texture(rock_alb, wpos.xz / (rock_size * 5.0)).rgb * bw.y
+		+ texture(rock_alb, wpos.xy / (rock_size * 5.0)).rgb * bw.z;
+	r_a = mix(r_a, r_big, far_k * 0.65);
+	// скалы не одним цветом: тёплые и серые массивы, слои-пласты по высоте, мох — только на пологом, отвесное — голый камень
+	float mk = texture(macro, wpos.xz * 0.0025 + vec2(0.31, 0.17)).r;
+	float strata = sin(wpos.y * 0.85 + texture(macro, wpos.xz * 0.006).r * 7.0) * 0.5 + 0.5;
+	vec3 grey = vec3(dot(r_a, vec3(0.3, 0.59, 0.11)));
+	r_a = mix(r_a, grey * vec3(1.03, 0.98, 0.93), smoothstep(0.45, 0.1, nw.y) * 0.6);
+	r_a *= mix(vec3(0.74, 0.74, 0.76), vec3(1.08, 0.93, 0.78), mk) * mix(0.8, 1.1, strata);
 
 	// маски: тропа с рваным краем по шуму, площадь, склон
 	float edge = (texture(macro, wpos.xz * 0.21).r - 0.5) * 0.5;
@@ -109,14 +124,21 @@ void fragment() {
 	alb = mix(alb, r_a, rock);
 	nrm = mix(nrm, r_n, rock);
 	arm = mix(arm, r_r, rock);
+	// снег на вершинах: выше линии снега, только где не отвесно; край неровный
+	float sh = wpos.y + (texture(macro, wpos.xz * 0.02).r - 0.5) * 12.0;
+	float snow = smoothstep(snow_line, snow_line + 7.0, sh) * smoothstep(0.5, 0.78, nw.y) * snow_amount;
+	alb = mix(alb, vec3(0.9, 0.92, 0.96), snow);
+	arm = mix(arm, vec3(1.0, 0.55, 0.0), snow);
 
+	float wet_k = wetness * (1.0 - snow) * (0.6 + 0.4 * path);
+	alb *= mix(1.0, 0.62, wet_k);
 	ALBEDO = alb;
 	NORMAL_MAP = nrm;
 	NORMAL_MAP_DEPTH = 1.0;
 	AO = arm.r;
 	AO_LIGHT_AFFECT = 0.4;
 	// камень матовый: на рваных скалах блики солнца с неба HDR мерцали белыми искрами
-	ROUGHNESS = clamp(mix(arm.g, max(arm.g, 0.8), rock), 0.4, 1.0);
+	ROUGHNESS = clamp(mix(arm.g, max(arm.g, 0.8), rock), 0.4, 1.0) * mix(1.0, 0.45, wet_k);
 	METALLIC = 0.0;
 	SPECULAR = mix(0.35, 0.1, rock);
 }

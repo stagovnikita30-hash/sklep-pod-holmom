@@ -27,6 +27,7 @@ extends Node
 ##                                "talking": true, "speaker": "Староста", "line": "…", "options": 2}} — разговор и задания
 ##   у врага "attack": "slam" — каким ударом бить по "do": "attack" (босс)
 ##   {"at": 0.1, "photo": {"hud": false, "scale": 1.5}} — фоторежим: без интерфейса, картинка чётче
+##   {"at": 0.1, "time": 21.0, "weather": "storm"} — час суток и погода (иначе в сценариях полдень и ясно)
 ## Журнал состояния героя — <out>/trace.jsonl (каждые 0,1 с и на шагах). В конце «SCENARIO PASS/FAIL» и код выхода.
 
 signal finished(passed: bool)
@@ -125,6 +126,10 @@ func _run(s: Dictionary) -> void:
 		p.reset_physics_interpolation()
 		if arena.camera_rig != null:
 			arena.camera_rig.snap()
+	if s.has("time"):
+		Game.clock = float(s["time"])                    # час суток для снимков: 6 — рассвет, 21 — ночь
+	if s.has("weather"):
+		Game.weather_force = str(s["weather"])           # clear, cloudy, windy, rain, storm
 	if s.has("photo"):
 		# фоторежим: без интерфейса (окно разговора остаётся), картинка считается крупнее и сжимается — чётче
 		var ph: Dictionary = s["photo"]

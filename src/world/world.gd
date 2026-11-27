@@ -31,6 +31,7 @@ func build_level(spawn: String = "") -> Level:
 	_build_crypt_door()
 	_build_props(data.get("props", []))
 	_build_signs(data.get("signs", []))
+	_build_lamps(data.get("lamps", []))
 	_build_castle()
 	_build_bell()
 	_build_camp()
@@ -291,9 +292,47 @@ func _build_signs(list: Array) -> void:
 			lb.outline_size = 10
 			lb.modulate = Color(1.0, 0.93, 0.75)
 			lb.outline_modulate = Color(0.12, 0.07, 0.03)
-			lb.position = Vector3(0, 2.35, side * 0.07)
+			lb.double_sided = false              # иначе надпись с обратной стороны просвечивает зеркально
+			lb.position = Vector3(0, 2.35, side * 0.12)           # перед столбами, не в них
 			lb.rotation.y = 0.0 if side > 0.0 else PI
 			body.add_child(lb)
+
+
+## Фонари на улицах города: столб, перекладина, фонарь со светом; зажигаются в сумерках (SkyCycle). [[x, z], …]
+func _build_lamps(list: Array) -> void:
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.3, 0.21, 0.13)
+	wood.roughness = 0.9
+	var iron := StandardMaterial3D.new()
+	iron.albedo_color = Color(0.18, 0.18, 0.2)
+	iron.metallic = 0.6
+	iron.roughness = 0.5
+	var glow := StandardMaterial3D.new()
+	glow.albedo_color = Color(1.0, 0.8, 0.45)
+	glow.emission_enabled = true
+	glow.emission = Color(1.0, 0.66, 0.3)
+	glow.emission_energy_multiplier = 0.2
+	for at in list:
+		var body := StaticBody3D.new()
+		body.name = "Фонарь"
+		body.collision_layer = Player.LAYER_WORLD
+		body.collision_mask = 0
+		body.position = xz(at)
+		add_child(body)
+		_slab_y(body, Vector3(0, 1.5, 0), Vector3(0.16, 3.0, 0.16), wood, true)
+		_slab_y(body, Vector3(0.35, 2.95, 0), Vector3(0.8, 0.1, 0.1), wood, false)
+		_slab_y(body, Vector3(0.62, 2.62, 0), Vector3(0.3, 0.42, 0.3), iron, false)
+		_slab_y(body, Vector3(0.62, 2.62, 0), Vector3(0.22, 0.3, 0.22), glow, false)
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.7, 0.4)
+		l.light_energy = 0.0
+		l.omni_range = 10.0
+		l.omni_attenuation = 1.4
+		l.position = Vector3(0.62, 2.45, 0)
+		l.light_bake_mode = Light3D.BAKE_DISABLED
+		body.add_child(l)
+		if sky_cycle != null:
+			sky_cycle.lamps.append([l, glow])
 
 
 var castle_gate: Gate
@@ -708,7 +747,16 @@ func _build_trees() -> void:
 				mm.set_instance_transform(i, per_kind[ki][i] * local)
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
-			if m.material_override != null:
+			# качаются от ветра (art/shaders/tree_sway.gdshader): та же текстура KayKit, вершины сдвигаются у макушки
+			var src := m.get_active_material(0) as BaseMaterial3D
+			if src != null and src.albedo_texture != null:
+				var sway := ShaderMaterial.new()
+				sway.shader = load("res://art/shaders/tree_sway.gdshader")
+				sway.set_shader_parameter("albedo_tex", src.albedo_texture)
+				mmi.material_override = sway
+				if sky_cycle != null:
+					sky_cycle.tree_mats.append(sway)
+			elif m.material_override != null:
 				mmi.material_override = m.material_override
 			body.add_child(mmi)
 		root.free()
@@ -744,6 +792,8 @@ func _build_ground() -> void:
 			mat.set_shader_parameter(k, float(g[k]))
 	if g.has("grass_tint"):
 		mat.set_shader_parameter("grass_tint", Color(str(g["grass_tint"])))
+	if sky_cycle != null:
+		sky_cycle.ground_mat = mat
 	for ch in _bake.chunks:
 		var mi := MeshInstance3D.new()
 		mi.mesh = ch
@@ -774,32 +824,26 @@ func _build_bounds() -> void:
 
 
 ## Небо: HDR-панорама Poly Haven (CC0) — облака, свет и отражения от неё; солнце — по её солнцу.
+var sky_cycle: SkyCycle
+
+
+## Небо и свет: день, ночь и погода — SkyCycle (своё небо с облаками вместо фотопанорамы: у той солнце стояло на месте).
 func _build_environment() -> void:
 	super._build_environment()
 	var sk: Dictionary = data.get("sky", {})
-	var path := str(sk.get("hdr", ""))
-	if path == "" or not ResourceLoader.exists(path):
-		return
-	var pm := PanoramaSkyMaterial.new()
-	pm.panorama = load(path)
-	pm.energy_multiplier = float(sk.get("energy", 1.0))
-	env.sky.sky_material = pm
-	env.sky_rotation = Vector3(0.0, deg_to_rad(float(sk.get("rotate", 0.0))), 0.0)
-	env.ambient_light_energy = float(sk.get("ambient", 0.8))
-	env.tonemap_exposure = float(sk.get("exposure", 0.95))
 	env.ssr_enabled = true
 	env.ssr_max_steps = 48
 	var fg: Dictionary = sk.get("fog", {})
-	env.fog_density = float(fg.get("density", 0.0009))
 	env.fog_aerial_perspective = float(fg.get("aerial", 0.25))
-	env.fog_light_color = Color(str(fg.get("color", "#9fb4cc")))
-	env.volumetric_fog_density = float(fg.get("volumetric", 0.0018))
+	env.fog_sky_affect = float(fg.get("sky_affect", 0.0))          # горизонт неба тоже в дымке — горы с ним сливаются
+	env.fog_height = float(fg.get("height", 0.0))                  # низкий туман в низинах (у реки, в лесу)
+	env.fog_height_density = float(fg.get("height_density", 0.0))
 	env.adjustment_saturation = float(sk.get("saturation", 1.1))
 	var sun := get_node_or_null("Sun") as DirectionalLight3D
-	if sun != null and sk.has("sun"):
-		var a: Array = sk["sun"]
-		sun.rotation_degrees = Vector3(float(a[0]), float(a[1]), 0.0)
-		sun.light_energy = float(sk.get("sun_energy", 1.5))
+	sky_cycle = SkyCycle.new()
+	sky_cycle.name = "SkyCycle"
+	add_child(sky_cycle)
+	sky_cycle.setup(self, env, sun, sk)
 
 
 ## Трава растёт кусками вокруг героя (весь мир травой не засеять — слишком много), дальние куски убираются.
@@ -824,6 +868,8 @@ func _build_grass() -> void:
 	if gc.has("tip"):
 		m.set_shader_parameter("tip_color", Color(str(gc["tip"])))
 	_grass_mat = m
+	if sky_cycle != null:
+		sky_cycle.grass_mat = m
 	_grass_holder = Node3D.new()
 	_grass_holder.name = "Grass"
 	add_child(_grass_holder)
