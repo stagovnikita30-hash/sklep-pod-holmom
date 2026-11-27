@@ -39,6 +39,11 @@ func height(x: float, z: float) -> float:
 	return h * smoothstep(0.0, YARD_FADE, yard_distance(x, z))
 
 
+## Сузить расчёты до куска (у мира — перебор дорог); у арены нечего сужать.
+func focus(_r: Rect2) -> void:
+	pass
+
+
 ## Сколько метров от точки до двора головоломок (0 — внутри).
 static func yard_distance(x: float, z: float) -> float:
 	var dx := maxf(maxf(YARD.position.x - x, x - YARD.end.x), 0.0)

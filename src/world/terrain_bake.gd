@@ -13,15 +13,23 @@ const CHUNK := 55              # куски по 55 м: дальние вне к
 @export var chunks: Array[ArrayMesh] = []
 
 
-## Готовая земля для этих данных: из файла, если ключ совпал, иначе посчитать (и сохранить, если можно писать в res://).
+static var _kept: TerrainBake       # держим в памяти: возврат из склепа в мир не грузит землю с диска заново
+
+
+## Готовая земля для этих данных: из памяти или файла, если ключ совпал, иначе посчитать (и сохранить, если можно писать в res://).
 static func load_or_make(wt: WorldTerrain, cfg: Dictionary) -> TerrainBake:
 	var key := WorldTerrain.bake_key(cfg)
+	if _kept != null and _kept.key == key and _kept.size == wt.size:
+		wt.use_grid(_kept.heights)
+		return _kept
 	if ResourceLoader.exists(PATH):
 		var b := ResourceLoader.load(PATH, "", ResourceLoader.CACHE_MODE_REPLACE) as TerrainBake
 		if b != null and b.key == key and b.size == wt.size and b.heights.size() == (wt.size + 1) * (wt.size + 1):
 			wt.use_grid(b.heights)
+			_kept = b
 			return b
-	return make(wt, cfg, not OS.has_feature("template"))
+	_kept = make(wt, cfg, not OS.has_feature("template"))
+	return _kept
 
 
 static func make(wt: WorldTerrain, cfg: Dictionary, save: bool) -> TerrainBake:

@@ -220,11 +220,30 @@ static func _plateau_d(p: Vector2, pl: Dictionary) -> float:
 	return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - rr
 
 
+var _focus: Array = []      # дороги около куска, который сейчас строится (трава, сетка земли): остальные не перебираем
+var _focused := false
+
+
+## Сузить поиск дорог до прямоугольника (с запасом); пустой Rect2 — снова все дороги. Трава и сетка земли зовут на свой кусок.
+func focus(r: Rect2) -> void:
+	if r.size == Vector2.ZERO:
+		_focused = false
+		return
+	_focus.clear()
+	var rr := r.grow(16.0)
+	for i in roads.size():
+		var a: Vector2 = roads[i][0]
+		var b: Vector2 = roads[i][1]
+		if Rect2(a, Vector2.ZERO).expand(b).grow(0.5).intersects(rr):
+			_focus.append(i)
+	_focused = true
+
+
 ## Ближайшая дорога: (расстояние, высота дороги в этом месте).
 func _road_near(p: Vector2) -> Vector2:
 	var best := INF
 	var y := 0.0
-	for i in roads.size():
+	for i in (_focus if _focused else range(roads.size())):
 		var a: Vector2 = roads[i][0]
 		var b: Vector2 = roads[i][1]
 		var ab := b - a
@@ -312,6 +331,7 @@ func build_chunk(ix0: int, iz0: int, n: int) -> ArrayMesh:
 	var cols := PackedColorArray()
 	var uv2 := PackedVector2Array()
 	var idx := PackedInt32Array()
+	focus(Rect2(ix0 - half, iz0 - half, n, n))
 	verts.resize(w * d)
 	norms.resize(w * d)
 	cols.resize(w * d)
@@ -348,6 +368,7 @@ func build_chunk(ix0: int, iz0: int, n: int) -> ArrayMesh:
 	arr[Mesh.ARRAY_INDEX] = idx
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	focus(Rect2())
 	return mesh
 
 

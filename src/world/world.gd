@@ -811,6 +811,7 @@ const GRASS_NEAR := 56.0
 const GRASS_BUDGET_US := 2500    # не больше ~2,5 мс травы за кадр (иначе рывки)
 var _grass_all := false          # при загрузке — засеять всё сразу
 const GRASS_FAR := 80.0
+const GRASS_INSTANT := 30.0      # столько травы сажаем сразу при загрузке (дальше она всё равно тает — fade_start 28 м)
 
 
 func _build_grass() -> void:
@@ -850,6 +851,8 @@ func _process(dt: float) -> void:
 				var mid := (Vector2(key) + Vector2(0.5, 0.5)) * GRASS_CHUNK
 				if mid.distance_to(hp) > GRASS_NEAR + GRASS_CHUNK * 0.7:
 					continue
+				if _grass_all and mid.distance_to(hp) > GRASS_INSTANT:
+					continue               # при загрузке — только ближняя трава, дальняя дорастёт за пару секунд по кадрам
 				var mmi := _grass_chunk(key.x * GRASS_CHUNK, key.y * GRASS_CHUNK, _grass_blade, _grass_mat, 0.0, float(data.get("grass", {}).get("density", GRASS_DENSITY)))
 				_grass_chunks[key] = mmi
 				if mmi != null:

@@ -188,6 +188,7 @@ func _grass_chunk(x0: float, z0: float, blade: Mesh, mat: Material, limit: float
 	var xf: Array = []
 	var colors: Array = []
 	var count := int(GRASS_CHUNK * GRASS_CHUNK * density)
+	terrain.focus(Rect2(x0, z0, GRASS_CHUNK, GRASS_CHUNK))
 	for i in count:
 		var x := x0 + _rng.randf() * GRASS_CHUNK
 		var z := z0 + _rng.randf() * GRASS_CHUNK
@@ -201,6 +202,7 @@ func _grass_chunk(x0: float, z0: float, blade: Mesh, mat: Material, limit: float
 		xf.append(Transform3D(basis, Vector3(x - center.x, terrain.height(x, z) - 0.02, z - center.y)))
 		var v := _rng.randf_range(0.82, 1.15)
 		colors.append(Color(v, v * _rng.randf_range(0.95, 1.05), v * 0.95))
+	terrain.focus(Rect2())
 	if xf.is_empty():
 		return null
 	var mm := MultiMesh.new()
