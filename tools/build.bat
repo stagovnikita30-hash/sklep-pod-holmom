@@ -21,13 +21,21 @@ if errorlevel 1 (
   popd
   exit /b 1
 )
+rem то же самое отдельным файлом данных .pck: его запускает подписанная программа Godot
+rem (Windows «Интеллектуальное управление приложениями» не даёт открыть неподписанный .exe; ярлык — tools\make_shortcut.ps1)
+"%GODOT%" --headless --path . --export-pack "Windows Desktop" "build/Adventure_%TEAM%.pck"
+if errorlevel 1 (
+  echo СБОРКА НЕ УДАЛАСЬ
+  popd
+  exit /b 1
+)
 rem ключей API в сборке быть не должно (в новой игре ИИ нет, проверка — на всякий случай)
-python "%~dp0check_build_secrets.py" "build\Adventure_%TEAM%.exe"
+python "%~dp0check_build_secrets.py" "build\Adventure_%TEAM%.exe" "build\Adventure_%TEAM%.pck"
 if errorlevel 1 (
   echo В СБОРКЕ НАЙДЕНЫ КЛЮЧИ — НЕ ОТДАВАЙ ЕЁ. Проверь exclude_filter в export_presets.cfg
   popd
   exit /b 1
 )
-echo Готово: build\Adventure_%TEAM%.exe
+echo Готово: build\Adventure_%TEAM%.exe и build\Adventure_%TEAM%.pck
 popd
 exit /b 0
