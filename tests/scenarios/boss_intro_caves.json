@@ -1,5 +1,5 @@
 {
-  "_comment": "Сценка перед Огром-вожаком в пещерах: камера не в сталагмите, реплика внизу, потом бой.",
+  "_comment": "Сценка перед Огром-вожаком в пещерах: камера не в сталагмите, реплика внизу голосом; сценка длится, пока он говорит (5,2 с), потом бой.",
   "level": "caves",
   "spawn": "lair",
   "steps": [
@@ -10,8 +10,9 @@
     {"at": 1.5, "teleport": [-7.0, 0.3, -15.5], "yaw": 70},
     {"at": 2.8, "expect_game": {"intro": true}},
     {"at": 3.3, "shot": "01_сценка_вожак"},
-    {"at": 6.4, "expect_game": {"intro": false}},
-    {"at": 6.5, "expect_enemy": {"name": "Огр-вожак", "awake": true}},
-    {"at": 6.6, "end": true}
+    {"at": 4.5, "expect_game": {"intro": true}},
+    {"at": 8.2, "expect_game": {"intro": false}},
+    {"at": 8.3, "expect_enemy": {"name": "Огр-вожак", "awake": true}},
+    {"at": 8.4, "end": true}
   ]
 }

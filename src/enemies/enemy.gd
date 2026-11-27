@@ -851,7 +851,36 @@ func _drop_token() -> void:
 		tokens.release(get_instance_id())
 
 
+var _bark_at := -99.0
+
+
+## Выкрик: записанный голос (audio/voice/<тип>_<вид>.wav) или прежний неречевой звук.
+## Голос — не чаще раза в 2,5 с; «больно» — через раз и вперемешку с репликой react.
 func _cry(what: String) -> void:
+	var voiced := false
+	if _clock - _bark_at > 2.5 or what == "death":
+		var pick := what
+		if what == "hurt" and randf() < 0.5:
+			pick = "react"
+		var s := VoiceLines.stream(VoiceLines.bark_path(kind, pick))
+		if s == null and pick == "react":
+			s = VoiceLines.stream(VoiceLines.bark_path(kind, "hurt"))
+		if s != null and (what != "hurt" or randf() < 0.6):
+			var p := AudioStreamPlayer3D.new()
+			p.stream = s
+			p.bus = "Creatures" if AudioServer.get_bus_index("Creatures") >= 0 else "Master"
+			p.unit_size = 6.0
+			p.max_distance = 40.0
+			p.volume_db = 2.0
+			p.pitch_scale = randf_range(0.97, 1.03)
+			get_parent().add_child(p)
+			p.global_position = global_position + Vector3.UP * _height * 0.8
+			p.finished.connect(p.queue_free)
+			p.play()
+			_bark_at = _clock
+			voiced = true
+	if voiced:
+		return
 	var ev := str(d.get("cries", {}).get(what, ""))
 	if ev != "":
 		Audio.play_at(ev, global_position, -3.0, randf_range(0.9, 1.15))

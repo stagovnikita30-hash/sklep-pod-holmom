@@ -630,6 +630,8 @@ func _lock_clear(l: Dictionary) -> void:
 		Audio.play("win", -2.0)
 		var bd: Dictionary = (_objs.get(str(l["boss"])) as Enemy).d if _objs.get(str(l["boss"])) is Enemy else {}
 		hud.banner(str(bd.get("defeat_text", "Воевода повержен!")), 4.0)
+		if _objs.get(str(l["boss"])) is Boss:
+			_boss_say(_objs[str(l["boss"])] as Boss, "defeat_line")
 		for e in enemies.duplicate():
 			if is_instance_valid(e) and not e.is_dead() and str(e.name).begins_with("Помощник"):
 				e.take_hit({"source": null, "damage": 99, "poise": 0, "knockback": 0.0, "kind": "script", "pos": e.global_position + Vector3.UP})
@@ -646,6 +648,7 @@ func _lock_clear(l: Dictionary) -> void:
 var _intro_boss: Boss
 var _intro_t := -1.0
 var _intro_cam: Camera3D
+var _intro_len := 3.4
 const INTRO_SEC := 3.4
 
 
@@ -684,7 +687,18 @@ func _boss_intro(b: Boss) -> void:
 	b.view.play_from(str(b.d.get("taunt_clip", "Taunt_Longer")), 0.0, 1.0, 0.1)
 	_cry_of(b)
 	hud.cinema(true, str(b.d.get("name", b.name)), str(b.d.get("intro_line", "")))
+	_intro_len = maxf(INTRO_SEC, VoiceLines.say(self, str(b.d.get("name", b.name)), str(b.d.get("intro_line", ""))) + 0.6)
 	Trace.line("boss intro " + str(b.name))
+
+
+## Босс говорит (ярость, поражение): голос и строка внизу экрана на время реплики.
+func _boss_say(b: Boss, key: String) -> void:
+	var text := str(b.d.get(key, ""))
+	if text == "":
+		return
+	var who := str(b.d.get("name", b.name))
+	var sec := VoiceLines.say(self, who, text)
+	hud.subtitle("%s: %s" % [who, text], maxf(2.5, sec + 0.4))
 
 
 func _cry_of(b: Boss) -> void:
@@ -698,7 +712,7 @@ func _intro_tick(dt: float) -> void:
 		return
 	_intro_t += dt
 	var skip := _intro_t > 0.6 and (Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("attack"))
-	if _intro_t < INTRO_SEC and not skip:
+	if _intro_t < _intro_len and not skip:
 		return
 	_intro_t = -1.0
 	hud.cinema(false)
@@ -759,7 +773,8 @@ func _boss_setup(b: Boss) -> void:
 			e._go(Enemy.S.HIT)
 			Fx.dust_ring(self, p, 1.2))
 	b.phase_changed.connect(func(_ph: int) -> void:
-		hud.banner(str(b.d.get("rage_text", "Воевода в ярости!")), 1.8))
+		hud.banner(str(b.d.get("rage_text", "Воевода в ярости!")), 1.8)
+		_boss_say(b, "rage_line"))
 
 
 # ---------------------------------------------------------------- испытание (повторный бой с боссом из меню)

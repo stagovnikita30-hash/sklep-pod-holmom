@@ -27,6 +27,7 @@ var _hint: Label
 var _shown := 0.0
 var _was := {}
 var _on_signal: Callable
+var _voice: AudioStreamPlayer
 
 const _KEYS := ["interact", "attack", "move_forward", "move_back", "spell_1", "spell_2", "spell_3", "spell_4"]
 
@@ -99,6 +100,12 @@ func _advance() -> void:
 			_name.text = _display_name(speaker)
 			_name.visible = speaker != ""
 			_text.text = line
+			if _voice == null:
+				_voice = AudioStreamPlayer.new()
+				_voice.bus = "Dialogue" if AudioServer.get_bus_index("Dialogue") >= 0 else "Master"
+				add_child(_voice)
+			_voice.stop()
+			VoiceLines.say(self, speaker, line, _voice)
 			_shown = 0.0
 			_text.visible_characters = -1 if instant else 0
 			_hint.text = "E — дальше"
@@ -125,6 +132,8 @@ func _paint_options() -> void:
 
 
 func _close() -> void:
+	if _voice != null:
+		_voice.stop()
 	talking = false
 	_panel.visible = false
 	options = []
@@ -191,4 +200,5 @@ func _pick(i: int) -> void:
 
 
 func debug_state() -> Dictionary:
-	return {"name": "Разговор", "open": talking, "speaker": speaker, "line": line, "options": options.size(), "choice": choice}
+	return {"name": "Разговор", "open": talking, "speaker": speaker, "line": line, "options": options.size(), "choice": choice,
+		"voice": _voice != null and _voice.playing}

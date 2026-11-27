@@ -1,0 +1,102 @@
+{
+  "_comment": "Голоса: кто каким голосом Gemini TTS говорит (voice — встроенный голос, tag — короткая манера, model — модель (у каждой свой суточный лимит, поэтому персонажи разнесены по моделям; у персонажа всегда одна); style — «режиссура» для моделей 2.5). Реплики разговоров берутся из dialogue/*.dtl, реплики боссов — из data/combat.json (intro_line, rage_line, defeat_line), выкрики врагов — barks. reuse — готовые записи Словоплёта (C:/GD/slovoplet/audio/voice), подходящие по сюжету. Записывает tools/gen_voices_adv.py → audio/voice/.",
+  "model": "gemini-3.8-flash-tts",
+  "speakers": {
+    "Староста": {
+      "voice": "Charon",
+      "tag": "old village elder about 65, warm, tired, worried, calm"
+    },
+    "Травница": {
+      "voice": "Gacrux",
+      "tag": "kind old herbalist granny, warm, a little fussy",
+      "model": "gemini-3.8-flash-lite-tts"
+    },
+    "Стражник": {
+      "voice": "Iapetus",
+      "tag": "stern village guard, gruff, short phrases",
+      "model": "gemini-2.5-flash-preview-tts",
+      "style": "Say in the voice of a stern middle-aged village guard, gruff and calm: "
+    },
+    "Торговка": {
+      "voice": "Laomedeia",
+      "tag": "cheerful market woman, lively, friendly",
+      "model": "gemini-3.8-flash-lite-tts"
+    },
+    "Костяной воевода": {
+      "voice": "Algieba",
+      "tag": "ancient undead warlord, deep hollow voice, slow, menacing",
+      "model": "gemini-2.5-flash-preview-tts",
+      "style": "Say slowly in a deep, hollow, menacing voice of an ancient undead warlord: "
+    },
+    "Огр-вожак": {
+      "voice": "Algenib",
+      "tag": "huge ogre chieftain, very low slow voice, hungry, mocking",
+      "model": "gemini-3.8-flash-lite-tts"
+    }
+  },
+  "barks": {
+    "gnome_alert": {
+      "text": "Бригада, чужак!",
+      "voice": "Orus",
+      "tag": "grumpy bearded dwarf worker, gruff"
+    },
+    "goblin_react": {
+      "text": "Ай! Это нечестно, железка!",
+      "voice": "Zubenelgenubi",
+      "tag": "small greedy goblin, squeaky raspy voice, fast"
+    },
+    "cultist_death": {
+      "text": "Склеп… помнит… тебя…",
+      "voice": "Sadachbia",
+      "tag": "nervous fanatic cultist, giggling, unhinged"
+    },
+    "cultist_react": {
+      "text": "Хозяин склепа видит тебя, чужак!",
+      "voice": "Sadachbia",
+      "tag": "nervous fanatic cultist, giggling, unhinged"
+    },
+    "witch_react": {
+      "text": "Какой храбрый рыцарь! Оставлю себе.",
+      "voice": "Despina",
+      "tag": "young witch, playful and teasing, sweetly dangerous"
+    },
+    "ogre_chief_hurt": {
+      "text": "Гр-р! Огр сердится!",
+      "voice": "Algenib",
+      "tag": "huge ogre chieftain, very low slow voice, hungry, mocking"
+    }
+  },
+  "reuse": {
+    "goblin_alert": "goblin_alert_0.wav",
+    "goblin_hurt": "goblin_hurt_0.wav",
+    "goblin_death": "goblin_death_0.wav",
+    "gnome_hurt": "gnome_hurt_0.wav",
+    "gnome_death": "gnome_death_0.wav",
+    "gnome_react": "gnome_react_0.wav",
+    "ogre_alert": "ogre_alert_0.wav",
+    "ogre_hurt": "ogre_hurt_0.wav",
+    "ogre_death": "ogre_death_0.wav",
+    "ogre_react": "ogre_react_0.wav",
+    "bull_alert": "bull_alert_0.wav",
+    "bull_hurt": "bull_hurt_0.wav",
+    "bull_death": "bull_death_0.wav",
+    "bull_react": "bull_react_0.wav",
+    "cultist_alert": "cultist_alert_0.wav",
+    "cultist_hurt": "cultist_hurt_0.wav",
+    "dark_knight_alert": "dark_knight_alert_0.wav",
+    "dark_knight_hurt": "dark_knight_hurt_0.wav",
+    "dark_knight_death": "dark_knight_death_0.wav",
+    "dark_knight_react": "dark_knight_react_0.wav",
+    "ice_mage_alert": "ice_mage_alert_0.wav",
+    "ice_mage_hurt": "ice_mage_hurt_0.wav",
+    "ice_mage_death": "ice_mage_death_0.wav",
+    "ice_mage_react": "ice_mage_react_0.wav",
+    "mushroom_alert": "mushroom_alert_0.wav",
+    "mushroom_hurt": "mushroom_hurt_0.wav",
+    "mushroom_death": "mushroom_death_0.wav",
+    "mushroom_react": "mushroom_react_0.wav",
+    "witch_alert": "witch_alert_0.wav",
+    "witch_hurt": "witch_hurt_0.wav",
+    "witch_death": "witch_death_0.wav"
+  }
+}

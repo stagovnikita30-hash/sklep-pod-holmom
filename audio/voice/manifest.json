@@ -1,0 +1,318 @@
+{
+ "goblin_alert.wav": [
+  "slovoplet",
+  "goblin_alert_0.wav"
+ ],
+ "goblin_hurt.wav": [
+  "slovoplet",
+  "goblin_hurt_0.wav"
+ ],
+ "goblin_death.wav": [
+  "slovoplet",
+  "goblin_death_0.wav"
+ ],
+ "gnome_hurt.wav": [
+  "slovoplet",
+  "gnome_hurt_0.wav"
+ ],
+ "gnome_death.wav": [
+  "slovoplet",
+  "gnome_death_0.wav"
+ ],
+ "gnome_react.wav": [
+  "slovoplet",
+  "gnome_react_0.wav"
+ ],
+ "ogre_alert.wav": [
+  "slovoplet",
+  "ogre_alert_0.wav"
+ ],
+ "ogre_hurt.wav": [
+  "slovoplet",
+  "ogre_hurt_0.wav"
+ ],
+ "ogre_death.wav": [
+  "slovoplet",
+  "ogre_death_0.wav"
+ ],
+ "ogre_react.wav": [
+  "slovoplet",
+  "ogre_react_0.wav"
+ ],
+ "bull_alert.wav": [
+  "slovoplet",
+  "bull_alert_0.wav"
+ ],
+ "bull_hurt.wav": [
+  "slovoplet",
+  "bull_hurt_0.wav"
+ ],
+ "bull_death.wav": [
+  "slovoplet",
+  "bull_death_0.wav"
+ ],
+ "bull_react.wav": [
+  "slovoplet",
+  "bull_react_0.wav"
+ ],
+ "cultist_alert.wav": [
+  "slovoplet",
+  "cultist_alert_0.wav"
+ ],
+ "cultist_hurt.wav": [
+  "slovoplet",
+  "cultist_hurt_0.wav"
+ ],
+ "dark_knight_alert.wav": [
+  "slovoplet",
+  "dark_knight_alert_0.wav"
+ ],
+ "dark_knight_hurt.wav": [
+  "slovoplet",
+  "dark_knight_hurt_0.wav"
+ ],
+ "dark_knight_death.wav": [
+  "slovoplet",
+  "dark_knight_death_0.wav"
+ ],
+ "dark_knight_react.wav": [
+  "slovoplet",
+  "dark_knight_react_0.wav"
+ ],
+ "ice_mage_alert.wav": [
+  "slovoplet",
+  "ice_mage_alert_0.wav"
+ ],
+ "ice_mage_hurt.wav": [
+  "slovoplet",
+  "ice_mage_hurt_0.wav"
+ ],
+ "ice_mage_death.wav": [
+  "slovoplet",
+  "ice_mage_death_0.wav"
+ ],
+ "ice_mage_react.wav": [
+  "slovoplet",
+  "ice_mage_react_0.wav"
+ ],
+ "mushroom_alert.wav": [
+  "slovoplet",
+  "mushroom_alert_0.wav"
+ ],
+ "mushroom_hurt.wav": [
+  "slovoplet",
+  "mushroom_hurt_0.wav"
+ ],
+ "mushroom_death.wav": [
+  "slovoplet",
+  "mushroom_death_0.wav"
+ ],
+ "mushroom_react.wav": [
+  "slovoplet",
+  "mushroom_react_0.wav"
+ ],
+ "witch_alert.wav": [
+  "slovoplet",
+  "witch_alert_0.wav"
+ ],
+ "witch_hurt.wav": [
+  "slovoplet",
+  "witch_hurt_0.wav"
+ ],
+ "witch_death.wav": [
+  "slovoplet",
+  "witch_death_0.wav"
+ ],
+ "v_350b0c8e3064.wav": [
+  "Здравствуй, путник. Беда у нас: колокол на площади замолчал.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_7ccbe2b89c30.wav": [
+  "Костяной воевода из склепа под холмом украл его голос — Осколок зари.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_eb7f9a18f87d.wav": [
+  "Без колокола ночью из леса выходят мёртвые. Поможешь?",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_c441a3fe83d6.wav": [
+  "За рекой, на холме. Иди по дороге через мост — вход у подножия, между двух огней.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_ba742c506f5b.wav": [
+  "Огр… больше… не голодный…",
+  "Algenib",
+  "huge ogre chieftain, very low slow voice, hungry, mocking",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_dfcf1ee57641.wav": [
+  "Огр злится! Огр раздавит!",
+  "Algenib",
+  "huge ogre chieftain, very low slow voice, hungry, mocking",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_ba87db53cf2d.wav": [
+  "Маленький человек пришёл к большому огру. Огр давно не ел!",
+  "Algenib",
+  "huge ogre chieftain, very low slow voice, hungry, mocking",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_3a779aeae7cb.wav": [
+  "Внутри темно и много запертых дверей. Ищи ключи и держи щит наготове.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_88795da5ab7f.wav": [
+  "Был когда-то нашим защитником. Теперь — кости да злоба. Бьёт сверху и по кругу, а оземь — так, что земля трясётся.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_53f6e0de0b7a.wav": [
+  "Если решишься — приходи снова.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_7dac4295945c.wav": [
+  "Колокол подождёт. Но недолго.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_f3c307a4ca2e.wav": [
+  "Стой. Дальше мост и холм со склепом. Сначала поговори со старостой — он на площади.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_b83a0fc0e50f.wav": [
+  "Так ты уже прибил огра-сторожа в пещерах? Слыхал я, как он ревел. Награда твоя — тридцать монет.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_7f77191df7ad.wav": [
+  "Через мост и вверх по дороге — вход в склеп. А под склепом, говорят, пещеры. Там огр-сторож: ходит дозором, жрёт что попало.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_8a7b3fea0083.wav": [
+  "Убьёшь огра — заплачу тридцать монет.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_af30d3da50ac.wav": [
+  "По рукам. Огра узнаешь сразу — большой, зелёный, с топором.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_d3c7312f4711.wav": [
+  "Ты вернулся! И осколок с тобой...",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_36d5386b146f.wav": [
+  "Вставим его на место.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_d52f67d449ed.wav": [
+  "Слышишь? Колокол снова поёт. Спасибо тебе, путник.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_5a2a1b6bfcfc.wav": [
+  "Склеп за рекой, на холме. Вернись с Осколком зари.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_9bf3e30a0a5f.wav": [
+  "Говорят, двери там открывают огонь и ветер. Огонь у тебя есть. А ветер... ищи в глубине.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_a96aa86812c0.wav": [
+  "Предложение в силе.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_9d3b89018128.wav": [
+  "Огра больше нет? Слышал, как он ревел. Держи тридцать монет — заслужил.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_c42b89183402.wav": [
+  "Через мост и вверх по дороге — вход в склеп. На востоке, в лесу, лагерь гоблинов: не суйся без нужды.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_76228d590792.wav": [
+  "Подними щит перед самым ударом — отобьёшь и ударишь в ответ. Красная вспышка — значит, не отбить: держи щит или уходи перекатом.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_ac6d05074943.wav": [
+  "Ох, гость! Не поможешь старухе? Мне нужны три лунные травы.",
+  "Gacrux",
+  "kind old herbalist granny, warm, a little fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_6b3ee50fde15.wav": [
+  "Они светятся голубым: одна растёт у реки, одна — у лагеря гоблинов в лесу, одна — на кладбище у склепа.",
+  "Gacrux",
+  "kind old herbalist granny, warm, a little fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_1318efb4d8e3.wav": [
+  "Вот спасибо. А я научу тебя оберегу — он держит удары.",
+  "Gacrux",
+  "kind old herbalist granny, warm, a little fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_8369b1987ceb.wav": [
+  "Ну, если передумаешь — я тут.",
+  "Gacrux",
+  "kind old herbalist granny, warm, a little fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_d69bc071cdd2.wav": [
+  "Все три! Чуешь, как пахнут?",
+  "Gacrux",
+  "kind old herbalist granny, warm, a little fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_e9faeb49d6a1.wav": [
+  "Вот оберег: клавиша 3. Три удара он примет на себя.",
+  "Gacrux",
+  "kind old herbalist granny, warm, a little fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_561b2e584e9e.wav": [
+  "Оберег не подводит? Береги его для воеводы.",
+  "Gacrux",
+  "kind old herbalist granny, warm, a little fussy",
+  "gemini-3.8-flash-lite-tts"
+ ]
+}

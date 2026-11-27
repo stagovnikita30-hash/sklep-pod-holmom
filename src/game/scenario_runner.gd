@@ -198,6 +198,7 @@ func _run(s: Dictionary) -> void:
 			st["speaker"] = ds["speaker"]
 			st["line"] = ds["line"]
 			st["options"] = ds["options"]
+			st["voice"] = ds.get("voice", false)
 		_check(eg, st)
 	if s.has("expect_gone") and _actor(str(s["expect_gone"])) != null:
 		_fails.append("t=%.2f: %s должен был исчезнуть" % [_t, str(s["expect_gone"])])

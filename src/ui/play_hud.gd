@@ -143,6 +143,35 @@ func cinema(on: bool, speaker: String = "", line: String = "") -> void:
 	queue_redraw()
 
 
+var _subt: Label
+var _subt_tw: Tween
+
+
+## Строка «Имя: реплика» внизу экрана на sec секунд (крик босса в бою).
+func subtitle(text: String, sec: float) -> void:
+	if _subt == null:
+		_subt = UiKit.label("", 24, UiKit.INK)
+		_subt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		_subt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_subt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_subt.offset_left = -560
+		_subt.offset_right = 560
+		_subt.offset_top = -190
+		_subt.offset_bottom = -140
+		_subt.add_theme_constant_override("outline_size", 8)
+		_subt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		add_child(_subt)
+	_subt.text = text
+	_subt.modulate.a = 1.0
+	_subt.visible = true
+	if _subt_tw != null:
+		_subt_tw.kill()
+	_subt_tw = create_tween()
+	_subt_tw.tween_interval(sec)
+	_subt_tw.tween_property(_subt, "modulate:a", 0.0, 0.4)
+	_subt_tw.tween_callback(func(): _subt.visible = false)
+
+
 func cinema_on() -> bool:
 	return _sub != null and _sub.text != ""
 
