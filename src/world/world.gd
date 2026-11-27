@@ -70,20 +70,42 @@ func xz(a) -> Vector3:
 # ---------------------------------------------------------------- вода и мост
 
 func _build_water() -> void:
-	var mi := MeshInstance3D.new()
-	mi.name = "River"
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(float(wt.size), wt.river_half * 2.0 + 12.0)
-	mi.mesh = plane
-	mi.position = Vector3(0.0, wt.water_y, wt.river_z)
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://art/shaders/water.gdshader")
 	mat.set_shader_parameter("ripple_a", _noise_tex(0.05, 256, true))
 	mat.set_shader_parameter("ripple_b", _noise_tex(0.09, 256, true))
 	mat.set_shader_parameter("rough", float(data.get("terrain", {}).get("water_rough", 0.3)))
+	if sky_cycle != null:
+		sky_cycle.water_mat = mat
+	var mi := MeshInstance3D.new()
+	mi.name = "River"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(float(wt.size), wt.river_half * 2.0 + 12.0)
+	plane.subdivide_width = 220                    # волны — по вершинам
+	plane.subdivide_depth = 8
+	mi.mesh = plane
+	mi.position = Vector3(0.0, wt.water_y, wt.river_z)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	for lk in wt.lakes:
+		var lm := MeshInstance3D.new()
+		lm.name = "Озеро"
+		var lp := PlaneMesh.new()
+		var side: float = float(lk["r"]) * 2.0 + 14.0
+		lp.size = Vector2(side, side)
+		lp.subdivide_width = int(side / 2.0)
+		lp.subdivide_depth = int(side / 2.0)
+		lm.mesh = lp
+		lm.position = Vector3((lk["c"] as Vector2).x, wt.water_y, (lk["c"] as Vector2).y)
+		lm.material_override = mat
+		lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(lm)
+
+
+## Поверхность воды над точкой (для плавания героя), −INF — суша.
+func water_at(x: float, z: float) -> float:
+	return wt.water_at(x, z)
 
 
 ## Деревянный мост через реку: настил с пологими сходами и перила. Реку можно и перейти вброд — она мелкая.

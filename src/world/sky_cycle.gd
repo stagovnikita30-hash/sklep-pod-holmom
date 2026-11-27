@@ -23,6 +23,7 @@ var sky_mat: ShaderMaterial
 var grass_mat: ShaderMaterial
 var ground_mat: ShaderMaterial
 var tree_mats: Array = []
+var water_mat: ShaderMaterial
 var lamps: Array = []              # [OmniLight3D, StandardMaterial3D (огонёк)]
 var base := {}                     # дневные значения из data/world.json → sky
 var w := {}                        # погода сейчас (смесь)
@@ -211,6 +212,8 @@ func update(dt: float) -> void:
 		(m as ShaderMaterial).set_shader_parameter("wetness", wet)
 	if ground_mat != null:
 		ground_mat.set_shader_parameter("wetness", wet)
+	if water_mat != null:
+		water_mat.set_shader_parameter("wind", wind)
 	# фонари: зажигаются в сумерках
 	var lamp_k := 1.0 - smoothstep(0.02, 0.2, elev)
 	for l in lamps:

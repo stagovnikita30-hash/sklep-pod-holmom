@@ -5,11 +5,12 @@ extends TerrainGen
 ## и входу в склеп у подножия хребта. Замок — на своём холме с обрывами. Внутри карты — скальные горы (не забраться),
 ## по краю — отвесные стены. Высота — чистая функция координат; таблица высот и сетка земли запекаются (TerrainBake).
 
-const BAKE_VERSION := 8       # менять при любой правке формул высоты и цвета: запечённая земля пересчитается
+const BAKE_VERSION := 9       # менять при любой правке формул высоты и цвета: запечённая земля пересчитается
 
 var pads: Array = []          # {c: Vector2, r, y, fade} — круглые ровные площадки
 var plateaus: Array = []      # {rect: Rect2, y, fade, round} — ровные возвышенности со скруглёнными углами (город)
 var mountains: Array = []     # {a: Vector2, b: Vector2, r, h} — скальный массив вдоль отрезка a—b, r — полуширина у подножия
+var lakes: Array = []         # {c: Vector2, r, bed} — глубокие озёра (в них плавают); поверхность — water_y
 var roads: Array = []         # [Vector2, Vector2] — отрезки дороги
 var road_ys: Array = []       # [y начала, y конца]: дорога между ними — пандус (с площадки вниз, на холм замка)
 var road_w := 2.2
@@ -68,6 +69,8 @@ func _init(cfg: Dictionary = {}, seed_: int = 11) -> void:
 	for m in t.get("mountains", []):
 		mountains.append({"a": Vector2(float(m[0]), float(m[1])), "b": Vector2(float(m[2]), float(m[3])),
 				"r": float(m[4]), "h": float(m[5])})
+	for lk in t.get("lakes", []):
+		lakes.append({"c": Vector2(float(lk[0]), float(lk[1])), "r": float(lk[2]), "bed": float(lk[3])})
 	for r in t.get("roads", []):
 		var a := Vector2(float(r[0]), float(r[1]))
 		var b := Vector2(float(r[2]), float(r[3]))
@@ -221,7 +224,25 @@ func _raw_height(x: float, z: float) -> float:
 	var bank := 1.0 - smoothstep(river_half - 1.0, river_half + 2.5, dz)
 	bank *= 1.0 - smoothstep(edge - 14.0, edge - 2.0, absf(x))
 	h = lerpf(h, minf(h, river_bed), bank)
+	# озёра: чаша, у берега мелко, в середине глубоко — плыть
+	for lk in lakes:
+		var dl := p.distance_to(lk["c"])
+		var r: float = lk["r"]
+		if dl < r + 6.0:
+			var t := clampf(dl / r, 0.0, 1.0)
+			var bowl := lerpf(float(lk["bed"]), water_y - 0.3, t * t)
+			h = lerpf(h, minf(h, bowl), 1.0 - smoothstep(r, r + 6.0, dl))
 	return _door_fill(x, z, h)
+
+
+## Поверхность воды над точкой (река или озеро), −INF — суша.
+func water_at(x: float, z: float) -> float:
+	for lk in lakes:
+		if Vector2(x, z).distance_to(lk["c"]) < float(lk["r"]) + 4.0:
+			return water_y
+	if absf(z - river_center(x)) < river_half + 2.0 and absf(x) < edge - 4.0:
+		return water_y
+	return -INF
 
 
 ## Скальный массив: короткое подножие, дальше — отвесная стена уступами (слоистая скала, 70°+), сверху рваный гребень.

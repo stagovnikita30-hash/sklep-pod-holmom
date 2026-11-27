@@ -15,10 +15,10 @@ signal spell_denied(id: String)
 signal died
 signal combat_event(kind: String)
 
-enum State { MOVE, ROLL, AIR, ATTACK, CHARGE, BLOCK, PARRY, HURT, GRAB, THROW, DEAD, CAST, USE }
+enum State { MOVE, ROLL, AIR, ATTACK, CHARGE, BLOCK, PARRY, HURT, GRAB, THROW, DEAD, CAST, USE, SWIM }
 const STATE_NAMES := {State.MOVE: "move", State.ROLL: "roll", State.AIR: "air", State.ATTACK: "attack",
 	State.CHARGE: "charge", State.BLOCK: "block", State.PARRY: "parry", State.HURT: "hurt", State.GRAB: "grab",
-	State.THROW: "throw", State.DEAD: "dead", State.CAST: "cast", State.USE: "use"}
+	State.THROW: "throw", State.DEAD: "dead", State.CAST: "cast", State.USE: "use", State.SWIM: "swim"}
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
 const LAYER_ACTORS := 4
@@ -130,6 +130,7 @@ func _physics_process(dt: float) -> void:
 	var cam_yaw := camera_rig.control_yaw() if camera_rig != null else 0.0
 	var wish := PlayerRules.cam_relative(input, cam_yaw)
 	_flee_check(dt, wish, input)
+	_water_check()
 	match state:
 		State.MOVE:
 			_move(dt, input, wish, _slow_mul if _now < _slow_until else 1.0)
@@ -157,7 +158,10 @@ func _physics_process(dt: float) -> void:
 			_throw(dt)
 		State.DEAD:
 			_dead(dt)
-	velocity.y = maxf(velocity.y - float(cfg.get("gravity", 24.0)) * dt, -float(cfg.get("max_fall_speed", 40.0)))
+		State.SWIM:
+			_swim(dt, input, wish)
+	if state != State.SWIM:                           # в воде тяжесть не тянет: держится у поверхности (_swim)
+		velocity.y = maxf(velocity.y - float(cfg.get("gravity", 24.0)) * dt, -float(cfg.get("max_fall_speed", 40.0)))
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = -0.5
 	move_and_slide()
@@ -319,6 +323,50 @@ func _air(dt: float, input: Vector2, wish: Vector3) -> void:
 	if lock_target != null:
 		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(lock_target.global_position - global_position), float(cfg.get("turn_rate", 14.0)), dt)
 	view.play("Jump", 0.15)
+
+
+# ---------------------------------------------------------------- вода (отзыв 27.11: «чтобы можно было плавать»)
+
+const SWIM_IN := 1.2          # глубже — плывём (м от ног до поверхности)
+const SWIM_OUT := 0.9         # мельче — снова идём по дну
+const SWIM_SINK := 1.05       # тело под водой, голова над ней
+var water_y := -INF           # поверхность воды под героем (−INF — воды нет)
+
+
+## Глубоко — поплыть; у берега — снова встать. Уровень знает, где вода (World.water_at).
+func _water_check() -> void:
+	var lvl := get_parent()
+	water_y = float(lvl.call("water_at", global_position.x, global_position.z)) if lvl != null and lvl.has_method("water_at") else -INF
+	if state == State.DEAD:
+		return
+	var depth := water_y - global_position.y
+	if state != State.SWIM and depth > SWIM_IN:
+		if state in [State.MOVE, State.AIR, State.ROLL, State.HURT]:
+			_set_state(State.SWIM)
+			velocity.y = minf(velocity.y, 0.0) * 0.2
+			Audio.play_at("splash_2", global_position, -2.0, 0.9)
+			Fx.spark(get_parent(), Vector3(global_position.x, water_y, global_position.z), "block")
+	elif state == State.SWIM:
+		var ground: float = float(lvl.call("ground_y", global_position.x, global_position.z)) if lvl.has_method("ground_y") else -INF
+		if water_y == -INF or water_y - ground < SWIM_OUT + 0.05:
+			_set_state(State.MOVE)
+
+
+## Плыть: медленнее, без ударов и переката; тело держится у поверхности, слегка качаясь.
+func _swim(dt: float, input: Vector2, wish: Vector3) -> void:
+	var sp := 3.0 if not Input.is_action_pressed("sprint") else 4.3
+	var want := wish.normalized() * sp if input.length() > 0.1 else Vector3.ZERO
+	velocity.x = lerpf(velocity.x, want.x, minf(1.0, 3.5 * dt))
+	velocity.z = lerpf(velocity.z, want.z, minf(1.0, 3.5 * dt))
+	var target := water_y - SWIM_SINK + sin(_now * 2.2) * 0.05
+	velocity.y = clampf((target - global_position.y) * 6.0, -3.0, 3.0)
+	if want.length() > 0.1:
+		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(want), 8.0, dt)
+		view.play("Walk", 0.2, 0.8)
+	else:
+		view.play("Idle", 0.25, 0.7)
+	buffer.consume("attack", _now)
+	buffer.consume("roll", _now)
 
 
 ## После шага физики: сошёл с края — автопрыжок или падение; приземлился — обратно в ходьбу.
