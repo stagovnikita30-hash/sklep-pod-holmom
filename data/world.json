@@ -385,6 +385,21 @@
    "gen": "town"
   },
   {
+   "id": "Барон Всеволод",
+   "name": "Барон Всеволод",
+   "dialogue": "res://dialogue/baron.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+   "items": [],
+   "height": 2.05,
+   "at": [
+    54.0,
+    40.5
+   ],
+   "yaw": 90,
+   "gen": "town",
+   "look": "baron"
+  },
+  {
    "id": "Капитан стражи",
    "name": "Капитан стражи",
    "dialogue": "res://dialogue/captain.dtl",

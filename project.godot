@@ -38,6 +38,7 @@ file_logging/max_log_files=20
 
 directories/dch_directory={}
 directories/dtl_directory={
+"baron": "res://dialogue/baron.dtl",
 "captain": "res://dialogue/captain.dtl",
 "citizen": "res://dialogue/citizen.dtl",
 "elder": "res://dialogue/elder.dtl",

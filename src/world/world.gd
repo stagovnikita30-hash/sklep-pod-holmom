@@ -543,6 +543,11 @@ func on_dialogue_signal(arg: String) -> void:
 			Game.toast.emit("+30 монет")
 		"open_castle":
 			open_castle()
+		"baron_reward":
+			Game.add_item("coin", 50)
+			Game.set_flag("knight_free")        # рыцарь Ратибор может идти с героем (спутник)
+			Audio.play("win", -4.0)
+			Game.toast.emit("+50 монет")
 		_ when arg.begins_with("contract_pay:"):
 			Contracts.pay(arg.trim_prefix("contract_pay:"))
 		_ when arg.begins_with("trade:"):

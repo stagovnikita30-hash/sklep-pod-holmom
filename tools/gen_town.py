@@ -130,6 +130,7 @@ def npc(id_, name, dlg, model, at, yaw=0, path=None, items=None, look=None, heig
 npc("Мастер Ирма", "Мастер Ирма", "guild", "Rogue", [-10.4, -21.5], -90, items=["2H_Crossbow"])      # гильдия авантюристов
 npc("Гном-кузнец", "Гном-кузнец", "smith_gnome", "Barbarian", [-13.5, 47.5], 90, look="gnome", height=1.35)
 npc("Мельник", "Мельник", "miller", "Barbarian", [-33, -45], 160)
+npc("Барон Всеволод", "Барон Всеволод", "baron", "Barbarian", [54.0, 40.5], 90, look="baron", height=2.05)   # в замке
 npc("Капитан стражи", "Капитан стражи", "captain", "Knight", [58, 36], -120, items=["1H_Sword", "Round_Shield"])
 npc("Горожанка", "Горожанка", "citizen", "Rogue", [-3, 30], 0, path=[[-3, 30], [-3, 44], [-7, 50], [-3, 60]])
 npc("Торговец", "Торговец", "trader", "Rogue_Hooded", [3, 50], 180, path=[[3, 50], [3, 40], [7, 34]])
