@@ -194,3 +194,14 @@ with io.open(path, "w", encoding="utf-8", newline="\n") as f:
     f.write('  "level": "world",\n  "tasks": [\n')
     f.write(",\n".join("    " + json.dumps(t, ensure_ascii=False) for t in TP))
     f.write("\n  ]\n}\n")
+
+# та же игра со всеми заказами гильдии с начала: именные монстры стоят в своих комнатах — головоломкам не мешают
+TC = [T[0], {"do": "grant", "quests": {"c_goblin": 1, "c_witch": 1, "c_knight": 1, "c_bull": 1}}] + T[1:]
+path = os.path.join(ROOT, "tests", "autoplay", "full_contracts.json")
+with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+    f.write("{\n")
+    f.write('  "_comment": %s,\n' % json.dumps("Вся игра со всеми заказами гильдии (собрано tools/gen_autoplay_full.py — правь генератор).",
+                                             ensure_ascii=False))
+    f.write('  "level": "world",\n  "tasks": [\n')
+    f.write(",\n".join("    " + json.dumps(t, ensure_ascii=False) for t in TC))
+    f.write("\n  ]\n}\n")

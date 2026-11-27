@@ -213,6 +213,8 @@ func _run(t: Dictionary, p: Player, dt: float) -> bool:
 				Game.learn(str(sp))
 			for it in t.get("items", {}):
 				Game.add_item(str(it), int(t["items"][it]))
+			for q in t.get("quests", {}):                 # задания на нужном этапе (заказы гильдии — монстры появятся на этажах)
+				Game.set_quest(str(q), int(t["quests"][q]))
 			for cid in t.get("companions", []):          # спутники героя: идут с ним с этого места
 				if not Game.has_flag("with_" + str(cid)):
 					Game.set_flag("with_" + str(cid))

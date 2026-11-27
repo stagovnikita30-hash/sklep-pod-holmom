@@ -291,10 +291,14 @@ def main():
             return got, k
         return "quota", ""
 
-    def save(fn, text, prof, sig, samples, rate):
+    def save(fn, text, prof, sig, samples, rate, from_batch=False):
         dur = finish(samples, rate, os.path.join(OUT, fn))
         man[fn] = sig
-        print("%-22s %5.2f c  %s: %s" % (fn, dur, prof["who"][:14], text[:60]))
+        print("%-22s %5.2f c  %s: %s%s" % (fn, dur, prof["who"][:14], text[:60], "  [пачка]" if from_batch else ""))
+        if from_batch:
+            # разрезанные из пачки — список, чтобы послушать: плохая — удалить файл и записать заново с --batch 1
+            io.open(os.path.join(ROOT, "build", "voices_batch_files.txt"), "a", encoding="utf-8").write(
+                "%s\t%s: %s\n" % (fn, prof["who"], text))
         json.dump(man, io.open(MANIFEST, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         return dur
 
@@ -350,7 +354,7 @@ def main():
                 done += 1 if single(*c) else 0
             continue
         for c, pc in zip(chunk, pieces):
-            save(c[0], c[1], prof, c[3], pc, got[1])
+            save(c[0], c[1], prof, c[3], pc, got[1], True)
             done += 1
     json.dump(man, io.open(MANIFEST, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     left = len(todo) - done

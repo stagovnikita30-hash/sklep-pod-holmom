@@ -15,7 +15,7 @@ const TESTS := [
 	"test_combat_phases", "test_combat_defend", "test_combat_misc", "test_attack_tokens", "test_combat_data", "test_hitstop",
 	"test_kaykit_view", "test_impact",
 	"test_spell_rules", "test_spell_data", "test_game_state", "test_yard", "test_crypt_rules", "test_boss_rules",
-	"test_dtl", "test_dialogue_files", "test_trials", "test_world_traps", "test_world_bounds",
+	"test_dtl", "test_dialogue_files", "test_trials", "test_world_traps", "test_world_bounds", "test_contract_rooms",
 ]
 
 
@@ -909,4 +909,20 @@ func test_world_bounds() -> bool:
 	for p in [Vector2(float(cd[0]), float(cd[1]) + 3.0), Vector2(0.0, -46.0), Vector2(40.0, 37.0)]:
 		var gi := clampi(int(round(p.y + half)), 0, wt.size) * n + clampi(int(round(p.x + half)), 0, wt.size)
 		ok(mark[gi] == 1, "дойти можно до %s" % str(p))
+	return true
+
+
+## Заказы гильдии: именной монстр стоит в комнате без головоломок (плиты, ящики, огни, барьеры, шипы) — не ломает их.
+func test_contract_rooms() -> bool:
+	var g := Content.load_json("res://data/guild.json")
+	var q := Content.load_json("res://data/quests.json")
+	for id in g.get("contracts", {}):
+		var c: Dictionary = g["contracts"][id]
+		var lvl := Content.load_json("res://data/%s.json" % str(c["level"]))
+		ok(not DungeonRules.room_cells(lvl["map"], str(c["room"])).size.x == 0, "%s: комната %s есть на этаже %s" % [id, c["room"], c["level"]])
+		for o in lvl.get("objects", []):
+			if str(o.get("room", "")) == str(c["room"]):
+				ok(not str(o.get("type", "")) in ["plate", "block", "torch", "barrier", "spikes", "lever"],
+					"%s: в комнате %s нет головоломки (%s)" % [id, c["room"], o.get("type", "")])
+		ok(q.has(id), "%s: есть в quests.json" % id)
 	return true
