@@ -30,6 +30,8 @@ func build_level(spawn: String = "") -> Level:
 	_build_bridge()
 	_build_crypt_door()
 	_build_props(data.get("props", []))
+	_build_signs(data.get("signs", []))
+	_build_castle()
 	_build_bell()
 	_build_camp()
 	_build_people()
@@ -261,6 +263,108 @@ static func _bounds(n: Node3D) -> AABB:
 	return box
 
 
+# ---------------------------------------------------------------- вывески и замок
+
+## Вывески у входов (ратуша, гильдия): столб, доска, надпись с двух сторон. {text, at: [x, z], yaw}.
+func _build_signs(list: Array) -> void:
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.45, 0.31, 0.19)
+	wood.roughness = 0.9
+	for d in list:
+		var body := StaticBody3D.new()
+		body.name = "Вывеска-" + str(d["text"])
+		body.collision_layer = Player.LAYER_WORLD
+		body.collision_mask = 0
+		body.position = xz(d["at"])
+		body.rotation.y = deg_to_rad(float(d.get("yaw", 0)))
+		add_child(body)
+		_slab_y(body, Vector3(0, 1.3, 0), Vector3(0.16, 2.6, 0.16), wood, true)
+		_slab_y(body, Vector3(0, 2.35, 0), Vector3(2.9, 0.8, 0.1), wood, false)
+		for side in [1.0, -1.0]:
+			var lb := Label3D.new()
+			lb.text = str(d["text"])
+			lb.font_size = 64
+			lb.pixel_size = 0.0062
+			lb.outline_size = 10
+			lb.modulate = Color(1.0, 0.93, 0.75)
+			lb.outline_modulate = Color(0.12, 0.07, 0.03)
+			lb.position = Vector3(0, 2.35, side * 0.07)
+			lb.rotation.y = 0.0 if side > 0.0 else PI
+			body.add_child(lb)
+
+
+var castle_gate: Gate
+
+
+## Замок на холме: стена по кругу (KayKit), в ней ворота-решётка. Открываются только по заданию
+## (флаг castle_open; сигнал разговора open_castle). Данные — data/world.json → castle.
+func _build_castle() -> void:
+	var c: Dictionary = data.get("castle", {})
+	if c.is_empty():
+		return
+	var ctr := Vector2(float(c["c"][0]), float(c["c"][1]))
+	var r := float(c["r"])
+	var n := int(c.get("seg", 18))
+	var gate_a := deg_to_rad(float(c.get("gate_angle", 180)))
+	var step := TAU / n
+	var seg_len := 2.0 * r * sin(step * 0.5)
+	var sc := seg_len / 2.0                      # wall_straight — 2 м в длину
+	var body := StaticBody3D.new()
+	body.name = "Стена-замка"
+	body.collision_layer = Player.LAYER_WORLD
+	body.collision_mask = 0
+	add_child(body)
+	for k in n:
+		var a := gate_a + step * k
+		var mid := ctr + Vector2(cos(a), sin(a)) * r * cos(step * 0.5)
+		var tg := Vector2(-sin(a), cos(a))
+		var yaw := atan2(-tg.y, tg.x)
+		var base := xz([mid.x, mid.y])
+		if k == 0:
+			# ворота: по бокам — башенки-столбы, посередине решётка
+			for sd in [-1.0, 1.0]:
+				var post := (load(KAYKIT + "hex/wall_straight.gltf") as PackedScene).instantiate() as Node3D
+				post.scale = Vector3(sc * 0.32, sc * 1.25, sc * 1.1)
+				var off: Vector3 = Vector3(tg.x, 0, tg.y) * float(sd) * seg_len * 0.34
+				post.position = base + off
+				post.rotation.y = yaw
+				body.add_child(post)
+				var pc := CollisionShape3D.new()
+				var pb := BoxShape3D.new()
+				pb.size = Vector3(seg_len * 0.32, 8.0, 3.0)
+				pc.shape = pb
+				pc.position = base + off + Vector3.UP * 4.0
+				pc.rotation.y = yaw
+				body.add_child(pc)
+			castle_gate = Gate.new()
+			castle_gate.setup("Ворота-замка", seg_len * 0.36 / 4.0)
+			castle_gate.position = base
+			castle_gate.rotation.y = yaw
+			add_child(castle_gate)
+			if Game.has_flag("castle_open"):
+				castle_gate.open_now()
+			continue
+		var w := (load(KAYKIT + "hex/wall_straight.gltf") as PackedScene).instantiate() as Node3D
+		w.scale = Vector3.ONE * sc
+		w.position = base + Vector3.DOWN * 0.3
+		w.rotation.y = yaw
+		body.add_child(w)
+		var col := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(seg_len + 0.4, 1.1 * sc + 1.0, 0.8 * sc)
+		col.shape = bs
+		col.position = base + Vector3.UP * (0.55 * sc + 0.2)
+		col.rotation.y = yaw
+		body.add_child(col)
+
+
+func open_castle() -> void:
+	Game.set_flag("castle_open")
+	if castle_gate != null:
+		castle_gate.open()
+	hud.banner("Ворота замка открыты", 3.0)
+
+
 # ---------------------------------------------------------------- колокол на площади
 
 var bell: Node3D
@@ -437,6 +541,8 @@ func on_dialogue_signal(arg: String) -> void:
 			Game.add_item("coin", 30)
 			Audio.play("win", -4.0)
 			Game.toast.emit("+30 монет")
+		"open_castle":
+			open_castle()
 		"heal":
 			player.heal(99)
 			Fx.heal_burst(self, player.global_position + Vector3.UP * 0.9)

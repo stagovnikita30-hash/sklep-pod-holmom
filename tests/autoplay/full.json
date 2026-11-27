@@ -4,7 +4,7 @@
   "tasks": [
     {"do": "checkpoint"},
     {"do": "shot", "name": "01_старт"},
-    {"do": "talk", "name": "Староста", "choices": [1], "path": [[1.5, 6.0]], "timeout": 60},
+    {"do": "talk", "name": "Староста", "choices": [1], "path": [[0.0, 6.0], [-6.9, -10.0]], "timeout": 60},
     {"do": "expect", "game": {"quest_bell": 1}},
     {"do": "talk", "name": "Травница", "choices": [1], "path": [[-4.0, 6.5], [-8.6, 4.4]], "timeout": 60},
     {"do": "expect", "game": {"quest_herbs": 1}},
@@ -152,7 +152,7 @@
     {"do": "wait_level", "id": "world", "timeout": 10},
     {"do": "checkpoint"},
     {"do": "goto", "path": [[-100.0, -140.0], [-100.0, -127.0], [-88.0, -116.0], [-62.0, -104.0], [-30.0, -90.0], [0.0, -72.0], [0.0, -66.0], [0.0, -58.0], [0.0, -50.0], [0.0, -44.0], [0.0, -32.0], [0.0, -20.0], [0.0, -10.0], [0.0, -4.0]], "timeout": 150},
-    {"do": "talk", "name": "Староста", "choices": [], "path": [[1.5, 6.0]], "timeout": 60},
+    {"do": "talk", "name": "Староста", "choices": [], "path": [[-6.9, -10.0]], "timeout": 60},
     {"do": "expect", "game": {"quest_bell": 2}, "flag": {"bell_rings": true}},
     {"do": "shot", "name": "07_колокол"},
     {"do": "end"}

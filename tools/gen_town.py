@@ -20,6 +20,20 @@ t["pads"] = [p for p in t["pads"] if not (len(p) > 5 and p[5] == G)]
 t["roads"] = [r for r in t["roads"] if not (len(r) > 4 and r[4] == G)]
 d["props"] = [p for p in d["props"] if p.get("gen") != G]
 d["npcs"] = [n for n in d["npcs"] if n.get("gen") != G]
+d["signs"] = []
+d["castle"] = {"c": [66, 40], "r": 22.5, "seg": 18, "gate_angle": 186}     # стена с воротами — World._build_castle
+
+# ратуша вместо дома у площади (староста — в ратуше, не на площади); бочка с её места — к крыльцу
+d["props"] = [p for p in d["props"] if not (p["model"] == "hex/building_home_B_red.gltf" and p["at"] == [-15.0, -10.0])]
+for p in d["props"]:
+    if p["model"] == "hex/barrel.gltf" and p["at"] == [-12.0, -6.0]:
+        p["at"] = [-8.6, -5.2]
+for n in d["npcs"]:
+    if n["id"] == "Староста":
+        n["model"] = "res://assets/kaykit/adventurers/characters/Barbarian.glb"
+        n["look"] = "elder"
+        n["at"] = [-9.2, -10.0]
+        n["yaw"] = -90                    # лицом к площади (yaw −90 — смотрит на +x)
 
 # ---------------------------------------------------------------- рельеф: ровные площадки и дороги
 t["pads"] += [
@@ -46,6 +60,13 @@ def prop(model, x, z, yaw=0, scale=6.0, solid=True, dy=0.0):
         p["dy"] = dy
     d["props"].append(p)
 
+
+# ---------------------------------------------------------------- ратуша и гильдия у северного обрыва
+prop("building_barracks_red", -15, -10, 90, 5.5)                 # ратуша: каменная, с башенками
+prop("flag_blue", -10.5, -14.6, 0, 3.0, False)
+prop("flag_blue", -10.5, -5.4, 0, 3.0, False)
+d["signs"].append({"text": "Ратуша", "at": [-8.4, -14.2], "yaw": 90})
+d["signs"].append({"text": "Гильдия авантюристов", "at": [-9.6, -25.0], "yaw": 90})   # гильдия — бывшая таверна у обрыва
 
 # ---------------------------------------------------------------- торговая площадь и главная улица
 prop("building_market_blue", -9.5, 39, 90, 4.5)
@@ -113,7 +134,8 @@ npc("Горожанка", "Горожанка", "citizen", "Rogue", [-3, 30], 0,
 npc("Торговец", "Торговец", "trader", "Rogue_Hooded", [3, 50], 180, path=[[3, 50], [3, 40], [7, 34]])
 npc("Подмастерье", "Подмастерье", "citizen", "Rogue", [12, 36], -90, path=[[12, 36], [24, 35], [34, 36]])
 npc("Лесоруб", "Лесоруб", "woodcutter", "Barbarian", [-58, 32], 60, path=[[-58, 32], [-44, 38], [-30, 40], [-14, 44]], items=["1H_Axe"])
-npc("Стражник у ворот", "Стражник у ворот", "captain", "Knight", [44, 40], -90, items=["1H_Sword", "Round_Shield"])
+npc("Привратник Фрол", "Привратник Фрол", "gate_frol", "Knight", [41.4, 34.9], 90, items=["1H_Sword", "Round_Shield"])
+npc("Привратник Савва", "Привратник Савва", "gate_savva", "Knight", [41.6, 40.5], 90, items=["1H_Sword"])
 
 io.open(PATH, "w", encoding="utf-8", newline="\n").write(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
 print("город: зданий и вещей %d, жителей %d, площадок %d, дорог %d" % (

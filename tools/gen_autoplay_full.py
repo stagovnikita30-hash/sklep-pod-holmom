@@ -45,7 +45,7 @@ def shot(name):
 # ---------------------------------------------------------------- деревня
 T.append({"do": "checkpoint"})
 shot("01_старт")
-talk("Староста", [1], (1.5, 6.0))
+talk("Староста", [1], (0.0, 6.0), (-6.9, -10.0))     # староста — у ратуши
 expect(game={"quest_bell": 1})
 talk("Травница", [1], (-4.0, 6.5), (-8.6, 4.4))
 expect(game={"quest_herbs": 1})
@@ -168,7 +168,7 @@ T.append({"do": "wait_level", "id": "world", "timeout": 10})
 # ---------------------------------------------------------------- домой: колокол
 T.append({"do": "checkpoint"})
 go((-100.0, -140.0), *reversed(NW), *reversed(DOWN), (0.0, -4.0), timeout=150)
-talk("Староста", [], (1.5, 6.0))
+talk("Староста", [], (-6.9, -10.0))
 expect(game={"quest_bell": 2}, flag={"bell_rings": True})
 shot("07_колокол")
 T.append({"do": "end"})

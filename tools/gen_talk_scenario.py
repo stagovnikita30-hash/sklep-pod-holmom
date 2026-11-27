@@ -46,12 +46,12 @@ step(0.3, freeze_all=True)
 step(0.2, expect_game={"level": "world", "quest_bell": 0, "quest_herbs": 0, "talking": False})
 
 # ---------------------------------------------------------------- староста: задание
-tp(2.5, 0.6, 5.3, 0)
+tp(-6.9, 8.6, -10.0, 90)       # староста у дверей ратуши
 talk("Говорить: Староста", "Здравствуй, путник. Беда у нас: колокол на площади замолчал.")
 step(0.05, expect_game={"voice": True})          # реплика звучит голосом (audio/voice, tools/gen_voices_adv.py)
 step(0.05, hold=["move_forward"])
 step(0.5, release=["move_forward"])
-step(0.05, expect={"z_min": 5.0, "state": "move"})     # в разговоре герой стоит
+step(0.05, expect={"x_min": -7.2, "state": "move"})    # в разговоре герой стоит (смотрит на запад, к старосте)
 step(0.4, shot="01_староста")
 nxt(3)
 step(0.1, expect_game={"options": 3, "talking": True})
@@ -139,7 +139,7 @@ step(0.2, shot="06_зелье")
 
 # ---------------------------------------------------------------- староста и осколок: колокол звонит
 step(0.02, set_flag={"shard": True})
-tp(2.5, 0.6, 5.3, 0)
+tp(-6.9, 8.6, -10.0, 90)       # староста у дверей ратуши
 talk("Говорить: Староста", "Ты вернулся! И осколок с тобой...")
 nxt(2)
 step(0.1, expect_game={"quest_bell": 2}, expect_flag={"bell_rings": True})

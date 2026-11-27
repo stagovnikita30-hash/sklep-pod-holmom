@@ -287,15 +287,16 @@
   {
    "id": "Староста",
    "name": "Староста",
-   "model": "res://assets/kaykit/adventurers/characters/Mage.glb",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
    "items": [],
    "height": 1.95,
    "at": [
-    2.5,
-    3.0
+    -9.2,
+    -10.0
    ],
-   "yaw": 160,
-   "dialogue": "res://dialogue/elder.dtl"
+   "yaw": -90,
+   "dialogue": "res://dialogue/elder.dtl",
+   "look": "elder"
   },
   {
    "id": "Травница",
@@ -507,9 +508,9 @@
    ]
   },
   {
-   "id": "Стражник у ворот",
-   "name": "Стражник у ворот",
-   "dialogue": "res://dialogue/captain.dtl",
+   "id": "Привратник Фрол",
+   "name": "Привратник Фрол",
+   "dialogue": "res://dialogue/gate_frol.dtl",
    "model": "res://assets/kaykit/adventurers/characters/Knight.glb",
    "items": [
     "1H_Sword",
@@ -517,10 +518,26 @@
    ],
    "height": 1.95,
    "at": [
-    44,
-    40
+    41.4,
+    34.9
    ],
-   "yaw": -90,
+   "yaw": 90,
+   "gen": "town"
+  },
+  {
+   "id": "Привратник Савва",
+   "name": "Привратник Савва",
+   "dialogue": "res://dialogue/gate_savva.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Knight.glb",
+   "items": [
+    "1H_Sword"
+   ],
+   "height": 1.95,
+   "at": [
+    41.6,
+    40.5
+   ],
+   "yaw": 90,
    "gen": "town"
   }
  ],
@@ -553,16 +570,6 @@
    "at": [
     -17.5,
     4.0
-   ],
-   "yaw": 90,
-   "scale": 6.5,
-   "solid": true
-  },
-  {
-   "model": "hex/building_home_B_red.gltf",
-   "at": [
-    -15.0,
-    -10.0
    ],
    "yaw": 90,
    "scale": 6.5,
@@ -671,8 +678,8 @@
   {
    "model": "hex/barrel.gltf",
    "at": [
-    -12.0,
-    -6.0
+    -8.6,
+    -5.2
    ],
    "yaw": 0,
    "scale": 5.0,
@@ -1267,6 +1274,39 @@
    "yaw": 0,
    "scale": 1.0,
    "solid": true
+  },
+  {
+   "model": "hex/building_barracks_red.gltf",
+   "at": [
+    -15,
+    -10
+   ],
+   "yaw": 90,
+   "scale": 5.5,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/flag_blue.gltf",
+   "at": [
+    -10.5,
+    -14.6
+   ],
+   "yaw": 0,
+   "scale": 3.0,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/flag_blue.gltf",
+   "at": [
+    -10.5,
+    -5.4
+   ],
+   "yaw": 0,
+   "scale": 3.0,
+   "solid": false,
+   "gen": "town"
   },
   {
    "model": "hex/building_market_blue.gltf",
@@ -1973,5 +2013,32 @@
   -26,
   40,
   80
- ]
+ ],
+ "signs": [
+  {
+   "text": "Ратуша",
+   "at": [
+    -8.4,
+    -14.2
+   ],
+   "yaw": 90
+  },
+  {
+   "text": "Гильдия авантюристов",
+   "at": [
+    -9.6,
+    -25.0
+   ],
+   "yaw": 90
+  }
+ ],
+ "castle": {
+  "c": [
+   66,
+   40
+  ],
+  "r": 22.5,
+  "seg": 18,
+  "gate_angle": 186
+ }
 }
