@@ -129,6 +129,8 @@ def tts(text, prof, key, with_tag=True):
     except Exception as e:
         code = getattr(e, "code", "")
         print("  Gemini %s: ошибка %s" % (prof["model"], code))
+        if code in (400, 401, 403):
+            return "bad"                                   # ключ не принят (отключён или чужой) — другой аккаунт
         return "quota" if code in (429, 404) else None
     for p in data.get("candidates", [{}])[0].get("content", {}).get("parts", []):
         if "inlineData" in p:
@@ -196,16 +198,22 @@ def main():
     print("аккаунтов Gemini: %d" % len(keys))
     done = 0
     dead = set()               # (модель, номер аккаунта) — у этого аккаунта лимит модели на сегодня кончился
+    bad_keys = set()           # номера аккаунтов, чей ключ не принят
     for fn, text, prof, sig in todo:
         if done >= limit:
             break
         got = "quota"
         key = ""
         for ki, k in enumerate(keys):
-            if (prof["model"], ki) in dead:
+            if (prof["model"], ki) in dead or ki in bad_keys:
                 continue
             key = k
             got = tts(text, prof, k)
+            if got == "bad":
+                print("  ключ аккаунта %d не принят — дальше без него" % (ki + 1))
+                bad_keys.add(ki)
+                got = "quota"
+                continue
             if got == "quota":
                 # 429 бывает и «слишком часто в минуту»: подождать и повторить; второй отказ подряд — суточный лимит
                 print("  %s (аккаунт %d): подождать минуту…" % (prof["model"], ki + 1))
