@@ -35,8 +35,10 @@ void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	masks = UV2;
-	// касательные для карт нормалей при проекции сверху (u — вдоль x, v — вдоль z)
-	vec3 t = normalize(vec3(1.0, 0.0, 0.0) - NORMAL * NORMAL.x);
+	// касательные для карт нормалей при проекции сверху (u — вдоль x, v — вдоль z). На отвесной скале, глядящей вдоль x,
+	// (1,0,0) − N·Nx почти ноль → normalize давал NaN, и свечение раздувало такие точки в белые шары: там берём ось z.
+	vec3 ref = abs(NORMAL.x) < 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0);
+	vec3 t = normalize(ref - NORMAL * dot(NORMAL, ref));
 	TANGENT = t;
 	BINORMAL = normalize(cross(NORMAL, t));
 }
@@ -61,7 +63,9 @@ void fragment() {
 	vec3 g_n = two_scale(grass_nrm, g_uv, k).rgb;
 	vec3 g_r = two_scale(grass_arm, g_uv, k).rgb;
 	// подкраска по региону (цвет вершин в sRGB) и пятна
-	vec3 region = pow(COLOR.rgb, vec3(2.2));
+	// clamp: при сглаживании (MSAA) у тонких треугольников скал цвет вершин берётся за краем треугольника и бывает < 0,
+	// pow от отрицательного — NaN, и свечение раздувало такую точку в белый шар (капитан видел «яйцо» у ограды)
+	vec3 region = pow(clamp(COLOR.rgb, vec3(0.0), vec3(1.0)), vec3(2.2));
 	float lum = max(0.001, dot(region, vec3(0.3, 0.59, 0.11)));
 	// перекраска: яркость (рельеф) от фото, цвет — свой (регион + grass_tint), чтобы трава была сочной, а не соломенной
 	float gl = dot(g_a, vec3(0.3, 0.59, 0.11));
@@ -79,9 +83,13 @@ void fragment() {
 	vec3 c_n = texture(cobble_nrm, c_uv).rgb;
 	vec3 c_r = texture(cobble_arm, c_uv).rgb;
 
+	// нормаль заново к длине 1: на острых гребнях скал соседние нормали смотрят в разные стороны, между ними
+	// интерполяция даёт почти ноль — без этого 0/0 в весах проекции давало NaN, и свечение раздувало точку в белый шар
+	float nl = length(wnrm);
+	vec3 nw = nl > 1e-4 ? wnrm / nl : vec3(0.0, 1.0, 0.0);
 	// камень: проекция с трёх сторон по нормали
-	vec3 bw = pow(abs(wnrm), vec3(4.0));
-	bw /= (bw.x + bw.y + bw.z);
+	vec3 bw = pow(abs(nw), vec3(4.0));
+	bw /= max(bw.x + bw.y + bw.z, 1e-5);
 	vec3 r_a = texture(rock_alb, wpos.zy / rock_size).rgb * bw.x + texture(rock_alb, wpos.xz / rock_size).rgb * bw.y + texture(rock_alb, wpos.xy / rock_size).rgb * bw.z;
 	vec3 r_r = texture(rock_arm, wpos.zy / rock_size).rgb * bw.x + texture(rock_arm, wpos.xz / rock_size).rgb * bw.y + texture(rock_arm, wpos.xy / rock_size).rgb * bw.z;
 	vec3 r_n = texture(rock_nrm, wpos.xz / rock_size).rgb;
@@ -90,7 +98,7 @@ void fragment() {
 	float edge = (texture(macro, wpos.xz * 0.21).r - 0.5) * 0.5;
 	float path = smoothstep(0.25, 0.75, masks.x + edge);
 	float square = smoothstep(0.3, 0.7, masks.y + edge * 0.5);
-	float rock = smoothstep(slope_lo, slope_hi, wnrm.y);
+	float rock = smoothstep(slope_lo, slope_hi, nw.y);
 
 	vec3 alb = mix(g_a, p_a, path);
 	vec3 nrm = mix(g_n, p_n, path);
@@ -107,7 +115,8 @@ void fragment() {
 	NORMAL_MAP_DEPTH = 1.0;
 	AO = arm.r;
 	AO_LIGHT_AFFECT = 0.4;
-	ROUGHNESS = clamp(arm.g, 0.35, 1.0);
+	// камень матовый: на рваных скалах блики солнца с неба HDR мерцали белыми искрами
+	ROUGHNESS = clamp(mix(arm.g, max(arm.g, 0.8), rock), 0.4, 1.0);
 	METALLIC = 0.0;
-	SPECULAR = 0.35;
+	SPECULAR = mix(0.35, 0.1, rock);
 }

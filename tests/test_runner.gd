@@ -15,7 +15,7 @@ const TESTS := [
 	"test_combat_phases", "test_combat_defend", "test_combat_misc", "test_attack_tokens", "test_combat_data", "test_hitstop",
 	"test_kaykit_view", "test_impact",
 	"test_spell_rules", "test_spell_data", "test_game_state", "test_yard", "test_crypt_rules", "test_boss_rules",
-	"test_dtl", "test_dialogue_files", "test_trials", "test_world_traps",
+	"test_dtl", "test_dialogue_files", "test_trials", "test_world_traps", "test_world_bounds",
 ]
 
 
@@ -880,3 +880,33 @@ func test_world_traps() -> bool:
 	ok(t.is_empty(), "в мире нет ловушек рельефа (%d клеток, первая %s)" % [t.size(), str(t[0]) if not t.is_empty() else "-"])
 	return true
 
+
+## Мир (отзыв 27.11): ни на горы, ни на скалы края не забраться — герой (подъём до 50°) держится внизу и в пределах карты;
+## при этом до двери склепа, ворот замка и моста дойти можно.
+func test_world_bounds() -> bool:
+	var d := Content.load_json("res://data/world.json")
+	var wt := WorldTerrain.new(d)
+	wt.bake()
+	var st: Array = d["spawns"]["start"]["at"]
+	var mark := wt.reachable_walk(Vector2(float(st[0]), float(st[1])), 1.25)
+	var n := wt.size + 1
+	var half := wt.size * 0.5
+	var far := 0.0
+	var top := -INF
+	var top_at := Vector2.ZERO
+	for i in n * n:
+		if mark[i] != 1:
+			continue
+		var x := float(i % n) - half
+		var z := float(i / n) - half
+		far = maxf(far, WorldTerrain.edge_metric(x, z))
+		if wt.grid()[i] > top:
+			top = wt.grid()[i]
+			top_at = Vector2(x, z)
+	ok(far < wt.edge + wt.edge_noise + 4.0, "к краю карты не подойти: дальше всего %.1f м (край %.0f)" % [far, wt.edge])
+	ok(top < 16.0, "на горы не забраться: выше всего %.1f м в %s" % [top, str(top_at)])
+	var cd: Array = d["crypt_door"]["at"]
+	for p in [Vector2(float(cd[0]), float(cd[1]) + 3.0), Vector2(0.0, -46.0), Vector2(40.0, 37.0)]:
+		var gi := clampi(int(round(p.y + half)), 0, wt.size) * n + clampi(int(round(p.x + half)), 0, wt.size)
+		ok(mark[gi] == 1, "дойти можно до %s" % str(p))
+	return true

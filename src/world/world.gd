@@ -8,6 +8,7 @@ const DATA := "res://data/world.json"
 
 var data := {}
 var wt: WorldTerrain
+var _bake: TerrainBake
 
 
 func build_level(spawn: String = "") -> Level:
@@ -16,12 +17,13 @@ func build_level(spawn: String = "") -> Level:
 	id = "world"
 	data = Content.load_json(DATA)
 	wt = WorldTerrain.new(data)
-	wt.bake()
+	_bake = TerrainBake.load_or_make(wt, data)
 	terrain = wt
 	init_combat()
 	_rng.seed = 2026
 	_build_environment()
 	_build_ground()
+	_build_bounds()
 	_build_water()
 	_build_grass()
 	_build_trees()
@@ -34,6 +36,8 @@ func build_level(spawn: String = "") -> Level:
 	var sp: Dictionary = data["spawns"].get(spawn, data["spawns"]["start"])
 	var p := xz(sp["at"])
 	add_player(p + Vector3.UP * 0.05, deg_to_rad(float(sp.get("yaw", 0))))
+	if player != null and player.camera_rig != null:
+		player.camera_rig.camera.far = 2600.0       # далёкие горы на горизонте
 	grow_grass_now()
 	Fx.prewarm(self)
 	Audio.set_zone("outdoor")
@@ -456,7 +460,9 @@ func _music_tick(dt: float) -> void:
 	_music_t = 0.5
 	var p := player.global_position
 	var margin := 6.0 if _music_zone == "village" else 0.0
-	var in_town := p.x > -30.0 - margin and p.x < 30.0 + margin and p.z > -28.0 - margin and p.z < 80.0 + margin
+	var tb: Array = data.get("town_box", [-30, -28, 30, 80])       # город на возвышенности: x0, z0, x1, z1
+	var in_town := p.x > float(tb[0]) - margin and p.x < float(tb[2]) + margin and p.z > float(tb[1]) - margin \
+			and p.z < float(tb[3]) + margin
 	var zone := "village" if in_town else "explore"
 	if zone != _music_zone:
 		_music_zone = zone
@@ -474,14 +480,70 @@ func _tree_spot() -> Vector2:
 	return Vector2(_rng.randf_range(-r, r), _rng.randf_range(-r, r))
 
 
-## Лес вокруг: не в воде, не на дороге, не на крутом, не на площадках (деревня, плато, лагерь — по краю можно).
+## Лес вокруг: не в воде, не на дороге, не на крутом, не на площадках и не в городе на возвышенности.
 func _tree_ok(x: float, z: float) -> bool:
 	if terrain.height(x, z) < wt.water_y + 0.7 or terrain.normal(x, z).y < 0.82 or wt.road_distance(x, z) < 4.5:
 		return false
-	for p in wt.pads:
-		if Vector2(x, z).distance_to(p["c"]) < float(p["r"]) + 1.5:
-			return false
-	return true
+	if WorldTerrain.edge_metric(x, z) > wt.edge - 3.0:
+		return false
+	return not wt.on_flat_site(x, z)
+
+
+## Лес пачками: одна MultiMesh на модель (сотни деревьев — несколько вызовов отрисовки), столкновения — стволы-цилиндры.
+func _build_trees() -> void:
+	var kinds: Array = data.get("trees", {}).get("models", ["hex/tree_single_A.gltf", "hex/tree_single_B.gltf"])
+	var per_kind: Array = []
+	for k in kinds:
+		per_kind.append([])
+	var body := StaticBody3D.new()
+	body.name = "Trees"
+	body.collision_layer = Player.LAYER_WORLD
+	body.collision_mask = 0
+	add_child(body)
+	var trunk := CylinderShape3D.new()
+	trunk.radius = 0.35
+	trunk.height = 3.0
+	var placed := 0
+	var tries := 0
+	var want := _tree_count()
+	while placed < want and tries < want * 14:
+		tries += 1
+		var spot := _tree_spot()
+		if not _tree_ok(spot.x, spot.y):
+			continue
+		var pos := Vector3(spot.x, terrain.height(spot.x, spot.y) - 0.15, spot.y)
+		var ki := _rng.randi() % kinds.size()
+		var s := _rng.randf_range(4.6, 6.4)
+		var xf := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), pos)
+		per_kind[ki].append(xf)
+		var c := CollisionShape3D.new()
+		c.shape = trunk
+		c.position = pos + Vector3.UP * 1.65
+		body.add_child(c)
+		placed += 1
+	for ki in kinds.size():
+		var scene := load(KAYKIT + str(kinds[ki])) as PackedScene
+		var root := scene.instantiate() as Node3D
+		for mi in root.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			var local := Transform3D.IDENTITY
+			var p: Node = m
+			while p != null and p != root:
+				if p is Node3D:
+					local = (p as Node3D).transform * local
+				p = p.get_parent()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = m.mesh
+			mm.instance_count = per_kind[ki].size()
+			for i in per_kind[ki].size():
+				mm.set_instance_transform(i, per_kind[ki][i] * local)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			if m.material_override != null:
+				mmi.material_override = m.material_override
+			body.add_child(mmi)
+		root.free()
 
 
 # ---------------------------------------------------------------- вид: земля, небо, трава, деревья
@@ -494,13 +556,12 @@ func _tex(id: String, kind: String) -> Texture2D:
 
 
 ## Земля: PBR-текстуры Poly Haven (CC0) по маскам — трава, тропа, площадь, камень на склонах.
+## Сетка — куски из TerrainBake (вне кадра не рисуются), столкновения — таблица высот.
 func _build_ground() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Ground"
 	body.collision_layer = Player.LAYER_WORLD
 	body.collision_mask = 0
-	var mi := MeshInstance3D.new()
-	mi.mesh = terrain.build_mesh()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://art/shaders/terrain_pbr.gdshader")
 	var g: Dictionary = data.get("ground", {})
@@ -515,11 +576,32 @@ func _build_ground() -> void:
 			mat.set_shader_parameter(k, float(g[k]))
 	if g.has("grass_tint"):
 		mat.set_shader_parameter("grass_tint", Color(str(g["grass_tint"])))
-	mi.material_override = mat
-	body.add_child(mi)
+	for ch in _bake.chunks:
+		var mi := MeshInstance3D.new()
+		mi.mesh = ch
+		mi.material_override = mat
+		body.add_child(mi)
 	var col := CollisionShape3D.new()
-	col.shape = terrain.build_shape()
+	col.shape = wt.build_shape()
 	body.add_child(col)
+	add_child(body)
+	add_child(FarMountains.new().build())
+
+
+## Невидимые стены за отвесными скалами края — гарантия, что за край карты не выйти никак.
+func _build_bounds() -> void:
+	var body := StaticBody3D.new()
+	body.name = "Bounds"
+	body.collision_layer = Player.LAYER_WORLD
+	body.collision_mask = 0
+	var r := wt.edge + 16.0
+	for s in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+		var c := CollisionShape3D.new()
+		var b := BoxShape3D.new()
+		b.size = Vector3(4.0, 600.0, r * 2.0 + 8.0) if s.x != 0.0 else Vector3(r * 2.0 + 8.0, 600.0, 4.0)
+		c.shape = b
+		c.position = s * (r + 2.0) + Vector3.UP * 200.0
+		body.add_child(c)
 	add_child(body)
 
 

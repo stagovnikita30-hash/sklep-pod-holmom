@@ -111,7 +111,11 @@ func _run(s: Dictionary) -> void:
 		arena.camera_rig.wheel(int(s["wheel"]))
 	if s.has("teleport"):
 		var tp: Array = s["teleport"]
-		p.global_position = Vector3(float(tp[0]), float(tp[1]), float(tp[2]))
+		var at := Vector3(float(tp[0]), float(tp[1]), float(tp[2]))
+		var lvl := p.get_parent()
+		if lvl != null and lvl.has_method("ground_y"):
+			at.y = maxf(at.y, float(lvl.ground_y(at.x, at.z)) + 0.1)    # рельеф поменялся — не под землю
+		p.global_position = at
 		p.velocity = Vector3.ZERO
 		if s.has("yaw"):
 			p.facing_yaw = deg_to_rad(float(s["yaw"]))

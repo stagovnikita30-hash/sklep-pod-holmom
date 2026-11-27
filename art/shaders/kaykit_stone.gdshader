@@ -28,8 +28,9 @@ void fragment() {
 	float l = dot(k, vec3(0.3, 0.59, 0.11));
 	float sat = max(k.r, max(k.g, k.b)) - min(k.r, min(k.g, k.b));
 	float stone = smoothstep(lum_lo, lum_lo + 0.05, l) * (1.0 - smoothstep(sat_hi * 0.6, sat_hi, sat));
-	vec3 bw = pow(abs(wn), vec3(4.0));
-	bw /= (bw.x + bw.y + bw.z);
+	vec3 nn = length(wn) > 1e-4 ? normalize(wn) : vec3(0.0, 1.0, 0.0);   // без 0/0 (NaN → белые шары свечения)
+	vec3 bw = pow(abs(nn), vec3(4.0));
+	bw /= max(bw.x + bw.y + bw.z, 1e-5);
 	vec3 sa = tri(st_alb, bw) * tint;
 	vec3 sr = tri(st_arm, bw);
 	ALBEDO = mix(k, sa, stone);

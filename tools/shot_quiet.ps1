@@ -1,5 +1,5 @@
 ﻿# Снимки без кражи фокуса: окно игры за краем экрана и «без фокуса» (временный override.cfg, удаляется сразу).
-# Запуск: powershell -File tools\shot_quiet.ps1 -Args "--scenario=res://tests/scenarios/show_world.json --out=C:\папка"
+# Запуск: powershell -File tools\shot_quiet.ps1 -Args "--scenario=res://tests/scenarios/show_map.json --out=C:\папка"
 param([string]$GameArgs, [string]$EngineArgs = "")
 Add-Type @"
 using System; using System.Runtime.InteropServices; using System.Text;

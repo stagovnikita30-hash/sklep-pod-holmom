@@ -15,6 +15,13 @@ if not exist build mkdir build
 rem отметка сборки в углу меню: дата и время (видно, какую версию играл капитан)
 powershell -NoProfile -Command "[IO.File]::WriteAllText('data\build_stamp.txt', (Get-Date).ToString('dd.MM.yyyy HH:mm'))"
 "%GODOT%" --headless --path . --import
+rem земля мира запекается заново (art/terrain/world_bake.res, в git не хранится) — в сборку идёт свежая
+"%GODOT%" --headless --path . --script res://tools/bake_terrain.gd
+if errorlevel 1 (
+  echo СБОРКА НЕ УДАЛАСЬ
+  popd
+  exit /b 1
+)
 "%GODOT%" --headless --path . --export-release "Windows Desktop" "build/Adventure_%TEAM%.exe"
 if errorlevel 1 (
   echo СБОРКА НЕ УДАЛАСЬ

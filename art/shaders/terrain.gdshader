@@ -14,7 +14,7 @@ void vertex() {
 void fragment() {
 	float n = texture(detail, wpos.xz * detail_scale).r;
 	float n2 = texture(detail, wpos.xz * detail_scale * 0.11).r;
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(clamp(COLOR.rgb, vec3(0.0), vec3(1.0)), vec3(2.2));   // MSAA: за краем треугольника цвет < 0 → NaN
 	c *= (0.78 + 0.34 * n) * (0.86 + 0.26 * n2);
 	ALBEDO = c;
 	ROUGHNESS = 0.95;
