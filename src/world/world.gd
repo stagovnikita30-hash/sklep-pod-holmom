@@ -543,6 +543,10 @@ func on_dialogue_signal(arg: String) -> void:
 			Game.toast.emit("+30 монет")
 		"open_castle":
 			open_castle()
+		_ when arg.begins_with("contract_pay:"):
+			Contracts.pay(arg.trim_prefix("contract_pay:"))
+		_ when arg.begins_with("trade:"):
+			Contracts.trade(arg.trim_prefix("trade:"), player)
 		"heal":
 			player.heal(99)
 			Fx.heal_burst(self, player.global_position + Vector3.UP * 0.9)

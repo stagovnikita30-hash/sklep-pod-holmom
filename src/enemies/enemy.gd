@@ -817,6 +817,11 @@ func _die() -> void:
 		var pk := Pickup.new()
 		get_parent().add_child(pk)
 		pk.setup("coin", global_position + Vector3.UP * 0.1, coins)
+	var crys := int(d.get("crystals", 0))
+	if crys > 0 and Game.trial.is_empty() and get_parent() != null:
+		var pc := Pickup.new()
+		get_parent().add_child(pc)
+		pc.setup("crystal", global_position + Vector3(0.6, 0.1, 0.3), crys)     # кристаллы — для гильдии (обмен)
 	var od: Dictionary = d.get("on_death", {})
 	if od.has("zone") and get_parent() != null:
 		var hz := Hazard.new()

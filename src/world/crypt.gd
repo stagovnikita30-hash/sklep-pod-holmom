@@ -46,6 +46,8 @@ func build_level(spawn: String = "") -> Level:
 	_build_objects()
 	_build_wires()
 	_build_locks()
+	if Game.trial.is_empty():
+		Contracts.spawn_into(self, level_key)       # именные монстры по взятым заказам гильдии
 	_torches()
 	_trial_setup()
 	Fx.prewarm(self)

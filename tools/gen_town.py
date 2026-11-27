@@ -127,6 +127,7 @@ def npc(id_, name, dlg, model, at, yaw=0, path=None, items=None, look=None, heig
     d["npcs"].append(n)
 
 
+npc("Мастер Ирма", "Мастер Ирма", "guild", "Rogue", [-10.4, -21.5], -90, items=["2H_Crossbow"])      # гильдия авантюристов
 npc("Гном-кузнец", "Гном-кузнец", "smith_gnome", "Barbarian", [-13.5, 47.5], 90, look="gnome", height=1.35)
 npc("Мельник", "Мельник", "miller", "Barbarian", [-33, -45], 160)
 npc("Капитан стражи", "Капитан стражи", "captain", "Knight", [58, 36], -120, items=["1H_Sword", "Round_Shield"])

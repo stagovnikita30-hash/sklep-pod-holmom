@@ -340,6 +340,22 @@
    "dialogue": "res://dialogue/merchant.dtl"
   },
   {
+   "id": "Мастер Ирма",
+   "name": "Мастер Ирма",
+   "dialogue": "res://dialogue/guild.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
+   "items": [
+    "2H_Crossbow"
+   ],
+   "height": 1.95,
+   "at": [
+    -10.4,
+    -21.5
+   ],
+   "yaw": -90,
+   "gen": "town"
+  },
+  {
    "id": "Гном-кузнец",
    "name": "Гном-кузнец",
    "dialogue": "res://dialogue/smith_gnome.dtl",

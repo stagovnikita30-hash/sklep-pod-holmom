@@ -411,7 +411,7 @@ func _draw_keys() -> void:
 	draw_string(ThemeDB.fallback_font, c + Vector2(44, 10), "× %d" % n, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(1, 0.95, 0.8))
 
 
-## Кошелёк под маной (монеты) и зелья (Q) — слева от заклинаний.
+## Кошелёк под маной (монеты, кристаллы гильдии) и зелья (Q) — слева от заклинаний.
 func _draw_purse() -> void:
 	var coins := Game.item_count("coin")
 	var c := Vector2(36, 100)
@@ -419,6 +419,13 @@ func _draw_purse() -> void:
 	draw_circle(c, 6.0, Color(0.85, 0.62, 0.15))
 	draw_string_outline(ThemeDB.fallback_font, c + Vector2(16, 7), str(coins), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 4, Color(0, 0, 0, 0.8))
 	draw_string(ThemeDB.fallback_font, c + Vector2(16, 7), str(coins), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 0.93, 0.7))
+	var crys := Game.item_count("crystal")
+	if crys > 0 or Game.has_flag("guild_met"):
+		var g := c + Vector2(78, 0)
+		draw_colored_polygon(PackedVector2Array([g + Vector2(0, -11), g + Vector2(7, -2), g + Vector2(0, 11), g + Vector2(-7, -2)]), Color(0.72, 0.4, 1.0))
+		draw_colored_polygon(PackedVector2Array([g + Vector2(0, -11), g + Vector2(7, -2), g + Vector2(0, 0), g + Vector2(-7, -2)]), Color(0.88, 0.7, 1.0))
+		draw_string_outline(ThemeDB.fallback_font, g + Vector2(13, 7), str(crys), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 4, Color(0, 0, 0, 0.8))
+		draw_string(ThemeDB.fallback_font, g + Vector2(13, 7), str(crys), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.9, 0.8, 1.0))
 	var pots := Game.item_count("potion")
 	var n_spells: int = player.scfg.get("spells", {}).size()
 	var size_px := 54.0

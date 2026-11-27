@@ -191,7 +191,7 @@
         "death": "cry_bones",
         "alert": "cry_growl"
       },
-      "coins": 2
+      "coins": 2, "crystals": 1
     },
     "archer": {
       "name": "Скелет-стрелок",
@@ -233,7 +233,7 @@
         "death": "cry_bones",
         "alert": "cry_bones"
       },
-      "coins": 2
+      "coins": 2, "crystals": 1
     },
     "minion": {
       "name": "Костяшка",
@@ -416,7 +416,7 @@
         }
       },
       "parry_memory": 8.0,
-      "coins": 10
+      "coins": 10, "crystals": 4
     },
     "warlord": {
       "name": "Костяной воевода",
@@ -633,7 +633,7 @@
       "chain_min": 0.62,
       "chain_k": 0.8,
       "first_attack": "chop",
-      "coins": 20,
+      "coins": 20, "crystals": 6,
       "intro_line": "Ещё один за голосом колокола? Ляжешь рядом с прочими.",
       "rage_line": "Довольно! Склеп не отдаёт своих!",
       "defeat_line": "Колокол… снова… запоёт…"
@@ -680,7 +680,7 @@
         "death": "cry_squeal",
         "alert": "cry_laugh_hi"
       },
-      "coins": 3
+      "coins": 3, "crystals": 1
     },
     "gnome": {
       "name": "Гном-бородач",
@@ -722,7 +722,7 @@
       "weak": [
         "wind"
       ],
-      "coins": 2
+      "coins": 2, "crystals": 1
     },
     "ogre": {
       "name": "Огр",
@@ -855,7 +855,7 @@
       "parry_memory": 8.0,
       "look": "ogre",
       "wind_proof": true,
-      "coins": 8
+      "coins": 8, "crystals": 3
     },
     "bull": {
       "name": "Бык-мужик",
@@ -968,7 +968,7 @@
       "parry_memory": 8.0,
       "look": "bull",
       "wind_proof": true,
-      "coins": 6
+      "coins": 6, "crystals": 2
     },
     "dark_knight": {
       "name": "Тёмный рыцарь",
@@ -1014,7 +1014,7 @@
       "parries": 2,
       "parry_memory": 8.0,
       "counter_stun": false,
-      "coins": 6
+      "coins": 6, "crystals": 2
     },
     "cultist": {
       "name": "Культист",
@@ -1059,7 +1059,7 @@
         "alert": "cry_laugh"
       },
       "coward": true,
-      "coins": 3,
+      "coins": 3, "crystals": 1,
       "strafe": true
     },
     "ice_mage": {
@@ -1107,7 +1107,7 @@
         "death": "cry_death_g",
         "alert": "cry_laugh_hi"
       },
-      "coins": 3,
+      "coins": 3, "crystals": 1,
       "strafe": true
     },
     "witch": {
@@ -1157,7 +1157,7 @@
         "radius": 2.0,
         "sec": 7.0
       },
-      "coins": 4,
+      "coins": 4, "crystals": 2,
       "strafe": true
     },
     "mushroom": {
@@ -1207,7 +1207,7 @@
         "radius": 1.8,
         "sec": 6.0
       },
-      "coins": 3,
+      "coins": 3, "crystals": 1,
       "strafe": true
     },
     "skeleton_mage": {
@@ -1253,7 +1253,7 @@
       "resist": [
         "fire"
       ],
-      "coins": 3,
+      "coins": 3, "crystals": 1,
       "strafe": true
     },
     "ogre_chief": {
@@ -1469,7 +1469,7 @@
       "summon_kind": "goblin",
       "rage_text": "Вожак в ярости!",
       "defeat_text": "Огр-вожак повержен!",
-      "coins": 25,
+      "coins": 25, "crystals": 6,
       "intro_line": "Маленький человек пришёл к большому огру. Огр давно не ел!",
       "rage_line": "Огр злится! Огр раздавит!",
       "defeat_line": "Огр… больше… не голодный…"

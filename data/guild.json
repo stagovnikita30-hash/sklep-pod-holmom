@@ -1,0 +1,15 @@
+{
+  "_comment": "Гильдия авантюристов (отзыв 27.11). contracts — заказы на именного монстра в подземелье: пока заказ взят (этап 1 в Game.quests), монстр стоит в комнате room этажа level (усиленный: hp_mul, крупнее — scale); убит — этап 2 (вернуться в гильдию), оплата — reward, этап 3. Тексты заказов — в quests.json и dialogue/guild.dtl. letter_after — сколько заказов сдать, чтобы гильдия выдала грамоту (пропуск в замок). exchange — что даёт гильдия за кристаллы (сигнал trade:<id>).",
+  "letter_after": 2,
+  "contracts": {
+    "c_goblin": {"name": "Атаман Шнырь", "kind": "goblin", "level": "crypt", "room": "T", "hp_mul": 3.0, "scale": 1.25, "reward": {"coin": 20, "crystal": 3}},
+    "c_witch": {"name": "Ведьма Полынь", "kind": "witch", "level": "crypt", "room": "B", "hp_mul": 2.0, "scale": 1.15, "reward": {"coin": 25, "crystal": 4}},
+    "c_knight": {"name": "Рыцарь Кривой Клык", "kind": "dark_knight", "level": "caves", "room": "P", "hp_mul": 1.6, "scale": 1.15, "reward": {"coin": 30, "crystal": 5}},
+    "c_bull": {"name": "Бык Буйный", "kind": "bull", "level": "caves", "room": "W", "hp_mul": 1.4, "scale": 1.15, "reward": {"coin": 30, "crystal": 5}}
+  },
+  "exchange": {
+    "coins": {"give": {"crystal": 4}, "get": {"coin": 15}},
+    "potion": {"give": {"crystal": 3}, "get": {"potion": 1}},
+    "heart": {"give": {"crystal": 12}, "get": {"heart": 1}, "once": "guild_heart"}
+  }
+}
