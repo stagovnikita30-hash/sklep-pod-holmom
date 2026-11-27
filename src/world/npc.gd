@@ -5,6 +5,9 @@ extends Interactable
 ## look — облик из data/looks.json (гном-кузнец и т. п.).
 ## Своя жизнь: anim — поза, когда стоит (сидит на земле, на лавке); work — работа на месте (молот, топор), раз в work_every с;
 ## cart — толкает перед собой тележку (goods — ящики и мешки, logs — брёвна), колёса крутятся на ходу.
+## routine — распорядок (отзыв 27.11 ночью: «чтобы делали что-то, а не туда-сюда»): остановки [{at, do, for}] по кругу —
+## дойти, делать дело do (клип: черпать воду, рубить, торговать, сидеть) for секунд, дальше. home — дом: в 21:00 житель
+## уходит туда и пропадает до 6:00 (стражники дома не имеют — стоят и ночью).
 ## Не враг: не в группах hurtable и lock_target — меч, магия и захват цели его не трогают.
 
 const TURN_RATE := 6.0
@@ -27,6 +30,15 @@ var work_every := 2.5
 var _work_t := 0.0
 var _cart: Node3D
 var _wheels: Array = []
+var routine: Array = []        # [{at: Vector3, do: String, for: float}]
+var _ri := 0
+var _r_left := -1.0            # сколько ещё делать дело на остановке (−1 — идёт к ней)
+var _r_clip_t := 0.0
+var home := Vector3.INF        # дом на ночь (INF — нет)
+var _hidden := false
+const NIGHT_FROM := 21.0
+const NIGHT_TO := 6.0
+const LOOPED := ["Idle", "Sit_Floor_Idle", "Sit_Chair_Idle", "Lie_Idle", "Spellcasting", "Blocking", "2H_Melee_Idle", "Unarmed_Idle"]
 
 
 func setup(d: Dictionary) -> Npc:
@@ -141,12 +153,22 @@ func _on_closed() -> void:
 	_talk_until = Time.get_ticks_msec() / 1000.0 + 3.0     # постоит лицом к герою и отвернётся
 
 
+func can_interact(_p: Player) -> bool:
+	return not _hidden
+
+
 func _physics_process(dt: float) -> void:
 	var lvl := get_parent() as Level
 	var now := Time.get_ticks_msec() / 1000.0
 	var hero: Node3D = lvl.player if lvl != null else null
 	var near := hero != null and hero.global_position.distance_to(global_position) < 3.2
-	if path.size() >= 2 and not near and now > _talk_until and not (lvl != null and lvl.dialogue.talking):
+	var busy := near or now <= _talk_until or (lvl != null and lvl.dialogue.talking)
+	if home != Vector3.INF and _night_tick(dt, busy):
+		return
+	if routine.size() >= 1 and not busy:
+		_routine_tick(dt)
+		return
+	if path.size() >= 2 and not busy:
 		_walk(dt)
 		return
 	if near and path.size() >= 2:
@@ -159,6 +181,79 @@ func _physics_process(dt: float) -> void:
 		_want_yaw = _home_yaw
 		_work_tick(dt, near)
 	rotation.y = PlayerRules.turn_toward(rotation.y, _want_yaw, TURN_RATE, dt)
+
+
+static func is_night() -> bool:
+	return Game.clock >= NIGHT_FROM or Game.clock < NIGHT_TO
+
+
+## Ночь: дойти до дома и пропасть до утра; утром выйти. true — ночной ход занял кадр.
+func _night_tick(dt: float, busy: bool) -> bool:
+	if is_night():
+		if _hidden:
+			return true
+		if busy:
+			return false
+		if _go_to(home, dt):
+			_hide(true)
+		return true
+	if _hidden:
+		_hide(false)
+		_r_left = -1.0
+	return false
+
+
+func _hide(on: bool) -> void:
+	_hidden = on
+	visible = not on
+	collision_layer = 0 if on else Player.LAYER_WORLD
+
+
+## Распорядок: идти к остановке, там делать дело, потом следующая (по кругу).
+func _routine_tick(dt: float) -> void:
+	var st: Dictionary = routine[_ri]
+	if _r_left < 0.0:
+		if _go_to(st["at"], dt):
+			_r_left = float(st.get("for", 5.0))
+			_r_clip_t = 0.0
+			if st.has("face"):
+				_want_yaw = deg_to_rad(float(st["face"]))
+				_home_yaw = _want_yaw
+		return
+	_r_left -= dt
+	rotation.y = PlayerRules.turn_toward(rotation.y, _want_yaw, TURN_RATE, dt)
+	var clip := str(st.get("do", "Idle"))
+	if not view.has_clip(clip):
+		clip = idle_anim
+	if clip in LOOPED:
+		view.play(clip, 0.3)
+	else:
+		_r_clip_t -= dt
+		if _r_clip_t <= 0.0:
+			view.play_from(clip, 0.0, 1.0, 0.15)            # дело раз за разом: черпать, рубить, поднимать
+			_r_clip_t = maxf(0.8, view.clip_length(clip)) + float(st.get("gap", 0.6))
+	if _r_left <= 0.0:
+		_r_left = -1.0
+		_ri = (_ri + 1) % routine.size()
+
+
+## Шаг к точке по земле; true — дошёл.
+func _go_to(target: Vector3, dt: float) -> bool:
+	var to := target - global_position
+	to.y = 0.0
+	if to.length() < 0.3:
+		return true
+	var step := to.normalized() * minf(WALK * dt, to.length())
+	global_position += step
+	var par := get_parent()
+	if par != null and par.has_method("ground_y"):
+		global_position.y = float(par.call("ground_y", global_position.x, global_position.z))
+	_want_yaw = PlayerRules.yaw_of(to)
+	rotation.y = PlayerRules.turn_toward(rotation.y, _want_yaw, TURN_RATE, dt)
+	view.play("Walk", 0.25, 1.0)
+	for w in _wheels:
+		(w as Node3D).rotate_x(-WALK * dt / 0.36)
+	return false
 
 
 ## Работа на месте: удар молотом или топором раз в work_every секунд; герой рядом — прерывается.
@@ -203,4 +298,5 @@ func _walk(dt: float) -> void:
 
 
 func debug_state() -> Dictionary:
-	return {"name": str(name), "yaw": snappedf(rad_to_deg(rotation.y), 0.1)}
+	return {"name": str(name), "yaw": snappedf(rad_to_deg(rotation.y), 0.1), "hidden": _hidden, "stop": _ri,
+		"pos": [snappedf(global_position.x, 0.01), snappedf(global_position.y, 0.01), snappedf(global_position.z, 0.01)]}

@@ -1,0 +1,16 @@
+{
+  "_comment": "Распорядок жителей (отзыв 27.11 ночь): днём заняты делом (Горожанка идёт к колодцу), в 21:00 расходятся по домам и пропадают, стражник стоит; утром выходят.",
+  "level": "world",
+  "steps": [
+    {"at": 0.2, "freeze_all": true},
+    {"at": 0.3, "teleport": [20.0, 8.6, 20.0], "yaw": 0},
+    {"at": 0.4, "time": 10.0},
+    {"at": 22.0, "expect_enemy": {"name": "Горожанка", "hidden": false, "stop_min": 1}},
+    {"at": 22.1, "time": 21.5},
+    {"at": 52.0, "expect_enemy": {"name": "Горожанка", "hidden": true}},
+    {"at": 52.1, "expect_enemy": {"name": "Стражник", "hidden": false}},
+    {"at": 52.2, "time": 7.0},
+    {"at": 53.0, "expect_enemy": {"name": "Горожанка", "hidden": false}},
+    {"at": 53.1, "end": true}
+  ]
+}

@@ -578,6 +578,12 @@ func _build_people() -> void:
 		n.place(xz(d["at"]), deg_to_rad(float(d.get("yaw", 0))))
 		for pt in d.get("path", []):
 			n.path.append(xz(pt))
+		for st in d.get("routine", []):
+			var r: Dictionary = (st as Dictionary).duplicate()
+			r["at"] = xz(st["at"])
+			n.routine.append(r)
+		if d.has("home"):
+			n.home = xz(d["home"])
 	for h in data.get("herbs", []):
 		if Game.has_flag("herb_" + str(h["name"])):
 			continue
