@@ -27,3 +27,6 @@ ai/models/Modelfile
 
 # Временная проба моделей Словоплёта (не в git, пока капитан не решил)
 assets/_look_slovo/
+
+# отметка сборки пишется tools/build.bat перед экспортом
+data/build_stamp.txt
