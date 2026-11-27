@@ -962,5 +962,29 @@
   "Sadaltager",
   "Say in a steady, brave, solemn voice of a noble knight: ",
   "gemini-2.5-flash-preview-tts"
+ ],
+ "v_647184f3f0a7.wav": [
+  "Замок держит дорогу с востока. Людей у меня мало — все на стенах.",
+  "Schedar",
+  "tired guard captain, firm, practical",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_215faba722e8.wav": [
+  "Мир тебе, путник. Ты ранен? Подойди, я помолюсь за тебя.",
+  "Vindemiatrix",
+  "Say softly and serenely, like a calm priestess: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_f8ef4c26014f.wav": [
+  "Благословение ещё с тобой. Вернёшься из тьмы — помолюсь снова.",
+  "Vindemiatrix",
+  "Say softly and serenely, like a calm priestess: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_0e6bcf173db4.wav": [
+  "Иди со светом.",
+  "Vindemiatrix",
+  "Say softly and serenely, like a calm priestess: ",
+  "gemini-2.5-flash-preview-tts"
  ]
 }
