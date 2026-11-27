@@ -314,5 +314,125 @@
   "Gacrux",
   "kind old herbalist granny, warm, a little fussy",
   "gemini-3.8-flash-lite-tts"
+ ],
+ "v_fbb4a174343c.wav": [
+  "Колокол… снова… запоёт…",
+  "Algieba",
+  "Say slowly in a deep, hollow, menacing voice of an ancient undead warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_7c4c215d719f.wav": [
+  "Довольно! Склеп не отдаёт своих!",
+  "Algieba",
+  "Say slowly in a deep, hollow, menacing voice of an ancient undead warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_cbda35595527.wav": [
+  "Ещё один за голосом колокола? Ляжешь рядом с прочими.",
+  "Algieba",
+  "Say slowly in a deep, hollow, menacing voice of an ancient undead warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_505dea032373.wav": [
+  "Береги себя.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_5307d4511624.wav": [
+  "Колокол звонит — и в деревне снова спокойно. Ты всегда желанный гость.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_81fd62d68ce1.wav": [
+  "Удачи.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_6d87649078cd.wav": [
+  "Покупатель! Ты из склепа? Держи настой — за счёт лавки.",
+  "Laomedeia",
+  "cheerful market woman, lively, friendly",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_1310fb6a76b6.wav": [
+  "А вообще у меня зелья: красное затягивает раны. Глоток — и снова в бой. Восемь монет за склянку.",
+  "Laomedeia",
+  "cheerful market woman, lively, friendly",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_2728fa2487ef.wav": [
+  "Зелья, зелья! Восемь монет за склянку.",
+  "Laomedeia",
+  "cheerful market woman, lively, friendly",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_dd6effd49cc2.wav": [
+  "Держи. Пей, когда совсем худо, — клавиша Q. Только пока пьёшь, ты беззащитен.",
+  "Laomedeia",
+  "cheerful market woman, lively, friendly",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_a0101117f3bc.wav": [
+  "Три склянки — со скидкой. Береги себя.",
+  "Laomedeia",
+  "cheerful market woman, lively, friendly",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_b92ef783e9f0.wav": [
+  "Скелеты, гоблины, огры — все таскают монеты. Бочки и сундуки тоже обыщи. Стражник платит за огра.",
+  "Laomedeia",
+  "cheerful market woman, lively, friendly",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_c7dcda68925e.wav": [
+  "Пять склянок — больше в сумку не влезет. Выпей сначала.",
+  "Laomedeia",
+  "cheerful market woman, lively, friendly",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_a3dcdaa048db.wav": [
+  "Заходи ещё.",
+  "Laomedeia",
+  "cheerful market woman, lively, friendly",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "gnome_alert.wav": [
+  "Бригада, чужак!",
+  "Orus",
+  "grumpy bearded dwarf worker, gruff",
+  "gemini-3.8-flash-tts"
+ ],
+ "goblin_react.wav": [
+  "Ай! Это нечестно, железка!",
+  "Zubenelgenubi",
+  "small greedy goblin, squeaky raspy voice, fast",
+  "gemini-3.8-flash-tts"
+ ],
+ "cultist_death.wav": [
+  "Склеп… помнит… тебя…",
+  "Sadachbia",
+  "nervous fanatic cultist, giggling, unhinged",
+  "gemini-3.8-flash-tts"
+ ],
+ "cultist_react.wav": [
+  "Хозяин склепа видит тебя, чужак!",
+  "Sadachbia",
+  "nervous fanatic cultist, giggling, unhinged",
+  "gemini-3.8-flash-tts"
+ ],
+ "witch_react.wav": [
+  "Какой храбрый рыцарь! Оставлю себе.",
+  "Despina",
+  "young witch, playful and teasing, sweetly dangerous",
+  "gemini-3.8-flash-tts"
+ ],
+ "ogre_chief_hurt.wav": [
+  "Гр-р! Огр сердится!",
+  "Algenib",
+  "huge ogre chieftain, very low slow voice, hungry, mocking",
+  "gemini-3.8-flash-tts"
  ]
 }
