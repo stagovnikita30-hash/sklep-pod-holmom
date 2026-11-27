@@ -1,0 +1,122 @@
+# Город вокруг деревни (по просьбе капитана: «город больше, карта больше»): дописывает в data/world.json новые районы.
+# Старое (староста, мост, склеп, лагерь, площадь с колоколом) не двигаем — на нём сценарии и маршрут бота.
+#   юг:      торговая площадь с рынками, таверной и кузницей, главная улица к церкви, поля и лесопилка на западе;
+#   восток:  холм с замком, башнями, казармами и стрельбищем;
+#   север:   сторожевая башня у моста, водяная мельница на реке.
+# Повторный запуск заменяет всё, что добавил раньше (пометка "gen": "town"). Мир 300×300 м, край гор — 125 м.
+# Запуск: python -I tools/gen_town.py
+import io
+import json
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PATH = os.path.join(ROOT, "data", "world.json")
+d = json.load(io.open(PATH, encoding="utf-8"))
+G = "town"
+
+t = d["terrain"]
+t["size"] = 300
+t["edge"] = 125.0
+t["pads"] = [p for p in t["pads"] if not (len(p) > 5 and p[5] == G)]
+t["roads"] = [r for r in t["roads"] if not (len(r) > 4 and r[4] == G)]
+d["props"] = [p for p in d["props"] if p.get("gen") != G]
+d["npcs"] = [n for n in d["npcs"] if n.get("gen") != G]
+
+# ---------------------------------------------------------------- рельеф: ровные площадки и дороги
+t["pads"] += [
+    [0, 46, 22, 0.0, 8, G],        # торговая площадь и главная улица
+    [0, 68, 12, 0.3, 6, G],        # площадка церкви
+    [62, 40, 18, 2.2, 10, G],      # холм с замком
+    [-50, 34, 12, 0.0, 6, G],      # лесопилка
+    [-36, 62, 16, 0.0, 6, G],      # поля
+    [-36, -24, 6, 0.2, 4, G],      # водяная мельница у реки
+    [9, -25, 4, 0.0, 3, G],        # сторожевая башня у моста
+]
+t["roads"] += [
+    [0, 20, 0, 62, G],             # главная улица на юг, к церкви
+    [8, 46, 48, 40, G],            # к замку
+    [-8, 46, -46, 34, G],          # к лесопилке
+    [-4, -22, -32, -24, G],        # вдоль реки к мельнице
+]
+
+
+def prop(model, x, z, yaw=0, scale=6.0, solid=True, dy=0.0):
+    p = {"model": "hex/" + model + ".gltf", "at": [x, z], "yaw": yaw, "scale": scale, "solid": solid, "gen": G}
+    if dy:
+        p["dy"] = dy
+    d["props"].append(p)
+
+
+# ---------------------------------------------------------------- торговая площадь и главная улица
+prop("building_market_blue", -9.5, 39, 90, 4.5)
+prop("building_market_red", 9.5, 39, -90, 4.5)
+prop("building_market_green", -9.5, 52, 90, 4.5)
+prop("building_well_green", 5.5, 47, 0, 3.6)
+prop("building_tavern_yellow", 18, 46, -90, 6.0)
+prop("building_blacksmith_blue", -18, 46, 90, 5.5)
+prop("building_home_A_red", -16, 31, 90, 6.5)
+prop("building_home_B_blue", 16, 30, -90, 6.5)
+prop("building_home_A_green", -16, 60, 90, 6.5)
+prop("building_home_B_yellow", 16, 60, -90, 6.5)
+prop("building_church_blue", 0, 72, 180, 7.5)
+prop("building_stage_A", 9.5, 53, -90, 5.0)
+for x, z, y, m in [(-6, 44, 30, "wheelbarrow"), (6.5, 41, 0, "crate_B_big"), (7.5, 42.2, 20, "crate_open"),
+                   (-6.5, 55, 0, "pallet"), (-5.8, 55.6, 0, "sack"), (-12.5, 44, 0, "barrel"), (-12.6, 45.1, 0, "barrel"),
+                   (13, 49, 0, "barrel"), (12.6, 50.2, 0, "crate_A_big")]:
+    prop(m, x, z, y, 2.6, False)
+for x, z, m in [(-4, 36, "flag_blue"), (4, 36, "flag_yellow"), (-4, 64, "flag_red"), (4, 64, "flag_blue")]:
+    prop(m, x, z, 0, 3.0, False)
+
+# ---------------------------------------------------------------- замок на восточном холме
+prop("building_castle_blue", 66, 44, -60, 8.0)
+prop("building_tower_A_red", 52, 30, 0, 6.0)
+prop("building_tower_B_yellow", 78, 54, 0, 6.0)
+prop("building_barracks_red", 52, 52, 30, 6.0)
+prop("building_archeryrange_red", 74, 28, -30, 6.0)
+for x, z in [(70, 22), (73, 21), (76, 20)]:
+    prop("target", x, z, 200, 2.8, False)
+prop("weaponrack", 56, 46, 30, 2.8, False)
+prop("bucket_arrows", 68, 25, 0, 2.6, False)
+prop("flag_blue", 58, 38, 0, 3.2, False)
+
+# ---------------------------------------------------------------- запад: лесопилка и поля
+prop("building_lumbermill_green", -52, 34, 60, 6.0)
+for x, z, y in [(-44, 30, 10), (-45, 38, -20), (-58, 26, 40)]:
+    prop("resource_lumber", x, z, y, 3.0, False)
+prop("tree_single_A_cut", -60, 40, 0, 4.0, False)
+for x, z in [(-30, 56), (-42, 56), (-30, 68), (-42, 68)]:
+    prop("building_grain", x, z, 0, 6.0, False, -0.85)       # плитка поля — вровень с землёй
+prop("wheelbarrow", -36, 50, 60, 2.6, False)
+
+# ---------------------------------------------------------------- север: башня у моста, мельница на реке
+prop("building_tower_A_red", 9, -25, 0, 5.0)
+prop("building_watermill_blue", -36, -25, 180, 6.0)
+
+# ---------------------------------------------------------------- жители: ходят по улицам, у каждого пара реплик
+R = "res://assets/kaykit/adventurers/characters/"
+
+
+def npc(id_, name, dlg, model, at, yaw=0, path=None, items=None, look=None, height=1.95):
+    n = {"id": id_, "name": name, "dialogue": "res://dialogue/" + dlg + ".dtl", "model": R + model + ".glb",
+         "items": items or [], "height": height, "at": at, "yaw": yaw, "gen": G}
+    if path:
+        n["path"] = path
+    if look:
+        n["look"] = look
+    d["npcs"].append(n)
+
+
+npc("Гном-кузнец", "Гном-кузнец", "smith_gnome", "Barbarian", [-13.5, 47.5], 90, look="gnome", height=1.35)
+npc("Мельник", "Мельник", "miller", "Barbarian", [-33, -21], 160)
+npc("Капитан стражи", "Капитан стражи", "captain", "Knight", [58, 36], -120, items=["1H_Sword", "Round_Shield"])
+npc("Горожанка", "Горожанка", "citizen", "Rogue", [-3, 30], 0, path=[[-3, 30], [-3, 44], [-7, 50], [-3, 60]])
+npc("Торговец", "Торговец", "trader", "Rogue_Hooded", [3, 50], 180, path=[[3, 50], [3, 40], [7, 34]])
+npc("Подмастерье", "Подмастерье", "citizen", "Rogue", [12, 44], -90, path=[[12, 44], [30, 42], [46, 40]])
+npc("Лесоруб", "Лесоруб", "woodcutter", "Barbarian", [-40, 36], 60, path=[[-40, 36], [-24, 42], [-12, 46]], items=["1H_Axe"])
+npc("Стражник у ворот", "Стражник у ворот", "captain", "Knight", [46, 39], -90, path=[[46, 39], [40, 41], [30, 43]],
+    items=["1H_Sword", "Round_Shield"])
+
+io.open(PATH, "w", encoding="utf-8", newline="\n").write(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
+print("город: зданий и вещей %d, жителей %d, площадок %d, дорог %d" % (
+    sum(1 for p in d["props"] if p.get("gen") == G), sum(1 for n in d["npcs"] if n.get("gen") == G),
+    sum(1 for p in t["pads"] if len(p) > 5), sum(1 for r in t["roads"] if len(r) > 4)))

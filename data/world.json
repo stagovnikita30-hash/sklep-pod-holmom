@@ -7,7 +7,7 @@
   "water_y": -0.55,
   "water_rough": 0.3,
   "bridge_x": 0.0,
-  "edge": 82.0,
+  "edge": 125.0,
   "road_w": 2.2,
   "hill": [
    0,
@@ -41,6 +41,62 @@
     10,
     0.0,
     6
+   ],
+   [
+    0,
+    46,
+    22,
+    0.0,
+    8,
+    "town"
+   ],
+   [
+    0,
+    68,
+    12,
+    0.3,
+    6,
+    "town"
+   ],
+   [
+    62,
+    40,
+    18,
+    2.2,
+    10,
+    "town"
+   ],
+   [
+    -50,
+    34,
+    12,
+    0.0,
+    6,
+    "town"
+   ],
+   [
+    -36,
+    62,
+    16,
+    0.0,
+    6,
+    "town"
+   ],
+   [
+    -36,
+    -24,
+    6,
+    0.2,
+    4,
+    "town"
+   ],
+   [
+    9,
+    -25,
+    4,
+    0.0,
+    3,
+    "town"
    ]
   ],
   "roads": [
@@ -55,8 +111,37 @@
     -3,
     46,
     -11
+   ],
+   [
+    0,
+    20,
+    0,
+    62,
+    "town"
+   ],
+   [
+    8,
+    46,
+    48,
+    40,
+    "town"
+   ],
+   [
+    -8,
+    46,
+    -46,
+    34,
+    "town"
+   ],
+   [
+    -4,
+    -22,
+    -32,
+    -24,
+    "town"
    ]
-  ]
+  ],
+  "size": 300
  },
  "spawns": {
   "start": {
@@ -140,6 +225,201 @@
    ],
    "yaw": 90,
    "dialogue": "res://dialogue/merchant.dtl"
+  },
+  {
+   "id": "Гном-кузнец",
+   "name": "Гном-кузнец",
+   "dialogue": "res://dialogue/smith_gnome.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+   "items": [],
+   "height": 1.35,
+   "at": [
+    -13.5,
+    47.5
+   ],
+   "yaw": 90,
+   "gen": "town",
+   "look": "gnome"
+  },
+  {
+   "id": "Мельник",
+   "name": "Мельник",
+   "dialogue": "res://dialogue/miller.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+   "items": [],
+   "height": 1.95,
+   "at": [
+    -33,
+    -21
+   ],
+   "yaw": 160,
+   "gen": "town"
+  },
+  {
+   "id": "Капитан стражи",
+   "name": "Капитан стражи",
+   "dialogue": "res://dialogue/captain.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Knight.glb",
+   "items": [
+    "1H_Sword",
+    "Round_Shield"
+   ],
+   "height": 1.95,
+   "at": [
+    58,
+    36
+   ],
+   "yaw": -120,
+   "gen": "town"
+  },
+  {
+   "id": "Горожанка",
+   "name": "Горожанка",
+   "dialogue": "res://dialogue/citizen.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
+   "items": [],
+   "height": 1.95,
+   "at": [
+    -3,
+    30
+   ],
+   "yaw": 0,
+   "gen": "town",
+   "path": [
+    [
+     -3,
+     30
+    ],
+    [
+     -3,
+     44
+    ],
+    [
+     -7,
+     50
+    ],
+    [
+     -3,
+     60
+    ]
+   ]
+  },
+  {
+   "id": "Торговец",
+   "name": "Торговец",
+   "dialogue": "res://dialogue/trader.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Rogue_Hooded.glb",
+   "items": [],
+   "height": 1.95,
+   "at": [
+    3,
+    50
+   ],
+   "yaw": 180,
+   "gen": "town",
+   "path": [
+    [
+     3,
+     50
+    ],
+    [
+     3,
+     40
+    ],
+    [
+     7,
+     34
+    ]
+   ]
+  },
+  {
+   "id": "Подмастерье",
+   "name": "Подмастерье",
+   "dialogue": "res://dialogue/citizen.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
+   "items": [],
+   "height": 1.95,
+   "at": [
+    12,
+    44
+   ],
+   "yaw": -90,
+   "gen": "town",
+   "path": [
+    [
+     12,
+     44
+    ],
+    [
+     30,
+     42
+    ],
+    [
+     46,
+     40
+    ]
+   ]
+  },
+  {
+   "id": "Лесоруб",
+   "name": "Лесоруб",
+   "dialogue": "res://dialogue/woodcutter.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+   "items": [
+    "1H_Axe"
+   ],
+   "height": 1.95,
+   "at": [
+    -40,
+    36
+   ],
+   "yaw": 60,
+   "gen": "town",
+   "path": [
+    [
+     -40,
+     36
+    ],
+    [
+     -24,
+     42
+    ],
+    [
+     -12,
+     46
+    ]
+   ]
+  },
+  {
+   "id": "Стражник у ворот",
+   "name": "Стражник у ворот",
+   "dialogue": "res://dialogue/captain.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Knight.glb",
+   "items": [
+    "1H_Sword",
+    "Round_Shield"
+   ],
+   "height": 1.95,
+   "at": [
+    46,
+    39
+   ],
+   "yaw": -90,
+   "gen": "town",
+   "path": [
+    [
+     46,
+     39
+    ],
+    [
+     40,
+     41
+    ],
+    [
+     30,
+     43
+    ]
+   ]
   }
  ],
  "herbs": [
@@ -885,6 +1165,538 @@
    "yaw": 0,
    "scale": 1.0,
    "solid": true
+  },
+  {
+   "model": "hex/building_market_blue.gltf",
+   "at": [
+    -9.5,
+    39
+   ],
+   "yaw": 90,
+   "scale": 4.5,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_market_red.gltf",
+   "at": [
+    9.5,
+    39
+   ],
+   "yaw": -90,
+   "scale": 4.5,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_market_green.gltf",
+   "at": [
+    -9.5,
+    52
+   ],
+   "yaw": 90,
+   "scale": 4.5,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_well_green.gltf",
+   "at": [
+    5.5,
+    47
+   ],
+   "yaw": 0,
+   "scale": 3.6,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_tavern_yellow.gltf",
+   "at": [
+    18,
+    46
+   ],
+   "yaw": -90,
+   "scale": 6.0,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_blacksmith_blue.gltf",
+   "at": [
+    -18,
+    46
+   ],
+   "yaw": 90,
+   "scale": 5.5,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_home_A_red.gltf",
+   "at": [
+    -16,
+    31
+   ],
+   "yaw": 90,
+   "scale": 6.5,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_home_B_blue.gltf",
+   "at": [
+    16,
+    30
+   ],
+   "yaw": -90,
+   "scale": 6.5,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_home_A_green.gltf",
+   "at": [
+    -16,
+    60
+   ],
+   "yaw": 90,
+   "scale": 6.5,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_home_B_yellow.gltf",
+   "at": [
+    16,
+    60
+   ],
+   "yaw": -90,
+   "scale": 6.5,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_church_blue.gltf",
+   "at": [
+    0,
+    72
+   ],
+   "yaw": 180,
+   "scale": 7.5,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_stage_A.gltf",
+   "at": [
+    9.5,
+    53
+   ],
+   "yaw": -90,
+   "scale": 5.0,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/wheelbarrow.gltf",
+   "at": [
+    -6,
+    44
+   ],
+   "yaw": 30,
+   "scale": 2.6,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/crate_B_big.gltf",
+   "at": [
+    6.5,
+    41
+   ],
+   "yaw": 0,
+   "scale": 2.6,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/crate_open.gltf",
+   "at": [
+    7.5,
+    42.2
+   ],
+   "yaw": 20,
+   "scale": 2.6,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/pallet.gltf",
+   "at": [
+    -6.5,
+    55
+   ],
+   "yaw": 0,
+   "scale": 2.6,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/sack.gltf",
+   "at": [
+    -5.8,
+    55.6
+   ],
+   "yaw": 0,
+   "scale": 2.6,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/barrel.gltf",
+   "at": [
+    -12.5,
+    44
+   ],
+   "yaw": 0,
+   "scale": 2.6,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/barrel.gltf",
+   "at": [
+    -12.6,
+    45.1
+   ],
+   "yaw": 0,
+   "scale": 2.6,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/barrel.gltf",
+   "at": [
+    13,
+    49
+   ],
+   "yaw": 0,
+   "scale": 2.6,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/crate_A_big.gltf",
+   "at": [
+    12.6,
+    50.2
+   ],
+   "yaw": 0,
+   "scale": 2.6,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/flag_blue.gltf",
+   "at": [
+    -4,
+    36
+   ],
+   "yaw": 0,
+   "scale": 3.0,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/flag_yellow.gltf",
+   "at": [
+    4,
+    36
+   ],
+   "yaw": 0,
+   "scale": 3.0,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/flag_red.gltf",
+   "at": [
+    -4,
+    64
+   ],
+   "yaw": 0,
+   "scale": 3.0,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/flag_blue.gltf",
+   "at": [
+    4,
+    64
+   ],
+   "yaw": 0,
+   "scale": 3.0,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_castle_blue.gltf",
+   "at": [
+    66,
+    44
+   ],
+   "yaw": -60,
+   "scale": 8.0,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_tower_A_red.gltf",
+   "at": [
+    52,
+    30
+   ],
+   "yaw": 0,
+   "scale": 6.0,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_tower_B_yellow.gltf",
+   "at": [
+    78,
+    54
+   ],
+   "yaw": 0,
+   "scale": 6.0,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_barracks_red.gltf",
+   "at": [
+    52,
+    52
+   ],
+   "yaw": 30,
+   "scale": 6.0,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_archeryrange_red.gltf",
+   "at": [
+    74,
+    28
+   ],
+   "yaw": -30,
+   "scale": 6.0,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/target.gltf",
+   "at": [
+    70,
+    22
+   ],
+   "yaw": 200,
+   "scale": 2.8,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/target.gltf",
+   "at": [
+    73,
+    21
+   ],
+   "yaw": 200,
+   "scale": 2.8,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/target.gltf",
+   "at": [
+    76,
+    20
+   ],
+   "yaw": 200,
+   "scale": 2.8,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/weaponrack.gltf",
+   "at": [
+    56,
+    46
+   ],
+   "yaw": 30,
+   "scale": 2.8,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/bucket_arrows.gltf",
+   "at": [
+    68,
+    25
+   ],
+   "yaw": 0,
+   "scale": 2.6,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/flag_blue.gltf",
+   "at": [
+    58,
+    38
+   ],
+   "yaw": 0,
+   "scale": 3.2,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_lumbermill_green.gltf",
+   "at": [
+    -52,
+    34
+   ],
+   "yaw": 60,
+   "scale": 6.0,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/resource_lumber.gltf",
+   "at": [
+    -44,
+    30
+   ],
+   "yaw": 10,
+   "scale": 3.0,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/resource_lumber.gltf",
+   "at": [
+    -45,
+    38
+   ],
+   "yaw": -20,
+   "scale": 3.0,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/resource_lumber.gltf",
+   "at": [
+    -58,
+    26
+   ],
+   "yaw": 40,
+   "scale": 3.0,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/tree_single_A_cut.gltf",
+   "at": [
+    -60,
+    40
+   ],
+   "yaw": 0,
+   "scale": 4.0,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_grain.gltf",
+   "at": [
+    -30,
+    56
+   ],
+   "yaw": 0,
+   "scale": 6.0,
+   "solid": false,
+   "gen": "town",
+   "dy": -0.85
+  },
+  {
+   "model": "hex/building_grain.gltf",
+   "at": [
+    -42,
+    56
+   ],
+   "yaw": 0,
+   "scale": 6.0,
+   "solid": false,
+   "gen": "town",
+   "dy": -0.85
+  },
+  {
+   "model": "hex/building_grain.gltf",
+   "at": [
+    -30,
+    68
+   ],
+   "yaw": 0,
+   "scale": 6.0,
+   "solid": false,
+   "gen": "town",
+   "dy": -0.85
+  },
+  {
+   "model": "hex/building_grain.gltf",
+   "at": [
+    -42,
+    68
+   ],
+   "yaw": 0,
+   "scale": 6.0,
+   "solid": false,
+   "gen": "town",
+   "dy": -0.85
+  },
+  {
+   "model": "hex/wheelbarrow.gltf",
+   "at": [
+    -36,
+    50
+   ],
+   "yaw": 60,
+   "scale": 2.6,
+   "solid": false,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_tower_A_red.gltf",
+   "at": [
+    9,
+    -25
+   ],
+   "yaw": 0,
+   "scale": 5.0,
+   "solid": true,
+   "gen": "town"
+  },
+  {
+   "model": "hex/building_watermill_blue.gltf",
+   "at": [
+    -36,
+    -25
+   ],
+   "yaw": 180,
+   "scale": 6.0,
+   "solid": true,
+   "gen": "town"
   }
  ],
  "bell": {

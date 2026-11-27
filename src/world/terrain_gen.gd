@@ -3,7 +3,7 @@ extends RefCounted
 ## Рельеф тестовой арены: ровная середина, холмы вокруг, пруд, холм-ориентир на севере, горы по краю.
 ## Высота — чистая функция координат (для тестов и расстановки травы); сетка и столкновения строятся из неё.
 
-const SIZE := 200          # метров по стороне, шаг сетки 1 м
+var size := 200            # метров по стороне, шаг сетки 1 м (мир — из data/world.json → terrain.size)
 const FLAT_R := 26.0       # радиус ровной середины
 const POND := Vector2(-20.0, -12.0)
 const POND_R := 9.0
@@ -80,8 +80,8 @@ func grass_ok(x: float, z: float) -> bool:
 
 
 func build_mesh() -> ArrayMesh:
-	var n := SIZE + 1
-	var half := SIZE * 0.5
+	var n := size + 1
+	var half := size * 0.5
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
@@ -101,8 +101,8 @@ func build_mesh() -> ArrayMesh:
 			norms[i] = nr
 			cols[i] = ground_color(x, z, nr)
 			uv2[i] = masks(x, z)
-	for iz in SIZE:
-		for ix in SIZE:
+	for iz in size:
+		for ix in size:
 			var a := iz * n + ix
 			var b := a + 1
 			var c := a + n
@@ -121,8 +121,8 @@ func build_mesh() -> ArrayMesh:
 
 
 func build_shape() -> HeightMapShape3D:
-	var n := SIZE + 1
-	var half := SIZE * 0.5
+	var n := size + 1
+	var half := size * 0.5
 	var data := PackedFloat32Array()
 	data.resize(n * n)
 	for iz in n:

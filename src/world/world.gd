@@ -63,7 +63,7 @@ func _build_water() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "River"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(200.0, wt.river_half * 2.0 + 12.0)
+	plane.size = Vector2(float(wt.size), wt.river_half * 2.0 + 12.0)
 	mi.mesh = plane
 	mi.position = Vector3(0.0, wt.water_y, wt.river_z)
 	var mat := ShaderMaterial.new()
@@ -200,7 +200,7 @@ func _prop(holder: Node, d: Dictionary) -> Node3D:
 	var m := (load(path) as PackedScene).instantiate() as Node3D
 	var sc := float(d.get("scale", 1.0))
 	m.scale = Vector3.ONE * sc
-	var pos := xz(d["at"])
+	var pos := xz(d["at"]) + Vector3.UP * float(d.get("dy", 0.0))     # dy — утопить в землю (поля) или приподнять
 	var yaw := deg_to_rad(float(d.get("yaw", 0)))
 	if not bool(d.get("solid", true)):
 		m.position = pos
@@ -386,6 +386,8 @@ func _build_people() -> void:
 		n.setup(d)
 		add_child(n)
 		n.place(xz(d["at"]), deg_to_rad(float(d.get("yaw", 0))))
+		for pt in d.get("path", []):
+			n.path.append(xz(pt))
 	for h in data.get("herbs", []):
 		if Game.has_flag("herb_" + str(h["name"])):
 			continue
@@ -426,11 +428,12 @@ func on_dialogue_signal(arg: String) -> void:
 # ---------------------------------------------------------------- деревья
 
 func _tree_count() -> int:
-	return 120
+	return int(120.0 * pow(wt.edge / 82.0, 2.0))       # лес гуще не стал — больше места
 
 
 func _tree_spot() -> Vector2:
-	return Vector2(_rng.randf_range(-78.0, 78.0), _rng.randf_range(-78.0, 78.0))
+	var r := wt.edge - 4.0
+	return Vector2(_rng.randf_range(-r, r), _rng.randf_range(-r, r))
 
 
 ## Лес вокруг: не в воде, не на дороге, не на крутом, не на площадках (деревня, плато, лагерь — по краю можно).

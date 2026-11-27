@@ -29,6 +29,7 @@ func _init(cfg: Dictionary = {}, seed_: int = 11) -> void:
 	water_y = float(t.get("water_y", water_y))
 	bridge_x = float(t.get("bridge_x", bridge_x))
 	edge = float(t.get("edge", edge))
+	size = int(t.get("size", size))
 	road_w = float(t.get("road_w", road_w))
 	var hh: Array = t.get("hill", [0, -90, 16, 13])
 	hill = Vector2(float(hh[0]), float(hh[1]))
@@ -54,8 +55,8 @@ var _baked := false
 
 ## Посчитать таблицу высот (один раз при загрузке): трава, деревья и сетка земли потом не пересчитывают шум.
 func bake() -> void:
-	var n := SIZE + 1
-	var half := SIZE * 0.5
+	var n := size + 1
+	var half := size * 0.5
 	_grid.resize(n * n)
 	for iz in n:
 		for ix in n:
@@ -66,9 +67,9 @@ func bake() -> void:
 func height(x: float, z: float) -> float:
 	if not _baked:
 		return _raw_height(x, z)
-	var n := SIZE + 1
-	var fx := clampf(x + SIZE * 0.5, 0.0, SIZE - 0.001)
-	var fz := clampf(z + SIZE * 0.5, 0.0, SIZE - 0.001)
+	var n := size + 1
+	var fx := clampf(x + size * 0.5, 0.0, size - 0.001)
+	var fz := clampf(z + size * 0.5, 0.0, size - 0.001)
 	var ix := int(fx)
 	var iz := int(fz)
 	var tx := fx - ix
@@ -183,10 +184,10 @@ func masks(x: float, z: float) -> Vector2:
 ## Ловушки рельефа: клетки сетки 1 м, куда от start можно дойти (спуск — любой, подъём — не круче max_rise на метр),
 ## но откуда к start не вернуться. Нужен bake(). Возвращает мировые точки (x, z) таких клеток.
 func traps(start: Vector2, max_rise: float = 0.95) -> Array:
-	var n := SIZE + 1
-	var half := SIZE * 0.5
-	var sx := clampi(int(round(start.x + half)), 0, SIZE)
-	var sz := clampi(int(round(start.y + half)), 0, SIZE)
+	var n := size + 1
+	var half := size * 0.5
+	var sx := clampi(int(round(start.x + half)), 0, size)
+	var sz := clampi(int(round(start.y + half)), 0, size)
 	var s0 := sz * n + sx
 	var fwd := PackedByteArray()
 	var back := PackedByteArray()
@@ -206,7 +207,7 @@ func traps(start: Vector2, max_rise: float = 0.95) -> Array:
 			for d in dirs:
 				var nx: int = cx + d.x
 				var nz: int = cz + d.y
-				if nx < 0 or nz < 0 or nx > SIZE or nz > SIZE:
+				if nx < 0 or nz < 0 or nx > size or nz > size:
 					continue
 				var nb := nz * n + nx
 				if mark[nb] == 1:
