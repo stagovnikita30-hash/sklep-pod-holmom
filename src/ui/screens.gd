@@ -193,8 +193,8 @@ func back() -> bool:
 
 func show_menu() -> void:
 	var btns: Array = []
-	if not SaveGame.latest().is_empty():
-		btns.append(["Продолжить", "continue"])
+	if Game.has_save():
+		btns.append(["Продолжить", "continue"])          # сон в кровати дома сохраняет игру
 	btns.append_array([["Новая игра", "start_run"], ["Испытания", "trials"], ["Сохранения", "saves"], ["Арена", "sandbox"],
 		["Как играть", "howto"], ["Слова джема", "codex"], ["Настройки", "settings"], ["Выход", "quit"]])
 	_open("menu", "", "", btns, Vector2(380, 620), 0.0, true)

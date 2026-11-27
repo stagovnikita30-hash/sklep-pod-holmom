@@ -126,6 +126,9 @@ func _run(s: Dictionary) -> void:
 		p.reset_physics_interpolation()
 		if arena.camera_rig != null:
 			arena.camera_rig.snap()
+	if s.has("chest_put"):
+		for it in s["chest_put"]:
+			Game.to_chest(str(it), int(s["chest_put"][it]))      # как кнопка «Положить» в окне сундука
 	if s.has("time"):
 		Game.clock = float(s["time"])                    # час суток для снимков: 6 — рассвет, 21 — ночь
 	if s.has("weather"):
@@ -188,7 +191,11 @@ func _run(s: Dictionary) -> void:
 	if s.has("expect_game"):
 		var eg: Dictionary = s["expect_game"]
 		var st := {"level": str(arena.id), "hp_bonus": Game.hp_bonus,
-			"intro": arena.has_method("intro_playing") and bool(arena.call("intro_playing"))}
+			"intro": arena.has_method("intro_playing") and bool(arena.call("intro_playing")),
+			"day": Game.day, "hour": Game.clock, "house_level": Game.house_level, "fed": Game.fed,
+			"hp": arena.player.hp if arena.player != null else 0}
+		for it in Game.chest.keys():
+			st["chest_" + str(it)] = Game.chest[it]
 		for it in Game.items.keys():
 			st["item_" + str(it)] = Game.items[it]
 		for sp in ["fire", "wind", "ward", "heal", "golem"]:

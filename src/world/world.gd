@@ -31,6 +31,7 @@ func build_level(spawn: String = "") -> Level:
 	_build_crypt_door()
 	_build_props(data.get("props", []))
 	_build_signs(data.get("signs", []))
+	_build_hero_home(data.get("hero_home", {}))
 	_build_lamps(data.get("lamps", []))
 	_build_castle()
 	_build_bell()
@@ -318,6 +319,16 @@ func _build_signs(list: Array) -> void:
 			lb.position = Vector3(0, 2.35, side * 0.12)           # перед столбами, не в них
 			lb.rotation.y = 0.0 if side > 0.0 else PI
 			body.add_child(lb)
+
+
+## Дверь в дом героя (Home): E — войти.
+func _build_hero_home(h: Dictionary) -> void:
+	if h.is_empty():
+		return
+	var x := LevelExit.new()
+	add_child(x)
+	x.setup("Дверь-домой", "home", "door", false, "Войти в свой дом")
+	x.position = xz(h["door"])
 
 
 ## Фонари на улицах города: столб, перекладина, фонарь со светом; зажигаются в сумерках (SkyCycle). [[x, z], …]
@@ -643,6 +654,12 @@ func on_dialogue_signal(arg: String) -> void:
 			Game.toast.emit("+30 монет")
 		"open_castle":
 			open_castle()
+		"buy_bread", "buy_pie":
+			var food := "bread" if arg == "buy_bread" else "pie"
+			if Game.use_item("coin", 3 if food == "bread" else 7):
+				Game.add_item(food)
+				Audio.play("win", -8.0, 1.3)
+				Game.toast.emit(("Хлеб" if food == "bread" else "Пирог") + " — поесть дома за столом")
 		_ when arg.begins_with("companion_join:"):
 			var cid := arg.trim_prefix("companion_join:")
 			if not Game.has_flag("with_" + cid):

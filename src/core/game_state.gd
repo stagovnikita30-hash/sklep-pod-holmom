@@ -19,6 +19,13 @@ var trial := {}             # идёт испытание (data/trials.json): {"
 var clock := 9.0            # час суток (0..24): игровой час — минута настоящего времени (SkyCycle)
 var day := 1
 var weather_force := ""     # погода задана вручную (сценарий, проверка); пусто — по расписанию дней
+var chest := {}             # сундук в доме героя: вещь → сколько (зелья, еда, кристаллы)
+var house_level := 1        # дом: 1 — комната, 2 — уютный (камин, полка), 3 — добрый (кладовая: утром хлеб)
+var fed := 0.0              # сытость: сколько секунд ещё по сердцу восстанавливается (Player)
+const SAVE_PATH := "user://adventure_save.json"
+const FOOD := {"bread": {"name": "Хлеб", "heal": 3, "fed": 120.0}, "pie": {"name": "Пирог", "heal": 6, "fed": 240.0},
+	"fish": {"name": "Рыба", "heal": 4, "fed": 160.0}}
+const STORABLE := ["potion", "bread", "pie", "fish", "crystal", "moon_herb"]
 const MIN_PER_HOUR := 1.0
 
 
@@ -35,6 +42,9 @@ func reset(all_spells: bool = false) -> void:
 	hp_bonus = 0
 	trial = {}
 	clock = 12.0 if dev_run else 9.0         # сценарии и боты — в полдень
+	chest = {}
+	house_level = 1
+	fed = 0.0
 	day = 1
 	weather_force = ""
 	spells = {}
@@ -122,3 +132,77 @@ func advance(hours: float) -> void:
 	while clock >= 24.0:
 		clock -= 24.0
 		day += 1
+
+
+# ---------------------------------------------------------------- сохранение (сон в кровати; «Продолжить» в меню)
+
+func snapshot() -> Dictionary:
+	return {"version": 1, "flags": flags, "items": items, "quests": quests, "spells": spells, "hp_bonus": hp_bonus,
+		"clock": clock, "day": day, "chest": chest, "house_level": house_level}
+
+
+func restore(d: Dictionary) -> void:
+	flags = d.get("flags", {})
+	items = d.get("items", {})
+	quests = d.get("quests", {})
+	spells = d.get("spells", {})
+	hp_bonus = int(d.get("hp_bonus", 0))
+	clock = float(d.get("clock", 9.0))
+	day = int(d.get("day", 1))
+	chest = d.get("chest", {})
+	house_level = int(d.get("house_level", 1))
+	for k in items.keys():
+		items[k] = int(items[k])
+	for k in quests.keys():
+		quests[k] = int(quests[k])
+	for k in chest.keys():
+		chest[k] = int(chest[k])
+	hero = {}
+	changed.emit()
+
+
+## Записать игру (где — уровень и точка появления). В сценариях и у ботов не пишем.
+func save_game(level_id: String, spawn: String) -> bool:
+	if dev_run:
+		return false
+	var d := snapshot()
+	d["level"] = level_id
+	d["spawn"] = spawn
+	d["date"] = Time.get_datetime_string_from_system(false, true)
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(d, "  "))
+	return true
+
+
+static func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
+static func load_save() -> Dictionary:
+	if not has_save():
+		return {}
+	var v = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	return v if v is Dictionary else {}
+
+
+## Положить в сундук / взять из сундука (n вещей или сколько есть). Возвращает, сколько перенесено.
+func to_chest(id: String, n: int) -> int:
+	var k := mini(n, item_count(id))
+	if k <= 0:
+		return 0
+	items[id] = item_count(id) - k
+	chest[id] = int(chest.get(id, 0)) + k
+	changed.emit()
+	return k
+
+
+func from_chest(id: String, n: int) -> int:
+	var k := mini(n, int(chest.get(id, 0)))
+	if k <= 0:
+		return 0
+	chest[id] = int(chest.get(id, 0)) - k
+	items[id] = item_count(id) + k
+	changed.emit()
+	return k

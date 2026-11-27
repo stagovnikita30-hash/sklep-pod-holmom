@@ -148,9 +148,18 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 func _on_action(id: String) -> void:
 	match id:
-		"start_run", "continue":
+		"start_run":
 			Game.reset()
 			_start_level("world")
+		"continue":
+			# сохранение — после сна в кровати (Game.save_game); нет его — новая игра
+			Game.reset()
+			var sv := Game.load_save()
+			if sv.is_empty():
+				_start_level("world")
+			else:
+				Game.restore(sv)
+				_start_level(str(sv.get("level", "home")), str(sv.get("spawn", "bed")))
 		"sandbox":
 			_start_level("arena")
 		_ when id.begins_with("trial:"):
@@ -218,6 +227,8 @@ func _make_level(id: String) -> Level:
 			return Crypt.new(id)
 		"world":
 			return World.new()
+		"home":
+			return Home.new()
 	return TestArena.new()
 
 

@@ -15,7 +15,7 @@ const TESTS := [
 	"test_combat_phases", "test_combat_defend", "test_combat_misc", "test_attack_tokens", "test_combat_data", "test_hitstop",
 	"test_kaykit_view", "test_impact",
 	"test_spell_rules", "test_spell_data", "test_game_state", "test_yard", "test_crypt_rules", "test_boss_rules",
-	"test_dtl", "test_dialogue_files", "test_trials", "test_world_traps", "test_world_bounds", "test_contract_rooms",
+	"test_dtl", "test_dialogue_files", "test_trials", "test_world_traps", "test_world_bounds", "test_contract_rooms", "test_save_roundtrip",
 ]
 
 
@@ -925,4 +925,27 @@ func test_contract_rooms() -> bool:
 				ok(not str(o.get("type", "")) in ["plate", "block", "torch", "barrier", "spikes", "lever"],
 					"%s: в комнате %s нет головоломки (%s)" % [id, c["room"], o.get("type", "")])
 		ok(q.has(id), "%s: есть в quests.json" % id)
+	return true
+
+
+## Сохранение (сон в кровати): всё, что важно, переживает запись и загрузку — вещи, сундук, задания, время, дом.
+func test_save_roundtrip() -> bool:
+	Game.reset()
+	Game.add_item("coin", 17)
+	Game.add_item("bread", 2)
+	Game.to_chest("bread", 1)
+	Game.set_quest("c_goblin", 2)
+	Game.set_flag("castle_open")
+	Game.learn("wind")
+	Game.clock = 21.5
+	Game.day = 4
+	Game.house_level = 3
+	var snap: Dictionary = JSON.parse_string(JSON.stringify(Game.snapshot()))    # как в файле
+	Game.reset()
+	Game.restore(snap)
+	ok(Game.item_count("coin") == 17 and Game.item_count("bread") == 1, "вещи после загрузки")
+	ok(int(Game.chest.get("bread", 0)) == 1, "сундук после загрузки")
+	ok(Game.quest("c_goblin") == 2 and Game.has_flag("castle_open") and Game.knows("wind"), "задания, флаги, заклинания")
+	ok(is_equal_approx(Game.clock, 21.5) and Game.day == 4 and Game.house_level == 3, "время и дом")
+	Game.reset()
 	return true

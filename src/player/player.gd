@@ -131,6 +131,7 @@ func _physics_process(dt: float) -> void:
 	var wish := PlayerRules.cam_relative(input, cam_yaw)
 	_flee_check(dt, wish, input)
 	_water_check()
+	_fed_tick(dt)
 	match state:
 		State.MOVE:
 			_move(dt, input, wish, _slow_mul if _now < _slow_until else 1.0)
@@ -323,6 +324,22 @@ func _air(dt: float, input: Vector2, wish: Vector3) -> void:
 	if lock_target != null:
 		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(lock_target.global_position - global_position), float(cfg.get("turn_rate", 14.0)), dt)
 	view.play("Jump", 0.15)
+
+
+var _fed_t := 0.0
+
+
+## Сытость (поел дома): пока не прошла — сердце раз в 15 секунд.
+func _fed_tick(dt: float) -> void:
+	if Game.fed <= 0.0 or state == State.DEAD:
+		return
+	Game.fed = maxf(0.0, Game.fed - dt)
+	_fed_t += dt
+	if _fed_t >= 15.0:
+		_fed_t = 0.0
+		if hp < max_hp:
+			hp += 1
+			hp_changed.emit(hp, max_hp)
 
 
 # ---------------------------------------------------------------- вода (отзыв 27.11: «чтобы можно было плавать»)

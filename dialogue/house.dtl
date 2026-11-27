@@ -1,0 +1,12 @@
+# Доска плотника в доме героя: улучшить дом за монеты (сигнал house_up:<уровень>, Home.on_dialogue_signal).
+if {flag.house_board_read} == false:
+	Плотник Игнат прибил к двери записку: «Дом подновлю — только монету оставь. Игнат».
+	set {flag.house_board_read} = true
+- Уютный дом: камин, ковёр, полка для зелий — 40 монет [if {item.coin} >= 40 and {flag.house_2} == false]
+	set {flag.house_2} = true
+	[signal arg="house_up:2"]
+- Добрый дом: кладовая, каждое утро свежий хлеб — 90 монет [if {item.coin} >= 90 and {flag.house_2} == true and {flag.house_3} == false]
+	set {flag.house_3} = true
+	[signal arg="house_up:3"]
+- Пока хватит.
+	Дом и так неплох.

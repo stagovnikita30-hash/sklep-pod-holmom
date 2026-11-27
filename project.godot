@@ -54,6 +54,7 @@ directories/dtl_directory={
 "guard": "res://dialogue/guard.dtl",
 "guild": "res://dialogue/guild.dtl",
 "herbalist": "res://dialogue/herbalist.dtl",
+"house": "res://dialogue/house.dtl",
 "knight": "res://dialogue/knight.dtl",
 "logger": "res://dialogue/logger.dtl",
 "mercenary": "res://dialogue/mercenary.dtl",

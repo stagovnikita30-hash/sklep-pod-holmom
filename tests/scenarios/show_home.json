@@ -1,0 +1,32 @@
+{
+  "_comment": "Дом героя на трёх уровнях (снимки).",
+  "level": "world",
+  "steps": [
+    {"at": 0.1, "photo": {"hud": false}},
+    {"at": 0.3, "freeze_all": true},
+    {"at": 0.4, "player": {"items": {"coin": 300, "potion": 5, "bread": 2, "pie": 1}}},
+    {"at": 0.5, "chest_put": {"potion": 5}},
+    {"at": 0.6, "teleport": [9.8, 8.6, 13.5], "yaw": -90},
+    {"at": 1.0, "press": "interact"},
+    {"at": 2.8, "freeze_all": true},
+    {"at": 2.9, "camera": {"from": [3.5, 3.2, 3.6], "to": [-2.0, 0.8, -2.5], "fov": 70}},
+    {"at": 3.7, "shot": "01_дом_1"},
+    {"at": 3.8, "camera": "hero"},
+    {"at": 3.9, "teleport": [3.0, 0.05, 2.4], "yaw": 180},
+    {"at": 4.3, "press": "interact"},
+    {"at": 4.5, "press": "interact"},
+    {"at": 4.75, "press": "spell_1"},
+    {"at": 7.15, "freeze_all": true},
+    {"at": 7.25, "camera": {"from": [-3.5, 3.2, 3.6], "to": [3.0, 0.8, -1.5], "fov": 70}},
+    {"at": 8.05, "shot": "02_дом_2"},
+    {"at": 8.15, "camera": "hero"},
+    {"at": 8.25, "teleport": [3.0, 0.05, 2.4], "yaw": 180},
+    {"at": 8.65, "press": "interact"},
+    {"at": 8.85, "press": "interact"},
+    {"at": 9.1, "press": "spell_1"},
+    {"at": 11.5, "freeze_all": true},
+    {"at": 11.6, "camera": {"from": [3.5, 3.2, 3.6], "to": [-3.0, 0.8, -1.0], "fov": 70}},
+    {"at": 12.4, "shot": "03_дом_3"},
+    {"at": 12.6, "end": true}
+  ]
+}
