@@ -280,7 +280,8 @@ func _build_signs(list: Array) -> void:
 		body.position = xz(d["at"])
 		body.rotation.y = deg_to_rad(float(d.get("yaw", 0)))
 		add_child(body)
-		_slab_y(body, Vector3(0, 1.3, 0), Vector3(0.16, 2.6, 0.16), wood, true)
+		for sx in [-1.25, 1.25]:                  # два столба по краям — надпись не закрывают
+			_slab_y(body, Vector3(sx, 1.4, 0), Vector3(0.14, 2.8, 0.14), wood, true)
 		_slab_y(body, Vector3(0, 2.35, 0), Vector3(2.9, 0.8, 0.1), wood, false)
 		for side in [1.0, -1.0]:
 			var lb := Label3D.new()
@@ -508,6 +509,8 @@ func _on_enemy_died(e: Enemy) -> void:
 
 func _build_people() -> void:
 	for d in data.get("npcs", []):
+		if d.has("companion") and Game.has_flag("with_" + str(d["companion"])):
+			continue                       # идёт с героем
 		var n := Npc.new()
 		n.setup(d)
 		add_child(n)
@@ -573,6 +576,26 @@ func on_dialogue_signal(arg: String) -> void:
 			Game.toast.emit("+30 монет")
 		"open_castle":
 			open_castle()
+		_ when arg.begins_with("companion_join:"):
+			var cid := arg.trim_prefix("companion_join:")
+			if not Game.has_flag("with_" + cid):
+				Game.set_flag("with_" + cid)
+				var npc_name := str(Companion.data().get(cid, {}).get("npc", ""))
+				var npc := get_node_or_null(NodePath(npc_name)) if npc_name != "" else null
+				var at: Vector3 = (npc as Node3D).global_position if npc != null else player.global_position
+				if npc != null:
+					npc.name = "_ушёл_" + cid            # имя освободить сразу: спутник займёт его (queue_free — в конце кадра)
+					npc.queue_free()
+				var c := Companion.spawn_one(self, cid, "join")
+				c.global_position = at + Vector3.UP * 0.2
+				c.reset_physics_interpolation()
+		_ when arg.begins_with("companion_leave:"):
+			var cid := arg.trim_prefix("companion_leave:")
+			Game.set_flag("with_" + cid, false)
+			for c in get_tree().get_nodes_in_group("companion"):
+				if (c as Companion).id == cid:
+					Fx.dust_ring(self, (c as Node3D).global_position, 0.9)
+					c.queue_free()
 		"baron_reward":
 			Game.add_item("coin", 50)
 			Game.set_flag("knight_free")        # рыцарь Ратибор может идти с героем (спутник)
@@ -870,3 +893,9 @@ func _tree(pos: Vector3, _trunk_mat: Material, _leaf_mat: Material) -> Node3D:
 	col.position.y = 1.5
 	t.add_child(col)
 	return t
+
+
+## Глобальный свет SDFGI на улице заливал тени светом неба — тени героя и жителей почти пропадали (отзыв 27.11:
+## «чтобы тени на персонажей хорошо ложились»). На улице — отражённый свет экрана (SSIL), тени чёткие; и дешевле.
+func wants_sdfgi() -> bool:
+	return false

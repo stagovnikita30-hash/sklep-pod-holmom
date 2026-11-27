@@ -183,3 +183,14 @@ with io.open(path, "w", encoding="utf-8", newline="\n") as f:
     f.write(",\n".join("    " + json.dumps(t, ensure_ascii=False) for t in T))
     f.write("\n  ]\n}\n")
 print("задач", len(T))
+
+# та же игра со спутниками с самого начала (Ярослав и Ратибор): плиты, ловушки, сценки боссов — спутники не мешают
+TP = [T[0], {"do": "grant", "companions": ["yaroslav", "ratibor"]}] + T[1:]
+path = os.path.join(ROOT, "tests", "autoplay", "full_party.json")
+with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+    f.write("{\n")
+    f.write('  "_comment": %s,\n' % json.dumps("Вся игра со спутниками (собрано tools/gen_autoplay_full.py — правь генератор).",
+                                             ensure_ascii=False))
+    f.write('  "level": "world",\n  "tasks": [\n')
+    f.write(",\n".join("    " + json.dumps(t, ensure_ascii=False) for t in TP))
+    f.write("\n  ]\n}\n")

@@ -213,6 +213,10 @@ func _run(t: Dictionary, p: Player, dt: float) -> bool:
 				Game.learn(str(sp))
 			for it in t.get("items", {}):
 				Game.add_item(str(it), int(t["items"][it]))
+			for cid in t.get("companions", []):          # спутники героя: идут с ним с этого места
+				if not Game.has_flag("with_" + str(cid)):
+					Game.set_flag("with_" + str(cid))
+					Companion.spawn_one(level, str(cid))
 			return true
 		"clear_enemies":
 			# убрать всех врагов уровня (арена: смотр без помех от лагеря)

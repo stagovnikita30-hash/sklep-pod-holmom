@@ -104,6 +104,7 @@ func add_player(pos: Vector3, yaw: float) -> void:
 	dialogue = DialogueBox.new()
 	dialogue.name = "Разговор"
 	layer.add_child(dialogue)
+	Companion.spawn_all(self, "town" if id == "world" else "dungeon")     # спутники героя — рядом с ним
 
 
 ## Разговор из файла .dtl; [signal arg="…"] из разговора приходит в on_dialogue_signal.

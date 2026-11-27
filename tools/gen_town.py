@@ -133,6 +133,10 @@ npc("Мастер Ирма", "Мастер Ирма", "guild", "Rogue", [-10.4, 
 npc("Гном-кузнец", "Гном-кузнец", "smith_gnome", "Barbarian", [-13.5, 47.5], -90, look="gnome", height=1.35,
     work="1H_Melee_Attack_Chop", work_every=1.7)
 npc("Мельник", "Мельник", "miller", "Barbarian", [-33, -45], 160)
+npc("Наёмник Ярослав", "Наёмник Ярослав", "mercenary", "Barbarian", [-8.8, -17.6], -90, look="mercenary", height=2.0,
+    companion="yaroslav")                                                     # нанять в охрану (спутник)
+npc("Рыцарь Ратибор", "Рыцарь Ратибор", "knight", "Knight", [56.5, 33.5], 90, items=["1H_Sword", "Round_Shield"], height=2.1,
+    companion="ratibor")                                                      # в замке, у капитана
 npc("Барон Всеволод", "Барон Всеволод", "baron", "Barbarian", [54.0, 40.5], 90, look="baron", height=2.05)   # в замке
 npc("Капитан стражи", "Капитан стражи", "captain", "Knight", [58, 36], -120, items=["1H_Sword", "Round_Shield"])
 npc("Горожанка", "Горожанка", "citizen", "Rogue", [-3, 30], 0, path=[[-3, 30], [-3, 44], [-7, 50], [-3, 60]])

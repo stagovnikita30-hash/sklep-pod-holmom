@@ -387,6 +387,40 @@
    "gen": "town"
   },
   {
+   "id": "Наёмник Ярослав",
+   "name": "Наёмник Ярослав",
+   "dialogue": "res://dialogue/mercenary.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+   "items": [],
+   "height": 2.0,
+   "at": [
+    -8.8,
+    -17.6
+   ],
+   "yaw": -90,
+   "gen": "town",
+   "look": "mercenary",
+   "companion": "yaroslav"
+  },
+  {
+   "id": "Рыцарь Ратибор",
+   "name": "Рыцарь Ратибор",
+   "dialogue": "res://dialogue/knight.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Knight.glb",
+   "items": [
+    "1H_Sword",
+    "Round_Shield"
+   ],
+   "height": 2.1,
+   "at": [
+    56.5,
+    33.5
+   ],
+   "yaw": 90,
+   "gen": "town",
+   "companion": "ratibor"
+  },
+  {
    "id": "Барон Всеволод",
    "name": "Барон Всеволод",
    "dialogue": "res://dialogue/baron.dtl",
@@ -2212,14 +2246,14 @@
  "sky": {
   "hdr": "res://assets/polyhaven/sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr",
   "energy": 1.0,
-  "ambient": 0.55,
-  "exposure": 0.78,
+  "ambient": 0.32,
+  "exposure": 0.7,
   "rotate": 0,
   "sun": [
    -34,
    38
   ],
-  "sun_energy": 1.45,
+  "sun_energy": 2.3,
   "saturation": 1.12,
   "fog": {
    "density": 0.0009,
