@@ -48,6 +48,7 @@ func build_level(spawn: String = "") -> Level:
 	_build_locks()
 	if Game.trial.is_empty():
 		Contracts.spawn_into(self, level_key)       # именные монстры по взятым заказам гильдии
+		Game.set_flag("blessed", false)             # благословение жрицы — снова, когда вернёшься из подземелья
 	_torches()
 	_trial_setup()
 	Fx.prewarm(self)
