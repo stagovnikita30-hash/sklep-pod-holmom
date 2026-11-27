@@ -8,7 +8,7 @@
 Голос и манера персонажа — data/voices.json (speakers). Один персонаж — одна модель, чтобы голос не менялся.
 Готовое с тем же текстом, голосом, манерой и моделью пропускается (audio/voice/manifest.json).
 Кончилась суточная квота (ошибка 429) — остальное ждёт следующего запуска.
-Запуск:  python -I tools/gen_voices_adv.py [--dry] [--limit N]
+Запуск:  python -I tools/gen_voices_adv.py [--dry] [--limit N] [--batch N — реплик в одном запросе, 1 — по одной]
 Ключи — config/ai_secret.cfg: [gemini] api_key, второй аккаунт — [gemini2] api_key и т. д. Не печатаются и не попадают в сборку.
 """
 import array, base64, configparser, hashlib, io, json, os, re, shutil, sys, time, urllib.request, wave
@@ -69,6 +69,17 @@ def collect():
                 items.insert(0, (line_file(who, d[key]), d[key], dict({"model": model}, **speakers[who], who=who)))
     for nm, b in cfg.get("barks", {}).items():
         items.append((nm + ".wav", b["text"], {"voice": b["voice"], "tag": b.get("tag", ""), "model": b.get("model", model), "who": nm}))
+    # спутники героя: короткие реплики по поводам (data/companions.json → barks) — как реплики разговоров
+    for cid, c in load("data/companions.json").items():
+        if cid.startswith("_"):
+            continue
+        who = str(c.get("name", cid))
+        for lines in c.get("barks", {}).values():
+            for text in lines:
+                if who in speakers:
+                    items.append((line_file(who, text), text, dict({"model": model}, **speakers[who], who=who)))
+                else:
+                    print("  нет голоса для «%s» — пропуск" % who)
     # порядок по важности: боссы и жители раньше выкриков
     return items, cfg.get("reuse", {})
 
@@ -138,6 +149,63 @@ def tts(text, prof, key, with_tag=True):
     return None
 
 
+def tts_batch(texts, prof, key):
+    """Несколько реплик одного персонажа одним запросом (лимиты Gemini — на запросы в день): реплики через длинные паузы."""
+    joined = "\n\n".join(texts)
+    if prof["model"].startswith("gemini-2.5"):
+        lead = prof.get("style", "").strip().rstrip(":").strip()
+        spoken = (lead + ". " if lead else "") + "Read each line separately, with a long pause between the lines:\n\n" + joined
+    else:
+        spoken = ("[%s] " % prof["tag"] if prof.get("tag") else "") + joined
+    p2 = dict(prof)
+    p2["style"] = ""
+    p2["tag"] = ""
+    return tts(spoken, p2, key, with_tag=False)
+
+
+def split_n(samples, rate, n):
+    """Разрезать запись на n реплик по n−1 самым длинным паузам. None — пауз не хватает или они неотличимы от пауз внутри фраз."""
+    win = max(1, int(rate * 0.01))
+    env = [max(abs(v) for v in samples[i:i + win]) for i in range(0, len(samples), win)]
+    if not env:
+        return None
+    thr = max(env) * 0.05
+    gaps = []
+    i = 0
+    while i < len(env):
+        if env[i] < thr:
+            j = i
+            while j < len(env) and env[j] < thr:
+                j += 1
+            if i > 0 and j < len(env):
+                gaps.append((j - i, i, j))
+            i = j
+        else:
+            i += 1
+    if len(gaps) < n - 1:
+        return None
+    gaps.sort(reverse=True)
+    chosen = gaps[:n - 1]
+    if n > 1 and chosen[-1][0] < 35:                       # пауза между репликами — хотя бы 0,35 с
+        return None
+    if len(gaps) >= n and n > 1 and gaps[n - 1][0] * 1.25 > chosen[-1][0]:
+        return None                                        # следующая по длине пауза почти такая же — разрез ненадёжен
+    cuts = sorted(((st + en) // 2) * win for _, st, en in chosen)
+    out = []
+    prev = 0
+    for c in cuts:
+        out.append(samples[prev:c])
+        prev = c
+    out.append(samples[prev:])
+    return out
+
+
+def plausible(dur, text):
+    """Длина записи похожа на эту реплику (русская речь ~13–16 знаков в секунду, «…» — паузы)."""
+    exp = len(text) * 0.066 + text.count("…") * 0.4 + text.count("...") * 0.4
+    return exp * 0.4 <= dur <= exp * 2.4 + 1.2
+
+
 def finish(samples, rate, dst):
     """Обрезка тишины по краям, громкость к одному уровню, WAV 16 бит моно."""
     s = samples
@@ -196,50 +264,94 @@ def main():
         json.dump(man, io.open(MANIFEST, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
         return
     print("аккаунтов Gemini: %d" % len(keys))
-    done = 0
-    dead = set()               # (модель, номер аккаунта) — у этого аккаунта лимит модели на сегодня кончился
-    bad_keys = set()           # номера аккаунтов, чей ключ не принят
-    for fn, text, prof, sig in todo:
-        if done >= limit:
-            break
-        got = "quota"
-        key = ""
+    batch = 6
+    if "--batch" in sys.argv:
+        batch = max(1, int(sys.argv[sys.argv.index("--batch") + 1]))
+    state = {"dead": set(), "bad": set()}    # dead — (модель, аккаунт) без суточной квоты; bad — аккаунты с непринятым ключом
+
+    def call(fn_call, model):
+        """Запрос через первый аккаунт, у которого есть квота этой модели. (результат, ключ) или ("quota", "")."""
         for ki, k in enumerate(keys):
-            if (prof["model"], ki) in dead or ki in bad_keys:
+            if (model, ki) in state["dead"] or ki in state["bad"]:
                 continue
-            key = k
-            got = tts(text, prof, k)
+            got = fn_call(k)
             if got == "bad":
                 print("  ключ аккаунта %d не принят — дальше без него" % (ki + 1))
-                bad_keys.add(ki)
-                got = "quota"
+                state["bad"].add(ki)
                 continue
             if got == "quota":
                 # 429 бывает и «слишком часто в минуту»: подождать и повторить; второй отказ подряд — суточный лимит
-                print("  %s (аккаунт %d): подождать минуту…" % (prof["model"], ki + 1))
+                print("  %s (аккаунт %d): подождать минуту…" % (model, ki + 1))
                 time.sleep(65)
-                got = tts(text, prof, k)
+                got = fn_call(k)
             if got == "quota":
-                print("квота %s у аккаунта %d на сегодня кончилась" % (prof["model"], ki + 1))
-                dead.add((prof["model"], ki))
+                print("квота %s у аккаунта %d на сегодня кончилась" % (model, ki + 1))
+                state["dead"].add((model, ki))
                 continue
-            break
-        if got == "quota" or got is None:
-            continue
-        dur = finish(got[0], got[1], os.path.join(OUT, fn))
+            return got, k
+        return "quota", ""
+
+    def save(fn, text, prof, sig, samples, rate):
+        dur = finish(samples, rate, os.path.join(OUT, fn))
+        man[fn] = sig
+        print("%-22s %5.2f c  %s: %s" % (fn, dur, prof["who"][:14], text[:60]))
+        json.dump(man, io.open(MANIFEST, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        return dur
+
+    def single(fn, text, prof, sig):
+        got, key = call(lambda k: tts(text, prof, k), prof["model"])
+        if got in ("quota", None):
+            return False
+        dur = save(fn, text, prof, sig, got[0], got[1])
         # модель иногда читает метку манеры вслух — запись выходит слишком длинной: повтор без метки
         # (у моделей 2.5 «режиссура» — указание, вслух не читается; медленные реплики с «…» длинные сами по себе)
         if not prof["model"].startswith("gemini-2.5") and dur > 3.5 + len(text) * 0.14:
             print("  %s: %.1f c — похоже, прочитана метка, повтор без неё" % (fn, dur))
             got = tts(text, prof, key, with_tag=False)
-            if got in ("quota", None):
+            if got in ("quota", None, "bad"):
                 os.remove(os.path.join(OUT, fn))
-                continue
-            dur = finish(got[0], got[1], os.path.join(OUT, fn))
-        man[fn] = sig
-        done += 1
-        print("%-22s %5.2f c  %s: %s" % (fn, dur, prof["who"][:14], text[:60]))
-        json.dump(man, io.open(MANIFEST, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+                man.pop(fn, None)
+                return False
+            save(fn, text, prof, sig, got[0], got[1])
+        return True
+
+    # пачки по персонажу (одна модель, голос, манера): реплики через паузы одним запросом, потом разрез по паузам
+    groups = []
+    for it in todo:
+        k = (it[2]["who"], it[2]["model"], it[2]["voice"])
+        if groups and groups[-1][0] == k and len(groups[-1][1]) < batch:
+            groups[-1][1].append(it)
+        else:
+            groups.append([k, [it]])
+    done = 0
+    for _, chunk in groups:
+        if done >= limit:
+            break
+        prof = chunk[0][2]
+        if len(chunk) == 1:
+            done += 1 if single(*chunk[0]) else 0
+            continue
+        got, _key = call(lambda k: tts_batch([c[1] for c in chunk], prof, k), prof["model"])
+        if got in ("quota", None):
+            if got is None:
+                for c in chunk:
+                    done += 1 if single(*c) else 0
+            continue
+        pieces = split_n(got[0], got[1], len(chunk))
+        ok = pieces is not None
+        if ok:
+            for c, pc in zip(chunk, pieces):
+                if not plausible(len(pc) / float(got[1]), c[1]):
+                    ok = False
+                    break
+        if not ok:
+            print("  пачка %s (%d реплик) не разрезалась — по одной" % (prof["who"], len(chunk)))
+            for c in chunk:
+                done += 1 if single(*c) else 0
+            continue
+        for c, pc in zip(chunk, pieces):
+            save(c[0], c[1], prof, c[3], pc, got[1])
+            done += 1
     json.dump(man, io.open(MANIFEST, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     left = len(todo) - done
     print("записано: %d, осталось: %d" % (done, left))

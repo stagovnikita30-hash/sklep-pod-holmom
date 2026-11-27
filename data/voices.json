@@ -32,6 +32,114 @@
       "voice": "Algenib",
       "tag": "huge ogre chieftain, very low slow voice, hungry, mocking",
       "model": "gemini-3.8-flash-lite-tts"
+    },
+    "Мастер Ирма": {
+      "voice": "Kore",
+      "tag": "confident guild master woman, brisk, wry humor",
+      "model": "gemini-2.5-pro-preview-tts",
+      "style": "Say in the voice of a confident, brisk guild master woman with a wry smile: "
+    },
+    "Барон Всеволод": {
+      "voice": "Alnilam",
+      "tag": "noble baron, deep, dignified, warm",
+      "model": "gemini-2.5-pro-preview-tts",
+      "style": "Say in a deep, dignified, warm voice of a noble baron: "
+    },
+    "Привратник Фрол": {
+      "voice": "Algenib",
+      "tag": "old grumpy gatekeeper, gravelly, curt",
+      "model": "gemini-2.5-flash-preview-tts",
+      "style": "Say gruffly, in the voice of an old grumpy gatekeeper: "
+    },
+    "Привратник Савва": {
+      "voice": "Puck",
+      "tag": "young chatty guard, cheerful, a bit envious",
+      "model": "gemini-3.8-flash-lite-tts"
+    },
+    "Наёмник Ярослав": {
+      "voice": "Umbriel",
+      "tag": "laconic sellsword, low voice, dry humor",
+      "model": "gemini-2.5-flash-preview-tts",
+      "style": "Say in a low, laconic voice of a tough sellsword with dry humor: "
+    },
+    "Рыцарь Ратибор": {
+      "voice": "Sadaltager",
+      "tag": "noble knight, steady, brave, solemn",
+      "model": "gemini-2.5-flash-preview-tts",
+      "style": "Say in a steady, brave, solemn voice of a noble knight: "
+    },
+    "Капитан стражи": {
+      "voice": "Schedar",
+      "tag": "tired guard captain, firm, practical"
+    },
+    "Возчик Тимофей": {
+      "voice": "Achird",
+      "tag": "worried cart driver, simple village man",
+      "model": "gemini-3.8-flash-lite-tts"
+    },
+    "Пекарь Степан": {
+      "voice": "Enceladus",
+      "tag": "kind plump baker, warm, a bit fussy",
+      "model": "gemini-3.8-flash-lite-tts"
+    },
+    "Алёнка": {
+      "voice": "Leda",
+      "tag": "little girl about seven, shy, then happy"
+    },
+    "Рыбак Ефим": {
+      "voice": "Rasalgethi",
+      "tag": "old fisherman, slow, grumbling"
+    },
+    "Бабка Матрёна": {
+      "voice": "Sulafat",
+      "tag": "very old grandmother storyteller, slow, warm",
+      "model": "gemini-2.5-pro-preview-tts",
+      "style": "Say slowly and warmly, like a very old grandmother telling a story: "
+    },
+    "Менестрель Лука": {
+      "voice": "Fenrir",
+      "tag": "theatrical bard, playful, sing-song",
+      "model": "gemini-3.8-flash-lite-tts"
+    },
+    "Мальчишка Петька": {
+      "voice": "Autonoe",
+      "tag": "excited boy about nine, fast, curious",
+      "model": "gemini-3.8-flash-lite-tts"
+    },
+    "Жрица Агафья": {
+      "voice": "Vindemiatrix",
+      "tag": "serene priestess, soft, calm",
+      "model": "gemini-2.5-flash-preview-tts",
+      "style": "Say softly and serenely, like a calm priestess: "
+    },
+    "Подручный Митяй": {
+      "voice": "Zubenelgenubi",
+      "tag": "young laborer, simple, a little scared"
+    },
+    "Горожанка": {
+      "voice": "Aoede",
+      "tag": "townswoman, chatty, relieved or worried"
+    },
+    "Подмастерье": {
+      "voice": "Sadachbia",
+      "tag": "eager teenage apprentice, lively",
+      "model": "gemini-3.8-flash-lite-tts"
+    },
+    "Гном-кузнец": {
+      "voice": "Orus",
+      "tag": "grumpy bearded dwarf smith, gruff"
+    },
+    "Лесоруб": {
+      "voice": "Iapetus",
+      "tag": "tired woodcutter, plain-spoken"
+    },
+    "Мельник": {
+      "voice": "Umbriel",
+      "tag": "anxious miller, quiet, superstitious"
+    },
+    "Торговец": {
+      "voice": "Puck",
+      "tag": "pushy market trader, fast, salesy"
     }
   },
   "barks": {
