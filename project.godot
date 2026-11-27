@@ -38,10 +38,16 @@ file_logging/max_log_files=20
 
 directories/dch_directory={}
 directories/dtl_directory={
+"captain": "res://dialogue/captain.dtl",
+"citizen": "res://dialogue/citizen.dtl",
 "elder": "res://dialogue/elder.dtl",
 "guard": "res://dialogue/guard.dtl",
 "herbalist": "res://dialogue/herbalist.dtl",
-"merchant": "res://dialogue/merchant.dtl"
+"merchant": "res://dialogue/merchant.dtl",
+"miller": "res://dialogue/miller.dtl",
+"smith_gnome": "res://dialogue/smith_gnome.dtl",
+"trader": "res://dialogue/trader.dtl",
+"woodcutter": "res://dialogue/woodcutter.dtl"
 }
 layout/style_directory={}
 
