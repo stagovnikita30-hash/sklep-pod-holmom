@@ -163,8 +163,10 @@ func _attack(dt: float) -> void:
 			if e == null or e.is_dead():
 				continue
 			if Vector2(e.global_position.x - at.x, e.global_position.z - at.z).length() <= 1.9:
-				e.take_hit({"source": self, "damage": int(cfg.get("damage", 2)), "poise": float(cfg.get("poise", 4.0)),
-					"knockback": float(cfg.get("knockback", 6.0)), "kind": "golem", "pos": e.global_position + Vector3.UP * 1.0})
+				# босса голем только царапает: урон 1, не сбивает с ног — бой с боссом остаётся за героем
+				var boss := e is Boss
+				e.take_hit({"source": self, "damage": 1 if boss else int(cfg.get("damage", 2)), "poise": 0.0 if boss else float(cfg.get("poise", 4.0)),
+					"knockback": 0.0 if boss else float(cfg.get("knockback", 6.0)), "kind": "golem", "pos": e.global_position + Vector3.UP * 1.0})
 	if _atk >= 1.05:
 		_atk = -1.0
 		_cd = float(cfg.get("rest", 1.3))

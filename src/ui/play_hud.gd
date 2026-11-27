@@ -136,6 +136,10 @@ func cinema(on: bool, speaker: String = "", line: String = "") -> void:
 			tw.parallel().tween_property(r, "offset_bottom", 0.0 if on else 110.0, 0.35)
 	_sub.text = ("%s: %s" % [speaker, line]) if on and line != "" else ""
 	_hint.visible = not on
+	if on:
+		_banner.visible = false
+		if _tip != null:
+			_tip.visible = false
 	queue_redraw()
 
 
@@ -145,6 +149,9 @@ func cinema_on() -> bool:
 
 ## Подсказка: панель вверху по центру на ~7 с; несколько — по очереди.
 func show_tip(text: String, urgent: bool = false) -> void:
+	if cinema_on():
+		_tip_queue.append(text)          # во время сценки — после неё
+		return
 	if _tip == null:
 		_tip = PanelContainer.new()
 		_tip.add_theme_stylebox_override("panel", UiKit.panel_style(Color(0.06, 0.045, 0.04, 0.9), UiKit.ACCENT, 10))

@@ -973,7 +973,7 @@
   ],
   "enemies": [
    {
-    "kind": "swordsman",
+    "kind": "goblin",
     "name": "Лесной-рубака-1",
     "at": [
      46,
@@ -982,7 +982,7 @@
     "yaw": 200
    },
    {
-    "kind": "swordsman",
+    "kind": "gnome",
     "name": "Лесной-рубака-2",
     "at": [
      51,
@@ -991,7 +991,7 @@
     "yaw": 160
    },
    {
-    "kind": "archer",
+    "kind": "mushroom",
     "name": "Лесной-стрелок",
     "at": [
      49,

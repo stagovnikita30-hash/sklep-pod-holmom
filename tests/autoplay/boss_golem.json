@@ -1,0 +1,15 @@
+{
+  "_comment": "Голем против воеводы: бот зовёт голема, как только бой начался, — бой не должен стать слишком лёгким (сравнить со boss.json).",
+  "level": "crypt",
+  "spawn": "boss",
+  "tasks": [
+    {"do": "checkpoint"},
+    {"do": "grant", "spells": ["golem"]},
+    {"do": "goto", "path": [[0, -14.5], [0, -19.0]], "fight": false, "timeout": 15},
+    {"do": "cast", "spell": 5, "at": "Воевода", "from": [0, -19.0], "timeout": 10, "wait": 0.8},
+    {"do": "fight", "names": ["Воевода"], "timeout": 240},
+    {"do": "wait", "sec": 2.5},
+    {"do": "expect", "flag": {"clear_X": true}},
+    {"do": "end"}
+  ]
+}

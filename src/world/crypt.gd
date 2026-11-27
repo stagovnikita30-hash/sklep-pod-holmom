@@ -672,6 +672,13 @@ func _boss_intro(b: Boss) -> void:
 	add_child(_intro_cam)
 	_intro_cam.look_at_from_position(b.global_position + fwd * (h * 1.9) + Vector3.UP * h * 0.55 + Vector3(0.6, 0, 0), look)
 	_intro_cam.current = true
+	var key := OmniLight3D.new()          # подсветить морду босса со стороны камеры
+	key.light_color = Color(1.0, 0.86, 0.7)
+	key.light_energy = 2.2
+	key.omni_range = h * 3.0
+	key.shadow_enabled = false
+	_intro_cam.add_child(key)
+	key.position = Vector3(0.0, -0.3, -h * 0.6)
 	var tw := _intro_cam.create_tween()
 	tw.tween_property(_intro_cam, "fov", 38.0, INTRO_SEC).set_trans(Tween.TRANS_SINE)
 	b.view.play_from(str(b.d.get("taunt_clip", "Taunt_Longer")), 0.0, 1.0, 0.1)

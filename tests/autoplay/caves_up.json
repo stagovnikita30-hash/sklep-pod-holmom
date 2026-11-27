@@ -1,0 +1,14 @@
+{
+  "_comment": "Подъём из пещер: герой выходит наверх в сокровищницу склепа и не улетает обратно вниз.",
+  "level": "caves",
+  "spawn": "top",
+  "tasks": [
+    {"do": "checkpoint"},
+    {"do": "goto", "path": [[-8.0, 24.0], [-8.0, 27.5]], "fight": false, "timeout": 15},
+    {"do": "wait_level", "id": "crypt", "timeout": 10},
+    {"do": "wait", "sec": 3.0},
+    {"do": "wait_level", "id": "crypt", "timeout": 2},
+    {"do": "goto", "path": [[0.0, -37.0]], "fight": false, "timeout": 10},
+    {"do": "end"}
+  ]
+}
