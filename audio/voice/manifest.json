@@ -434,5 +434,533 @@
   "Algenib",
   "huge ogre chieftain, very low slow voice, hungry, mocking",
   "gemini-3.8-flash-tts"
+ ],
+ "v_7a1660749a85.wav": [
+  "Гном меня гоняет с утра до ночи: подковы в замок, гвозди возчику, уголь в кузню.",
+  "Sadachbia",
+  "eager teenage apprentice, lively",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_1355cb15a3a4.wav": [
+  "Вот накоплю — куплю себе настоящий меч. И тоже пойду в склеп!",
+  "Sadachbia",
+  "eager teenage apprentice, lively",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_643dd760a01d.wav": [
+  "Ага, все так говорят. А сами-то пошли.",
+  "Sadachbia",
+  "eager teenage apprentice, lively",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_ff3aee180451.wav": [
+  "И тебе! Если что — гном точит клинки лучше всех.",
+  "Sadachbia",
+  "eager teenage apprentice, lively",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_b6b7863146a6.wav": [
+  "Хлеба сегодня не будет. Мельник смолол муку, а мне за ней идти некогда — тесто стоит.",
+  "Enceladus",
+  "kind plump baker, warm, a bit fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_64f82d801e74.wav": [
+  "Сходишь к мельнице у реки за мешком? Отплачу зельем: у меня от бабки осталось.",
+  "Enceladus",
+  "kind plump baker, warm, a bit fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_21cb611cdab4.wav": [
+  "Вот добрая душа! Мельница — внизу, у реки, на западе от моста.",
+  "Enceladus",
+  "kind plump baker, warm, a bit fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_aa1f9b144b89.wav": [
+  "Понимаю. Всем некогда.",
+  "Enceladus",
+  "kind plump baker, warm, a bit fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_0f7abf0d35e1.wav": [
+  "Мука! Тяжёлый мешок, а? Держи зелье, как обещал. Завтра приходи за пирогом.",
+  "Enceladus",
+  "kind plump baker, warm, a bit fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_9dff366ca230.wav": [
+  "Мешок у мельницы, у реки. Мельник отдаст, он знает.",
+  "Enceladus",
+  "kind plump baker, warm, a bit fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_ae3557091ffd.wav": [
+  "Чуешь? Пироги с капустой. Для героя — всегда тёплые.",
+  "Enceladus",
+  "kind plump baker, warm, a bit fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_40b4695ceaa4.wav": [
+  "Ты авантюрист? Настоящий? А покажи меч! А ты огра видел? А он большой?",
+  "Autonoe",
+  "excited boy about nine, fast, curious",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_74a36d66c276.wav": [
+  "Я, когда вырасту, тоже в гильдию пойду. Мастер Ирма сказала — сначала подрасти. Вот обидно!",
+  "Autonoe",
+  "excited boy about nine, fast, curious",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_291d4c7f157d.wav": [
+  "Вернуть рыцаря в замок? Хорошо. Если понадобится снова — он будет здесь.",
+  "Schedar",
+  "tired guard captain, firm, practical",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_fe987fcff020.wav": [
+  "Зелья — у торговки на старой площади, клинки точит гном на рынке. А кристаллы с чудищ бери в гильдию.",
+  "Schedar",
+  "tired guard captain, firm, practical",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_0ced1eb002b9.wav": [
+  "Ступай.",
+  "Schedar",
+  "tired guard captain, firm, practical",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_956cfcba1110.wav": [
+  "Эх, беда... Гоблины на дороге стащили у меня ящик гвоздей. Новенький, кованый!",
+  "Achird",
+  "worried cart driver, simple village man",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_0147373ab917.wav": [
+  "Утащили к себе в лагерь, на восток, под обрыв. Мне туда соваться — себе дороже.",
+  "Achird",
+  "worried cart driver, simple village man",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_78ef40b1bd60.wav": [
+  "Правда? Пятнадцать монет дам, не пожалею!",
+  "Achird",
+  "worried cart driver, simple village man",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_40b427059037.wav": [
+  "Может, и сам... Да гвозди-то не мои, плотника.",
+  "Achird",
+  "worried cart driver, simple village man",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_be9dd1b19589.wav": [
+  "Мой ящик! И гвозди все целы! Держи, как обещал.",
+  "Achird",
+  "worried cart driver, simple village man",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_5a90eee4b67f.wav": [
+  "Лагерь гоблинов — на востоке, внизу, под обрывом. Ящик там где-то, у палаток.",
+  "Achird",
+  "worried cart driver, simple village man",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_2377e9c206e6.wav": [
+  "Гвозди плотнику отвёз — он тебе тоже кланяется. Посторонись, тележка!",
+  "Achird",
+  "worried cart driver, simple village man",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_5d98f05c8a5b.wav": [
+  "Слышишь колокол? Ночью наконец выспалась!",
+  "Aoede",
+  "townswoman, chatty, relieved or worried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_42b0bc2fe030.wav": [
+  "Без колокола по ночам из леса выходят мёртвые. Мы двери на засов запираем.",
+  "Aoede",
+  "townswoman, chatty, relieved or worried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_5b406a47b628.wav": [
+  "Староста в ратуше, у старой площади. Он знает, что делать.",
+  "Aoede",
+  "townswoman, chatty, relieved or worried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_7424b0726aed.wav": [
+  "Далеко на северо-западе, у гор. Спустись к реке, за мостом дорога уходит лесом. Вход — у подножия скалы, между двух огней.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_2cf96e03cad0.wav": [
+  "Склеп на северо-западе, у подножия гор. Вернись с Осколком зари.",
+  "Charon",
+  "old village elder about 65, warm, tired, worried, calm",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_68e973861328.wav": [
+  "Тише ты, рыбу распугаешь. Хотя какая тут рыба... Вторую неделю не клюёт.",
+  "Rasalgethi",
+  "old fisherman, slow, grumbling",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_794562e0487d.wav": [
+  "Вчера вместо рыбы кость вытащил. Человечью. Это всё склеп — мертвецам не лежится.",
+  "Rasalgethi",
+  "old fisherman, slow, grumbling",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_3db0105fdd02.wav": [
+  "Тряпичную? Плыла мимо, зацепилась у башни. Алёнкина, небось.",
+  "Rasalgethi",
+  "old fisherman, slow, grumbling",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_30acab1097e6.wav": [
+  "Ага. Удача мне сейчас нужна.",
+  "Rasalgethi",
+  "old fisherman, slow, grumbling",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_6c6e940f6f44.wav": [
+  "Проходи, проходи. Барон велел тебя пускать.",
+  "Algenib",
+  "Say gruffly, in the voice of an old grumpy gatekeeper: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_e1fe48945cf4.wav": [
+  "Грамота гильдии? Печать настоящая... Ладно, открываю.",
+  "Algenib",
+  "Say gruffly, in the voice of an old grumpy gatekeeper: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_8cb979154c9c.wav": [
+  "Барон в замке, у главной башни. Не заставляй его ждать.",
+  "Algenib",
+  "Say gruffly, in the voice of an old grumpy gatekeeper: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_a052d2c45544.wav": [
+  "Куда? В замок — только по делу и с бумагой.",
+  "Algenib",
+  "Say gruffly, in the voice of an old grumpy gatekeeper: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_3cfa776b9d6c.wav": [
+  "Барон принимает тех, за кого поручится гильдия авантюристов. Сделай для гильдии пару дел — получишь грамоту.",
+  "Algenib",
+  "Say gruffly, in the voice of an old grumpy gatekeeper: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_29b7f4ff856e.wav": [
+  "То-то же.",
+  "Algenib",
+  "Say gruffly, in the voice of an old grumpy gatekeeper: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_b5f55287e8e8.wav": [
+  "Ну как там барон? Говорят, у него в зале голова дракона висит. Настоящая!",
+  "Puck",
+  "young chatty guard, cheerful, a bit envious",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_fe8c65863137.wav": [
+  "У тебя грамота? Покажи Фролу — он у нас главный по воротам.",
+  "Puck",
+  "young chatty guard, cheerful, a bit envious",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_3c0be4ae480e.wav": [
+  "Эх, мне бы в авантюристы... А я тут стою, ворота сторожу.",
+  "Puck",
+  "young chatty guard, cheerful, a bit envious",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_e7d23c324147.wav": [
+  "Без грамоты гильдии не пустим, не обижайся. Гильдия — в городе, у северного обрыва.",
+  "Puck",
+  "young chatty guard, cheerful, a bit envious",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_d92d3dd62101.wav": [
+  "Дяденька... Я куклу потеряла. Мы с мамой ходили к реке, и она уплыла.",
+  "Leda",
+  "little girl about seven, shy, then happy",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_a3caeac8ac24.wav": [
+  "Её Маруськой зовут. Найдёшь?",
+  "Leda",
+  "little girl about seven, shy, then happy",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_19611bb74581.wav": [
+  "Правда-правда? Она где-то у реки, возле башни у моста!",
+  "Leda",
+  "little girl about seven, shy, then happy",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_8bf24a2157bc.wav": [
+  "Не хочу новую... Хочу Маруську.",
+  "Leda",
+  "little girl about seven, shy, then happy",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_667282c67ad4.wav": [
+  "Маруська! Мокрая вся... Спасибо! Вот, возьми — это мои монетки, я копила.",
+  "Leda",
+  "little girl about seven, shy, then happy",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_b3797904f8c9.wav": [
+  "Она у реки, возле башни у моста. В зелёном платьице.",
+  "Leda",
+  "little girl about seven, shy, then happy",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_05f80b1fcedf.wav": [
+  "Маруська тебе машет. Видишь?",
+  "Leda",
+  "little girl about seven, shy, then happy",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_3c249b45a0c3.wav": [
+  "Стой. Внизу река и мост, а за лесом — склеп. Сначала зайди к старосте — он в ратуше, у площади.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_38eab60a0469.wav": [
+  "За мостом дорога уходит лесом на северо-запад, к горам. Там кладбище и вход в склеп. А под склепом, говорят, пещеры. Там огр-сторож: ходит дозором, жрёт что попало.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_09c1a81308a0.wav": [
+  "За мостом — лесом на северо-запад, к склепу. А на востоке, под обрывом, лагерь гоблинов: не суйся без нужды.",
+  "Iapetus",
+  "Say in the voice of a stern middle-aged village guard, gruff and calm: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_91d743853782.wav": [
+  "Барон сказал — ты идёшь в склеп. Я с тобой. Мои братья там остались, пора их упокоить.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_2e6a5c0a77a7.wav": [
+  "Буду ждать. Позови, когда соберёшься.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_89af416789c5.wav": [
+  "Я служу барону. Без его слова со стены не сойду.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_1ffa3c22a5b9.wav": [
+  "Брёвна в город, опилки на лесопилку — так день и проходит.",
+  "Zubenelgenubi",
+  "young laborer, simple, a little scared",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_959d8d014131.wav": [
+  "В лесу у реки ночами огоньки бродят. Лесоруб говорит — гоблины. А я думаю, что хуже.",
+  "Zubenelgenubi",
+  "young laborer, simple, a little scared",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_0f7ad92581cd.wav": [
+  "Ищешь охрану? Я Ярослав. Топор острый, рука твёрдая, язык за зубами.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_90a124d1bcb6.wav": [
+  "Снова ты. Надумал?",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_0a23e170e875.wav": [
+  "Тридцать монет — и я хожу с тобой хоть в склеп, хоть в пещеры. Пока не отпустишь.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_fbdcf117889c.wav": [
+  "Жизнь дороже. Надумаешь — я здесь.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_2222ea2b5fe2.wav": [
+  "Река нынче неспокойная. Колесо скрипит, будто кто-то стонет под водой.",
+  "Umbriel",
+  "anxious miller, quiet, superstitious",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_45458c64f95b.wav": [
+  "О, сам герой! Я уже сочинил про тебя песню. Про колокол, про воеводу... Рифма на «склеп» — «хлеб». Не очень, да?",
+  "Fenrir",
+  "theatrical bard, playful, sing-song",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_fa8709d87344.wav": [
+  "Слушай: «Под холмом, где тьма густа, спит воевода без креста...» Нравится? Песню закончу, когда кто-нибудь его победит.",
+  "Fenrir",
+  "theatrical bard, playful, sing-song",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_8d03f5b7aebe.wav": [
+  "Может, ты? Тогда песня будет про тебя.",
+  "Fenrir",
+  "theatrical bard, playful, sing-song",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_74d13988382b.wav": [
+  "Осколок зари — частица первого рассвета. Колокол звонил его светом, и мёртвые не смели подняться.",
+  "Vindemiatrix",
+  "Say softly and serenely, like a calm priestess: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_3aa29235b669.wav": [
+  "Он в самом сердце склепа, за воеводой. Принеси его старосте — и колокол запоёт.",
+  "Vindemiatrix",
+  "Say softly and serenely, like a calm priestess: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_a15ce030d85d.wav": [
+  "Тридцать монет — и мой топор твой. Пошли.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_55bbada35143.wav": [
+  "По рукам. Веди, а я прикрою спину.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_310ebc2e6a68.wav": [
+  "Город. Можно и пивка... Ладно, шучу.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_a15fa3ef8e16.wav": [
+  "Дома. Монеты целы? Мои — целы.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_fede01c53dd1.wav": [
+  "Опять в темноту. За такие деньги — можно.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_e3c53e11f4f8.wav": [
+  "Не отставай. Тут каждая тень кусается.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_2f170d66e5c6.wav": [
+  "Гости! Топор наготове.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_cbe61f18dfe1.wav": [
+  "Ну, держитесь, костяшки!",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_bc8c69048029.wav": [
+  "Готов.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_bd506e640279.wav": [
+  "Следующий!",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_6b0ae261342d.wav": [
+  "Ты бледный! Выпей зелье, живо!",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_8c80f7f9b839.wav": [
+  "Держись, я отвлеку!",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_c8e6ac85ad1c.wav": [
+  "Барон велел — я с тобой. Мой меч к твоим услугам.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_c5be19cc0426.wav": [
+  "За барона и за город. Веди.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_4aeb7dd399a2.wav": [
+  "Город цел. Значит, не зря мы ходили.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_8bf4456b9cea.wav": [
+  "Отдохнём — и снова в путь.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_79adac061e08.wav": [
+  "Склеп... Здесь сгинули мои братья. Отомстим.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_2fc8d2367433.wav": [
+  "Держись рядом. Щит у меня крепкий.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_376c7dc11663.wav": [
+  "Встань за мной!",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_5972cad47dfd.wav": [
+  "Ты ранен! Отступи, я прикрою!",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_24e4d6265533.wav": [
+  "Пей зелье, я задержу их!",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
  ]
 }
