@@ -35,6 +35,8 @@ func build_level(spawn: String = "") -> Level:
 	_build_bell()
 	_build_camp()
 	_build_people()
+	_sync_quest_items()
+	Game.changed.connect(_sync_quest_items)
 	var sp: Dictionary = data["spawns"].get(spawn, data["spawns"]["start"])
 	var p := xz(sp["at"])
 	add_player(p + Vector3.UP * 0.05, deg_to_rad(float(sp.get("yaw", 0))))
@@ -519,6 +521,34 @@ func _build_people() -> void:
 		add_child(hb)
 		hb.setup(str(h["name"]))
 		hb.position = xz(h["at"])
+
+
+var _qitems := {}     # вещь → узел
+
+
+## Вещи для заданий жителей (quest_items): лежат, пока задание на нужном этапе и вещь не взята.
+func _sync_quest_items() -> void:
+	if not is_inside_tree() and not _qitems.is_empty():
+		return
+	for d in data.get("quest_items", []):
+		var it := str(d["item"])
+		var want := QuestItem.wanted(d)
+		var has: bool = _qitems.has(it) and is_instance_valid(_qitems[it])
+		if want and not has:
+			var q := QuestItem.new()
+			add_child(q)
+			q.setup(d)
+			q.position = xz(d["at"])
+			q.rotation.y = deg_to_rad(float(d.get("yaw", 0)))
+			_qitems[it] = q
+		elif not want and has:
+			(_qitems[it] as Node).queue_free()
+			_qitems.erase(it)
+
+
+func _exit_tree() -> void:
+	if Game.changed.is_connected(_sync_quest_items):
+		Game.changed.disconnect(_sync_quest_items)
 
 
 ## [signal arg="…"] из разговоров.

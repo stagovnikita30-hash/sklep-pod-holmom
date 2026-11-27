@@ -117,27 +117,53 @@ prop("building_watermill_blue", -36, -49, 180, 6.0)
 R = "res://assets/kaykit/adventurers/characters/"
 
 
-def npc(id_, name, dlg, model, at, yaw=0, path=None, items=None, look=None, height=1.95):
+def npc(id_, name, dlg, model, at, yaw=0, path=None, items=None, look=None, height=1.95, **life):
+    """life: anim — поза, когда стоит; work, work_every — работа на месте; cart — тележка (goods, logs)."""
     n = {"id": id_, "name": name, "dialogue": "res://dialogue/" + dlg + ".dtl", "model": R + model + ".glb",
          "items": items or [], "height": height, "at": at, "yaw": yaw, "gen": G}
     if path:
         n["path"] = path
     if look:
         n["look"] = look
+    n.update(life)
     d["npcs"].append(n)
 
 
 npc("Мастер Ирма", "Мастер Ирма", "guild", "Rogue", [-10.4, -21.5], -90, items=["2H_Crossbow"])      # гильдия авантюристов
-npc("Гном-кузнец", "Гном-кузнец", "smith_gnome", "Barbarian", [-13.5, 47.5], 90, look="gnome", height=1.35)
+npc("Гном-кузнец", "Гном-кузнец", "smith_gnome", "Barbarian", [-13.5, 47.5], -90, look="gnome", height=1.35,
+    work="1H_Melee_Attack_Chop", work_every=1.7)
 npc("Мельник", "Мельник", "miller", "Barbarian", [-33, -45], 160)
 npc("Барон Всеволод", "Барон Всеволод", "baron", "Barbarian", [54.0, 40.5], 90, look="baron", height=2.05)   # в замке
 npc("Капитан стражи", "Капитан стражи", "captain", "Knight", [58, 36], -120, items=["1H_Sword", "Round_Shield"])
 npc("Горожанка", "Горожанка", "citizen", "Rogue", [-3, 30], 0, path=[[-3, 30], [-3, 44], [-7, 50], [-3, 60]])
 npc("Торговец", "Торговец", "trader", "Rogue_Hooded", [3, 50], 180, path=[[3, 50], [3, 40], [7, 34]])
-npc("Подмастерье", "Подмастерье", "citizen", "Rogue", [12, 36], -90, path=[[12, 36], [24, 35], [34, 36]])
+npc("Подмастерье", "Подмастерье", "apprentice", "Rogue", [12, 36], -90, path=[[12, 36], [24, 35], [34, 36]])
 npc("Лесоруб", "Лесоруб", "woodcutter", "Barbarian", [-58, 32], 60, path=[[-58, 32], [-44, 38], [-30, 40], [-14, 44]], items=["1H_Axe"])
 npc("Привратник Фрол", "Привратник Фрол", "gate_frol", "Knight", [41.4, 34.9], 90, items=["1H_Sword", "Round_Shield"])
 npc("Привратник Савва", "Привратник Савва", "gate_savva", "Knight", [41.6, 40.5], 90, items=["1H_Sword"])
+
+# ---------------------------------------------------------------- 27.11: больше жителей, у каждого свои реплики и дела
+npc("Возчик Тимофей", "Возчик Тимофей", "carter", "Barbarian", [2.0, 40.0], 0, path=[[2.0, 40.0], [2.0, 30.0], [2.0, 18.0], [4.0, 9.0]],
+    cart="goods")
+npc("Пекарь Степан", "Пекарь Степан", "baker", "Barbarian", [13.2, 36.0], -90, look="baker", height=1.95,
+    work="Interact", work_every=3.2)
+npc("Алёнка", "Алёнка", "girl", "Rogue", [-3.4, 8.8], 180, look="girl", height=1.25)
+npc("Рыбак Ефим", "Рыбак Ефим", "fisher", "Barbarian", [-5.0, -51.8], 0, look="fisher", height=1.9, anim="Sit_Floor_Idle")
+npc("Бабка Матрёна", "Бабка Матрёна", "granny", "Rogue_Hooded", [-6.2, -0.6], 180, look="granny", height=1.65, anim="Sit_Floor_Idle")
+npc("Менестрель Лука", "Менестрель Лука", "minstrel", "Rogue", [12.6, 50.2], -90, look="minstrel", height=1.9,
+    work="Cheer", work_every=4.5)
+npc("Мальчишка Петька", "Мальчишка Петька", "boy", "Rogue", [-4.0, 38.5], 90, look="boy", height=1.2,
+    path=[[-4.0, 38.5], [4.0, 38.5], [4.0, 52.0], [-4.0, 52.0], [-4.0, 40.0]])
+npc("Жрица Агафья", "Жрица Агафья", "priestess", "Mage", [0.0, 64.5], 0, look="priestess", height=1.95)
+npc("Подручный Митяй", "Подручный Митяй", "logger", "Barbarian", [-58.0, 36.0], 90, path=[[-58.0, 36.0], [-44.0, 38.0], [-30.0, 40.0],
+    [-16.0, 44.0]], cart="logs")
+
+# вещи для заданий жителей: лежат, пока задание взято (World._sync_quest_items)
+d["quest_items"] = [
+    {"item": "nails", "title": "Ящик гвоздей", "quest": "q_nails", "at": [86.5, -13.0], "model": "hex/crate_B_big.gltf", "scale": 2.0},
+    {"item": "flour", "title": "Мешок муки", "quest": "q_flour", "at": [-30.0, -45.0], "model": "hex/sack.gltf", "scale": 2.6},
+    {"item": "doll", "title": "Кукла Маруська", "quest": "q_doll", "at": [13.5, -50.5], "model": "hex/sack.gltf", "scale": 1.1},
+]
 
 io.open(PATH, "w", encoding="utf-8", newline="\n").write(json.dumps(d, ensure_ascii=False, indent=1) + "\n")
 print("город: зданий и вещей %d, жителей %d, площадок %d, дорог %d" % (

@@ -366,9 +366,11 @@
     -13.5,
     47.5
    ],
-   "yaw": 90,
+   "yaw": -90,
    "gen": "town",
-   "look": "gnome"
+   "look": "gnome",
+   "work": "1H_Melee_Attack_Chop",
+   "work_every": 1.7
   },
   {
    "id": "Мельник",
@@ -479,7 +481,7 @@
   {
    "id": "Подмастерье",
    "name": "Подмастерье",
-   "dialogue": "res://dialogue/citizen.dtl",
+   "dialogue": "res://dialogue/apprentice.dtl",
    "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
    "items": [],
    "height": 1.95,
@@ -570,6 +572,205 @@
    ],
    "yaw": 90,
    "gen": "town"
+  },
+  {
+   "id": "Возчик Тимофей",
+   "name": "Возчик Тимофей",
+   "dialogue": "res://dialogue/carter.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+   "items": [],
+   "height": 1.95,
+   "at": [
+    2.0,
+    40.0
+   ],
+   "yaw": 0,
+   "gen": "town",
+   "path": [
+    [
+     2.0,
+     40.0
+    ],
+    [
+     2.0,
+     30.0
+    ],
+    [
+     2.0,
+     18.0
+    ],
+    [
+     4.0,
+     9.0
+    ]
+   ],
+   "cart": "goods"
+  },
+  {
+   "id": "Пекарь Степан",
+   "name": "Пекарь Степан",
+   "dialogue": "res://dialogue/baker.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+   "items": [],
+   "height": 1.95,
+   "at": [
+    13.2,
+    36.0
+   ],
+   "yaw": -90,
+   "gen": "town",
+   "look": "baker",
+   "work": "Interact",
+   "work_every": 3.2
+  },
+  {
+   "id": "Алёнка",
+   "name": "Алёнка",
+   "dialogue": "res://dialogue/girl.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
+   "items": [],
+   "height": 1.25,
+   "at": [
+    -3.4,
+    8.8
+   ],
+   "yaw": 180,
+   "gen": "town",
+   "look": "girl"
+  },
+  {
+   "id": "Рыбак Ефим",
+   "name": "Рыбак Ефим",
+   "dialogue": "res://dialogue/fisher.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+   "items": [],
+   "height": 1.9,
+   "at": [
+    -5.0,
+    -51.8
+   ],
+   "yaw": 0,
+   "gen": "town",
+   "look": "fisher",
+   "anim": "Sit_Floor_Idle"
+  },
+  {
+   "id": "Бабка Матрёна",
+   "name": "Бабка Матрёна",
+   "dialogue": "res://dialogue/granny.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Rogue_Hooded.glb",
+   "items": [],
+   "height": 1.65,
+   "at": [
+    -6.2,
+    -0.6
+   ],
+   "yaw": 180,
+   "gen": "town",
+   "look": "granny",
+   "anim": "Sit_Floor_Idle"
+  },
+  {
+   "id": "Менестрель Лука",
+   "name": "Менестрель Лука",
+   "dialogue": "res://dialogue/minstrel.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
+   "items": [],
+   "height": 1.9,
+   "at": [
+    12.6,
+    50.2
+   ],
+   "yaw": -90,
+   "gen": "town",
+   "look": "minstrel",
+   "work": "Cheer",
+   "work_every": 4.5
+  },
+  {
+   "id": "Мальчишка Петька",
+   "name": "Мальчишка Петька",
+   "dialogue": "res://dialogue/boy.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
+   "items": [],
+   "height": 1.2,
+   "at": [
+    -4.0,
+    38.5
+   ],
+   "yaw": 90,
+   "gen": "town",
+   "path": [
+    [
+     -4.0,
+     38.5
+    ],
+    [
+     4.0,
+     38.5
+    ],
+    [
+     4.0,
+     52.0
+    ],
+    [
+     -4.0,
+     52.0
+    ],
+    [
+     -4.0,
+     40.0
+    ]
+   ],
+   "look": "boy"
+  },
+  {
+   "id": "Жрица Агафья",
+   "name": "Жрица Агафья",
+   "dialogue": "res://dialogue/priestess.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Mage.glb",
+   "items": [],
+   "height": 1.95,
+   "at": [
+    0.0,
+    64.5
+   ],
+   "yaw": 0,
+   "gen": "town",
+   "look": "priestess"
+  },
+  {
+   "id": "Подручный Митяй",
+   "name": "Подручный Митяй",
+   "dialogue": "res://dialogue/logger.dtl",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+   "items": [],
+   "height": 1.95,
+   "at": [
+    -58.0,
+    36.0
+   ],
+   "yaw": 90,
+   "gen": "town",
+   "path": [
+    [
+     -58.0,
+     36.0
+    ],
+    [
+     -44.0,
+     38.0
+    ],
+    [
+     -30.0,
+     40.0
+    ],
+    [
+     -16.0,
+     44.0
+    ]
+   ],
+   "cart": "logs"
   }
  ],
  "herbs": [
@@ -2071,5 +2272,40 @@
   "r": 22.5,
   "seg": 18,
   "gate_angle": 186
- }
+ },
+ "quest_items": [
+  {
+   "item": "nails",
+   "title": "Ящик гвоздей",
+   "quest": "q_nails",
+   "at": [
+    86.5,
+    -13.0
+   ],
+   "model": "hex/crate_B_big.gltf",
+   "scale": 2.0
+  },
+  {
+   "item": "flour",
+   "title": "Мешок муки",
+   "quest": "q_flour",
+   "at": [
+    -30.0,
+    -45.0
+   ],
+   "model": "hex/sack.gltf",
+   "scale": 2.6
+  },
+  {
+   "item": "doll",
+   "title": "Кукла Маруська",
+   "quest": "q_doll",
+   "at": [
+    13.5,
+    -50.5
+   ],
+   "model": "hex/sack.gltf",
+   "scale": 1.1
+  }
+ ]
 }

@@ -38,17 +38,27 @@ file_logging/max_log_files=20
 
 directories/dch_directory={}
 directories/dtl_directory={
+"apprentice": "res://dialogue/apprentice.dtl",
+"baker": "res://dialogue/baker.dtl",
 "baron": "res://dialogue/baron.dtl",
+"boy": "res://dialogue/boy.dtl",
 "captain": "res://dialogue/captain.dtl",
+"carter": "res://dialogue/carter.dtl",
 "citizen": "res://dialogue/citizen.dtl",
 "elder": "res://dialogue/elder.dtl",
+"fisher": "res://dialogue/fisher.dtl",
 "gate_frol": "res://dialogue/gate_frol.dtl",
 "gate_savva": "res://dialogue/gate_savva.dtl",
+"girl": "res://dialogue/girl.dtl",
+"granny": "res://dialogue/granny.dtl",
 "guard": "res://dialogue/guard.dtl",
 "guild": "res://dialogue/guild.dtl",
 "herbalist": "res://dialogue/herbalist.dtl",
+"logger": "res://dialogue/logger.dtl",
 "merchant": "res://dialogue/merchant.dtl",
 "miller": "res://dialogue/miller.dtl",
+"minstrel": "res://dialogue/minstrel.dtl",
+"priestess": "res://dialogue/priestess.dtl",
 "smith_gnome": "res://dialogue/smith_gnome.dtl",
 "trader": "res://dialogue/trader.dtl",
 "woodcutter": "res://dialogue/woodcutter.dtl"

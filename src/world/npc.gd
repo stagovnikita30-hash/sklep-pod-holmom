@@ -3,6 +3,8 @@ extends Interactable
 ## Житель деревни: стоит, дышит, поворачивается к герою; E — разговор из файла .dtl (data/world.json → npcs).
 ## path — маршрут [[x, z], …]: ходит по нему туда-обратно; герой рядом — останавливается и смотрит на него.
 ## look — облик из data/looks.json (гном-кузнец и т. п.).
+## Своя жизнь: anim — поза, когда стоит (сидит на земле, на лавке); work — работа на месте (молот, топор), раз в work_every с;
+## cart — толкает перед собой тележку (goods — ящики и мешки, logs — брёвна), колёса крутятся на ходу.
 ## Не враг: не в группах hurtable и lock_target — меч, магия и захват цели его не трогают.
 
 const TURN_RATE := 6.0
@@ -19,6 +21,12 @@ var _wp := 0
 var _dir := 1
 var _pause := 0.0
 const WALK := 1.25
+var idle_anim := "Idle"
+var work_anim := ""
+var work_every := 2.5
+var _work_t := 0.0
+var _cart: Node3D
+var _wheels: Array = []
 
 
 func setup(d: Dictionary) -> Npc:
@@ -38,9 +46,76 @@ func setup(d: Dictionary) -> Npc:
 		view.apply_look(look)
 	elif view.scene_mode:
 		view.show_items(d.get("items", []))
-	view.play("Idle", 0.0)
+	idle_anim = str(d.get("anim", "Idle")) if view.has_clip(str(d.get("anim", "Idle"))) else "Idle"
+	work_anim = str(d.get("work", "")) if view.has_clip(str(d.get("work", ""))) else ""
+	work_every = float(d.get("work_every", 2.5))
+	_work_t = randf() * work_every
+	view.play(idle_anim, 0.0)
 	add_child(Prop.box_shape(Vector3(0.9, 1.9, 0.9)))
+	if d.has("cart"):
+		_build_cart(str(d["cart"]))
 	return self
+
+
+## Ручная тележка перед жителем: кузов, два колеса, ручки к рукам; груз — ящики с мешками или брёвна.
+func _build_cart(load_kind: String) -> void:
+	_cart = Node3D.new()
+	_cart.name = "Тележка"
+	_cart.position = Vector3(0.0, 0.0, -1.35)
+	add_child(_cart)
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.52, 0.36, 0.22)
+	wood.roughness = 0.9
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.3, 0.2, 0.12)
+	dark.roughness = 0.9
+	_box(_cart, Vector3(0, 0.62, 0), Vector3(1.1, 0.12, 1.3), wood)
+	for sx in [-1.0, 1.0]:
+		_box(_cart, Vector3(sx * 0.55, 0.82, 0), Vector3(0.06, 0.32, 1.3), wood)
+		_box(_cart, Vector3(sx * 0.3, 0.78, 0.95), Vector3(0.07, 0.07, 0.8), dark)       # ручки к жителю
+		var w := MeshInstance3D.new()
+		var cy := CylinderMesh.new()
+		cy.top_radius = 0.36
+		cy.bottom_radius = 0.36
+		cy.height = 0.1
+		cy.radial_segments = 10
+		w.mesh = cy
+		w.material_override = dark
+		w.rotation.z = PI * 0.5
+		w.position = Vector3(sx * 0.62, 0.36, 0.0)
+		_cart.add_child(w)
+		_wheels.append(w)
+	if load_kind == "logs":
+		for i in 3:
+			var lg := MeshInstance3D.new()
+			var lc := CylinderMesh.new()
+			lc.top_radius = 0.14
+			lc.bottom_radius = 0.14
+			lc.height = 1.5
+			lg.mesh = lc
+			lg.material_override = wood
+			lg.rotation.x = PI * 0.5
+			lg.position = Vector3((i - 1) * 0.3, 0.84 + (0.22 if i == 1 else 0.0), 0.0)
+			_cart.add_child(lg)
+	else:
+		for m in [["hex/crate_A_big.gltf", Vector3(-0.22, 0.68, -0.2), 1.6], ["hex/sack.gltf", Vector3(0.25, 0.68, 0.25), 2.0],
+				["hex/barrel.gltf", Vector3(0.22, 0.68, -0.3), 1.5]]:
+			var ps := load("res://assets/kaykit/" + str(m[0])) as PackedScene
+			if ps != null:
+				var it := ps.instantiate() as Node3D
+				it.position = m[1]
+				it.scale = Vector3.ONE * float(m[2])
+				_cart.add_child(it)
+
+
+func _box(parent: Node3D, pos: Vector3, size: Vector3, mat: Material) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.position = pos
+	parent.add_child(mi)
 
 
 func place(pos: Vector3, yaw: float) -> void:
@@ -79,17 +154,30 @@ func _physics_process(dt: float) -> void:
 		to.y = 0.0
 		if to.length() > 0.1:
 			_want_yaw = PlayerRules.yaw_of(to)
-		view.play("Idle", 0.25)
+		view.play(idle_anim, 0.25)
 	elif lvl != null and not lvl.dialogue.talking and now > _talk_until:
 		_want_yaw = _home_yaw
+		_work_tick(dt, near)
 	rotation.y = PlayerRules.turn_toward(rotation.y, _want_yaw, TURN_RATE, dt)
+
+
+## Работа на месте: удар молотом или топором раз в work_every секунд; герой рядом — прерывается.
+func _work_tick(dt: float, near: bool) -> void:
+	if work_anim == "" or near:
+		return
+	_work_t -= dt
+	if _work_t <= 0.0:
+		_work_t = work_every
+		view.play_from(work_anim, 0.0, 1.0, 0.12)
+	elif _work_t < work_every - 1.1:
+		view.play(idle_anim, 0.3)
 
 
 ## Идти к следующей точке маршрута (по земле), в конце — пауза и обратно.
 func _walk(dt: float) -> void:
 	if _pause > 0.0:
 		_pause -= dt
-		view.play("Idle", 0.25)
+		view.play(idle_anim, 0.25)
 		return
 	var target: Vector3 = path[_wp]
 	var to := target - global_position
@@ -110,6 +198,8 @@ func _walk(dt: float) -> void:
 	_home_yaw = _want_yaw
 	rotation.y = PlayerRules.turn_toward(rotation.y, _want_yaw, TURN_RATE, dt)
 	view.play("Walk", 0.25, 1.0)
+	for w in _wheels:
+		(w as Node3D).rotate_x(-WALK * dt / 0.36)
 
 
 func debug_state() -> Dictionary:
