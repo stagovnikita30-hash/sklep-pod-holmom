@@ -140,6 +140,7 @@ func _physics_process(dt: float) -> void:
 			"cam": roundi(rad_to_deg(level.camera_rig.yaw)) if level.camera_rig != null else 0, "face": roundi(rad_to_deg(p.facing_yaw)),
 			"vel": [snappedf(p.velocity.x, 0.1), snappedf(p.velocity.z, 0.1)],
 			"lock": str(p.lock_target.name) if p.lock_target != null else "",
+			"music": str(Audio.get("_base_theme")) + ("/boss" if bool(Audio.get("_boss")) else ""),
 			"hold": level.camera_rig != null and not is_nan(level.camera_rig.get("_hold_yaw")),
 			"foes": _foes(p, 6.5, true).map(func(e): return str(e.name)),
 			"in": [snappedf(Input.get_axis("move_left", "move_right"), 0.01), snappedf(Input.get_axis("move_forward", "move_back"), 0.01)]})

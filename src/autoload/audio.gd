@@ -380,6 +380,9 @@ func _crossfade_loop(player: AudioStreamPlayer, name: String, db: float, pitch: 
 	var ogg := s as AudioStreamOggVorbis
 	if ogg != null:
 		ogg.loop = true
+	var mp3 := s as AudioStreamMP3
+	if mp3 != null:
+		mp3.loop = true
 	var wav := s as AudioStreamWAV
 	if wav != null:
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD

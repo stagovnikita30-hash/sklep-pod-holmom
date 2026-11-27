@@ -689,7 +689,7 @@ func _lock_start(l: Dictionary) -> void:
 			else:
 				(e as Boss).wake()
 			hud.show_boss(e, str(e.d.get("name", "")))
-			Audio.music("menu")       # эпичная главная тема — на бой с боссом
+			Audio.music("boss_battle")       # «Medieval: Battle» (RandomMind, CC0) — бой с боссом
 	Trace.line("lock %s start" % str(l["room"]))
 	if _trial_room == str(l["room"]) and _trial_t < 0.0:
 		_trial_t = 0.0

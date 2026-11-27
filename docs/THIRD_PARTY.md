@@ -88,6 +88,9 @@
 | Звук пещеры: «Loopable dungeon ambience» (`audio/music/amb_cave_wind.ogg`) | JaggedStone, opengameart.org/content/loopable-dungeon-ambience | CC0 |
 | Звук пещеры: «Dark Cavern Ambient» 1 и 2 (`audio/sfx/idle_cavern.ogg`, `audio/music/amb_cave_dark.ogg`) | Paul Wortmann, opengameart.org/content/dark-cavern-ambient | CC0 |
 | Звук пещеры: «Dungeon Ambience» (`audio/sfx/idle_dungeon.ogg`) | yd, opengameart.org/content/dungeon-ambience | CC0 |
+| Музыка деревни «Medieval: The Old Tower Inn» (`audio/music/village.wav`, файл `Loop_The_Old_Tower_Inn.wav`) | RandomMind, opengameart.org/content/medieval-the-old-tower-inn | **CC0** (проверено на странице 27.11.2026) |
+| Музыка полей и леса «Medieval: Exploration» (`audio/music/explore.mp3`, файл `Exploration_0.mp3`) | RandomMind, opengameart.org/content/medieval-exploration | **CC0** (проверено 27.11.2026) |
+| Музыка боя с боссом «Medieval: Battle» (`audio/music/boss_battle.mp3`, файл `battle_8.mp3`) | RandomMind, opengameart.org/content/medieval-battle | **CC0** (проверено 27.11.2026) |
 | Музыка главного меню «Ashbringer» (`audio/music/menu.wav`, перекодировано в 16 бит 32 кГц) | William Hector, opengameart.org/content/ashbringer-epic-main-menu-theme | CC-BY 4.0 (автор указан внизу главного меню) |
 | Обложка главного меню (`art/menu/keyart.jpg`) | ChatGPT (изображение по коллажу листов персонажей игры) | создано для проекта |
 

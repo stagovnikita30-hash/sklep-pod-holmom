@@ -37,7 +37,8 @@ func build_level(spawn: String = "") -> Level:
 	grow_grass_now()
 	Fx.prewarm(self)
 	Audio.set_zone("outdoor")
-	Audio.music("menu")       # главная тема (своя деревенская — когда капитан одобрит скачивание CC0)
+	_music_zone = ""
+	_music_tick(0.0)
 	if not Game.has_flag("seen_world"):
 		Game.set_flag("seen_world")
 		hud.banner("Деревня у холма", 3.0)
@@ -425,6 +426,28 @@ func on_dialogue_signal(arg: String) -> void:
 			push_warning("разговор: неизвестный сигнал " + arg)
 
 
+# ---------------------------------------------------------------- музыка по месту
+
+var _music_zone := ""
+var _music_t := 0.0
+
+
+## В деревне и на торговой площади — спокойная «The Old Tower Inn», в полях, в лесу и у кладбища — «Exploration»
+## (обе — RandomMind, CC0). Граница с запасом, чтобы на краю музыка не прыгала туда-сюда.
+func _music_tick(dt: float) -> void:
+	_music_t -= dt
+	if player == null or _music_t > 0.0:
+		return
+	_music_t = 0.5
+	var p := player.global_position
+	var margin := 6.0 if _music_zone == "village" else 0.0
+	var in_town := p.x > -30.0 - margin and p.x < 30.0 + margin and p.z > -28.0 - margin and p.z < 80.0 + margin
+	var zone := "village" if in_town else "explore"
+	if zone != _music_zone:
+		_music_zone = zone
+		Audio.music(zone)
+
+
 # ---------------------------------------------------------------- деревья
 
 func _tree_count() -> int:
@@ -542,6 +565,7 @@ func _build_grass() -> void:
 
 func _process(dt: float) -> void:
 	super._process(dt)
+	_music_tick(dt)
 	if player == null or _grass_holder == null:
 		return
 	var hp := Vector2(player.global_position.x, player.global_position.z)
