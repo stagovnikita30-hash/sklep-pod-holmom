@@ -102,8 +102,8 @@
       "model": "gemini-3.8-flash-lite-tts"
     },
     "Мальчишка Петька": {
-      "voice": "Autonoe",
-      "tag": "excited boy about nine, fast, curious",
+      "voice": "Puck",
+      "tag": "excited village boy about ten, fast, curious, high voice",
       "model": "gemini-3.8-flash-lite-tts"
     },
     "Жрица Агафья": {
@@ -138,7 +138,7 @@
       "tag": "anxious miller, quiet, superstitious"
     },
     "Торговец": {
-      "voice": "Puck",
+      "voice": "Achird",
       "tag": "pushy market trader, fast, salesy"
     }
   },
@@ -155,13 +155,13 @@
     },
     "cultist_death": {
       "text": "Склеп… помнит… тебя…",
-      "voice": "Sadachbia",
-      "tag": "nervous fanatic cultist, giggling, unhinged"
+      "voice": "Pulcherrima",
+      "tag": "nervous fanatic cultist woman, giggling, unhinged"
     },
     "cultist_react": {
       "text": "Хозяин склепа видит тебя, чужак!",
-      "voice": "Sadachbia",
-      "tag": "nervous fanatic cultist, giggling, unhinged"
+      "voice": "Pulcherrima",
+      "tag": "nervous fanatic cultist woman, giggling, unhinged"
     },
     "witch_react": {
       "text": "Какой храбрый рыцарь! Оставлю себе.",
@@ -172,6 +172,16 @@
       "text": "Гр-р! Огр сердится!",
       "voice": "Algenib",
       "tag": "huge ogre chieftain, very low slow voice, hungry, mocking"
+    },
+    "cultist_alert": {
+      "text": "Чужак! Хозяйка склепа будет довольна!",
+      "voice": "Pulcherrima",
+      "tag": "nervous fanatic cultist woman, giggling, unhinged"
+    },
+    "cultist_hurt": {
+      "text": "Ай! Больно... Больно, но сладко!",
+      "voice": "Pulcherrima",
+      "tag": "nervous fanatic cultist woman, giggling, unhinged"
     }
   },
   "reuse": {
@@ -189,8 +199,6 @@
     "bull_hurt": "bull_hurt_0.wav",
     "bull_death": "bull_death_0.wav",
     "bull_react": "bull_react_0.wav",
-    "cultist_alert": "cultist_alert_0.wav",
-    "cultist_hurt": "cultist_hurt_0.wav",
     "dark_knight_alert": "dark_knight_alert_0.wav",
     "dark_knight_hurt": "dark_knight_hurt_0.wav",
     "dark_knight_death": "dark_knight_death_0.wav",

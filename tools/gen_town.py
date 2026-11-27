@@ -140,8 +140,8 @@ npc("Рыцарь Ратибор", "Рыцарь Ратибор", "knight", "Kni
 npc("Барон Всеволод", "Барон Всеволод", "baron", "Barbarian", [54.0, 40.5], 90, look="baron", height=2.05)   # в замке
 npc("Капитан стражи", "Капитан стражи", "captain", "Knight", [58, 36], -120, items=["1H_Sword", "Round_Shield"])
 npc("Горожанка", "Горожанка", "citizen", "Rogue", [-3, 30], 0, path=[[-3, 30], [-3, 44], [-7, 50], [-3, 60]])
-npc("Торговец", "Торговец", "trader", "Rogue_Hooded", [3, 50], 180, path=[[3, 50], [3, 40], [7, 34]])
-npc("Подмастерье", "Подмастерье", "apprentice", "Rogue", [12, 36], -90, path=[[12, 36], [24, 35], [34, 36]])
+npc("Торговец", "Торговец", "trader", "Barbarian", [3, 50], 180, path=[[3, 50], [3, 40], [7, 34]], look="trader")
+npc("Подмастерье", "Подмастерье", "apprentice", "Barbarian", [12, 36], -90, path=[[12, 36], [24, 35], [34, 36]], look="apprentice", height=1.7)
 npc("Лесоруб", "Лесоруб", "woodcutter", "Barbarian", [-58, 32], 60, path=[[-58, 32], [-44, 38], [-30, 40], [-14, 44]], items=["1H_Axe"])
 npc("Привратник Фрол", "Привратник Фрол", "gate_frol", "Knight", [41.4, 34.9], 90, items=["1H_Sword", "Round_Shield"])
 npc("Привратник Савва", "Привратник Савва", "gate_savva", "Knight", [41.6, 40.5], 90, items=["1H_Sword"])
@@ -154,9 +154,9 @@ npc("Пекарь Степан", "Пекарь Степан", "baker", "Barbaria
 npc("Алёнка", "Алёнка", "girl", "Rogue", [-3.4, 8.8], 180, look="girl", height=1.25)
 npc("Рыбак Ефим", "Рыбак Ефим", "fisher", "Barbarian", [-5.0, -51.8], 0, look="fisher", height=1.9, anim="Sit_Floor_Idle")
 npc("Бабка Матрёна", "Бабка Матрёна", "granny", "Rogue_Hooded", [-6.2, -0.6], 180, look="granny", height=1.65, anim="Sit_Floor_Idle")
-npc("Менестрель Лука", "Менестрель Лука", "minstrel", "Rogue", [12.6, 50.2], -90, look="minstrel", height=1.9,
+npc("Менестрель Лука", "Менестрель Лука", "minstrel", "Barbarian", [12.6, 50.2], -90, look="minstrel", height=1.9,
     work="Cheer", work_every=4.5)
-npc("Мальчишка Петька", "Мальчишка Петька", "boy", "Rogue", [-4.0, 38.5], 90, look="boy", height=1.2,
+npc("Мальчишка Петька", "Мальчишка Петька", "boy", "Barbarian", [-4.0, 38.5], 90, look="boy", height=1.2,
     path=[[-4.0, 38.5], [4.0, 38.5], [4.0, 52.0], [-4.0, 52.0], [-4.0, 40.0]])
 npc("Жрица Агафья", "Жрица Агафья", "priestess", "Mage", [0.0, 64.5], 0, look="priestess", height=1.95)
 npc("Подручный Митяй", "Подручный Митяй", "logger", "Barbarian", [-58.0, 36.0], 90, path=[[-58.0, 36.0], [-44.0, 38.0], [-30.0, 40.0],

@@ -488,7 +488,7 @@
    "id": "Торговец",
    "name": "Торговец",
    "dialogue": "res://dialogue/trader.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Rogue_Hooded.glb",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
    "items": [],
    "height": 1.95,
    "at": [
@@ -510,15 +510,16 @@
      7,
      34
     ]
-   ]
+   ],
+   "look": "trader"
   },
   {
    "id": "Подмастерье",
    "name": "Подмастерье",
    "dialogue": "res://dialogue/apprentice.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
    "items": [],
-   "height": 1.95,
+   "height": 1.7,
    "at": [
     12,
     36
@@ -538,7 +539,8 @@
      34,
      36
     ]
-   ]
+   ],
+   "look": "apprentice"
   },
   {
    "id": "Лесоруб",
@@ -708,7 +710,7 @@
    "id": "Менестрель Лука",
    "name": "Менестрель Лука",
    "dialogue": "res://dialogue/minstrel.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
    "items": [],
    "height": 1.9,
    "at": [
@@ -725,7 +727,7 @@
    "id": "Мальчишка Петька",
    "name": "Мальчишка Петька",
    "dialogue": "res://dialogue/boy.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
+   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
    "items": [],
    "height": 1.2,
    "at": [
