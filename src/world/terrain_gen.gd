@@ -77,6 +77,11 @@ func grass_density(x: float, z: float) -> float:
 	return clampf(_n2.get_noise_2d(x * 0.6 + 40.0, z * 0.6) * 0.9 + 0.62, 0.08, 1.0)
 
 
+## Густота травы 0..1 в точке, 0 — расти нельзя. Мир берёт её из запечённой таблицы (быстро), арена считает.
+func grass_fast(x: float, z: float) -> float:
+	return grass_density(x, z) if grass_ok(x, z) else 0.0
+
+
 ## Можно ли растить траву: не в воде и не на крутом склоне.
 func grass_ok(x: float, z: float) -> bool:
 	if height(x, z) < WATER_Y + 0.25 or PuzzleYard.paved(x, z):

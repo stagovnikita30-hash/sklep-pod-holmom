@@ -7,7 +7,7 @@ extends Level
 const SPAWN := Vector3(0.0, 0.0, 6.0)
 const GRASS_DENSITY := 20.0         # травинок на м² (в гуще; на пролысинах меньше)
 const GRASS_RADIUS := 42.0
-const GRASS_CHUNK := 16.0
+const GRASS_CHUNK := 8.0           # мелкие куски: один кусок за кадр — без рывков при ходьбе
 
 var terrain := TerrainGen.new()
 var _rng := RandomNumberGenerator.new()
@@ -192,10 +192,10 @@ func _grass_chunk(x0: float, z0: float, blade: Mesh, mat: Material, limit: float
 	for i in count:
 		var x := x0 + _rng.randf() * GRASS_CHUNK
 		var z := z0 + _rng.randf() * GRASS_CHUNK
-		if (limit > 0.0 and Vector2(x, z).length() > limit) or not terrain.grass_ok(x, z):
+		if limit > 0.0 and Vector2(x, z).length() > limit:
 			continue
-		var dens := terrain.grass_density(x, z)
-		if _rng.randf() > dens:
+		var dens := terrain.grass_fast(x, z)
+		if dens <= 0.0 or _rng.randf() > dens:
 			continue
 		var s := _rng.randf_range(0.55, 1.0) * lerpf(0.7, 1.15, dens)
 		var basis := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(0.8, 1.3), s))

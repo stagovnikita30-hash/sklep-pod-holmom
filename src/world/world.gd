@@ -807,10 +807,10 @@ var _grass_holder: Node3D
 var _grass_blade: Mesh
 var _grass_mat: Material
 var _grass_chunks := {}           # Vector2i → MultiMeshInstance3D (или null — пусто)
-const GRASS_NEAR := 56.0
+const GRASS_NEAR := 44.0         # дальше трава всё равно растаяла (grass.gdshader: fade 28–42 м)
 const GRASS_BUDGET_US := 2500    # не больше ~2,5 мс травы за кадр (иначе рывки)
 var _grass_all := false          # при загрузке — засеять всё сразу
-const GRASS_FAR := 80.0
+const GRASS_FAR := 60.0
 const GRASS_INSTANT := 30.0      # столько травы сажаем сразу при загрузке (дальше она всё равно тает — fade_start 28 м)
 
 

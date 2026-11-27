@@ -11,6 +11,7 @@ const CHUNK := 55              # куски по 55 м: дальние вне к
 @export var size := 0
 @export var heights := PackedFloat32Array()
 @export var chunks: Array[ArrayMesh] = []
+@export var grass := PackedByteArray()
 
 
 static var _kept: TerrainBake       # держим в памяти: возврат из склепа в мир не грузит землю с диска заново
@@ -21,11 +22,13 @@ static func load_or_make(wt: WorldTerrain, cfg: Dictionary) -> TerrainBake:
 	var key := WorldTerrain.bake_key(cfg)
 	if _kept != null and _kept.key == key and _kept.size == wt.size:
 		wt.use_grid(_kept.heights)
+		wt.use_grass(_kept.grass)
 		return _kept
 	if ResourceLoader.exists(PATH):
 		var b := ResourceLoader.load(PATH, "", ResourceLoader.CACHE_MODE_REPLACE) as TerrainBake
 		if b != null and b.key == key and b.size == wt.size and b.heights.size() == (wt.size + 1) * (wt.size + 1):
 			wt.use_grid(b.heights)
+			wt.use_grass(b.grass)
 			_kept = b
 			return b
 	_kept = make(wt, cfg, not OS.has_feature("template"))
@@ -39,6 +42,8 @@ static func make(wt: WorldTerrain, cfg: Dictionary, save: bool) -> TerrainBake:
 	nb.key = WorldTerrain.bake_key(cfg)
 	nb.size = wt.size
 	nb.heights = wt.grid()
+	wt.bake_grass()
+	nb.grass = wt.grass_bytes()
 	var iz := 0
 	while iz < wt.size:
 		var ix := 0

@@ -5,7 +5,7 @@ extends TerrainGen
 ## и входу в склеп у подножия хребта. Замок — на своём холме с обрывами. Внутри карты — скальные горы (не забраться),
 ## по краю — отвесные стены. Высота — чистая функция координат; таблица высот и сетка земли запекаются (TerrainBake).
 
-const BAKE_VERSION := 7       # менять при любой правке формул высоты и цвета: запечённая земля пересчитается
+const BAKE_VERSION := 8       # менять при любой правке формул высоты и цвета: запечённая земля пересчитается
 
 var pads: Array = []          # {c: Vector2, r, y, fade} — круглые ровные площадки
 var plateaus: Array = []      # {rect: Rect2, y, fade, round} — ровные возвышенности со скруглёнными углами (город)
@@ -118,6 +118,40 @@ func bake() -> void:
 		for ix in n:
 			_grid[iz * n + ix] = _raw_height(ix - half, iz - half)
 	_baked = true
+
+
+var _grass := PackedByteArray()     # густота травы по сетке 1 м (0 — не растёт), запекается вместе с высотами
+
+
+## Посчитать таблицу травы (после bake): трава при загрузке больше не считает склоны, дороги и шум на каждую травинку.
+func bake_grass() -> void:
+	var n := size + 1
+	var half := size * 0.5
+	_grass.resize(n * n)
+	for iz in n:
+		focus(Rect2(-half, iz - half - 1.0, float(size), 2.0))
+		for ix in n:
+			var x := ix - half
+			var z := iz - half
+			_grass[iz * n + ix] = clampi(int(grass_density(x, z) * 255.0), 1, 255) if grass_ok(x, z) else 0
+	focus(Rect2())
+
+
+func use_grass(g: PackedByteArray) -> void:
+	_grass = g
+
+
+func grass_bytes() -> PackedByteArray:
+	return _grass
+
+
+func grass_fast(x: float, z: float) -> float:
+	var n := size + 1
+	if _grass.size() != n * n:
+		return super.grass_fast(x, z)
+	var ix := clampi(int(round(x + size * 0.5)), 0, size)
+	var iz := clampi(int(round(z + size * 0.5)), 0, size)
+	return _grass[iz * n + ix] / 255.0
 
 
 ## Взять готовую таблицу высот (из TerrainBake).
