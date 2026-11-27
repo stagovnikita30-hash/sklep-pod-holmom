@@ -54,6 +54,7 @@ func setup(path: String, h: float, yaw_deg: float = 0.0) -> bool:
 	model.position.y = -box.position.y * s
 	for mi in _meshes(model):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_rim_all(model)
 	if scene_mode:
 		player = embedded
 		_prepare_scene_clips()
@@ -172,6 +173,9 @@ func _recolor(rc: Dictionary) -> void:
 			for k in ["metal", "emission", "rim_color"]:
 				if rc.has(k):
 					m.set_shader_parameter(k, Color(str(rc[k])))
+			if not rc.has("rim"):
+				m.set_shader_parameter("rim", 0.2)
+				m.set_shader_parameter("rim_color", Color(1.0, 0.9, 0.78))
 			_recolor_cache[key] = m
 		mi.material_override = _recolor_cache[key]
 
@@ -198,6 +202,7 @@ func _attach(a: Dictionary) -> void:
 	node.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
 	node.rotation_degrees = Vector3(float(r[0]), float(r[1]), float(r[2]))
 	node.scale = Vector3.ONE * float(a.get("scale", 1.0))
+	_rim_all(node)
 	att.add_child(node)
 
 
@@ -242,9 +247,123 @@ static func _builtin(kind: String, col: Color) -> Node3D:
 				e.material_override = em
 				e.position = Vector3(sx * 0.14, 0.0, 0.0)
 				root.add_child(e)
+		"ears":
+			# острые уши гоблина: торчат в стороны и чуть назад из-под капюшона
+			for sx in [-1.0, 1.0]:
+				var ear := _cone(0.13, 0.62, 4, col)
+				ear.rotation_degrees = Vector3(-15.0, 0.0, -sx * 72.0)
+				ear.position = Vector3(sx * 0.42, 0.0, 0.0)
+				root.add_child(ear)
+		"cone_hat":
+			# высокий колпак гнома с полями
+			var hat := _cone(0.5, 1.15, 8, col)
+			hat.position = Vector3(0.0, 0.02, 0.0)
+			hat.rotation_degrees = Vector3(-10.0, 0.0, 6.0)
+			root.add_child(hat)
+			var brim := _cyl(0.62, 0.62, 0.08, 10, col.darkened(0.25))
+			root.add_child(brim)
+		"tusks":
+			# клыки огра из нижней челюсти, вверх и чуть в стороны
+			for sx in [-1.0, 1.0]:
+				var t := _cone(0.07, 0.3, 5, Color(0.95, 0.92, 0.8))
+				t.position = Vector3(sx * 0.2, 0.0, 0.0)
+				t.rotation_degrees = Vector3(-12.0, 0.0, -sx * 14.0)
+				root.add_child(t)
+		"horns":
+			# рога: из макушки в стороны и вверх
+			for sx in [-1.0, 1.0]:
+				var h := _cone(0.14, 0.62, 6, col)
+				h.position = Vector3(sx * 0.4, 0.0, 0.0)
+				h.rotation_degrees = Vector3(-15.0, 0.0, -sx * 48.0)
+				root.add_child(h)
+		"crown":
+			# корона вожака: золотой обруч с зубцами
+			var band := _cyl(0.44, 0.4, 0.16, 10, col, 0.7)
+			root.add_child(band)
+			for i in 5:
+				var ang := TAU * i / 5.0
+				var sp := _cone(0.08, 0.2, 4, col, 0.7)
+				sp.position = Vector3(cos(ang) * 0.38, 0.06, sin(ang) * 0.38)
+				root.add_child(sp)
+		"nose_ring":
+			var ring := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.07
+			tm.outer_radius = 0.11
+			tm.rings = 10
+			tm.ring_segments = 6
+			ring.mesh = tm
+			ring.material_override = _mat(col, 0.8)
+			ring.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			root.add_child(ring)
 		_:
 			return null
 	return root
+
+
+static var _rim_mat: ShaderMaterial
+
+
+## Контурный свет: второй проход у всех материалов персонажа (общий на всех; см. art/shaders/char_rim.gdshader).
+static func rim_material() -> ShaderMaterial:
+	if _rim_mat == null:
+		_rim_mat = ShaderMaterial.new()
+		_rim_mat.shader = load("res://art/shaders/char_rim.gdshader") as Shader
+	return _rim_mat
+
+
+static func _rim_all(root: Node) -> void:
+	for mi_n in _meshes(root):
+		var mi := mi_n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		if mi.material_override is BaseMaterial3D:
+			if (mi.material_override as BaseMaterial3D).next_pass == null:
+				(mi.material_override as BaseMaterial3D).next_pass = rim_material()
+			continue
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m != null and m.next_pass == null:
+				m.next_pass = rim_material()
+
+
+static func _mat(col: Color, metal: float = 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.35 if metal > 0.0 else 0.65
+	m.metallic = metal
+	return m
+
+
+## Конус (основание внизу, остриё вверх по +Y) в стиле KayKit: мало граней.
+static func _cone(r: float, h: float, seg: int, col: Color, metal: float = 0.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.0
+	cm.bottom_radius = r
+	cm.height = h
+	cm.radial_segments = seg
+	cm.rings = 1
+	mi.mesh = cm
+	mi.material_override = _mat(col, metal)
+	# основание конуса — в точке крепления
+	var holder := MeshInstance3D.new()
+	mi.position = Vector3(0.0, h * 0.5, 0.0)
+	holder.add_child(mi)
+	return holder
+
+
+static func _cyl(top: float, bottom: float, h: float, seg: int, col: Color, metal: float = 0.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = top
+	cm.bottom_radius = bottom
+	cm.height = h
+	cm.radial_segments = seg
+	cm.rings = 1
+	mi.mesh = cm
+	mi.material_override = _mat(col, metal)
+	return mi
 
 
 ## Имя клипа в проигрывателе: само имя, иначе перевод по таблице, иначе "".

@@ -47,6 +47,8 @@ func apply_prefs() -> void:
 	var q := str(Prefs.get_value("quality"))
 	env.ssao_enabled = q != "low"
 	env.sdfgi_enabled = q == "high" and wants_sdfgi()
+	env.ssil_enabled = q == "high" and not wants_sdfgi()     # отражённый свет факелов от стен и пола
+	env.ssil_intensity = 1.2
 	env.volumetric_fog_enabled = q == "high"
 	env.adjustment_brightness = float(Prefs.get_value("brightness"))
 	env.adjustment_contrast = float(Prefs.get_value("contrast"))

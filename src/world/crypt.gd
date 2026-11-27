@@ -97,9 +97,18 @@ func _environment() -> void:
 	e.volumetric_fog_length = 40.0
 	e.volumetric_fog_ambient_inject = 0.35
 	e.adjustment_enabled = true
-	use_environment(e)
 	var lk: Dictionary = data.get("look", {})
+	# цвета этажа из данных: пещерам — свои (моховая подсветка, зеленоватая дымка), склепу — прежние
+	if lk.has("ambient_color"):
+		e.ambient_light_color = Color(str(lk["ambient_color"]))
+	if lk.has("fog_color"):
+		e.fog_light_color = Color(str(lk["fog_color"]))
+	if lk.has("haze_color"):
+		e.volumetric_fog_albedo = Color(str(lk["haze_color"]))
+	e.volumetric_fog_density = float(lk.get("haze", 0.018))
+	use_environment(e)
 	e.ambient_light_energy = float(lk.get("ambient", 0.42))
+	_motes(lk)
 	if not bool(lk.get("ceiling", false)):
 		# без потолка — слабый холодный свет сверху, чтобы формы читались вдали от факелов
 		var moon := DirectionalLight3D.new()
@@ -108,6 +117,58 @@ func _environment() -> void:
 		moon.light_energy = 0.28
 		moon.shadow_enabled = false
 		add_child(moon)
+
+
+## Пылинки (в склепе — тёплые) или споры (в пещерах — светятся) медленно плывут в воздухе вокруг героя.
+func _motes(lk: Dictionary) -> void:
+	var p := GPUParticles3D.new()
+	p.name = "Motes"
+	p.amount = int(lk.get("motes", 140))
+	p.lifetime = 9.0
+	p.preprocess = 9.0
+	p.visibility_aabb = AABB(Vector3(-14, -2, -14), Vector3(28, 8, 28))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(12.0, 2.2, 12.0)
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 180.0
+	pm.initial_velocity_min = 0.03
+	pm.initial_velocity_max = 0.18
+	pm.gravity = Vector3(0, float(lk.get("motes_rise", 0.01)), 0)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.4
+	pm.turbulence_noise_scale = 3.0
+	pm.scale_min = 0.5
+	pm.scale_max = 1.2
+	var g := Gradient.new()
+	var col := Color(str(lk.get("motes_color", "#ffd9a0")))
+	g.set_color(0, Color(col, 0.0))
+	g.add_point(0.25, Color(col, 0.8))
+	g.add_point(0.75, Color(col, 0.6))
+	g.set_color(g.get_point_count() - 1, Color(col, 0.0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = g
+	pm.color_ramp = gt
+	p.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.05, 0.05)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = Fx._dot_texture()
+	m.albedo_color = Color(1, 1, 1, 1) * float(lk.get("motes_glow", 1.6))
+	q.material = m
+	p.draw_pass_1 = q
+	p.position = Vector3(0, 1.8, 0)
+	p.local_coords = false
+	add_child(p)
+	_motes_node = p
+
+
+var _motes_node: GPUParticles3D
 
 
 func _floor_and_walls() -> void:
@@ -494,9 +555,9 @@ func _lantern() -> void:
 	var l := OmniLight3D.new()
 	l.light_bake_mode = Light3D.BAKE_DISABLED
 	l.light_color = Color(1.0, 0.82, 0.6)
-	l.light_energy = 0.75
-	l.omni_range = 7.5
-	l.position = Vector3(0, 2.1, 0)
+	l.light_energy = 0.7
+	l.omni_range = 7.0
+	l.position = Vector3(0, 1.4, 0)       # ниже — без светлого пятна на низком потолке над головой
 	player.add_child(l)
 
 
@@ -675,6 +736,12 @@ func _boss_intro(b: Boss) -> void:
 	add_child(_intro_cam)
 	_intro_cam.look_at_from_position(b.global_position + fwd * (h * 1.9) + Vector3.UP * h * 0.55 + Vector3(0.6, 0, 0), look)
 	_intro_cam.current = true
+	var ca := CameraAttributesPractical.new()       # фон за боссом мягко размыт, как в кино
+	ca.dof_blur_far_enabled = true
+	ca.dof_blur_far_distance = h * 1.9 + 3.0
+	ca.dof_blur_far_transition = 6.0
+	ca.dof_blur_amount = 0.12
+	_intro_cam.attributes = ca
 	var key := OmniLight3D.new()          # подсветить морду босса со стороны камеры
 	key.light_color = Color(1.0, 0.86, 0.7)
 	key.light_energy = 2.2
@@ -822,6 +889,8 @@ func _on_trial_death() -> void:
 func _process(dt: float) -> void:
 	super._process(dt)
 	_intro_tick(dt)
+	if _motes_node != null and player != null:
+		_motes_node.global_position = player.global_position + Vector3.UP * 1.8
 	if _trial_t >= 0.0 and _trial_room != "" and hud != null:
 		_trial_t += dt
 		hud.set_trial_clock(TrialRules.clock(_trial_t) + ("   урон %d" % _trial_dmg if _trial_dmg > 0 else ""))
