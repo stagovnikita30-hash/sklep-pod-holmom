@@ -4,6 +4,8 @@
   "origin": [10, 10],
   "start": "E",
   "goal": "R",
+  "music": "amb_cave_dark",
+  "after_boss_tip": "caves_open",
   "room_tips": {"V": ["archer"], "L": ["archer", "wind"]},
   "start_spells": ["fire", "heal"],
   "look": {"wall": "castle_wall_slates", "wall_size": 3.0, "wall_tint": "#d8d2c8", "floor": "monastery_stone_floor", "floor_size": 3.2, "floor_tint": "#e0d8cc",
@@ -48,14 +50,14 @@
     {"id": "Дверь-босса", "a": [10, 8], "b": [10, 7], "kind": "key", "item": "boss_key"},
     {"id": "Ворота-X", "a": [10, 7], "b": [10, 6], "kind": "gate", "open": true},
     {"id": "Ворота-R", "a": [10, 2], "b": [10, 1], "kind": "gate"},
-    {"id": "Спуск-в-пещеры", "a": [9, 0], "b": [9, -1], "kind": "exit", "to": "caves", "spawn": "top"}
+    {"id": "Спуск-в-пещеры", "a": [9, 0], "b": [9, -1], "kind": "exit", "to": "caves", "spawn": "top", "glow": "#7dffb4", "label": "Спуск в пещеры"}
   ],
   "objects": [
     {"type": "sign", "name": "Табличка-вход", "room": "E", "at": [9.2, 14.2], "yaw": 25, "text": "Склеп под холмом. Здесь спит тот, кто украл голос колокола."},
     {"type": "barrel", "name": "Бочка-1", "room": "E", "at": [11.3, 13.0], "drop": "heart"},
     {"type": "barrel", "name": "Бочка-2", "room": "E", "at": [11.3, 13.35], "drop": "mana"},
     {"type": "barrel", "name": "Бочка-3", "room": "E", "at": [8.75, 15.2], "drop": "coin"},
-    {"type": "enemy", "kind": "minion", "name": "Костяшка-1", "room": "E", "at": [10.0, 13.2]},
+    {"type": "enemy", "kind": "goblin", "name": "Костяшка-1", "room": "E", "at": [10.0, 13.2]},
 
     {"type": "rest", "name": "Жаровня-зал", "room": "H", "at": [8.6, 12.2]},
     {"type": "pillar", "name": "Колонна-1", "room": "H", "at": [9.0, 9.2]},
@@ -72,8 +74,8 @@
     {"type": "torch", "name": "Факел-1", "room": "T", "at": [4.2, 9.2]},
     {"type": "torch", "name": "Факел-2", "room": "T", "at": [4.2, 11.6]},
     {"type": "torch", "name": "Факел-3", "room": "T", "at": [6.6, 12.0]},
-    {"type": "enemy", "kind": "minion", "name": "Костяшка-2", "room": "T", "at": [5.4, 10.0]},
-    {"type": "enemy", "kind": "minion", "name": "Костяшка-3", "room": "T", "at": [5.0, 11.2]},
+    {"type": "enemy", "kind": "gnome", "name": "Костяшка-2", "room": "T", "at": [5.4, 10.0]},
+    {"type": "enemy", "kind": "goblin", "name": "Костяшка-3", "room": "T", "at": [5.0, 11.2]},
     {"type": "chest", "name": "Сундук-А", "room": "A", "at": [4.5, 13.9], "yaw": 180, "item": "key"},
     {"type": "barrel", "name": "Бочка-6", "room": "A", "at": [5.3, 14.2], "drop": "heart"},
 
@@ -125,6 +127,7 @@
     {"type": "pillar", "name": "Колонна-8", "room": "X", "at": [11.4, 5.4]},
 
     {"type": "chest", "name": "Сундук-R", "room": "R", "at": [10.0, 0.4], "yaw": 0, "item": "shard", "gold": true},
+    {"type": "sign", "name": "Табличка-в-пещеры", "room": "R", "at": [9.55, 0.95], "yaw": 160, "text": "Налево — спуск в пещеры под склепом: огр-сторож, гномы, тайник и новые сокровища. Направо — портал домой."},
     {"type": "portal", "name": "Портал", "room": "R", "at": [11.0, 0.2], "to": "world", "spawn": "crypt", "text": "Выйти наружу"},
 
     {"type": "prop", "name": "Декор-Е1", "room": "E", "at": [8.85, 13.0], "yaw": 90, "model": "crates_stacked", "solid": true, "size": [1.6, 1.6, 1.6]},

@@ -155,7 +155,7 @@ def torches():
 doc = {
     "_comment": "Пещеры под склепом (второй этаж). Собрано tools/gen_caves.py — правь генератор, не этот файл.",
     "title": "Пещеры под склепом",
-    "music": "fungal",
+    "music": "amb_cave_wind",
     "zone": "crypt",
     "cell": 4.0,
     "origin": [8, 8],

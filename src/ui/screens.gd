@@ -47,6 +47,11 @@ func _ready() -> void:
 	_tagline.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	_tagline.add_theme_constant_override("outline_size", 6)
 	add_child(_tagline)
+	var stamp := UiKit.label("сборка " + Content.read_text("res://data/build_stamp.txt").strip_edges(), 15, Color(UiKit.INK, 0.55))
+	stamp.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	stamp.offset_left = 16
+	stamp.offset_top = -30
+	add_child(stamp)
 
 	_panel = PanelContainer.new()
 	_panel.add_theme_stylebox_override("panel", UiKit.panel_style())

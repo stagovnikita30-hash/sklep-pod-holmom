@@ -37,7 +37,7 @@ func build_level(spawn: String = "") -> Level:
 	grow_grass_now()
 	Fx.prewarm(self)
 	Audio.set_zone("outdoor")
-	Audio.music("calm")
+	Audio.music("menu")       # главная тема (своя деревенская — когда капитан одобрит скачивание CC0)
 	if not Game.has_flag("seen_world"):
 		Game.set_flag("seen_world")
 		hud.banner("Деревня у холма", 3.0)

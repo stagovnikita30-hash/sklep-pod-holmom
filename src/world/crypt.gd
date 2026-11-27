@@ -50,7 +50,7 @@ func build_level(spawn: String = "") -> Level:
 	_trial_setup()
 	Fx.prewarm(self)
 	Audio.set_zone(str(data.get("zone", "crypt")))
-	Audio.music(str(data.get("music", "crypt")))
+	Audio.music(str(data.get("music", "amb_cave_dark")))
 	if not Game.has_flag("seen_" + level_key):
 		Game.set_flag("seen_" + level_key)
 		hud.banner(str(data.get("title", "Склеп под холмом")), 3.0)
@@ -311,7 +311,10 @@ func _build_links() -> void:
 				x.setup(lid, "menu" if not Game.trial.is_empty() else str(l.get("to", "world")), str(l.get("spawn", "")), true)
 				x.position = pos + Vector3(-d.x, 0, -d.y) * 0.4
 				x.rotation.y = yaw
-				_daylight(pos + Vector3(-d.x, 0, -d.y) * 1.2, yaw)
+				if l.has("glow"):
+					_portal_arch(pos + Vector3(-d.x, 0, -d.y) * 1.2, yaw, Color(str(l["glow"])), str(l.get("label", "")))
+				else:
+					_daylight(pos + Vector3(-d.x, 0, -d.y) * 1.2, yaw)
 				# невидимая стена за проёмом: камера не вылетает наружу, в пустоту
 				var plug := StaticBody3D.new()
 				plug.name = lid + "-заслон"
@@ -321,6 +324,33 @@ func _build_links() -> void:
 				plug.position = pos + Vector3(-d.x, 0, -d.y) * 2.0
 				plug.rotation.y = yaw
 				add_child(plug)
+
+
+## Проём на другой этаж: цветное свечение, лампа и надпись над аркой — видно издалека, что туда можно идти.
+func _portal_arch(pos: Vector3, yaw: float, col: Color, label: String) -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2.6, 3.2)
+	mi.mesh = q
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(col.r * 1.4, col.g * 1.4, col.b * 1.4)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos + Vector3.UP * 1.6
+	mi.rotation.y = yaw
+	add_child(mi)
+	var inward := Vector3(sin(yaw), 0, cos(yaw))
+	lamp(pos + inward * 1.4 + Vector3.UP * 2.0, col, 4.0, 10.0)
+	if label != "":
+		var t := Label3D.new()
+		t.text = label
+		t.font_size = 64
+		t.outline_size = 14
+		t.modulate = col.lightened(0.35)
+		t.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		t.position = pos + inward * 0.6 + Vector3.UP * 3.4
+		add_child(t)
 
 
 ## Светлый проём наружу: плоскость дневного света и лампа.
@@ -659,7 +689,7 @@ func _lock_start(l: Dictionary) -> void:
 			else:
 				(e as Boss).wake()
 			hud.show_boss(e, str(e.d.get("name", "")))
-			Audio.music("boss")
+			Audio.music("menu")       # эпичная главная тема — на бой с боссом
 	Trace.line("lock %s start" % str(l["room"]))
 	if _trial_room == str(l["room"]) and _trial_t < 0.0:
 		_trial_t = 0.0
@@ -687,9 +717,14 @@ func _lock_clear(l: Dictionary) -> void:
 			if n != null:
 				Fx.heal_burst(self, n.global_position + Vector3.UP * 0.8)
 	if str(l["boss"]) != "":
-		Audio.music(str(data.get("music", "crypt")))
+		Audio.music(str(data.get("music", "amb_cave_dark")))
 		Audio.play("win", -2.0)
 		var bd: Dictionary = (_objs.get(str(l["boss"])) as Enemy).d if _objs.get(str(l["boss"])) is Enemy else {}
+		if data.has("after_boss_tip"):
+			var tid := str(data["after_boss_tip"])
+			get_tree().create_timer(4.5, false).timeout.connect(func() -> void:
+				if is_inside_tree():
+					tip(tid))
 		hud.banner(str(bd.get("defeat_text", "Воевода повержен!")), 4.0)
 		if _objs.get(str(l["boss"])) is Boss:
 			_boss_say(_objs[str(l["boss"])] as Boss, "defeat_line")
@@ -813,7 +848,7 @@ func on_respawn() -> void:
 		_set_dormant(l["enemies"], true)
 		if str(l["boss"]) != "":
 			hud.show_boss(null, "")
-			Audio.music(str(data.get("music", "crypt")))
+			Audio.music(str(data.get("music", "amb_cave_dark")))
 			for e in enemies.duplicate():
 				if is_instance_valid(e) and str(e.name).begins_with("Помощник"):
 					enemies.erase(e)

@@ -717,6 +717,8 @@ func take_hit(hit: Dictionary) -> String:
 		return "hit"
 	if not wind:
 		_cry("hurt")
+	if bool(d.get("no_flinch", false)) and not wind:
+		_recoil(src)
 	if state == S.STUNNED and bool(d.get("no_flinch", false)):
 		return "hit"          # крупный уже ошеломлён — бить можно, но не продлевать без конца
 	var pr := CombatRules.poise_hit(poise, 0.0 if wind and bool(d.get("wind_proof", false)) else float(hit.get("poise", 1.0)) * k, float(d.get("poise", 3)))
@@ -729,6 +731,26 @@ func take_hit(hit: Dictionary) -> String:
 		_go(S.HIT)
 		view.restart("Hit_Chest", 0.04, 1.0)
 	return "hit"
+
+
+## Крупный враг не прерывает удар, но удар по нему чувствуется: отшатывается корпусом, звук тяжелее, стоп-кадр длиннее.
+func _recoil(src: Node3D) -> void:
+	var away := -_forward()
+	if is_instance_valid(src):
+		away = global_position - src.global_position
+		away.y = 0.0
+		away = away.normalized() if away.length() > 0.01 else -_forward()
+	var local := global_transform.basis.inverse() * away * 0.22
+	var tw := view.create_tween()          # только по горизонтали: высоту трогает прыжок-удар
+	tw.tween_property(view, "position:x", local.x, 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(view, "position:z", local.z, 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(view, "scale", Vector3(1.04, 0.94, 1.04), 0.05)
+	tw.tween_property(view, "position:x", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(view, "position:z", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(view, "scale", Vector3.ONE, 0.16)
+	Audio.play_at("hit_stone", global_position, -1.0, randf_range(0.6, 0.72))
+	Fx.hitstop(0.035)
+	Fx.shake(0.18)
 
 
 func _stun(sec: float) -> void:

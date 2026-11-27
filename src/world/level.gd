@@ -192,7 +192,7 @@ func tip(id: String) -> void:
 	if text == "":
 		return
 	Game.set_flag("tip_" + id)
-	hud.show_tip(text, id in ["slam", "danger", "low_hp", "first_enemy"])   # про опасность — сразу, без очереди
+	hud.show_tip(text, id in ["slam", "danger", "low_hp", "first_enemy", "caves_open"])   # про опасность — сразу, без очереди
 
 
 var _tip_check := 0.0

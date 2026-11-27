@@ -20,6 +20,8 @@ var _music: AudioStreamPlayer
 ## Второй проигрыватель музыки: темы сменяются плавно, одна затухает, другая нарастает.
 var _music_old: AudioStreamPlayer
 const MUSIC_DB := -13.0
+## Боевая музыка в каждой драке — выключена (синтезированные темы «резали уши», капитан 27.11).
+const COMBAT_MUSIC := false
 const FADE_SEC := 1.8
 var _ambient: AudioStreamPlayer
 var _cache := {}
@@ -507,7 +509,7 @@ func music(name: String) -> void:
 ## Что-то боевое произошло (враг заметил, удар, заклинание по врагу): включить боевую тему.
 ## Боевая тема — battle_<тема комнаты>, если файл есть, иначе общая battle. Через hold секунд без боя — плавный возврат.
 func combat_ping() -> void:
-	if _boss or (_depth < 0.0 and not outdoor):
+	if not COMBAT_MUSIC or _boss or (_depth < 0.0 and not outdoor):
 		return
 	_last_combat = Time.get_ticks_msec() * 0.001
 	if _combat:
@@ -526,8 +528,6 @@ func combat_end() -> void:
 
 func _play_theme(name: String) -> void:
 	var s := _find(MUSIC_DIR, name)
-	if s == null:
-		s = _find(MUSIC_DIR, "calm")
 	if s == null or _music.stream == s:
 		return
 	var wav := s as AudioStreamWAV
