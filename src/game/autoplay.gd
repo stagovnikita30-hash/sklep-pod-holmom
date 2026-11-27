@@ -50,7 +50,9 @@ var _stuck_t := 0.0
 var _best_d := INF
 var _was_dead := false
 var stats := {"deaths": 0, "damage_taken": 0, "parries": 0, "blocks": 0, "dodged": 0, "hits_taken": 0, "kills": 0,
-	"boss_attacks": [], "boss_time": 0.0, "boss_won": false, "stuck": 0, "time": 0.0}
+	"boss_attacks": [], "boss_time": 0.0, "boss_won": false, "stuck": 0, "time": 0.0, "enemy_idle": {}}
+var _idle_t := {}            # враг → сколько стоит столбом, заметив героя
+var _idle_noted := {}
 var _boss_start := -1.0
 var _last_defense := ""
 ## Мастерство 0..1: 1 — знаток (реакция 0,16–0,30 с, почти не ошибается), 0,6 — обычный игрок
@@ -129,6 +131,7 @@ func _physics_process(dt: float) -> void:
 		return
 	if _run(t, p, dt):
 		_next()
+	_watch_enemies(dt)
 	if clock >= _next_log:
 		_next_log = clock + 0.25
 		_write({"t": snappedf(clock, 0.01), "task": _i, "do": str(t.get("do", "")), "level": str(level.id),
@@ -802,6 +805,32 @@ func _fail(s: String) -> void:
 func _write(d: Dictionary) -> void:
 	if _log != null:
 		_log.store_line(JSON.stringify(d))
+
+
+## «Тупизм»: враг заметил героя, не бьёт и не стреляет, не двигается дольше 2 с, хотя герой не рядом.
+## Пишется в stats.enemy_idle: «тип@уровень»: сколько раз, и заметка с местом.
+func _watch_enemies(dt: float) -> void:
+	var p := level.player if level != null else null
+	if p == null:
+		return
+	for e in level.enemies:
+		if not is_instance_valid(e) or e.is_dead() or e.dormant or e.frozen or not e.alerted:
+			continue
+		var id: int = e.get_instance_id()
+		var moving := Vector2(e.velocity.x, e.velocity.z).length() > 0.25
+		var busy: bool = e.state in [Enemy.S.TELEGRAPH, Enemy.S.ATTACK, Enemy.S.RECOVER, Enemy.S.DRAW, Enemy.S.STUNNED,
+			Enemy.S.HIT, Enemy.S.GRABBED, Enemy.S.THROWN]
+		var d := _flat(e.global_position - p.global_position).length()
+		if moving or busy or d < 2.8 or d > 30.0 or p.state == Player.State.DEAD:
+			_idle_t[id] = 0.0
+			continue
+		_idle_t[id] = float(_idle_t.get(id, 0.0)) + dt
+		if float(_idle_t[id]) > 2.0 and clock > float(_idle_noted.get(id, -99.0)) + 10.0:
+			_idle_noted[id] = clock
+			var key := "%s@%s" % [e.kind, str(level.id)]
+			stats["enemy_idle"][key] = int(stats["enemy_idle"].get(key, 0)) + 1
+			_write({"t": snappedf(clock, 0.01), "enemy_idle": str(e.name), "kind": e.kind, "state": Enemy.NAMES[e.state],
+				"dist": snappedf(d, 0.1), "pos": [snappedf(e.global_position.x, 0.1), snappedf(e.global_position.z, 0.1)]})
 
 
 func _finish() -> void:

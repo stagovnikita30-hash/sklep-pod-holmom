@@ -263,7 +263,7 @@ func _run_away(dt: float) -> void:
 	if away.length() < 0.01:
 		away = -_forward()
 	facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(away), 10.0, dt)
-	_steer(away.normalized() * float(d.get("run_speed", 4.2)) * 1.1, dt)
+	_steer(_avoid(away.normalized()) * float(d.get("run_speed", 4.2)) * 1.1, dt)
 	view.play("Jog_Fwd", 0.15, 1.25)
 	state = S.CHASE
 
@@ -332,12 +332,34 @@ func _archer_engage(dt: float) -> void:
 	elif dist > hi:
 		_move_toward_player(dt, float(d.get("run_speed", 3.6)), "Jog_Fwd")
 	else:
-		_slow(dt)
-		view.play("Idle", 0.2)
-		if _cooldown <= 0.0 and _sees_player() and tokens != null and tokens.request(get_instance_id(), "ranged"):
+		var sees := _sees_player()
+		_nolos_t = 0.0 if sees else _nolos_t + dt
+		if _cooldown <= 0.0 and sees and tokens != null and tokens.request(get_instance_id(), "ranged"):
 			_go(S.DRAW)
 			var sh: Dictionary = d.get("shoot", {})
 			view.play_from(str(sh.get("clip", "Spell_Simple_Enter")), 0.0, 0.66, 0.1)
+			return
+		if not bool(d.get("strafe", false)):
+			_slow(dt)                     # старый лучник склепа стоит на месте (головоломки рассчитаны на это)
+			view.play("Idle", 0.2)
+			return
+		# не стоять столбом: переступать вбок, а если героя не видно — обходить его по кругу, пока не увидит
+		_strafe_t -= dt
+		if _strafe_t <= 0.0:
+			_strafe_t = randf_range(1.6, 2.8)
+			_circle_dir = -_circle_dir if randf() < 0.5 else _circle_dir
+		var to := target.global_position - global_position
+		to.y = 0.0
+		var side := to.normalized().cross(Vector3.UP) * _circle_dir
+		var spd := float(d.get("walk_speed", 2.0)) * (1.0 if _nolos_t > 0.8 else 0.45)
+		var want := _avoid(side) * spd
+		if _nolos_t > 3.5:
+			want = _avoid(to.normalized()) * spd       # обход не помог — подойти ближе
+		_steer(want, dt)
+		if view.has_clip("Strafe_R"):
+			view.play("Strafe_R" if _circle_dir > 0.0 else "Strafe_L", 0.2, 0.8)
+		else:
+			view.play("Walk", 0.2, 0.8)
 
 
 ## Виден ли враг в кадре героя (в пределах ~65° от взгляда камеры).
@@ -362,8 +384,42 @@ func _side_to_front() -> float:
 func _move_toward_player(dt: float, speed: float, clip: String) -> void:
 	var to := target.global_position - global_position
 	to.y = 0.0
-	_steer(to.normalized() * speed, dt)
+	_steer(_avoid(to.normalized()) * speed, dt)
 	view.play(clip, 0.2, clampf(speed / 4.4, 0.6, 1.3))
+
+
+var _nolos_t := 0.0
+var _strafe_t := 0.0
+var _avoid_side := 1.0
+var _avoid_until := -1.0
+
+
+## Обход препятствий «усиками»: путь прямо закрыт колонной или стеной — свободное направление, ближайшее к нужному.
+## Сторону обхода держим ~1 с, чтобы враг не дёргался туда-сюда.
+func _avoid(dir: Vector3) -> Vector3:
+	if dir.length() < 0.01 or not is_inside_tree():
+		return dir
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3.UP * 0.6
+	var reach := _radius + 1.1
+	if _clear(space, from, dir, reach):
+		return dir
+	if _clock > _avoid_until:
+		_avoid_side = _circle_dir
+	for a in [35.0, 70.0, 105.0, 140.0]:
+		for s in [_avoid_side, -_avoid_side]:
+			var nd := dir.rotated(Vector3.UP, deg_to_rad(a) * s)
+			if _clear(space, from, nd, reach):
+				_avoid_side = s
+				_avoid_until = _clock + 1.0
+				return nd
+	return dir
+
+
+func _clear(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, reach: float) -> bool:
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * reach, Player.LAYER_WORLD)
+	q.exclude = [get_rid()]
+	return space.intersect_ray(q).is_empty()
 
 
 ## Скорость к желаемой с ускорением и лёгким расталкиванием с другими врагами.

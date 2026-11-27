@@ -95,7 +95,7 @@ func _free(pos: Vector3) -> bool:
 	b.size = Vector3.ONE * _size * 0.9
 	q.shape = b
 	q.transform = Transform3D(Basis.IDENTITY, pos + Vector3.UP * _size * 0.5)
-	q.collision_mask = Player.LAYER_WORLD | Player.LAYER_ACTORS | Player.LAYER_PLAYER
+	q.collision_mask = Player.LAYER_WORLD | Player.LAYER_PLAYER     # враг на пути не держит ящик — его отодвинет
 	q.exclude = [get_rid()]
 	q.margin = 0.0
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()

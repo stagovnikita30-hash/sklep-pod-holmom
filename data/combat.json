@@ -1059,7 +1059,8 @@
         "alert": "cry_laugh"
       },
       "coward": true,
-      "coins": 3
+      "coins": 3,
+      "strafe": true
     },
     "ice_mage": {
       "name": "Ледяная чародейка",
@@ -1106,7 +1107,8 @@
         "death": "cry_death_g",
         "alert": "cry_laugh_hi"
       },
-      "coins": 3
+      "coins": 3,
+      "strafe": true
     },
     "witch": {
       "name": "Чёрная ведьма",
@@ -1155,7 +1157,8 @@
         "radius": 2.0,
         "sec": 7.0
       },
-      "coins": 4
+      "coins": 4,
+      "strafe": true
     },
     "mushroom": {
       "name": "Грибной шаман",
@@ -1204,7 +1207,8 @@
         "radius": 1.8,
         "sec": 6.0
       },
-      "coins": 3
+      "coins": 3,
+      "strafe": true
     },
     "skeleton_mage": {
       "name": "Скелет-маг",
@@ -1249,7 +1253,8 @@
       "resist": [
         "fire"
       ],
-      "coins": 3
+      "coins": 3,
+      "strafe": true
     },
     "ogre_chief": {
       "name": "Огр-вожак",
