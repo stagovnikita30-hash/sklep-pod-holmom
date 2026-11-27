@@ -27,7 +27,7 @@
     {"do": "wait", "sec": 1.2},
     {"do": "expect", "flag": {"caves.open_Решётка-О": true}},
     {"do": "checkpoint"},
-    {"do": "goto", "path": [[2.4, 1.6], [7.2, 1.6], [10.4, 2.4]], "timeout": 20, "fight": false},
+    {"do": "goto", "path": [[-3.2, 2.0], [2.4, 1.6], [7.2, 1.6], [10.4, 2.4]], "timeout": 25, "fight": false},
     {"do": "fight", "names": ["Огр-сторож", "Гоблин-3", "Гоблин-4"], "timeout": 240},
     {"do": "expect", "flag": {"caves.clear_O": true}},
     {"do": "use", "name": "Сундук-О", "path": [[18.4, -0.6]], "timeout": 25, "wait": 2.4},

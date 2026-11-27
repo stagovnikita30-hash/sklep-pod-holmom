@@ -59,7 +59,7 @@ T.append({"do": "wait", "sec": 1.2})
 expect(flag={"caves.open_Решётка-О": True})
 T.append({"do": "checkpoint"})
 # логово огра: бой взаперти, багровый ключ
-go((8.6, 8.4), (9.8, 8.4), (10.6, 8.6), timeout=20, fight=False)
+go((7.2, 8.5), (8.6, 8.4), (9.8, 8.4), (10.6, 8.6), timeout=25, fight=False)      # в обход ящика на плите
 fight("Огр-сторож", "Гоблин-3", "Гоблин-4", timeout=240)
 expect(flag={"caves.clear_O": True})
 use("Сундук-О", (12.6, 7.85), wait=2.4)
