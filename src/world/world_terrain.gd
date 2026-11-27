@@ -18,6 +18,10 @@ var hill_r := 13.0
 var edge := 80.0
 var square := Vector2.ZERO
 var square_r := 7.0
+var door := Vector2(INF, INF)   # вход в склеп (data/world.json → crypt_door): за его стенами склон поднят вровень с верхом
+var door_y := 3.0
+const DOOR_HALF := 10.5         # стены входа — до ±10 м от двери
+const DOOR_TOP := 4.6           # над основанием двери: чуть выше стен (4 м), щели за стеной нет
 
 
 func _init(cfg: Dictionary = {}, seed_: int = 11) -> void:
@@ -42,6 +46,10 @@ func _init(cfg: Dictionary = {}, seed_: int = 11) -> void:
 	var sq: Array = t.get("square", [0, 0, 7])
 	square = Vector2(float(sq[0]), float(sq[1]))
 	square_r = float(sq[2])
+	var cd: Dictionary = cfg.get("crypt_door", {})
+	if cd.has("at"):
+		door = Vector2(float(cd["at"][0]), float(cd["at"][1]))
+		door_y = float(cd.get("y", door_y))
 
 
 ## Середина русла (река чуть петляет).
@@ -108,7 +116,20 @@ func _raw_height(x: float, z: float) -> float:
 	var dz := absf(z - river_center(x))
 	var bank := 1.0 - smoothstep(river_half - 1.0, river_half + 2.5, dz)
 	h = lerpf(h, minf(h, river_bed), bank)
-	return h
+	return _door_fill(x, z, h)
+
+
+## За стенами входа в склеп (к северу, −Z) склон засыпан вровень с верхом стен: щели между стеной и холмом нет
+## (капитан застревал там). По бокам — крутой скальный уступ (круче 50°: не забраться).
+func _door_fill(x: float, z: float, h: float) -> float:
+	if door.x == INF:
+		return h
+	var behind := door.y - z                   # >0 — за стеной
+	var dx := absf(x - door.x)
+	if behind < 0.2 or dx > DOOR_HALF + 3.0:
+		return h
+	var k := smoothstep(0.2, 0.9, behind) * (1.0 - smoothstep(DOOR_HALF, DOOR_HALF + 3.0, dx))
+	return maxf(h, lerpf(h, door_y + DOOR_TOP, k))
 
 
 ## Высота дороги: от деревни ровно, к плато — подъём.

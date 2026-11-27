@@ -173,6 +173,21 @@ func _build_crypt_door() -> void:
 		holder.add_child(fl)
 	var top := Prop.box_shape(Vector3(2.0, 1.2, 1.0), 3.4)
 	holder.add_child(top)
+	# проём двери: дальше хода нет (войти — E у двери); за аркой — темнота, а не склон холма
+	var shut := Prop.box_shape(Vector3(2.2, 3.6, 1.0))
+	shut.position.z = -0.1
+	holder.add_child(shut)
+	var dark := MeshInstance3D.new()
+	var dm := BoxMesh.new()
+	dm.size = Vector3(2.4, 3.6, 0.3)
+	dark.mesh = dm
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.015, 0.012, 0.01)
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dark.material_override = dmat
+	dark.position = Vector3(0.0, 1.8, -0.45)
+	dark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(dark)
 	var x := LevelExit.new()
 	add_child(x)
 	x.setup("Вход-склеп", "crypt", "door", false, "Войти в склеп")
