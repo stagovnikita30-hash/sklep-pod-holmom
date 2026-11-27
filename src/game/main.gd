@@ -26,6 +26,11 @@ var _show_fps := false
 
 func _ready() -> void:
 	Trace.line("start " + ProjectSettings.get_setting("application/config/name"))
+	# через подписанный Godot (ярлык, tools/make_shortcut.ps1) окно подписано «(DEBUG)» — пугает; имя игры без приписки
+	# (Window.title дописывает приписку сам в отладочной программе и переставляет заголовок при старте —
+	# ставим заголовок окна системы напрямую, чуть позже)
+	get_tree().create_timer(0.8, true).timeout.connect(func() -> void:
+		DisplayServer.window_set_title(str(ProjectSettings.get_setting("application/config/name"))))
 	InputSetup.install()
 	process_mode = Node.PROCESS_MODE_ALWAYS   # меню и Esc работают и на паузе; уровень — PAUSABLE
 	var layer := CanvasLayer.new()
