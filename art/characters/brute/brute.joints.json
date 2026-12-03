@@ -1,0 +1,318 @@
+{
+  "bones": [
+    {
+      "name": "root",
+      "parent": "",
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "hips",
+      "parent": "root",
+      "pos": [
+        0.0,
+        0.6,
+        0.0
+      ]
+    },
+    {
+      "name": "spine",
+      "parent": "hips",
+      "pos": [
+        0.0,
+        0.8,
+        0.0
+      ]
+    },
+    {
+      "name": "chest",
+      "parent": "spine",
+      "pos": [
+        0.0,
+        1.16,
+        0.0
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "chest",
+      "pos": [
+        0.0,
+        1.42,
+        0.0
+      ]
+    },
+    {
+      "name": "upperarm.l",
+      "parent": "chest",
+      "pos": [
+        0.36,
+        1.36,
+        0.0
+      ]
+    },
+    {
+      "name": "lowerarm.l",
+      "parent": "upperarm.l",
+      "pos": [
+        0.6196,
+        1.36,
+        -0.0149
+      ]
+    },
+    {
+      "name": "wrist.l",
+      "parent": "lowerarm.l",
+      "pos": [
+        0.8692,
+        1.36,
+        -0.0016
+      ]
+    },
+    {
+      "name": "hand.l",
+      "parent": "wrist.l",
+      "pos": [
+        0.9392,
+        1.36,
+        -0.0016
+      ]
+    },
+    {
+      "name": "handslot.l",
+      "parent": "hand.l",
+      "pos": [
+        1.0301,
+        1.3056,
+        -0.0016
+      ]
+    },
+    {
+      "name": "upperarm.r",
+      "parent": "chest",
+      "pos": [
+        -0.36,
+        1.36,
+        0.0
+      ]
+    },
+    {
+      "name": "lowerarm.r",
+      "parent": "upperarm.r",
+      "pos": [
+        -0.6196,
+        1.36,
+        -0.0149
+      ]
+    },
+    {
+      "name": "wrist.r",
+      "parent": "lowerarm.r",
+      "pos": [
+        -0.8692,
+        1.36,
+        -0.0016
+      ]
+    },
+    {
+      "name": "hand.r",
+      "parent": "wrist.r",
+      "pos": [
+        -0.9392,
+        1.36,
+        -0.0016
+      ]
+    },
+    {
+      "name": "handslot.r",
+      "parent": "hand.r",
+      "pos": [
+        -1.0301,
+        1.3056,
+        -0.0016
+      ]
+    },
+    {
+      "name": "upperleg.l",
+      "parent": "hips",
+      "pos": [
+        0.15,
+        0.7,
+        0.0
+      ]
+    },
+    {
+      "name": "lowerleg.l",
+      "parent": "upperleg.l",
+      "pos": [
+        0.15,
+        0.4002,
+        0.0104
+      ]
+    },
+    {
+      "name": "foot.l",
+      "parent": "lowerleg.l",
+      "pos": [
+        0.15,
+        0.1345,
+        -0.0374
+      ]
+    },
+    {
+      "name": "toes.l",
+      "parent": "foot.l",
+      "pos": [
+        0.15,
+        0.0391,
+        0.0546
+      ]
+    },
+    {
+      "name": "upperleg.r",
+      "parent": "hips",
+      "pos": [
+        -0.15,
+        0.7,
+        0.0
+      ]
+    },
+    {
+      "name": "lowerleg.r",
+      "parent": "upperleg.r",
+      "pos": [
+        -0.15,
+        0.4002,
+        0.0104
+      ]
+    },
+    {
+      "name": "foot.r",
+      "parent": "lowerleg.r",
+      "pos": [
+        -0.15,
+        0.1345,
+        -0.0374
+      ]
+    },
+    {
+      "name": "toes.r",
+      "parent": "foot.r",
+      "pos": [
+        -0.15,
+        0.0391,
+        0.0546
+      ]
+    }
+  ],
+  "glb": "C:/GD/adventure_rework/art/characters/brute/brute.glb",
+  "height": 2.05,
+  "id": "brute",
+  "outfit": {
+    "belt": "#6b6b70",
+    "boots": "#2a221e",
+    "eye_size": 0.05,
+    "eyes": "#ff5a2a",
+    "eyes_glow": 2.0,
+    "gloves": "#4a3a30",
+    "hair": "#2a2020",
+    "hair_style": "helm",
+    "pants": "#3a302a",
+    "pauldrons": "#7a7a82",
+    "scarf": "#8c8c92",
+    "scarf_on": false,
+    "shirt": "#4a3a30",
+    "skin": "#9a8270",
+    "skirt": [
+      0.14,
+      0.46,
+      0.4
+    ],
+    "sleeve": "none"
+  },
+  "shape": {
+    "arm": [
+      0.12,
+      0.1,
+      0.085
+    ],
+    "foot": [
+      0.17,
+      0.28,
+      0.14
+    ],
+    "hand_r": 0.11,
+    "head": [
+      0.44,
+      0.48,
+      0.46
+    ],
+    "head_lift": 0.0,
+    "leg": [
+      0.15,
+      0.115,
+      0.09
+    ],
+    "neck_r": 0.13,
+    "torso": [
+      [
+        0.0,
+        0.5,
+        0.36
+      ],
+      [
+        0.12,
+        0.62,
+        0.42
+      ],
+      [
+        0.32,
+        0.66,
+        0.48
+      ],
+      [
+        0.5,
+        0.8,
+        0.5
+      ],
+      [
+        0.66,
+        0.86,
+        0.46
+      ],
+      [
+        0.74,
+        0.64,
+        0.36
+      ],
+      [
+        0.8,
+        0.26,
+        0.2
+      ]
+    ]
+  },
+  "skeleton": {
+    "chest": 0.36,
+    "foot": 0.8,
+    "forearm": 0.25,
+    "hand": 0.07,
+    "hip": [
+      0.15,
+      0.1
+    ],
+    "hips_y": 0.6,
+    "neck": 0.26,
+    "shin": 0.27,
+    "shoulder": [
+      0.36,
+      0.2
+    ],
+    "spine": 0.2,
+    "thigh": 0.3,
+    "upperarm": 0.26
+  }
+}

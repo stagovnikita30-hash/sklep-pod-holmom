@@ -31,17 +31,25 @@ var player: AnimationPlayer
 var current := ""
 var height := 1.75
 var scene_mode := false    # готовая модель с собственным AnimationPlayer
+var char_rig := false      # тело своего конвейера («char:<id>»): пропорции уже в меше, масштаб костей не нужен
 var native_height := 1.0   # высота модели в её единицах (до масштаба)
 
 
 ## path — модель, h — высота в метрах, yaw_deg — разворот, чтобы она смотрела на -Z (вперёд в Godot).
 func setup(path: String, h: float, yaw_deg: float = 0.0) -> bool:
 	height = h
-	if not ResourceLoader.exists(path):
-		push_error("Нет модели: " + path)
-		return false
-	var scene := load(path) as PackedScene
-	model = scene.instantiate() as Node3D
+	if path.begins_with("char:"):
+		# тело своего конвейера (CharRig): скелет KayKit по осям, свои длины, клипы KayKit перенесены
+		model = CharRig.instantiate(path.trim_prefix("char:"))
+		if model == null:
+			return false
+		char_rig = true
+	else:
+		if not ResourceLoader.exists(path):
+			push_error("Нет модели: " + path)
+			return false
+		var scene := load(path) as PackedScene
+		model = scene.instantiate() as Node3D
 	model.rotation_degrees.y = yaw_deg
 	add_child(model)
 	skeleton = _find_skeleton(model)
@@ -111,7 +119,7 @@ static func default_npc_body() -> String:
 
 ## Пропорции: уменьшить/увеличить кости (имя кости → множитель) поверх анимации.
 func set_proportions(scales: Dictionary) -> void:
-	if skeleton == null or scales.is_empty():
+	if skeleton == null or scales.is_empty() or char_rig:
 		return
 	var m := BoneScale.new()
 	m.name = "Proportions"
@@ -515,7 +523,7 @@ static func _bounds(root: Node3D, skip_items: bool = false) -> AABB:
 		var m := mi as MeshInstance3D
 		if m.mesh == null:
 			continue
-		if skip_items and m.get_parent() is BoneAttachment3D and str(m.get_parent().name).begins_with("handslot"):
+		if skip_items and _in_hand(root, m):
 			continue
 		var b := _rel_xform(root, m) * m.mesh.get_aabb()
 		if first:
@@ -524,6 +532,16 @@ static func _bounds(root: Node3D, skip_items: bool = false) -> AABB:
 		else:
 			box = box.merge(b)
 	return box
+
+
+## Предмет в руке (меш под слотом руки на любой глубине) — в габарит тела не входит.
+static func _in_hand(root: Node, n: Node) -> bool:
+	var cur := n.get_parent()
+	while cur != null and cur != root:
+		if cur is BoneAttachment3D and str(cur.name).begins_with("handslot"):
+			return true
+		cur = cur.get_parent()
+	return false
 
 
 static func _rel_xform(root: Node3D, n: Node3D) -> Transform3D:

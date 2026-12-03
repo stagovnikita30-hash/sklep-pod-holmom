@@ -18,7 +18,7 @@ extends Node
 ##   {"at": 4.5, "expect_enemy": {"name": "Гоблин", "state": "stunned", "hp_max": 1}} — проверка врага или манекена
 ##   {"at": 4.5, "expect_gone": "Бочка-5"}              — предмет должен исчезнуть
 ##   верхний уровень файла: "level": "crypt" и "spawn" — где начать; "enemy": {"name", "hp": 1} — поправить, {"kill": true} — убить
-##   {"at": 4.6, "player": {"hp": 1}}                    — поправить героя (здоровье, mana, keys)
+##   {"at": 4.6, "player": {"hp": 1}}                    — поправить героя (здоровье, mana, keys, unlock: [узлы веток])
 ##   {"at": 1.0, "camera": {"from": [x,y,z], "to": [x,y,z], "fov": 60}} — обзорная камера для снимков; "camera": "hero" — назад
 ##   {"at": 0.3, "spawn": {"kind": "goblin", "name": "Гоблин-1", "at": [0, 0.2, -6]}} — появить врага из combat.json
 ##   {"at": 0.2, "freeze_all": true}                     — заморозить всех врагов
@@ -169,6 +169,9 @@ func _run(s: Dictionary) -> void:
 			p.mana_changed.emit(p.mana, p.max_mana)
 		if pl.has("keys"):
 			Game.add_item("key", int(pl["keys"]) - Game.item_count("key"))
+		if pl.has("unlock"):                       # ветки развития: открыть узлы (опыта даётся сколько нужно)
+			Game.progress = {"xp": 99999, "unlocked": (pl["unlock"] as Array).duplicate()}
+			Game.changed.emit()
 	if s.has("expect"):
 		_check(s["expect"], p.debug_state())
 	if s.has("expect_enemy"):
@@ -198,7 +201,7 @@ func _run(s: Dictionary) -> void:
 		var st := {"level": str(arena.id), "hp_bonus": Game.hp_bonus,
 			"intro": arena.has_method("intro_playing") and bool(arena.call("intro_playing")),
 			"day": Game.day, "hour": Game.clock, "house_level": Game.house_level, "fed": Game.fed,
-			"hp": arena.player.hp if arena.player != null else 0}
+			"hp": arena.player.hp if arena.player != null else 0, "xp": int(Game.progress.get("xp", 0))}
 		for it in Game.chest.keys():
 			st["chest_" + str(it)] = Game.chest[it]
 		for it in Game.items.keys():

@@ -163,6 +163,8 @@ func spawn_enemy(kind: String, title: String, pos: Vector3, yaw: float = 0.0) ->
 	e.home = pos
 	e.facing_yaw = yaw
 	e.died.connect(_on_enemy_died)
+	var xp := ProgressionRules.xp_for_enemy(ProgressionRules.data(), defs.get(kind, {}))
+	e.died.connect(func(_x: Enemy) -> void: Game.add_xp(xp))      # ветки развития: опыт за победу
 	e.died.connect(func(_x: Enemy) -> void:
 		if story != null:
 			story.event({"on": "enemy_died", "kind": kind, "name": title}))

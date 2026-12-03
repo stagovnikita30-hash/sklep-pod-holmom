@@ -28,7 +28,7 @@ func setup(p: Player) -> void:
 	# именно and_offsets: иначе у узла, уже стоящего в дереве, размер остаётся нулевым и всё нижнее уезжает за экран
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hint = UiKit.label("WASD — идти · Shift — бег · Пробел — перекат · ЛКМ — меч (держать — сильный) · ПКМ — щит (вовремя — парирование, затем ЛКМ) · F — схватить / бросить · 1–5 — магия · Q — зелье · E — действие · Tab — захват цели · Esc — пауза", 15, Color(UiKit.INK, 0.85))
+	_hint = UiKit.label("WASD — идти · Shift — бег · Пробел — перекат · C — прыжок · R — рывок · ЛКМ — меч (держать — сильный) · ПКМ — щит (вовремя — парирование, затем ЛКМ) · F — схватить / бросить · 1–5 — магия · Q — зелье · E — действие · Tab — захват цели · Esc — пауза", 15, Color(UiKit.INK, 0.85))
 	_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	_hint.anchor_top = 1.0
 	_hint.anchor_bottom = 1.0

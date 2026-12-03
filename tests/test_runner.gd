@@ -18,6 +18,7 @@ const TESTS := [
 	"test_dtl", "test_dialogue_files", "test_trials", "test_world_traps", "test_world_bounds", "test_contract_rooms", "test_save_roundtrip",
 	"test_render_rules", "test_bodies",
 	"test_story_rules", "test_quest_rules", "test_story_data", "test_story_director",
+	"test_char_rig", "test_char_bodies_proportions", "test_progression", "test_heir", "test_jump_dash_data", "test_npc_cart_collision",
 ]
 
 
@@ -328,7 +329,10 @@ func test_input_buffer() -> bool:
 func test_player_data() -> bool:
 	var cfg := Content.load_json("res://data/player.json")
 	ok(not cfg.is_empty(), "data/player.json читается")
-	ok(ResourceLoader.exists(str(cfg.get("model", ""))), "модель героя есть: " + str(cfg.get("model", "")))
+	var hero_model := str(cfg.get("model", ""))
+	if hero_model.begins_with("char:"):
+		hero_model = str(CharRig.profile(hero_model.trim_prefix("char:")).get("glb", ""))
+	ok(ResourceLoader.exists(hero_model), "модель героя есть: " + hero_model)
 	var lib := AnimLib.get_lib()
 	ok(lib.ok, "библиотека движений UAL загружена")
 	for clip in ["Idle", "Walk", "Jog_Fwd", "Sprint", "Roll", "Jump_Start", "Jump", "Jump_Land"]:
@@ -1125,4 +1129,167 @@ func test_story_director() -> bool:
 	lv.queue_free()
 	await get_tree().process_frame
 	Game.reset()
+	return true
+
+
+# ---------------------------------------------------------------- тела своего конвейера (CHARACTER_PIPELINE.md)
+
+## Тело «char:hero»: скелет с осями KayKit и своими длинами, клипы KayKit перенесены и двигают кости, кожа следует.
+func test_char_rig() -> bool:
+	var ref := CharRig.ref_rest()
+	ok(ref.has("hips") and ref.has("upperarm.l"), "скелет-образец KayKit читается")
+	for id in ["hero", "grunt", "brute"]:
+		var pr := CharRig.profile(id)
+		ok(not pr.is_empty(), "профиль %s есть" % id)
+		ok(ResourceLoader.exists(str(pr.get("glb", ""))), "%s: .glb собран (tools/build_characters.ps1)" % id)
+		var j := CharRig.joints(pr.get("skeleton", {}), ref)
+		for b in CharRig.BONES:
+			ok(j.has(b), "%s: сустав %s" % [id, b])
+		var hip_y: float = (j["upperleg.l"]["global"] as Transform3D).origin.y
+		var head_y: float = (j["head"]["global"] as Transform3D).origin.y
+		ok(hip_y > 0.3 and head_y > hip_y, "%s: таз ниже головы и выше колен" % id)
+		# оси костей — как у образца (иначе клипы KayKit крутили бы суставы не туда)
+		for b in ["upperarm.l", "lowerleg.r", "spine"]:
+			ok((j[b]["local"] as Transform3D).basis.is_equal_approx((ref[b]["rest"] as Transform3D).basis), "%s: оси %s как у KayKit" % [id, b])
+	var v := ActorView.new()
+	add_child(v)
+	ok(v.setup("char:hero", 1.74, 180.0), "ActorView грузит char:hero")
+	ok(v.char_rig and v.scene_mode, "тело в режиме готовых клипов")
+	for clip in ["Idle", "Sword_Idle", "Jog_Fwd", "Jump_Start", "Jump", "Jump_Land", "Dodge_F", "Hit_Chest", "Death01"]:
+		ok(v.has_clip(clip), "клип на новом теле: " + clip)
+	for clip in ["1H_Melee_Attack_Chop", "1H_Melee_Attack_Slice_Diagonal", "Blocking", "Block_Hit"]:
+		ok(v.has_clip(clip), "клип боя на новом теле: " + clip)
+	ok(v.skeleton.find_bone("handslot.r") >= 0 and v.skeleton.find_bone("handslot.l") >= 0, "слоты меча и щита")
+	var sword := v.model.find_child("1H_Sword", true, false)
+	ok(sword != null, "меч в правой руке")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var sk := v.skeleton
+	var hand := sk.find_bone("hand.r")
+	var rest_pos := sk.get_bone_global_rest(hand).origin
+	v.play("1H_Melee_Attack_Chop", 0.0)
+	for _i in 12:
+		await get_tree().process_frame
+	var pose_pos := sk.get_bone_global_pose(hand).origin
+	ok(pose_pos.distance_to(rest_pos) > 0.1, "удар двигает руку (не Т-поза): %.2f м" % pose_pos.distance_to(rest_pos))
+	var hips := sk.find_bone("hips")
+	ok(absf(sk.get_bone_pose_position(hips).y - 0.5) < 0.15, "таз в клипе — на высоте нашего тела, не KayKit")
+	v.set_proportions({"head": 2.0})
+	ok(v.skeleton.get_node_or_null("Proportions") == null, "масштаб костей к своему телу не применяется")
+	v.queue_free()
+	return true
+
+
+## Мера грузности (GAME_BIBLE §3.1) на собранных мешах: герой и лёгкий враг — лёгкие, громила — широкий намеренно.
+func test_char_bodies_proportions() -> bool:
+	var want := {"hero": [0.38, 0.5], "grunt": [0.34, 0.5], "brute": [0.55, 0.9]}
+	for id in want.keys():
+		var m := CharRig.instantiate(id)
+		ok(m != null, "%s собирается" % id)
+		if m == null:
+			continue
+		var r := CharRig.torso_ratio(m)
+		var lim: Array = want[id]
+		ok(r >= float(lim[0]) and r <= float(lim[1]), "%s: ширина корпуса / рост до шеи = %.2f (цель %.2f–%.2f)" % [id, r, lim[0], lim[1]])
+		var pr := CharRig.profile(id)
+		var heads := float(pr["height"]) / float(pr["shape"]["head"][1])
+		if id != "brute":
+			ok(heads >= 2.6 and heads <= 3.3, "%s: крупная голова — %.1f головы в росте" % [id, heads])
+		m.free()
+	var kay := load("res://assets/kaykit/adventurers/characters/Knight.glb").instantiate() as Node3D
+	var hero := CharRig.instantiate("hero")
+	ok(CharRig.torso_ratio(hero) < 0.75 * 0.65, "герой заметно легче прежнего KayKit (0,65)")
+	kay.free()
+	hero.free()
+	return true
+
+
+## Ветки развития: уровни по опыту, очки, порядок узлов, итоговые числа.
+func test_progression() -> bool:
+	var d := ProgressionRules.data()
+	ok((d.get("branches", []) as Array).size() == 4, "четыре ветки: клинок, щит, ловкость, наследие")
+	eq(ProgressionRules.level_for_xp(d, 0), 1, "без опыта — уровень 1")
+	eq(ProgressionRules.level_for_xp(d, 60), 2, "порог 60 — уровень 2")
+	var pg := {"xp": 0, "unlocked": []}
+	eq(ProgressionRules.can_unlock(d, pg, "agile_1"), "no_points", "без очков не открыть")
+	pg["xp"] = 150
+	eq(ProgressionRules.free_points(d, pg), 2, "150 опыта — два очка")
+	eq(ProgressionRules.can_unlock(d, pg, "agile_2"), "locked", "второй узел — только после первого")
+	ok(ProgressionRules.unlock(d, pg, "agile_1"), "открыт «Лёгкий шаг»")
+	ok(ProgressionRules.unlock(d, pg, "agile_2"), "открыт «Второй прыжок»")
+	eq(ProgressionRules.can_unlock(d, pg, "agile_3"), "no_points", "очки кончились")
+	var st := ProgressionRules.stats(d, pg["unlocked"])
+	eq(int(st["air_jumps"]), 1, "второй прыжок даёт air_jumps 1")
+	ok(absf(float(st["jump_mul"]) - 1.08) < 0.001, "прыжок выше на 8 %")
+	eq(int(ProgressionRules.stats(d, [])["heir_rank"]), 1, "Наследник с рождения — первый круг")
+	eq(int(ProgressionRules.stats(d, ["heir_1", "heir_2", "heir_3", "heir_4"])["heir_rank"]), 3, "вся ветка «Наследие» — третий круг")
+	for br in d["branches"]:
+		for n in br["nodes"]:
+			var req := str(n.get("requires", ""))
+			ok(req == "" or not ProgressionRules.node(d, req).is_empty(), "%s: предыдущий узел существует" % n["id"])
+			for k in (n.get("effects", {}) as Dictionary).keys():
+				ok((d["base"] as Dictionary).has(k), "%s: число %s есть в base" % [n["id"], k])
+	eq(ProgressionRules.xp_for_enemy(d, {"hp": 5}), 30, "опыт за врага — по здоровью")
+	Game.reset()
+	Game.add_xp(70)
+	var snap := Game.snapshot()
+	Game.reset()
+	Game.restore(snap)
+	eq(int(Game.progress["xp"]), 70, "опыт сохраняется в записи игры")
+	Game.restore({"flags": {}})
+	eq(int(Game.progress["xp"]), 0, "старая запись без веток читается")
+	Game.reset()
+	return true
+
+
+## Наследник архитектора: механизмы отвечают по кругу, знаки читаются по одному, ветка ускоряет чтение.
+func test_heir() -> bool:
+	var d := ProgressionRules.data()
+	var base := ProgressionRules.stats(d, [])
+	var altar := {"tier": 1, "glyphs": 4}
+	var seal := {"tier": 2, "glyphs": 6}
+	ok(HeirRules.can_operate(altar, base), "алтарь первого круга отвечает сразу")
+	ok(not HeirRules.can_operate(seal, base), "печать второго круга — ещё нет")
+	ok(HeirRules.refusal(seal, base, d).contains("Наследие"), "подсказка, что открыть")
+	var fast := ProgressionRules.stats(d, ["heir_1", "heir_2"])
+	ok(HeirRules.can_operate(seal, fast), "«Голос камня» открывает второй круг")
+	var t0 := HeirRules.decode_time(altar, base, d)
+	ok(absf(t0 - 2.2) < 0.01, "4 знака по 0,55 с = 2,2 с")
+	ok(HeirRules.decode_time(altar, fast, d) < t0, "«Чтение знаков» ускоряет")
+	eq(HeirRules.glyphs_lit(0.0, altar, base, d), 0, "в начале — ни одного")
+	eq(HeirRules.glyphs_lit(1.1, altar, base, d), 2, "на половине — два из четырёх")
+	eq(HeirRules.glyphs_lit(9.0, altar, base, d), 4, "в конце — все")
+	return true
+
+
+## Числа прыжка и рывка в данных, действия ввода есть.
+func test_jump_dash_data() -> bool:
+	var cfg := Content.load_json("res://data/player.json")
+	var jc: Dictionary = cfg.get("jump", {})
+	var g := float(cfg.get("gravity", 24.0))
+	var h := pow(float(jc.get("speed", 0.0)), 2) / (2.0 * g)
+	ok(h > 0.9 and h < 1.6, "прыжок 0,9–1,6 м (сейчас %.2f)" % h)
+	ok(float(jc.get("coyote", 0.0)) >= 0.05 and float(jc.get("coyote", 0.0)) <= 0.15, "прыжок с края 50–150 мс")
+	var dc: Dictionary = cfg.get("dash", {})
+	ok(absf(float(dc.get("time", 0)) - 0.35) < 0.001 and absf(float(dc.get("iframes", 0)) - 0.2) < 0.001, "рывок 0,35 с, неуязвимость 0,2 с (GAME_BIBLE §5.2)")
+	InputSetup.install()
+	ok(InputMap.has_action("jump") and InputMap.has_action("dash"), "действия jump и dash")
+	ok(InputMap.has_action("roll"), "перекат остался")
+	return true
+
+
+## Тележка жителя — твёрдая: у тела жителя есть форма под тележкой.
+func test_npc_cart_collision() -> bool:
+	var npc := Npc.new()
+	add_child(npc)
+	npc.setup({"id": "t", "name": "Тест", "dialogue": "res://dialogue/carter.dtl", "cart": "goods", "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb"})
+	var shapes := npc.find_children("*", "CollisionShape3D", false, false)
+	var cart_shape: CollisionShape3D = null
+	for c in shapes:
+		if str(c.name) == "ТележкаФорма":
+			cart_shape = c
+	ok(cart_shape != null, "у тележки есть форма столкновения")
+	if cart_shape != null:
+		ok(cart_shape.position.z < -0.8, "форма тележки — впереди жителя")
+	npc.queue_free()
 	return true

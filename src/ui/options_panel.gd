@@ -51,7 +51,7 @@ func _ready() -> void:
 	var ctl := _page(tabs, "Управление")
 	_check(ctl, "camera_follow", "Камера сама разворачивается за героем")
 	_slider(ctl, "shake", "Тряска камеры при ударах", 0.0, 1.0, 0.05, true)
-	var keys := UiKit.label("WASD — идти, Shift — бежать, Пробел — перекат, мышь — камера\nЛКМ — меч, ПКМ — щит, колесо или Tab — захват цели, F — захват врага\n1–5 — заклинания, E — действие, Esc — пауза", 17, UiKit.DIM)
+	var keys := UiKit.label("WASD — идти, Shift — бежать, Пробел — перекат, C — прыжок, R — рывок, мышь — камера\nЛКМ — меч, ПКМ — щит, колесо или Tab — захват цели, F — захват врага\n1–5 — заклинания, E — действие, Esc — пауза", 17, UiKit.DIM)
 	ctl.add_child(keys)
 
 	var row := HBoxContainer.new()

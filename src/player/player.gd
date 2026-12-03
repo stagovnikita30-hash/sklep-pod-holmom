@@ -15,10 +15,10 @@ signal spell_denied(id: String)
 signal died
 signal combat_event(kind: String)
 
-enum State { MOVE, ROLL, AIR, ATTACK, CHARGE, BLOCK, PARRY, HURT, GRAB, THROW, DEAD, CAST, USE, SWIM }
+enum State { MOVE, ROLL, AIR, ATTACK, CHARGE, BLOCK, PARRY, HURT, GRAB, THROW, DEAD, CAST, USE, SWIM, DASH }
 const STATE_NAMES := {State.MOVE: "move", State.ROLL: "roll", State.AIR: "air", State.ATTACK: "attack",
 	State.CHARGE: "charge", State.BLOCK: "block", State.PARRY: "parry", State.HURT: "hurt", State.GRAB: "grab",
-	State.THROW: "throw", State.DEAD: "dead", State.CAST: "cast", State.USE: "use", State.SWIM: "swim"}
+	State.THROW: "throw", State.DEAD: "dead", State.CAST: "cast", State.USE: "use", State.SWIM: "swim", State.DASH: "dash"}
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
 const LAYER_ACTORS := 4
@@ -76,6 +76,20 @@ var ward_mesh: Node3D
 var _push_t := 0.0          # сколько герой упирается в толкаемый ящик
 var _was_pressed := {}      # действие → было ли нажато в прошлом кадре (свой «только что нажал»)
 var _atk_held := 0.0        # сколько держат кнопку удара
+## Прыжок, рывок, живость тела (CHARACTER_PIPELINE.md §4; числа — player.json → jump, dash, juice, anim).
+var juice: BodyJuice
+var stats := {}             # итог веток развития (ProgressionRules): air_jumps, air_dash, jump_mul, …
+var _floor_at := 0.0        # когда последний раз стоял на земле (для «прыжка с края» — coyote)
+var _jumped := false        # этот полёт начат прыжком (можно срезать высоту, отпустив кнопку)
+var _air_jumps_used := 0
+var _air_dash_used := false
+var _fall_speed := 0.0      # самая большая скорость падения в этом полёте
+var _dash_dir := Vector3.FORWARD
+var _dash_air := false
+var last_jump := ""         # ground / coyote / air — для сценариев
+var step_count := 0         # сколько раз поднялся на ступеньку — для сценариев
+var last_land := ""         # run / stand / hard — для сценариев
+var _in_jump := false       # в воздухе после своего прыжка (а не сорвался с края)
 
 
 func _ready() -> void:
@@ -113,6 +127,18 @@ func _ready() -> void:
 		Gear.attach_shield(view)
 	facing_yaw = rotation.y
 	add_to_group("player")
+	juice = BodyJuice.new(view, cfg.get("juice", {}))
+	refresh_stats()
+	Game.changed.connect(refresh_stats)
+
+
+## Пересчитать числа героя по открытым узлам веток развития (Game.progress).
+func refresh_stats() -> void:
+	stats = ProgressionRules.stats(ProgressionRules.data(), Game.progress.get("unlocked", []))
+
+
+func stat(id: String, def: Variant = 0.0) -> Variant:
+	return stats.get(id, def)
 
 
 func _physics_process(dt: float) -> void:
@@ -161,14 +187,19 @@ func _physics_process(dt: float) -> void:
 			_dead(dt)
 		State.SWIM:
 			_swim(dt, input, wish)
-	if state != State.SWIM:                           # в воде тяжесть не тянет: держится у поверхности (_swim)
-		velocity.y = maxf(velocity.y - float(cfg.get("gravity", 24.0)) * dt, -float(cfg.get("max_fall_speed", 40.0)))
+		State.DASH:
+			_dash(dt)
+	if state != State.SWIM and not (state == State.DASH and _dash_air):   # в воде и в рывке-в-воздухе тяжесть не тянет
+		velocity.y = maxf(velocity.y - float(cfg.get("gravity", 24.0)) * _apex_mul() * dt, -float(cfg.get("max_fall_speed", 40.0)))
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = -0.5
+	var pre_slide := velocity
 	move_and_slide()
+	_try_step(wish, pre_slide)
 	_after_move()
 	_push_blocks(dt, wish)
 	rotation.y = facing_yaw
+	_juice_tick(dt)
 
 
 ## Нажатие = переход «не нажато → нажато» между кадрами физики; щелчок, нажатый и отпущенный внутри одного кадра,
@@ -190,6 +221,8 @@ func _read_buttons() -> void:
 	var grab := _pressed_now("grab")
 	var blk := _pressed_now("block")
 	var lock := _pressed_now("lock")
+	var jmp := _pressed_now("jump")
+	var dsh := _pressed_now("dash")
 	if state == State.DEAD:
 		return
 	if talking:
@@ -198,8 +231,14 @@ func _read_buttons() -> void:
 		grab = false
 		blk = false
 		lock = false
+		jmp = false
+		dsh = false
 	if roll:
 		buffer.push("roll", _now)
+	if jmp:
+		buffer.push("jump", _now)
+	if dsh:
+		buffer.push("dash", _now)
 	if atk:
 		buffer.push("attack", _now)
 		_atk_press_at = _now
@@ -235,6 +274,12 @@ func _move(dt: float, input: Vector2, wish: Vector3, speed_mul: float) -> void:
 		return
 	if buffer.consume("roll", _now):
 		_start_roll(wish if input.length() > 0.2 else _forward())
+		return
+	if buffer.consume("jump", _now):
+		_start_jump("ground")
+		return
+	if buffer.consume("dash", _now):
+		_start_dash(wish if input.length() > 0.2 else _forward(), false)
 		return
 	if _try_attack():
 		return
@@ -323,7 +368,126 @@ func _air(dt: float, input: Vector2, wish: Vector3) -> void:
 	velocity.z = horiz.z
 	if lock_target != null:
 		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(lock_target.global_position - global_position), float(cfg.get("turn_rate", 14.0)), dt)
-	view.play("Jump", 0.15)
+	elif input.length() > 0.2 and wish.length() > 0.05:
+		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(wish), float(cfg.get("turn_rate", 14.0)) * 0.6, dt)
+	_fall_speed = maxf(_fall_speed, -velocity.y)
+	var jc: Dictionary = cfg.get("jump", {})
+	# короткое нажатие — низкий прыжок: отпустил кнопку на подъёме — скорость вверх срезается
+	if _jumped and velocity.y > 0.0 and not Input.is_action_pressed("jump"):
+		velocity.y *= float(jc.get("cut", 0.5))
+		_jumped = false
+	if buffer.peek(_now) == "jump":
+		if not _jumped and _air_jumps_used == 0 and _now - _floor_at <= float(jc.get("coyote", 0.1)) and velocity.y <= 0.5:
+			buffer.consume("jump", _now)
+			_start_jump("coyote")
+			return
+		if _air_jumps_used < int(stat("air_jumps", 0)):
+			buffer.consume("jump", _now)
+			_start_jump("air")
+			return
+	if buffer.peek(_now) == "dash" and bool(stat("air_dash", false)) and not _air_dash_used:
+		buffer.consume("dash", _now)
+		_start_dash(wish if input.length() > 0.2 else _forward(), true)
+		return
+	var an: Dictionary = cfg.get("anim", {})
+	var hold := float(an.get("jump_start", {}).get("hold", 0.16))
+	if view.current == view.resolve("Jump_Start") and state_time < hold:
+		return                                     # толчок дотягивает до конца, потом — поза полёта
+	view.play("Jump", float(an.get("air", {}).get("blend", 0.12)))
+
+
+# ---------------------------------------------------------------- прыжок и рывок
+
+## Прыжок: ground — с земли, coyote — в первые доли секунды после схода с края, air — второй прыжок (ветка «Ловкость»).
+func _start_jump(kind: String) -> void:
+	var jc: Dictionary = cfg.get("jump", {})
+	var an: Dictionary = cfg.get("anim", {}).get("jump_start", {})
+	var spd := float(jc.get("speed", 7.4)) * float(stat("jump_mul", 1.0))
+	if kind == "air":
+		spd = float(jc.get("air_speed", 6.6)) * float(stat("jump_mul", 1.0))
+		_air_jumps_used += 1
+		juice.flip()
+	else:
+		var jz: Dictionary = cfg.get("juice", {})
+		juice.takeoff(float(jz.get("takeoff_crouch", 0.22)), float(jz.get("jump_stretch", 0.14)), float(jz.get("takeoff_time", 0.05)))
+	velocity.y = spd
+	_jumped = true
+	_fall_speed = 0.0
+	last_jump = kind
+	_in_jump = true
+	_set_state(State.AIR)
+	view.restart("Jump_Start", float(an.get("blend", 0.04)), float(an.get("speed", 1.5)))
+	Audio.play_at("whoosh", global_position, -10.0, randf_range(1.25, 1.4))
+	Trace.line("player jump " + kind)
+
+
+## Рывок (уклон-рывок, GAME_BIBLE §5.2): короткий и резкий, неуязвимость в начале; в воздухе — без падения.
+func _start_dash(dir: Vector3, air: bool) -> void:
+	_dash_dir = Vector3(dir.x, 0.0, dir.z).normalized()
+	if _dash_dir.length() < 0.5:
+		_dash_dir = _forward()
+	_dash_air = air
+	if air:
+		_air_dash_used = true
+	if lock_target == null:
+		facing_yaw = PlayerRules.yaw_of(_dash_dir)
+	_release_grab(false)
+	_set_state(State.DASH)
+	var dc: Dictionary = cfg.get("dash", {})
+	var clip := _dodge_clip(_dash_dir)
+	var length := view.clip_length(clip)
+	view.restart(clip, float(cfg.get("anim", {}).get("dash", {}).get("blend", 0.04)),
+		(length / maxf(0.1, float(dc.get("time", 0.35)))) * float(dc.get("clip_rate", 0.75)) if length > 0.0 else 1.0)
+	juice.punch(-float(cfg.get("juice", {}).get("dash_stretch", 0.1)))
+	if air:
+		velocity.y = 0.0
+	Trace.line("player dash " + ("air" if air else "ground"))
+
+
+func _dash(_dt: float) -> void:
+	var dc: Dictionary = cfg.get("dash", {})
+	var T := float(dc.get("time", 0.35))
+	var t := clampf(state_time / T, 0.0, 1.0)
+	invulnerable = state_time <= float(dc.get("iframes", 0.2)) + float(stat("dash_iframes_bonus", 0.0))
+	var spd := lerpf(float(dc.get("speed", 11.0)), float(dc.get("end_speed", 3.5)), t * t)
+	velocity.x = _dash_dir.x * spd
+	velocity.z = _dash_dir.z * spd
+	if _dash_air:
+		velocity.y = 0.0
+	if state_time >= T:
+		invulnerable = false
+		_dash_air = false
+		if not is_on_floor():
+			_set_state(State.AIR)
+		elif buffer.peek(_now) == "attack":
+			_set_state(State.MOVE)
+			_try_attack()
+		else:
+			_set_state(State.MOVE)
+
+
+## Зависание на вершине прыжка (как у Хиро: ~0,2 с почти на месте, CHARACTER_PIPELINE.md §12):
+## пока вертикальная скорость мала, тяжесть слабее. Только в прыжке героя, не при падении с края.
+func _apex_mul() -> float:
+	if state != State.AIR or not _in_jump:
+		return 1.0
+	var jc: Dictionary = cfg.get("jump", {})
+	if absf(velocity.y) < float(jc.get("apex_speed", 1.5)):
+		return float(jc.get("apex_gravity_mul", 0.5))
+	return 1.0
+
+
+## Живость тела: наклон в разгоне и беге, пружина сжатия (BodyJuice).
+func _juice_tick(dt: float) -> void:
+	if juice == null:
+		return
+	var horiz := Vector2(velocity.x, velocity.z).length()
+	var lean := 0.0
+	if state == State.MOVE or state == State.AIR:
+		lean = clampf(horiz / maxf(0.1, float(cfg.get("sprint_speed", 7.6))), 0.0, 1.0)
+	elif state == State.DASH:
+		lean = 1.0
+	juice.tick(dt, lean)
 
 
 var _fed_t := 0.0
@@ -398,8 +562,32 @@ func _after_move() -> void:
 		_set_state(State.AIR)
 	elif state == State.AIR and on_floor:
 		_set_state(State.MOVE)
-		view.restart("Jump_Land", 0.05, 1.4)
-		_land_lock = 0.15
+		var land: Dictionary = cfg.get("anim", {}).get("land", {})
+		var hard := _fall_speed >= float(cfg.get("jump", {}).get("hard_land_speed", 11.0))
+		var jz: Dictionary = cfg.get("juice", {})
+		var squash := clampf(_fall_speed / 14.0, 0.25, 1.0) * float(jz.get("land_squash", 0.3))
+		# два приземления (CHARACTER_PIPELINE.md §12): на бегу — без заминки, бег продолжается, сжатие мягче;
+		# с места или жёсткое — клип приземления и короткий замок
+		var running := not hard and horiz_speed >= float(land.get("run_min_speed", 1.5))
+		if running:
+			_land_lock = 0.0
+			squash *= float(jz.get("run_land_mul", 0.55))
+			last_land = "run"
+		else:
+			view.restart("Jump_Land", float(land.get("blend", 0.04)), float(land.get("speed", 1.5)))
+			_land_lock = float(land.get("hard_lock", 0.24)) if hard else float(land.get("lock", 0.1))
+			last_land = "hard" if hard else "stand"
+		juice.punch(squash)
+		if hard and camera_rig != null and camera_rig.has_method("add_trauma"):
+			camera_rig.call("add_trauma", 0.25)
+	if on_floor:
+		_floor_at = _now
+		_jumped = false
+		_in_jump = false
+		_air_jumps_used = 0
+		_air_dash_used = false
+		if state != State.AIR:
+			_fall_speed = 0.0
 	_was_on_floor = on_floor
 
 
@@ -427,6 +615,36 @@ func _play_locomotion(speed: float) -> void:
 
 ## Упёрся в ящик и давит в его сторону — через 0,25 с ящик сдвигается на клетку.
 ## Лучом, а не по столкновениям скольжения: прижатый вплотную герой сообщает о них только в первый кадр.
+## Ступенька без прыжка (как шаг 0,4 м у Тило в Ghost of a Tale, CHARACTER_PIPELINE.md §12): упёрся на ходу в низкий
+## край (бордюр, ступень, порог) — тело поднимается на него. Не на врагов и не на толкаемые ящики.
+func _try_step(wish: Vector3, pre_slide: Vector3) -> void:
+	var h := float(cfg.get("step_height", 0.38))
+	if h <= 0.0 or state != State.MOVE or not is_on_floor() or not is_on_wall() or wish.length() < 0.2:
+		return
+	var dir := Vector3(wish.x, 0.0, wish.z).normalized()
+	if dir.dot(get_wall_normal()) > -0.5:
+		return                                         # стена не впереди, а сбоку — просто скользим
+	var t := global_transform
+	if test_move(t, Vector3.UP * h):
+		return                                         # над головой потолок
+	var up := t.translated(Vector3.UP * h)
+	var fwd := dir * (float(cfg.get("capsule_radius", 0.32)) * 0.6)
+	if test_move(up, fwd):
+		return                                         # и на высоте ступеньки впереди стена — это не ступень
+	var col := KinematicCollision3D.new()
+	if not test_move(up.translated(fwd), Vector3.DOWN * (h + 0.05), col):
+		return
+	if col.get_normal().y < 0.7 or col.get_collider() is CharacterBody3D or col.get_collider() is PushBlock:
+		return
+	var rise := h - col.get_travel().length()
+	if rise < 0.04:
+		return
+	global_position += Vector3.UP * (rise + 0.01) + fwd * 0.5
+	velocity.x = pre_slide.x                           # бег не спотыкается о бордюр: скорость до удара о край
+	velocity.z = pre_slide.z
+	step_count += 1
+
+
 func _push_blocks(dt: float, wish: Vector3) -> void:
 	var b: PushBlock = null
 	var axis := Vector3.ZERO
@@ -597,6 +815,8 @@ func _block(dt: float, input: Vector2, wish: Vector3) -> void:
 		return
 	if buffer.consume("roll", _now):
 		_start_roll(wish if input.length() > 0.2 else _forward())
+	elif buffer.consume("dash", _now):
+		_start_dash(wish if input.length() > 0.2 else _forward(), false)    # рывок прямо из-за щита
 	elif _try_spell():
 		return
 	elif _counter_until >= _now and buffer.peek(_now) == "attack":
@@ -1045,9 +1265,9 @@ func _release_grab(break_free: bool) -> void:
 # ---------------------------------------------------------------- общее
 
 func _set_state(s: State) -> void:
-	if s == state and s != State.ROLL and s != State.ATTACK:
+	if s == state and s != State.ROLL and s != State.ATTACK and s != State.AIR:
 		return
-	if state == State.ROLL:
+	if state == State.ROLL or state == State.DASH:
 		invulnerable = false
 	state = s
 	state_time = 0.0
@@ -1203,6 +1423,12 @@ func debug_state() -> Dictionary:
 		"ward": ward_left if _now < ward_until else 0,
 		"prompt": nearest.prompt if nearest != null else "",
 		"keys": Game.item_count("key"),
+		"jump": last_jump,
+		"land": last_land,
+		"steps": step_count,
+		"air_jumps": _air_jumps_used,
+		"squash": juice.state()["squash"] if juice != null else 0.0,
+		"flip": juice.flipping() if juice != null else false,
 	}
 
 

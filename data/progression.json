@@ -1,0 +1,39 @@
+{
+  "_comment": "Ветки развития героя (CHARACTER_PIPELINE.md §7). Опыт за врагов → уровни → очки; очко открывает следующий узел ветки (requires). effects: число с add — прибавка, с mul — множитель, true/false — включает. wired: true — эффект уже работает в игре; false — крючок есть в данных и в Player.stat(), поведение добавим на этапе 4. Ветка «Наследие» — связь героя с механизмами архитектора темницы (HeirRules).",
+  "points_per_level": 1,
+  "xp_levels": [0, 60, 150, 280, 450, 680, 960, 1300, 1700, 2200, 2800, 3500, 4300],
+  "xp_default_per_hp": 6,
+  "base": {
+    "air_jumps": 0, "air_dash": false, "jump_mul": 1.0, "dash_iframes_bonus": 0.0,
+    "attack_speed_mul": 1.0, "combo_extra": 0, "air_attack": false, "counter_damage_mul": 1.0,
+    "block_speed_mul": 1.0, "parry_window_bonus": 0.0, "shield_bash": false, "reflect_arrows": false,
+    "heir_rank": 1, "decode_mul": 1.0, "reveal_glyphs": false
+  },
+  "heir": {"sec_per_glyph": 0.55, "tier_names": ["", "знаки зодчего", "голос камня", "ключ архитектора"]},
+  "branches": [
+    {"id": "blade", "name": "Клинок", "nodes": [
+      {"id": "blade_1", "name": "Быстрая рука", "text": "Связка ударов быстрее на 10 %.", "effects": {"attack_speed_mul": {"mul": 1.1}}, "wired": false},
+      {"id": "blade_2", "name": "Четвёртый взмах", "text": "Лёгкая связка — четыре удара.", "requires": "blade_1", "effects": {"combo_extra": {"add": 1}}, "wired": false},
+      {"id": "blade_3", "name": "Удар с прыжка", "text": "Удар в воздухе — рубящий сверху.", "requires": "blade_2", "effects": {"air_attack": true}, "wired": false},
+      {"id": "blade_4", "name": "Перехват мастера", "text": "Перехват после парирования бьёт в полтора раза сильнее.", "requires": "blade_3", "effects": {"counter_damage_mul": {"mul": 1.5}}, "wired": false}
+    ]},
+    {"id": "shield", "name": "Щит", "nodes": [
+      {"id": "shield_1", "name": "Твёрдая рука", "text": "Со щитом идёшь быстрее.", "effects": {"block_speed_mul": {"mul": 1.25}}, "wired": false},
+      {"id": "shield_2", "name": "Чуткий щит", "text": "Окно парирования шире на 0,05 с.", "requires": "shield_1", "effects": {"parry_window_bonus": {"add": 0.05}}, "wired": false},
+      {"id": "shield_3", "name": "Толчок щитом", "text": "Рывок со щитом сбивает мелких врагов.", "requires": "shield_2", "effects": {"shield_bash": true}, "wired": false},
+      {"id": "shield_4", "name": "Отражение", "text": "Поднятый щит отражает стрелы обратно.", "requires": "shield_3", "effects": {"reflect_arrows": true}, "wired": false}
+    ]},
+    {"id": "agility", "name": "Ловкость", "nodes": [
+      {"id": "agile_1", "name": "Лёгкий шаг", "text": "Прыжок выше на 8 %.", "effects": {"jump_mul": {"mul": 1.08}}, "wired": true},
+      {"id": "agile_2", "name": "Второй прыжок", "text": "В воздухе — ещё один прыжок с сальто.", "requires": "agile_1", "effects": {"air_jumps": {"add": 1}}, "wired": true},
+      {"id": "agile_3", "name": "Рывок в воздухе", "text": "Рывок работает и в прыжке (один раз).", "requires": "agile_2", "effects": {"air_dash": true}, "wired": true},
+      {"id": "agile_4", "name": "Неуловимый", "text": "Рывок дольше неуязвим.", "requires": "agile_3", "effects": {"dash_iframes_bonus": {"add": 0.08}}, "wired": true}
+    ]},
+    {"id": "heir", "name": "Наследие", "nodes": [
+      {"id": "heir_1", "name": "Чтение знаков", "text": "Знаки на алтарях архитектора читаются в полтора раза быстрее.", "effects": {"decode_mul": {"mul": 1.5}}, "wired": true},
+      {"id": "heir_2", "name": "Голос камня", "text": "Отвечают механизмы второго круга (печати, подъёмники).", "requires": "heir_1", "effects": {"heir_rank": {"add": 1}}, "wired": true},
+      {"id": "heir_3", "name": "Взгляд зодчего", "text": "Скрытые знаки на стенах светятся рядом с героем.", "requires": "heir_2", "effects": {"reveal_glyphs": true}, "wired": false},
+      {"id": "heir_4", "name": "Ключ архитектора", "text": "Отвечают механизмы третьего круга — сердце темницы.", "requires": "heir_3", "effects": {"heir_rank": {"add": 1}}, "wired": true}
+    ]}
+  ]
+}

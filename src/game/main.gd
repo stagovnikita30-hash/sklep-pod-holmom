@@ -22,6 +22,8 @@ var _instant_text := false   # сценарий: текст разговоров
 var _scripted := false   # идёт сценарий: курсор не захватываем, камера не слушает мышь
 var _fps_label: Label
 var _show_fps := false
+## Уровень сразу при запуске сцены (F6 на scenes/test/*.tscn); пусто — главное меню. Флаги командной строки важнее.
+@export var boot_level := ""
 
 
 func _ready() -> void:
@@ -95,6 +97,8 @@ func _ready() -> void:
 		spawn = str(sd.get("spawn", ""))
 	elif args.has("--arena"):
 		lvl = "arena"
+	elif lvl == "" and boot_level != "":
+		lvl = boot_level                     # сцена-обёртка (scenes/test/character_lab.tscn, F6) задаёт уровень сама
 	var trial_id := ""
 	if scen != "" or auto != "":
 		trial_id = str(Content.load_json(scen if scen != "" else auto).get("trial", ""))
@@ -229,6 +233,8 @@ func _make_level(id: String) -> Level:
 			return World.new()
 		"home":
 			return Home.new()
+		"lab":
+			return CharacterLab.new()       # лаборатория персонажа (CHARACTER_PIPELINE.md §9)
 	return TestArena.new()
 
 

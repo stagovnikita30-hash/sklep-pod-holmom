@@ -22,6 +22,7 @@ var weather_force := ""     # погода задана вручную (сцен
 var chest := {}             # сундук в доме героя: вещь → сколько (зелья, еда, кристаллы)
 var house_level := 1        # дом: 1 — комната, 2 — уютный (камин, полка), 3 — добрый (кладовая: утром хлеб)
 var fed := 0.0              # сытость: сколько секунд ещё по сердцу восстанавливается (Player)
+var progress := {"xp": 0, "unlocked": []}   # ветки развития (ProgressionRules, data/progression.json)
 const SAVE_PATH := "user://adventure_save.json"
 const FOOD := {"bread": {"name": "Хлеб", "heal": 3, "fed": 120.0}, "pie": {"name": "Пирог", "heal": 6, "fed": 240.0},
 	"fish": {"name": "Рыба", "heal": 4, "fed": 160.0}}
@@ -47,6 +48,7 @@ func reset(all_spells: bool = false) -> void:
 	fed = 0.0
 	day = 1
 	weather_force = ""
+	progress = {"xp": 0, "unlocked": []}
 	spells = {}
 	for s in (["fire", "wind", "ward", "heal", "golem"] if all_spells else START_SPELLS):
 		spells[s] = true
@@ -64,6 +66,12 @@ func has_flag(id: String) -> bool:
 
 func add_item(id: String, n: int = 1) -> void:
 	items[id] = int(items.get(id, 0)) + n
+	changed.emit()
+
+
+## Опыт за победу (ветки развития); новые очки — в ProgressionRules.free_points.
+func add_xp(n: int) -> void:
+	progress["xp"] = int(progress.get("xp", 0)) + maxi(0, n)
 	changed.emit()
 
 
@@ -138,7 +146,7 @@ func advance(hours: float) -> void:
 
 func snapshot() -> Dictionary:
 	return {"version": 1, "flags": flags, "items": items, "quests": quests, "spells": spells, "hp_bonus": hp_bonus,
-		"clock": clock, "day": day, "chest": chest, "house_level": house_level}
+		"clock": clock, "day": day, "chest": chest, "house_level": house_level, "progress": progress}
 
 
 func restore(d: Dictionary) -> void:
@@ -151,6 +159,8 @@ func restore(d: Dictionary) -> void:
 	day = int(d.get("day", 1))
 	chest = d.get("chest", {})
 	house_level = int(d.get("house_level", 1))
+	var pg = d.get("progress", {})       # старые сохранения — без веток развития
+	progress = {"xp": int(pg.get("xp", 0)) if pg is Dictionary else 0, "unlocked": (pg.get("unlocked", []) if pg is Dictionary else [])}
 	for k in items.keys():
 		items[k] = int(items[k])
 	for k in quests.keys():

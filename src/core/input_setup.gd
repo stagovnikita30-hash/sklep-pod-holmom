@@ -10,6 +10,8 @@ const KEYS := {
 	"move_right": [KEY_D, KEY_RIGHT],
 	"sprint": [KEY_SHIFT],
 	"roll": [KEY_SPACE],
+	"jump": [KEY_C],          # прыжок (CHARACTER_PIPELINE.md §4; перенос на пробел — вопрос капитану)
+	"dash": [KEY_R],          # уклон-рывок
 	"lock": [KEY_TAB],
 	"grab": [KEY_F],
 	"interact": [KEY_E],
@@ -32,6 +34,8 @@ const PAD_BUTTONS := {
 	"grab": JOY_BUTTON_B,
 	"lock": JOY_BUTTON_RIGHT_SHOULDER,
 	"sprint": JOY_BUTTON_LEFT_STICK,
+	"jump": JOY_BUTTON_LEFT_SHOULDER,
+	"dash": JOY_BUTTON_RIGHT_STICK,
 }
 const PAD_AXES := {
 	"move_forward": [JOY_AXIS_LEFT_Y, -1.0],

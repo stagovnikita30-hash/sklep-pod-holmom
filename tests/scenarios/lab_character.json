@@ -1,0 +1,513 @@
+{
+ "_comment": "Лаборатория персонажа (CHARACTER_PIPELINE.md §9): новое тело героя, прыжок с землёй и срезом, рывок с неуязвимостью, второй прыжок с сальто (ветка «Ловкость»), рывок в воздухе, высокий уступ, тележка жителя твёрдая, алтарь Наследника (круг 1 сразу, круг 2 — после ветки «Наследие»).",
+ "level": "lab",
+ "steps": [
+  {
+   "at": 0.2,
+   "camera": {
+    "from": [
+     -6.0,
+     1.6,
+     5.0
+    ],
+    "to": [
+     -8.2,
+     1.0,
+     0.0
+    ],
+    "fov": 50
+   }
+  },
+  {
+   "at": 1.0,
+   "expect": {
+    "state": "move",
+    "on_floor": true,
+    "clip": "Idle",
+    "low_h_min": -0.05,
+    "head_h_min": 0.9
+   }
+  },
+  {
+   "at": 1.1,
+   "shot": "01_lineup"
+  },
+  {
+   "at": 1.2,
+   "camera": "hero"
+  },
+  {
+   "at": 1.5,
+   "hold": [
+    "jump"
+   ]
+  },
+  {
+   "at": 1.6,
+   "expect": {
+    "state": "air",
+    "jump": "ground",
+    "vy_min": 3.0
+   }
+  },
+  {
+   "at": 1.75,
+   "shot": "02_jump"
+  },
+  {
+   "at": 1.85,
+   "release": [
+    "jump"
+   ]
+  },
+  {
+   "at": 2.5,
+   "expect": {
+    "state": "move",
+    "on_floor": true,
+    "land": "stand"
+   }
+  },
+  {
+   "at": 2.7,
+   "hold": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 3.2,
+   "press": "dash"
+  },
+  {
+   "at": 3.3,
+   "expect": {
+    "state": "dash",
+    "invulnerable": true
+   }
+  },
+  {
+   "at": 3.33,
+   "shot": "03_dash"
+  },
+  {
+   "at": 3.7,
+   "expect": {
+    "state": "move",
+    "invulnerable": false
+   }
+  },
+  {
+   "at": 3.8,
+   "release": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 4.0,
+   "player": {
+    "unlock": [
+     "agile_1",
+     "agile_2",
+     "agile_3"
+    ]
+   }
+  },
+  {
+   "at": 4.2,
+   "teleport": [
+    7.5,
+    1.05,
+    2.0
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 4.8,
+   "expect": {
+    "on_floor": true,
+    "y_min": 0.9
+   }
+  },
+  {
+   "at": 4.9,
+   "hold": [
+    "jump"
+   ]
+  },
+  {
+   "at": 5.12,
+   "release": [
+    "jump"
+   ]
+  },
+  {
+   "at": 5.15,
+   "hold": [
+    "jump"
+   ]
+  },
+  {
+   "at": 5.25,
+   "expect": {
+    "state": "air",
+    "jump": "air",
+    "air_jumps": 1,
+    "flip": true
+   }
+  },
+  {
+   "at": 5.3,
+   "shot": "04_double_jump"
+  },
+  {
+   "at": 5.5,
+   "release": [
+    "jump"
+   ]
+  },
+  {
+   "at": 6.6,
+   "expect": {
+    "on_floor": true
+   }
+  },
+  {
+   "at": 6.7,
+   "teleport": [
+    18.5,
+    0.05,
+    6.6
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 7.3,
+   "hold": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 7.65,
+   "hold": [
+    "jump"
+   ]
+  },
+  {
+   "at": 7.9,
+   "release": [
+    "jump"
+   ]
+  },
+  {
+   "at": 7.93,
+   "hold": [
+    "jump"
+   ]
+  },
+  {
+   "at": 8.3,
+   "release": [
+    "jump"
+   ]
+  },
+  {
+   "at": 8.42,
+   "release": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 9.0,
+   "expect": {
+    "on_floor": true,
+    "y_min": 1.7
+   }
+  },
+  {
+   "at": 9.05,
+   "shot": "05_ledge_2m"
+  },
+  {
+   "at": 9.2,
+   "teleport": [
+    -3.15,
+    0.05,
+    -2.6
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 9.5,
+   "hold": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 10.6,
+   "expect": {
+    "z_min": -4.45
+   }
+  },
+  {
+   "at": 10.65,
+   "shot": "06_cart_blocks"
+  },
+  {
+   "at": 10.7,
+   "release": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 10.9,
+   "teleport": [
+    -8.0,
+    0.05,
+    -12.9
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 11.3,
+   "press": "interact"
+  },
+  {
+   "at": 14.6,
+   "expect_flag": {
+    "lab_altar_read": true
+   }
+  },
+  {
+   "at": 14.65,
+   "shot": "07_altar"
+  },
+  {
+   "at": 14.8,
+   "player": {
+    "unlock": []
+   }
+  },
+  {
+   "at": 14.9,
+   "teleport": [
+    -4.0,
+    0.05,
+    -12.9
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 15.3,
+   "press": "interact"
+  },
+  {
+   "at": 17.0,
+   "expect_flag": {
+    "lab_seal_open": false
+   }
+  },
+  {
+   "at": 17.1,
+   "player": {
+    "unlock": [
+     "heir_1",
+     "heir_2"
+    ]
+   }
+  },
+  {
+   "at": 17.3,
+   "press": "interact"
+  },
+  {
+   "at": 20.6,
+   "expect_flag": {
+    "lab_seal_open": true
+   }
+  },
+  {
+   "at": 21.0,
+   "camera": {
+    "from": [
+     0.0,
+     2.2,
+     -19.0
+    ],
+    "to": [
+     -0.5,
+     1.0,
+     -25.0
+    ],
+    "fov": 50
+   }
+  },
+  {
+   "at": 21.1,
+   "expect_enemy": {
+    "name": "Разбойник",
+    "hp_min": 1
+   }
+  },
+  {
+   "at": 21.2,
+   "shot": "08_enemies"
+  },
+  {
+   "at": 21.4,
+   "teleport": [
+    2.0,
+    0.05,
+    -22.3
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 21.5,
+   "enemy": {
+    "name": "Разбойник",
+    "freeze": false,
+    "face_player": true
+   }
+  },
+  {
+   "at": 21.7,
+   "press": "attack"
+  },
+  {
+   "at": 22.15,
+   "press": "attack"
+  },
+  {
+   "at": 22.6,
+   "press": "attack"
+  },
+  {
+   "at": 22.75,
+   "camera": {
+    "from": [
+     5.5,
+     2.0,
+     -21.0
+    ],
+    "to": [
+     2.0,
+     1.0,
+     -23.2
+    ],
+    "fov": 50
+   }
+  },
+  {
+   "at": 22.8,
+   "shot": "09_fight"
+  },
+  {
+   "at": 23.3,
+   "expect_enemy": {
+    "name": "Разбойник",
+    "hp_max": 5
+   }
+  },
+  {
+   "at": 23.4,
+   "enemy": {
+    "name": "Разбойник",
+    "kill": true
+   }
+  },
+  {
+   "at": 24.4,
+   "shot": "10_grunt_down"
+  },
+  {
+   "at": 24.5,
+   "expect_game": {
+    "xp_min": 100000
+   }
+  },
+  {
+   "at": 24.7,
+   "teleport": [
+    2.0,
+    0.05,
+    0.6
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 25.2,
+   "camera": "hero"
+  },
+  {
+   "at": 25.3,
+   "hold": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 26.15,
+   "shot": "11_curb_step"
+  },
+  {
+   "at": 26.2,
+   "expect": {
+    "steps_min": 1,
+    "y_min": 0.25,
+    "on_floor": true,
+    "speed_min": 3.0
+   }
+  },
+  {
+   "at": 26.25,
+   "release": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 26.3,
+   "teleport": [
+    -1.0,
+    0.05,
+    12.0
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 26.6,
+   "hold": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 27.2,
+   "hold": [
+    "jump"
+   ]
+  },
+  {
+   "at": 27.5,
+   "release": [
+    "jump"
+   ]
+  },
+  {
+   "at": 28.3,
+   "expect": {
+    "on_floor": true,
+    "land": "run",
+    "state": "move",
+    "speed_min": 2.0
+   }
+  },
+  {
+   "at": 28.4,
+   "release": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 28.6,
+   "end": true
+  }
+ ]
+}

@@ -24,6 +24,16 @@ var _wp := 0
 var _dir := 1
 var _pause := 0.0
 const WALK := 1.25
+const BODY_R := 0.35
+const CART_Z := -1.35          # тележка впереди жителя (−Z — его «вперёд»)
+const CART_SIZE := Vector3(1.35, 1.1, 1.45)
+var _by_player := false                     # путь закрыл герой — его не проходим насквозь никогда
+const GIVE_UP := 2.0                        # с. столько ждёт и ищет обход, потом идёт по маршруту как раньше
+const LOOK_AHEAD := 0.45       # на сколько вперёд проверять путь (м)
+const ARRIVE_FREE := 1.2       # ближе к точке — без проверки пути
+const SIDESTEP_DEG := [35.0, -35.0, 70.0, -70.0]
+var _blocked_t := 0.0          # сколько секунд путь закрыт (герой, враг, ящик, тележка другого)
+var _probe: PhysicsShapeQueryParameters3D
 var idle_anim := "Idle"
 var work_anim := ""
 var work_every := 2.5
@@ -64,7 +74,14 @@ func setup(d: Dictionary) -> Npc:
 	work_every = float(d.get("work_every", 2.5))
 	_work_t = randf() * work_every
 	view.play(idle_anim, 0.0)
-	add_child(Prop.box_shape(Vector3(0.9, 1.9, 0.9)))
+	# тело — капсула (герой обтекает жителя, а не цепляется за угол коробки)
+	var col := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = BODY_R
+	cap.height = 1.85
+	col.shape = cap
+	col.position.y = 0.925
+	add_child(col)
 	if d.has("cart"):
 		_build_cart(str(d["cart"]))
 	return self
@@ -74,8 +91,13 @@ func setup(d: Dictionary) -> Npc:
 func _build_cart(load_kind: String) -> void:
 	_cart = Node3D.new()
 	_cart.name = "Тележка"
-	_cart.position = Vector3(0.0, 0.0, -1.35)
+	_cart.position = Vector3(0.0, 0.0, CART_Z)
 	add_child(_cart)
+	# форма тележки на теле жителя: герой и враги в неё упираются, а не проходят насквозь
+	var cs := Prop.box_shape(CART_SIZE)
+	cs.name = "ТележкаФорма"
+	cs.position = Vector3(0.0, CART_SIZE.y * 0.5, CART_Z)
+	add_child(cs)
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.52, 0.36, 0.22)
 	wood.roughness = 0.9
@@ -244,12 +266,16 @@ func _go_to(target: Vector3, dt: float) -> bool:
 	to.y = 0.0
 	if to.length() < 0.3:
 		return true
-	var step := to.normalized() * minf(WALK * dt, to.length())
+	var dir := _free_dir(to.normalized(), dt, to.length())
+	if dir == Vector3.ZERO:
+		view.play(idle_anim, 0.25)        # путь закрыт — стоит и ждёт, а не въезжает тележкой в героя или ящик
+		return false
+	var step := dir * minf(WALK * dt, to.length())
 	global_position += step
 	var par := get_parent()
 	if par != null and par.has_method("ground_y"):
 		global_position.y = float(par.call("ground_y", global_position.x, global_position.z))
-	_want_yaw = PlayerRules.yaw_of(to)
+	_want_yaw = PlayerRules.yaw_of(dir)
 	rotation.y = PlayerRules.turn_toward(rotation.y, _want_yaw, TURN_RATE, dt)
 	view.play("Walk", 0.25, 1.0)
 	for w in _wheels:
@@ -285,12 +311,16 @@ func _walk(dt: float) -> void:
 			_wp = clampi(_wp + _dir * 2, 0, path.size() - 1)
 			_pause = randf_range(1.5, 4.0)
 		return
-	var step := to.normalized() * minf(WALK * dt, to.length())
+	var dir := _free_dir(to.normalized(), dt, to.length())
+	if dir == Vector3.ZERO:
+		view.play(idle_anim, 0.25)
+		return
+	var step := dir * minf(WALK * dt, to.length())
 	global_position += step
 	var par := get_parent()
 	if par != null and par.has_method("ground_y"):
 		global_position.y = float(par.call("ground_y", global_position.x, global_position.z))
-	_want_yaw = PlayerRules.yaw_of(to)
+	_want_yaw = PlayerRules.yaw_of(dir)
 	_home_yaw = _want_yaw
 	rotation.y = PlayerRules.turn_toward(rotation.y, _want_yaw, TURN_RATE, dt)
 	view.play("Walk", 0.25, 1.0)
@@ -298,6 +328,56 @@ func _walk(dt: float) -> void:
 		(w as Node3D).rotate_x(-WALK * dt / 0.36)
 
 
+## Куда шагнуть: прямо, если свободно; иначе обход под углом (сначала ±35°, потом ±70°); всё закрыто — ZERO.
+## Проверка — объёмом «житель + тележка», сдвинутым на LOOK_AHEAD по направлению, выше земли (рельеф не считается).
+func _free_dir(dir: Vector3, dt: float, left: float = INF) -> Vector3:
+	if not is_inside_tree() or left < ARRIVE_FREE:
+		return dir                          # у самой остановки (колодец, прилавок) не проверяем: подходит вплотную
+	if not _path_blocked(dir):
+		_blocked_t = 0.0
+		return dir
+	_blocked_t += dt
+	var hero_ahead := _by_player
+	if _blocked_t > 0.6:                    # не дёргаться сразу: герой может просто пройти мимо
+		for deg in SIDESTEP_DEG:
+			var alt := dir.rotated(Vector3.UP, deg_to_rad(deg))
+			if not _path_blocked(alt):
+				return alt
+	if _blocked_t > GIVE_UP and not hero_ahead: # обойти не вышло (прилавок, узкий проход по старому маршруту) —
+		return dir                           # идём как раньше, сквозь: житель не должен застревать навсегда
+	return Vector3.ZERO
+
+
+func _path_blocked(dir: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	if _probe == null:
+		_probe = PhysicsShapeQueryParameters3D.new()
+		var box := BoxShape3D.new()
+		var length := (absf(CART_Z) + CART_SIZE.z * 0.5 + BODY_R) if _cart != null else BODY_R * 2.0
+		box.size = Vector3(CART_SIZE.x if _cart != null else BODY_R * 2.0, 1.2, length)
+		_probe.shape = box
+		_probe.collision_mask = Player.LAYER_WORLD | Player.LAYER_PLAYER | Player.LAYER_ACTORS
+		_probe.exclude = [get_rid()]
+	var length_z := ((_probe.shape as BoxShape3D).size.z)
+	var yaw := PlayerRules.yaw_of(dir)
+	var basis := Basis(Vector3.UP, yaw)
+	# центр объёма: от жителя вперёд на половину длины (тележка спереди) + шаг проверки
+	var fwd := basis * Vector3(0.0, 0.0, -1.0)
+	var centre := global_position + fwd * (length_z * 0.5 - BODY_R + LOOK_AHEAD) + Vector3.UP * 1.15
+	_probe.transform = Transform3D(basis, centre)
+	var blocked := false
+	_by_player = false
+	for hit in space.intersect_shape(_probe, 8):
+		var rid: RID = hit.get("rid", RID())
+		var idx := int(hit.get("shape", 0))
+		if rid.is_valid() and PhysicsServer3D.shape_get_type(PhysicsServer3D.body_get_shape(rid, idx)) == PhysicsServer3D.SHAPE_HEIGHTMAP:
+			continue
+		blocked = true
+		if hit.get("collider") is Player:
+			_by_player = true
+	return blocked
+
+
 func debug_state() -> Dictionary:
-	return {"name": str(name), "yaw": snappedf(rad_to_deg(rotation.y), 0.1), "hidden": _hidden, "stop": _ri,
+	return {"name": str(name), "yaw": snappedf(rad_to_deg(rotation.y), 0.1), "hidden": _hidden, "stop": _ri, "blocked": snappedf(_blocked_t, 0.01),
 		"pos": [snappedf(global_position.x, 0.01), snappedf(global_position.y, 0.01), snappedf(global_position.z, 0.01)]}
