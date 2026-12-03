@@ -1,0 +1,477 @@
+{
+ "_comment": "Этап 5 (WORLD_GEN_PLAN.md §9), зерно 7: покупка лошади (нет денег → отказ; есть → −120), посадка, овёс (нет → отказ; есть → мера съедена; сыта → следующая не тратится), галоп ×2 по прямой дороге (≥18 м/с, остаётся на дороге), спешивание; обход 16 мест со снимками; пешком через подвесной и каменный мост; после 60 с ускорения — обычный галоп (≤13,6 м/с); F1 — новый мир. Команды испытательного мира — флаги lab_* (src/worldgen/overworld_lab.gd).",
+ "level": "overworld",
+ "steps": [
+  {
+   "at": 0.5,
+   "expect": {
+    "state": "move",
+    "on_floor": true
+   }
+  },
+  {
+   "at": 0.6,
+   "shot": "01_spawn"
+  },
+  {
+   "at": 0.8,
+   "set_flag": {
+    "lab_goto_horse": true
+   }
+  },
+  {
+   "at": 1.4,
+   "expect": {
+    "prompt": "Купить лошадь — 120 монет"
+   }
+  },
+  {
+   "at": 1.45,
+   "shot": "02_stable_horse"
+  },
+  {
+   "at": 1.5,
+   "player": {
+    "items": {
+     "coin": 100
+    }
+   }
+  },
+  {
+   "at": 1.6,
+   "press": "interact"
+  },
+  {
+   "at": 1.9,
+   "expect_game": {
+    "item_coin": 100,
+    "flag_horse_owned": false
+   }
+  },
+  {
+   "at": 2.0,
+   "player": {
+    "items": {
+     "coin": 400
+    }
+   }
+  },
+  {
+   "at": 2.1,
+   "press": "interact"
+  },
+  {
+   "at": 2.4,
+   "expect_game": {
+    "item_coin": 280,
+    "flag_horse_owned": true
+   }
+  },
+  {
+   "at": 2.5,
+   "press": "interact"
+  },
+  {
+   "at": 2.8,
+   "expect": {
+    "state": "ride"
+   }
+  },
+  {
+   "at": 2.9,
+   "player": {
+    "items": {
+     "horse_feed": 0
+    }
+   }
+  },
+  {
+   "at": 3.0,
+   "press": "feed"
+  },
+  {
+   "at": 3.2,
+   "expect": {
+    "state": "ride"
+   }
+  },
+  {
+   "at": 3.3,
+   "player": {
+    "items": {
+     "horse_feed": 2
+    }
+   }
+  },
+  {
+   "at": 3.4,
+   "press": "feed"
+  },
+  {
+   "at": 3.6,
+   "expect_game": {
+    "item_horse_feed": 1
+   }
+  },
+  {
+   "at": 3.7,
+   "press": "feed"
+  },
+  {
+   "at": 3.9,
+   "expect_game": {
+    "item_horse_feed": 1
+   }
+  },
+  {
+   "at": 4.0,
+   "set_flag": {
+    "lab_road_run": true
+   }
+  },
+  {
+   "at": 4.3,
+   "hold": [
+    "move_forward",
+    "sprint"
+   ]
+  },
+  {
+   "at": 5.6,
+   "shot": "03a_gallop_start"
+  },
+  {
+   "at": 7.3,
+   "expect": {
+    "state": "ride",
+    "speed_min": 18.0
+   }
+  },
+  {
+   "at": 7.35,
+   "shot": "03_gallop_boost"
+  },
+  {
+   "at": 7.4,
+   "release": [
+    "move_forward",
+    "sprint"
+   ]
+  },
+  {
+   "at": 9.6,
+   "expect": {
+    "speed_max": 1.0,
+    "x_min": 130.0,
+    "x_max": 175.0,
+    "z_min": -111.0,
+    "z_max": -105.0
+   }
+  },
+  {
+   "at": 9.7,
+   "press": "interact"
+  },
+  {
+   "at": 9.76,
+   "expect": {
+    "state": "move"
+   }
+  },
+  {
+   "at": 9.8,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 11.1,
+   "shot": "04_place"
+  },
+  {
+   "at": 11.4,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 12.7,
+   "shot": "05_place"
+  },
+  {
+   "at": 13.0,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 14.3,
+   "shot": "06_place"
+  },
+  {
+   "at": 14.6,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 15.9,
+   "shot": "07_place"
+  },
+  {
+   "at": 16.2,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 17.5,
+   "shot": "08_place"
+  },
+  {
+   "at": 17.8,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 19.1,
+   "shot": "09_place"
+  },
+  {
+   "at": 19.4,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 20.7,
+   "shot": "10_place"
+  },
+  {
+   "at": 21.0,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 22.3,
+   "shot": "11_place"
+  },
+  {
+   "at": 22.6,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 23.9,
+   "shot": "12_place"
+  },
+  {
+   "at": 24.2,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 25.5,
+   "shot": "13_place"
+  },
+  {
+   "at": 25.8,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 27.1,
+   "shot": "14_place"
+  },
+  {
+   "at": 27.4,
+   "hold": [
+    "move_forward",
+    "sprint"
+   ]
+  },
+  {
+   "at": 32.4,
+   "expect": {
+    "z_min": 240.0,
+    "z_max": 248.0,
+    "x_max": 14.0,
+    "y_min": 14.0,
+    "state": "move"
+   }
+  },
+  {
+   "at": 32.45,
+   "shot": "14_place_crossed"
+  },
+  {
+   "at": 32.5,
+   "release": [
+    "move_forward",
+    "sprint"
+   ]
+  },
+  {
+   "at": 33.0,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 34.3,
+   "shot": "15_place"
+  },
+  {
+   "at": 34.6,
+   "hold": [
+    "move_forward",
+    "sprint"
+   ]
+  },
+  {
+   "at": 39.6,
+   "expect": {
+    "x_min": 49.0,
+    "x_max": 62.0,
+    "z_min": -8.0,
+    "y_min": 2.0,
+    "state": "move"
+   }
+  },
+  {
+   "at": 39.65,
+   "shot": "15_place_crossed"
+  },
+  {
+   "at": 39.7,
+   "release": [
+    "move_forward",
+    "sprint"
+   ]
+  },
+  {
+   "at": 40.2,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 41.5,
+   "shot": "16_place"
+  },
+  {
+   "at": 41.8,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 43.1,
+   "shot": "17_place"
+  },
+  {
+   "at": 43.4,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 44.7,
+   "shot": "18_place"
+  },
+  {
+   "at": 45.0,
+   "set_flag": {
+    "lab_goto_next": true
+   }
+  },
+  {
+   "at": 46.3,
+   "shot": "19_place"
+  },
+  {
+   "at": 64.0,
+   "set_flag": {
+    "lab_goto_horse": true
+   }
+  },
+  {
+   "at": 64.6,
+   "press": "interact"
+  },
+  {
+   "at": 64.9,
+   "expect": {
+    "state": "ride"
+   }
+  },
+  {
+   "at": 65.0,
+   "set_flag": {
+    "lab_road_run": true
+   }
+  },
+  {
+   "at": 65.3,
+   "hold": [
+    "move_forward",
+    "sprint"
+   ]
+  },
+  {
+   "at": 68.6,
+   "expect": {
+    "state": "ride",
+    "speed_min": 10.0,
+    "speed_max": 13.6
+   }
+  },
+  {
+   "at": 68.65,
+   "shot": "30_gallop_no_boost"
+  },
+  {
+   "at": 68.7,
+   "release": [
+    "move_forward",
+    "sprint"
+   ]
+  },
+  {
+   "at": 70.3,
+   "press": "interact"
+  },
+  {
+   "at": 70.6,
+   "expect": {
+    "state": "move"
+   }
+  },
+  {
+   "at": 71.0,
+   "set_flag": {
+    "lab_regen": true
+   }
+  },
+  {
+   "at": 76.0,
+   "expect": {
+    "state": "move",
+    "on_floor": true
+   }
+  },
+  {
+   "at": 76.1,
+   "shot": "31_regen_seed8"
+  },
+  {
+   "at": 77.0,
+   "end": true
+  }
+ ]
+}

@@ -235,6 +235,8 @@ func _make_level(id: String) -> Level:
 			return Home.new()
 		"lab":
 			return CharacterLab.new()       # лаборатория персонажа (CHARACTER_PIPELINE.md §9)
+		"overworld":
+			return OverworldLab.new()       # верхний мир из генератора (этап 5, WORLD_GEN_PLAN.md)
 	return TestArena.new()
 
 

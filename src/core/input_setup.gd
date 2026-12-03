@@ -21,6 +21,7 @@ const KEYS := {
 	"spell_4": [KEY_4],
 	"spell_5": [KEY_5],
 	"potion": [KEY_Q],
+	"feed": [KEY_G],          # покормить лошадь верхом (этап 5, WORLD_GEN_PLAN.md §7)
 }
 const MOUSE := {
 	"attack": MOUSE_BUTTON_LEFT,

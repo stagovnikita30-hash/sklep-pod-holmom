@@ -15,10 +15,10 @@ signal spell_denied(id: String)
 signal died
 signal combat_event(kind: String)
 
-enum State { MOVE, ROLL, AIR, ATTACK, CHARGE, BLOCK, PARRY, HURT, GRAB, THROW, DEAD, CAST, USE, SWIM, DASH }
+enum State { MOVE, ROLL, AIR, ATTACK, CHARGE, BLOCK, PARRY, HURT, GRAB, THROW, DEAD, CAST, USE, SWIM, DASH, RIDE }
 const STATE_NAMES := {State.MOVE: "move", State.ROLL: "roll", State.AIR: "air", State.ATTACK: "attack",
 	State.CHARGE: "charge", State.BLOCK: "block", State.PARRY: "parry", State.HURT: "hurt", State.GRAB: "grab",
-	State.THROW: "throw", State.DEAD: "dead", State.CAST: "cast", State.USE: "use", State.SWIM: "swim", State.DASH: "dash"}
+	State.THROW: "throw", State.DEAD: "dead", State.CAST: "cast", State.USE: "use", State.SWIM: "swim", State.DASH: "dash", State.RIDE: "ride"}
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
 const LAYER_ACTORS := 4
@@ -144,7 +144,11 @@ func stat(id: String, def: Variant = 0.0) -> Variant:
 func _physics_process(dt: float) -> void:
 	_now += dt
 	state_time += dt
+	if state == State.RIDE:      # верхом героя ведёт лошадь (src/worldgen/horse.gd): своё движение и кнопки молчат
+		return
 	_read_buttons()
+	if state == State.RIDE:      # сел только что (E у лошади)
+		return
 	_update_lock(dt)
 	_update_magic(dt)
 	_update_interact()
@@ -838,7 +842,7 @@ func _parry(dt: float) -> void:
 ## Удар по герою. hit: {source, damage, knockback, kind ("melee"/"arrow"), pos}.
 ## Ответ: "dodged" (перекат), "ignored" (неуязвим после попадания, мёртв), "parry", "block", "hit".
 func receive_hit(hit: Dictionary) -> String:
-	if state == State.DEAD or _now < _hurt_until:
+	if state == State.DEAD or state == State.RIDE or _now < _hurt_until:
 		return "ignored"
 	if invulnerable:
 		last_defense = "dodged"
@@ -1260,6 +1264,33 @@ func _release_grab(break_free: bool) -> void:
 	if is_instance_valid(grabbed):
 		grabbed.call("on_released", break_free)
 	grabbed = null
+
+
+# ---------------------------------------------------------------- езда верхом (этап 5)
+
+var mount: Node3D            # лошадь, на которой сидит герой (null — пешком)
+
+
+## Сесть на лошадь: дальше положение и поворот героя задаёт она.
+func start_ride(m: Node3D) -> void:
+	mount = m
+	velocity = Vector3.ZERO
+	_set_state(State.RIDE)
+	if view != null:
+		view.play("Sit_Chair_Idle" if view.has_clip("Sit_Chair_Idle") else "Idle", 0.2)
+
+
+## Слезть: встать в точку at лицом по yaw. Нажатие E, которым слезли, не считается новым нажатием.
+func end_ride(at: Vector3, yaw: float) -> void:
+	mount = null
+	global_position = at
+	velocity = Vector3.ZERO
+	facing_yaw = yaw
+	rotation.y = yaw
+	_was_pressed["interact"] = true
+	_set_state(State.MOVE)
+	if view != null:
+		view.play("Idle", 0.2)
 
 
 # ---------------------------------------------------------------- общее

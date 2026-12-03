@@ -19,6 +19,8 @@ const TESTS := [
 	"test_render_rules", "test_bodies",
 	"test_story_rules", "test_quest_rules", "test_story_data", "test_story_director",
 	"test_char_rig", "test_char_bodies_proportions", "test_progression", "test_heir", "test_jump_dash_data", "test_npc_cart_collision",
+	"test_worldgen_seed", "test_worldgen_relief", "test_worldgen_roads", "test_worldgen_landmarks", "test_worldgen_houses",
+	"test_worldgen_bridges", "test_horse_rules",
 ]
 
 
@@ -154,7 +156,7 @@ func test_audio_data() -> bool:
 func test_input_setup() -> bool:
 	InputSetup.install()
 	InputSetup.install()
-	for a in ["move_forward", "move_back", "move_left", "move_right", "sprint", "roll", "lock", "attack", "block", "grab", "interact", "spell_1", "spell_4"]:
+	for a in ["move_forward", "move_back", "move_left", "move_right", "sprint", "roll", "lock", "attack", "block", "grab", "interact", "spell_1", "spell_4", "feed"]:
 		ok(InputMap.has_action(a), "есть действие " + a)
 	var w := InputEventKey.new()
 	w.physical_keycode = KEY_W
@@ -1292,4 +1294,240 @@ func test_npc_cart_collision() -> bool:
 	if cart_shape != null:
 		ok(cart_shape.position.z < -0.8, "форма тележки — впереди жителя")
 	npc.queue_free()
+	return true
+
+
+# ---------------------------------------------------------------- этап 5: генератор верхнего мира, лошадь (WORLD_GEN_PLAN.md)
+
+var _wg: WorldGen
+
+
+## Мир по зерну 7 на грубой сетке 4 м (быстро; рельеф и раскладка те же, что в игре при клетке 2 м).
+func _world() -> WorldGen:
+	if _wg == null:
+		_wg = WorldGen.generate(Content.load_json("res://data/overworld.json"), 7, 0, 4.0)
+	return _wg
+
+
+func test_worldgen_seed() -> bool:
+	var data := Content.load_json("res://data/overworld.json")
+	var a := _world()
+	var b := WorldGen.generate(data, 7, 0, 4.0)
+	eq(b.t.checksum(), a.t.checksum(), "то же зерно — тот же рельеф")
+	eq(b.houses.size(), a.houses.size(), "то же зерно — те же дома")
+	eq(b.bridges.size(), a.bridges.size(), "то же зерно — те же мосты")
+	eq(b.trees.size(), a.trees.size(), "то же зерно — те же деревья")
+	var c := WorldGen.generate(data, 3, 0, 4.0)
+	ok(c.t.checksum() != a.t.checksum(), "другое зерно — другой рельеф")
+	ok(c.settlements.size() == 2 and c.landmarks.size() >= 5, "другое зерно — те же поселения и ориентиры, но на других местах")
+	ok(c.spawn.distance_to(a.spawn) > 20.0, "другое зерно — другое место появления")
+	return true
+
+
+## Рельеф не плоский: горы, долины, крутые места; по краю — стена гор.
+func test_worldgen_relief() -> bool:
+	var g := _world()
+	var lo := INF
+	var hi := -INF
+	var steep := 0
+	var n := 0
+	var z := -g.play
+	while z <= g.play:
+		var x := -g.play
+		while x <= g.play:
+			if Vector2(x, z).length() <= g.play:
+				var h := g.t.height(x, z)
+				lo = minf(lo, h)
+				hi = maxf(hi, h)
+				if g.t.slope(x, z) > 0.6:
+					steep += 1
+				n += 1
+			x += 16.0
+		z += 16.0
+	ok(hi - lo > 60.0, "перепад высот в играбельной области > 60 м (%.0f)" % (hi - lo))
+	ok(lo < 3.0, "есть низины у воды (%.1f)" % lo)
+	var share := float(steep) / maxf(1.0, n)
+	ok(share > 0.08 and share < 0.45, "крутых мест 8–45 %% (%.0f %%)" % (share * 100.0))
+	var ring := 0.0
+	for k in 32:
+		var a := TAU * k / 32.0
+		ring += g.t.height(cos(a) * 500.0, sin(a) * 500.0)
+	ok(ring / 32.0 > 35.0, "по краю карты — горы (средняя высота на 500 м: %.0f)" % (ring / 32.0))
+	ok(g.river.size() > 0 and g.gorge.size() > 0 and g.lakes.size() > 0, "есть река, разлом и озеро")
+	ok(g.pockets.size() >= 2, "есть скрытые карманы")
+	ok(g.caves.size() >= 2, "есть входы в пещеры (%d)" % g.caves.size())
+	return true
+
+
+## Дороги связывают все поселения, ориентиры и пещеры; земля под дорогой не круче 0,45 (кроме мостов).
+func test_worldgen_roads() -> bool:
+	var g := _world()
+	var parent := {}
+	var find := func(x: String) -> String:
+		var r := x
+		while parent.has(r) and parent[r] != r:
+			r = parent[r]
+		return r
+	for r in g.roads:
+		var ra: String = find.call(str(r["a"]))
+		var rb: String = find.call(str(r["b"]))
+		parent[ra] = ra
+		parent[rb] = ra if ra != rb else ra
+		if ra != rb:
+			parent[rb] = ra
+	var root: String = find.call("town")
+	for s in g.settlements:
+		eq(find.call(str(s["id"])), root, "поселение связано дорогой: " + str(s["id"]))
+	for lm in g.landmarks:
+		var lid := str(lm["id"])
+		if lid == "bell":
+			continue                                     # колокольня стоит в Подхолмье
+		eq(find.call(lid), root, "ориентир связан дорогой: " + lid)
+	for cv in g.caves:
+		eq(find.call(str(cv["id"])), root, "пещера связана дорогой: " + str(cv["id"]))
+	var worst := 0.0
+	for r in g.roads:
+		var pts: PackedVector3Array = r["pts"]
+		var fixed: PackedByteArray = r["fixed"]
+		for i in range(1, pts.size()):
+			if fixed[i] == 2 or fixed[i - 1] == 2:
+				continue
+			var d := Vector2(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z).length()
+			worst = maxf(worst, absf(g.t.height(pts[i].x, pts[i].z) - g.t.height(pts[i - 1].x, pts[i - 1].z)) / maxf(d, 0.01))
+	ok(worst <= 0.45, "земля под дорогами не круче 0,45 (%.2f)" % worst)
+	return true
+
+
+## С места появления видно не меньше двух ориентиров (горизонт читается).
+func test_worldgen_landmarks() -> bool:
+	var g := _world()
+	var seen: Array = g.visible_landmarks(g.spawn)
+	ok(seen.size() >= 2, "с места появления видно ≥ 2 ориентиров (%s)" % str(seen))
+	var kinds := {}
+	for lm in g.landmarks:
+		kinds[str(lm["kind"])] = true
+	for k in ["church", "watchtower", "keep", "windmill"]:
+		ok(kinds.has(k), "есть ориентир: " + k)
+	return true
+
+
+## Дома стоят на цоколе: пол выше земли под всеми углами, цоколь уходит в землю, к высокому порогу — ступени.
+func test_worldgen_houses() -> bool:
+	var cfg: Dictionary = Content.load_json("res://data/overworld.json").get("houses", {})
+	var st := BuildingRules.seat([0.0, 0.5, 1.2], cfg)
+	ok(absf(float(st["floor_y"]) - 1.5) < 0.001, "пол = самая высокая точка + plinth_min")
+	ok(absf(float(st["base_y"]) + 0.6) < 0.001, "низ цоколя = самая низкая точка − plinth_sink")
+	eq(BuildingRules.door_steps(0.3, 0.0, cfg), 0, "порог 0,3 м — без ступеней")
+	eq(BuildingRules.door_steps(1.5, 0.0, cfg), 9, "порог 1,5 м — 9 ступеней по 0,17 м")
+	ok(BuildingRules.overlap({"c": Vector2.ZERO, "w": 8.0, "d": 6.0, "yaw": 0.0}, {"c": Vector2(9.0, 0), "w": 8.0, "d": 6.0, "yaw": 0.0}, 2.5), "дома ближе отступа — пересекаются")
+	ok(not BuildingRules.overlap({"c": Vector2.ZERO, "w": 8.0, "d": 6.0, "yaw": 0.0}, {"c": Vector2(12.0, 0), "w": 8.0, "d": 6.0, "yaw": 0.4}, 2.5), "далеко — не пересекаются")
+	var g := _world()
+	ok(g.houses.size() >= 12, "домов в поселениях ≥ 12 (%d)" % g.houses.size())
+	var kinds := {}
+	for i in g.houses.size():
+		var h: Dictionary = g.houses[i]
+		kinds[str(h["kind"])] = true
+		var node := BuildingKit.build_house(h, g.t, cfg)
+		var seat: Dictionary = node.get_meta("seat")
+		var floor_y := node.position.y
+		var bad := 0
+		for p in BuildingRules.footprint_points(h["c"], float(h["w"]), float(h["d"]), float(h["yaw"])):
+			var gy := g.t.height(p.x, p.y)
+			if gy > floor_y - 0.29 or gy < float(seat["base_y"]) + 0.59:
+				bad += 1
+		eq(bad, 0, "дом %d (%s) не висит и не тонет" % [i, h["kind"]])
+		var dp := BuildingRules.door_point(h["c"], float(h["d"]), float(h["yaw"]), 1.2)
+		var rise := floor_y - g.t.height(dp.x, dp.y)
+		var steps := int(node.get_meta("steps"))
+		if rise > float(cfg.get("step_max", 0.38)):
+			ok(steps > 0 and rise / steps <= float(cfg.get("step_h", 0.18)) + 0.001, "дом %d: порог %.2f м — ступени" % [i, rise])
+		var shapes := 0
+		for c in node.get_children():
+			if c is CollisionShape3D:
+				shapes += 1
+		ok(shapes >= 2, "дом %d: есть формы столкновений" % i)
+		ok(g.t.water_kind(h["c"].x, h["c"].y) == 0 and not g.t.is_gorge(h["c"].x, h["c"].y), "дом %d не в воде и не в разломе" % i)
+		for j in range(i + 1, g.houses.size()):
+			var o: Dictionary = g.houses[j]
+			ok(not BuildingRules.overlap(h, o, 0.5), "дома %d и %d не пересекаются" % [i, j])
+		node.free()
+	for k in ["church", "stable", "house"]:
+		ok(kinds.has(k), "есть постройка: " + k)
+	return true
+
+
+## Мосты: концы на сухом берегу вровень с дорогой, уклон настила в пределе, над разломом — подвесной; настил твёрдый.
+func test_worldgen_bridges() -> bool:
+	var data := Content.load_json("res://data/overworld.json")
+	var bc: Dictionary = data.get("bridges", {})
+	var g := _world()
+	ok(g.bridges.size() >= 2, "мостов ≥ 2 (%d)" % g.bridges.size())
+	var over := {}
+	for br in g.bridges:
+		var a: Vector3 = br["a"]
+		var b: Vector3 = br["b"]
+		over[str(br["over"])] = true
+		var tag := "мост %s %s" % [br["kind"], br["road"]]
+		ok(g.t.water_kind(a.x, a.z) == 0 and g.t.water_kind(b.x, b.z) == 0, tag + ": концы не в воде")
+		ok(not g.t.is_gorge(a.x, a.z) and not g.t.is_gorge(b.x, b.z), tag + ": концы не в разломе")
+		ok(absf(a.y - g.t.height(a.x, a.z)) < 0.7 and absf(b.y - g.t.height(b.x, b.z)) < 0.7, tag + ": концы вровень с землёй дороги")
+		ok(absf(a.y - b.y) <= float(bc.get("max_deck_grade", 0.18)) * float(br["span"]) + 0.01, tag + ": уклон настила в пределе")
+		eq(str(br["kind"]) == "rope", str(br["over"]) == "gorge", tag + ": подвесной — только над разломом")
+		var node := BridgeKit.build(br, g.t, bc)
+		var deck := node.get_node_or_null("Настил") as CollisionShape3D
+		ok(deck != null and (deck.shape as ConcavePolygonShape3D).get_faces().size() > 12, tag + ": настил с формой столкновения")
+		if deck != null:
+			var faces := (deck.shape as ConcavePolygonShape3D).get_faces()
+			for e: int in [0, faces.size() - 2]:            # края ленты настила на обоих берегах
+				var wp := node.position + faces[e]
+				ok(absf(wp.y - g.t.height(wp.x, wp.z)) < 0.25, tag + ": край настила вровень с берегом (%.2f)" % (wp.y - g.t.height(wp.x, wp.z)))
+		var rails := 0
+		for c in node.get_children():
+			if c is CollisionShape3D and c != deck:
+				rails += 1
+		ok(rails >= 4, tag + ": перила/парапеты твёрдые (%d)" % rails)
+		node.free()
+	ok(over.has("river") and over.has("gorge"), "мосты и через реку, и через разлом")
+	return true
+
+
+## Лошадь: покупка, овёс, ×2 ровно на 60 с, пока сыта — овёс не тратится.
+func test_horse_rules() -> bool:
+	var cfg: Dictionary = Content.load_json("res://data/overworld.json").get("horse", {})
+	var r := HorseRules.buy(100, false, cfg)
+	ok(not r["ok"] and int(r["coins"]) == 100, "100 монет — лошадь не купить, ничего не списано")
+	r = HorseRules.buy(400, false, cfg)
+	ok(r["ok"] and int(r["coins"]) == 280, "400 монет — купили, осталось 280")
+	ok(not HorseRules.buy(400, true, cfg)["ok"], "вторую не купить")
+	ok(int(cfg.get("feed_price", 0)) >= 40, "овёс не дешевле улучшения дома (40)")
+	r = HorseRules.buy_feed(44, 0, cfg)
+	ok(not r["ok"] and int(r["coins"]) == 44, "44 монеты — овса не купить")
+	r = HorseRules.buy_feed(45, 0, cfg)
+	ok(r["ok"] and int(r["coins"]) == 0 and int(r["carried"]) == 1, "45 монет — мера овса")
+	ok(HorseRules.buy_feed(500, 3, cfg)["reason"] == "full", "больше 3 мер не унести")
+	ok(HorseRules.feed(0, 0.0, cfg)["reason"] == "empty", "нет овса — не покормить")
+	r = HorseRules.feed(2, 0.0, cfg)
+	ok(r["ok"] and int(r["carried"]) == 1 and float(r["boost_left"]) == 60.0, "покормили: мера съедена, 60 с ускорения")
+	r = HorseRules.feed(1, 30.0, cfg)
+	ok(not r["ok"] and int(r["carried"]) == 1 and float(r["boost_left"]) == 30.0, "сыта — овёс не тратится и не продлевает")
+	var gallop := float(cfg.get("gallop_speed", 13.0))
+	var b := 60.0
+	var dt := 1.0 / 60.0
+	for i in 3594:                                   # 59,9 с
+		b = HorseRules.tick(b, dt)
+	ok(absf(HorseRules.speed(HorseRules.Gait.GALLOP, b, cfg) - gallop * 2.0) < 0.001, "на 59,9 с — скорость ×2")
+	for i in 6:                                      # 60,0 с
+		b = HorseRules.tick(b, dt)
+	eq(b, 0.0, "на 60,0 с ускорение кончилось")
+	ok(absf(HorseRules.speed(HorseRules.Gait.GALLOP, b, cfg) - gallop) < 0.001, "на 60,0 с — обычная скорость")
+	ok(HorseRules.feed(1, b, cfg)["ok"], "после конца ускорения можно кормить снова")
+	eq(HorseRules.gait_for(0.0, false), HorseRules.Gait.STAND, "без ввода — стоит")
+	eq(HorseRules.gait_for(1.0, false), HorseRules.Gait.TROT, "вперёд — рысь")
+	eq(HorseRules.gait_for(1.0, true), HorseRules.Gait.GALLOP, "с Shift — галоп")
+	ok(not HorseRules.can_step(20.0, 10.0, -INF, cfg), "обрыв 10 м — не шагнуть")
+	ok(HorseRules.can_step(20.0, 18.0, -INF, cfg), "спуск 2 м — можно")
+	ok(not HorseRules.can_step(2.0, 0.0, 1.5, cfg), "вода 1,5 м — глубоко")
+	ok(HorseRules.can_step(2.0, 1.0, 1.5, cfg), "брод 0,5 м — можно")
+	ok(HorseRules.can_step(4.0, 4.0, 1.2, cfg), "мост над водой — можно (опора выше воды)")
+	ok(not HorseRules.can_step(4.0, NAN, -INF, cfg), "нет опоры — не шагнуть")
 	return true
