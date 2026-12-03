@@ -17,6 +17,7 @@ const TESTS := [
 	"test_spell_rules", "test_spell_data", "test_game_state", "test_yard", "test_crypt_rules", "test_boss_rules",
 	"test_dtl", "test_dialogue_files", "test_trials", "test_world_traps", "test_world_bounds", "test_contract_rooms", "test_save_roundtrip",
 	"test_render_rules", "test_bodies",
+	"test_story_rules", "test_quest_rules", "test_story_data", "test_story_director",
 ]
 
 
@@ -988,4 +989,140 @@ func test_bodies() -> bool:
 			continue
 		var b := str((looks[id] as Dictionary).get("body", ""))
 		ok(b == "" or not ActorView.body_scales(b).is_empty(), "%s: телосложение %s есть в bodies.json" % [id, b])
+	return true
+
+
+## Сюжетные триггеры: повод, однократность, пауза, шанс, условие, выбор варианта, голос реплики.
+func test_story_rules() -> bool:
+	var area := {"id": "a", "on": "area", "at": [0, -58], "radius": 9}
+	ok(StoryRules.matches(area, {"on": "area", "pos": Vector2(3, -60)}), "внутри круга — срабатывает")
+	ok(not StoryRules.matches(area, {"on": "area", "pos": Vector2(20, -58)}), "вне круга — нет")
+	ok(not StoryRules.matches(area, {"on": "room", "room": "E"}), "другой повод — нет")
+	ok(StoryRules.matches({"on": "room", "room": "E"}, {"on": "room", "room": "E"}), "комната совпала")
+	var died := {"on": "enemy_died", "name": "Воевода"}
+	ok(StoryRules.matches(died, {"on": "enemy_died", "kind": "warlord", "name": "Воевода"}), "враг по имени")
+	ok(not StoryRules.matches(died, {"on": "enemy_died", "kind": "warlord", "name": "Громила"}), "другой враг — нет")
+	var q := {"on": "quest", "quest": "bell", "stage": 1}
+	ok(StoryRules.matches(q, {"on": "quest", "quest": "bell", "stage": 1}), "этап задания")
+	ok(not StoryRules.matches(q, {"on": "quest", "quest": "bell", "stage": 2}), "другой этап — нет")
+	q["or_more"] = true
+	ok(StoryRules.matches(q, {"on": "quest", "quest": "bell", "stage": 2}), "или выше")
+	ok(StoryRules.matches({"on": "boss_phase", "name": "Воевода", "phase": 2}, {"on": "boss_phase", "name": "Воевода", "phase": 2}), "фаза босса")
+	ok(StoryRules.matches({"on": "combat", "what": "parry"}, {"on": "combat", "what": "parry"}), "парирование")
+	var vars := {"quest.q_road": 1, "flag.with_ratibor": false}
+	var gv := func(n: String): return vars.get(n, 0)
+	var never := func(_id: String): return false
+	var always := func(_id: String): return true
+	var t := {"id": "t", "level": "world", "if": "{quest.q_road} == 1"}
+	ok(StoryRules.can_fire(t, "world", 0.0, never, {}, 0.5, gv), "условие выполнено — можно")
+	ok(not StoryRules.can_fire(t, "crypt", 0.0, never, {}, 0.5, gv), "другой уровень — нельзя")
+	ok(not StoryRules.can_fire(t, "world", 0.0, always, {}, 0.5, gv), "уже было (once) — нельзя")
+	vars["quest.q_road"] = 2
+	ok(not StoryRules.can_fire(t, "world", 0.0, never, {}, 0.5, gv), "условие не выполнено — нельзя")
+	var rep := {"id": "r", "once": false, "cooldown": 30, "chance": 0.5}
+	ok(StoryRules.can_fire(rep, "world", 100.0, always, {"r": 60.0}, 0.2, gv), "повторяемый: пауза прошла, шанс выпал")
+	ok(not StoryRules.can_fire(rep, "world", 80.0, always, {"r": 60.0}, 0.2, gv), "пауза не прошла")
+	ok(not StoryRules.can_fire(rep, "world", 100.0, always, {"r": 60.0}, 0.9, gv), "шанс не выпал")
+	ok(not StoryRules.can_fire({"id": "c", "if": "{flag.with_ratibor}"}, "", 0.0, never, {}, 0.0, gv), "без спутника — молчит")
+	eq(StoryRules.pick(["a", "b"], "a", 0.0), "b", "вариант не повторяется подряд")
+	eq(StoryRules.pick(["a"], "a", 0.9), "a", "единственный вариант")
+	var lines := {"x": {"speaker": "Староста", "text": "Здравствуй, путник."}, "y": {"speaker": "Староста", "text": "Т", "voice": "res://a.wav"}}
+	var l := StoryRules.line(lines, "x")
+	eq(str(l["voice"]), VoiceLines.line_path("Староста", "Здравствуй, путник."), "голос — по формуле записей")
+	eq(str(StoryRules.line(lines, "y")["voice"]), "res://a.wav", "явный путь голоса важнее формулы")
+	ok(StoryRules.line(lines, "нет").is_empty(), "нет реплики — пусто")
+	ok(StoryRules.hold_sec(10, 6.0) >= 6.4, "строка держится не меньше записи голоса")
+	return true
+
+
+## Задания: только вперёд, события начато/обновлено/выполнено, журнал.
+func test_quest_rules() -> bool:
+	var data := {"a": {"title": "А", "stages": {"1": "раз", "2": "два"}, "done": 2, "on_stage": {"2": ["l1"]}},
+		"b": {"title": "Б", "stages": {"1": "раз", "2": "два", "3": "три"}, "done": 3}}
+	ok(QuestRules.can_set(1, 2), "вперёд — можно")
+	ok(not QuestRules.can_set(2, 1) and not QuestRules.can_set(2, 2), "назад и на месте — нельзя")
+	var ev := QuestRules.events({"a": 1}, {"a": 2, "b": 1}, data)
+	eq(ev.size(), 2, "два события")
+	eq(str(ev[0]["kind"]), "done", "а дошло до конца — выполнено")
+	eq(str(ev[1]["kind"]), "start", "б — начато")
+	eq(str(QuestRules.events({"b": 1}, {"b": 2}, data)[0]["kind"]), "update", "б 1→2 — обновлено")
+	ok(QuestRules.events({"a": 1}, {"a": 1}, data).is_empty(), "без изменений — без событий")
+	eq(QuestRules.notice({"quest": "b", "kind": "start"}, data), "Новое задание: Б", "надпись о начале")
+	eq(QuestRules.stage_lines(data, "a", 2), ["l1"], "реплики этапа")
+	var j := QuestRules.journal(data, {"a": 2, "b": 1})
+	eq(str(j[0]["id"]), "b", "незавершённые выше")
+	ok(bool(j[1]["done"]), "завершённое ниже")
+	return true
+
+
+## Данные сюжета сходятся: триггеры → реплики → голоса, задания и этапы, комнаты подземелий, подсказки.
+## Плюс: старые задания не потеряли этапы, а у каждого говорящего разговоров есть голос.
+func test_story_data() -> bool:
+	var trig := Content.load_json("res://data/story/triggers.json")
+	var lines := Content.load_json("res://data/dialogue/lines.json")
+	var voices := Content.load_json("res://data/voices.json")
+	var quests := Content.load_json("res://data/quests.json")
+	var tips := Content.load_json("res://data/tips.json")
+	var rooms := {}
+	for lv in ["crypt", "caves"]:
+		var d := Content.load_json("res://data/%s.json" % lv)
+		rooms[lv] = "".join(PackedStringArray(d.get("map", [])))
+	var errs := StoryRules.validate(trig.get("triggers", []), lines, voices.get("speakers", {}), quests, tips, rooms)
+	for e in errs:
+		ok(false, str(e))
+	ok(errs.is_empty(), "данные сюжета без ошибок")
+	ok((trig.get("triggers", []) as Array).size() >= 20, "триггеров хватает на мир, склеп и пещеры")
+	for id in ["bell", "herbs", "bounty", "castle", "q_nails", "q_flour", "q_doll", "q_road"]:
+		ok(quests.has(id) and quests[id].has("stages") and quests[id].has("done"), "задание %s на месте" % id)
+	eq(int(quests["bell"]["done"]), 2, "главное задание не изменилось")
+	var lv := {}
+	for t in trig.get("triggers", []):
+		lv[str(t.get("level", "*"))] = true
+	ok(lv.has("world") and lv.has("crypt") and lv.has("caves"), "сюжет есть в мире, склепе и пещерах")
+	return true
+
+
+## Режиссёр на живом уровне без окна: событие → реплика в субтитрах, этап задания, однократность.
+func test_story_director() -> bool:
+	Game.reset()
+	var lv := Level.new()
+	lv.id = "world"
+	add_child(lv)
+	var d := StoryDirector.attach(lv)
+	await get_tree().process_frame
+	ok(d.subs != null, "субтитры созданы")
+	Game.set_quest("bell", 1)
+	ok(d.subs.notice_text().begins_with("Новое задание"), "отметка о новом задании")
+	for i in 3:
+		await get_tree().create_timer(0.7).timeout
+	eq(Game.quest("q_road"), 1, "старт главного задания открыл «Дорогу к склепу»")
+	ok("narr.road.start" in d.subs.shown_lines, "сказительница заговорила")
+	d.event({"on": "area", "pos": Vector2(0, -58), "_only": "road_bridge"})
+	eq(Game.quest("q_road"), 2, "мост — этап 2")
+	ok(Game.has_flag("story_road_bridge"), "однократность помечена флагом")
+	Game.set_quest("q_road", 1)
+	d.event({"on": "area", "pos": Vector2(0, -58), "_only": "road_bridge"})
+	eq(Game.quest("q_road"), 1, "второй раз мост не срабатывает")
+	d.event({"on": "combat", "what": "parry"})
+	ok(not ("rat.parry.1" in d.subs.shown_lines or "rat.parry.2" in d.subs.shown_lines), "без спутника нет его реплик")
+	# ручная точка в сцене: StoryTrigger собирает действия и отдаёт их режиссёру
+	var st := StoryTrigger.new()
+	st.name = "Проба"
+	st.lines = PackedStringArray(["narr.mill"])
+	st.quest = "q_road"
+	st.quest_stage = 3
+	st.flag = "probe_flag"
+	st.radius = 5.0
+	lv.add_child(st)
+	var cs := st.get_node_or_null("Shape") as CollisionShape3D
+	ok(cs != null and is_equal_approx((cs.shape as SphereShape3D).radius, 5.0), "у точки есть объём нужного радиуса")
+	eq(st.actions().size(), 3, "реплика, этап и флаг")
+	d.run({"id": st.key(), "do": st.actions()})
+	eq(Game.quest("q_road"), 3, "точка двигает задание вперёд")
+	ok(Game.has_flag("probe_flag"), "точка ставит флаг")
+	await get_tree().create_timer(0.2).timeout
+	ok("narr.mill" in d.subs.shown_lines or d.subs.queue.pending.size() > 0 or not d.subs.is_idle(), "реплика точки ушла в субтитры")
+	lv.queue_free()
+	await get_tree().process_frame
+	Game.reset()
 	return true

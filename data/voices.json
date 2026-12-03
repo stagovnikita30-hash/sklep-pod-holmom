@@ -2,6 +2,19 @@
   "_comment": "Голоса: кто каким голосом Gemini TTS говорит (voice — встроенный голос, tag — короткая манера, model — модель (у каждой свой суточный лимит, поэтому персонажи разнесены по моделям; у персонажа всегда одна); style — «режиссура» для моделей 2.5). Реплики разговоров берутся из dialogue/*.dtl, реплики боссов — из data/combat.json (intro_line, rage_line, defeat_line), выкрики врагов — barks. reuse — готовые записи Словоплёта (C:/GD/slovoplet/audio/voice), подходящие по сюжету. Записывает tools/gen_voices_adv.py → audio/voice/.",
   "model": "gemini-3.8-flash-tts",
   "speakers": {
+    "Сказительница": {
+      "voice": "Achernar",
+      "tag": "warm female fairy-tale narrator, calm, soft, unhurried",
+      "model": "gemini-3.8-flash-tts",
+      "note": "утверждено капитаном 03.12"
+    },
+    "Тень воеводы": {
+      "voice": "Algieba",
+      "tag": "ghost of a once noble warlord, quiet hollow whisper, sad, kind",
+      "model": "gemini-2.5-flash-preview-tts",
+      "style": "Say quietly, in a hollow, sad but kind whisper of the ghost of a once noble warlord: ",
+      "note": "утверждено капитаном 03.12; тот же голос, что у Костяного воеводы, манера — шёпот"
+    },
     "Староста": {
       "voice": "Charon",
       "tag": "old village elder about 65, warm, tired, worried, calm"

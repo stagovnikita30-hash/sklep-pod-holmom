@@ -23,6 +23,7 @@ extends Node
 ##   {"at": 0.3, "spawn": {"kind": "goblin", "name": "Гоблин-1", "at": [0, 0.2, -6]}} — появить врага из combat.json
 ##   {"at": 0.2, "freeze_all": true}                     — заморозить всех врагов
 ##   {"at": 5.0, "expect_flag": {"clear_M": true}}       — флаги Game; "set_flag": {"shard": true} — поставить
+##   {"set_quest": {"bell": 1}} — этап задания; в expect_game: "story_text" (сюжетный субтитр), "story_notice" (отметка задания)
 ##   {"at": 5.0, "expect_game": {"level": "crypt", "item_key": 1, "spell_wind": true, "hp_bonus": 2, "quest_bell": 1,
 ##                                "talking": true, "speaker": "Староста", "line": "…", "options": 2}} — разговор и задания
 ##   у врага "attack": "slam" — каким ударом бить по "do": "attack" (босс)
@@ -182,6 +183,10 @@ func _run(s: Dictionary) -> void:
 		var sf: Dictionary = s["set_flag"]
 		for k in sf.keys():
 			Game.set_flag(str(k), bool(sf[k]))
+	if s.has("set_quest"):         # {"set_quest": {"bell": 1}} — этап задания (сюжетные триггеры)
+		var sq: Dictionary = s["set_quest"]
+		for k in sq.keys():
+			Game.set_quest(str(k), int(sq[k]))
 	if s.has("expect_flag"):
 		var ef: Dictionary = s["expect_flag"]
 		for k in ef.keys():
@@ -215,6 +220,9 @@ func _run(s: Dictionary) -> void:
 			st["line"] = ds["line"]
 			st["options"] = ds["options"]
 			st["voice"] = ds.get("voice", false)
+		if arena.story != null:       # сюжетные субтитры: текст на экране и последняя отметка задания
+			st["story_text"] = arena.story.subs.current_text()
+			st["story_notice"] = arena.story.subs.notice_text()
 		_check(eg, st)
 	if s.has("expect_gone") and _actor(str(s["expect_gone"])) != null:
 		_fails.append("t=%.2f: %s должен был исчезнуть" % [_t, str(s["expect_gone"])])

@@ -56,12 +56,16 @@
   "bull_react_0.wav"
  ],
  "cultist_alert.wav": [
-  "slovoplet",
-  "cultist_alert_0.wav"
+  "Чужак! Хозяйка склепа будет довольна!",
+  "Pulcherrima",
+  "nervous fanatic cultist woman, giggling, unhinged",
+  "gemini-3.8-flash-tts"
  ],
  "cultist_hurt.wav": [
-  "slovoplet",
-  "cultist_hurt_0.wav"
+  "Ай! Больно... Больно, но сладко!",
+  "Pulcherrima",
+  "nervous fanatic cultist woman, giggling, unhinged",
+  "gemini-3.8-flash-tts"
  ],
  "dark_knight_alert.wav": [
   "slovoplet",
@@ -413,14 +417,14 @@
  ],
  "cultist_death.wav": [
   "Склеп… помнит… тебя…",
-  "Sadachbia",
-  "nervous fanatic cultist, giggling, unhinged",
+  "Pulcherrima",
+  "nervous fanatic cultist woman, giggling, unhinged",
   "gemini-3.8-flash-tts"
  ],
  "cultist_react.wav": [
   "Хозяин склепа видит тебя, чужак!",
-  "Sadachbia",
-  "nervous fanatic cultist, giggling, unhinged",
+  "Pulcherrima",
+  "nervous fanatic cultist woman, giggling, unhinged",
   "gemini-3.8-flash-tts"
  ],
  "witch_react.wav": [
@@ -503,14 +507,14 @@
  ],
  "v_40b4695ceaa4.wav": [
   "Ты авантюрист? Настоящий? А покажи меч! А ты огра видел? А он большой?",
-  "Autonoe",
-  "excited boy about nine, fast, curious",
+  "Puck",
+  "excited village boy about ten, fast, curious, high voice",
   "gemini-3.8-flash-lite-tts"
  ],
  "v_74a36d66c276.wav": [
   "Я, когда вырасту, тоже в гильдию пойду. Мастер Ирма сказала — сначала подрасти. Вот обидно!",
-  "Autonoe",
-  "excited boy about nine, fast, curious",
+  "Puck",
+  "excited village boy about ten, fast, curious, high voice",
   "gemini-3.8-flash-lite-tts"
  ],
  "v_291d4c7f157d.wav": [
@@ -985,6 +989,234 @@
   "Иди со светом.",
   "Vindemiatrix",
   "Say softly and serenely, like a calm priestess: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_71dace6c25ec.wav": [
+  "Свежий, с корочкой. Поешь дома за столом — силы прибавится.",
+  "Enceladus",
+  "kind plump baker, warm, a bit fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_baf9029642df.wav": [
+  "С капустой и яйцом. Сытный — надолго хватит.",
+  "Enceladus",
+  "kind plump baker, warm, a bit fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_1472041be2f1.wav": [
+  "Заходи, пока горячие.",
+  "Enceladus",
+  "kind plump baker, warm, a bit fussy",
+  "gemini-3.8-flash-lite-tts"
+ ],
+ "v_1bc07af6bde3.wav": [
+  "Говорят, это кости из склепа. Пока колокол молчит, им не лежится.",
+  "Umbriel",
+  "anxious miller, quiet, superstitious",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_c2a620cc446b.wav": [
+  "Чего уставился? Гномов не видал? Мы, между прочим, лучшие кузнецы под этим холмом.",
+  "Orus",
+  "grumpy bearded dwarf smith, gruff",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_9a5782fccf5b.wav": [
+  "Мои родичи сидят в пещерах под склепом. Совсем одичали — на своих кидаются.",
+  "Orus",
+  "grumpy bearded dwarf smith, gruff",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_e69e6995791a.wav": [
+  "Огра щитом не удержишь — уходи перекатом. А как замахнётся и промажет — бей в бок.",
+  "Orus",
+  "grumpy bearded dwarf smith, gruff",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_43a35d589798.wav": [
+  "Ступай. И бороду мою не трогай.",
+  "Orus",
+  "grumpy bearded dwarf smith, gruff",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_3db089ad8c50.wav": [
+  "Ткани, специи, гвозди! Ах, тебе зелья нужны — это к торговке, на старой площади у колокола.",
+  "Achird",
+  "pushy market trader, fast, salesy",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_e21dad4b0102.wav": [
+  "Гоблины в лесу таскают всё, что блестит. Проучи их — купцам дорога откроется.",
+  "Achird",
+  "pushy market trader, fast, salesy",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_6ae904f34686.wav": [
+  "Лес у реки рубить боимся — оттуда гоблины лезут.",
+  "Iapetus",
+  "tired woodcutter, plain-spoken",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_c594b1687fc2.wav": [
+  "А на кладбище у северных гор, говорят, светятся лунные травы. Травница за них спасибо скажет.",
+  "Iapetus",
+  "tired woodcutter, plain-spoken",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_1f3b54c6a07c.wav": [
+  "Один долой.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_e142bf45ba50.wav": [
+  "Так и пошёл путник на север, к реке. Колокол за спиной молчал, и от этой тишины шаги звучали громче.",
+  "Achernar",
+  "warm female fairy-tale narrator, calm, soft, unhurried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_148dfba944c8.wav": [
+  "Старый мост помнил ещё дедов. За ним дорога уходила лесом на северо-запад, к холму, где над кладбищем стоят горы.",
+  "Achernar",
+  "warm female fairy-tale narrator, calm, soft, unhurried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_fdfcd16901db.wav": [
+  "На холме — старое кладбище. Кресты покосились, а у подножия скалы горят два огня. Между ними — вход в склеп.",
+  "Achernar",
+  "warm female fairy-tale narrator, calm, soft, unhurried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_be16a859ef23.wav": [
+  "Мельница у реки скрипела вполсилы: мельник боялся ночи и молол только днём.",
+  "Achernar",
+  "warm female fairy-tale narrator, calm, soft, unhurried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_9f512d471c41.wav": [
+  "Под обрывом дымил чужой костёр. Гоблины тащат туда всё, что плохо лежит, — даже гвозди.",
+  "Achernar",
+  "warm female fairy-tale narrator, calm, soft, unhurried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_df7f0948409b.wav": [
+  "Озеро на западе глубокое и холодное. Плыть можно, а меч там не поднимешь.",
+  "Achernar",
+  "warm female fairy-tale narrator, calm, soft, unhurried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_e0d8d6b4e2b9.wav": [
+  "Замок барона держит восточную дорогу. Ворота открывают не каждому — нужна грамота гильдии.",
+  "Achernar",
+  "warm female fairy-tale narrator, calm, soft, unhurried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_332dff30489e.wav": [
+  "Осколок зари был тёплым, как утро. В темноте склепа он светился ровно и тихо.",
+  "Achernar",
+  "warm female fairy-tale narrator, calm, soft, unhurried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_2b3f6bd6f315.wav": [
+  "Под склепом начинались пещеры. Здесь пахло сырым камнем, а где-то в глубине ревел огр.",
+  "Achernar",
+  "warm female fairy-tale narrator, calm, soft, unhurried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_b0a3f512af4d.wav": [
+  "Огр-сторож рухнул, и пещера стихла. Стражник в деревне обещал за него тридцать монет.",
+  "Achernar",
+  "warm female fairy-tale narrator, calm, soft, unhurried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_5220f89b55dc.wav": [
+  "Колокол запел над деревней, и мёртвые ушли обратно в лес. Только звук был тоньше прежнего, будто ему чего-то не хватало.",
+  "Achernar",
+  "warm female fairy-tale narrator, calm, soft, unhurried",
+  "gemini-3.8-flash-tts"
+ ],
+ "v_ae2afa50b50c.wav": [
+  "Ты слышишь меня, путник? Я был воеводой, пока свет не ушёл. Иди тихо и смотри внимательно.",
+  "Algieba",
+  "Say quietly, in a hollow, sad but kind whisper of the ghost of a once noble warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_78db6902750e.wav": [
+  "Огонь здесь не только для света. Погасшие факелы держат двери.",
+  "Algieba",
+  "Say quietly, in a hollow, sad but kind whisper of the ghost of a once noble warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_daf384de4001.wav": [
+  "Плита ждёт тяжести. Ящик тяжёлый, а шипы не любят тех, кто спешит.",
+  "Algieba",
+  "Say quietly, in a hollow, sad but kind whisper of the ghost of a once noble warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_5dc703f3d8d1.wav": [
+  "Того, кто за барьером, мечом не достать. Огонь перелетит через него, а ветер найдёшь дальше.",
+  "Algieba",
+  "Say quietly, in a hollow, sad but kind whisper of the ghost of a once noble warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_e182332a8d98.wav": [
+  "Ветер у тебя. Он сдвинет то, что не сдвинут руки.",
+  "Algieba",
+  "Say quietly, in a hollow, sad but kind whisper of the ghost of a once noble warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_17845e7c3dec.wav": [
+  "Он бьёт, как я учил своих. Подними щит перед самым ударом.",
+  "Algieba",
+  "Say quietly, in a hollow, sad but kind whisper of the ghost of a once noble warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_cb07c6c63a0d.wav": [
+  "Вот и всё. Злоба ушла, а я снова помню свет. Возьми Осколок — он твой по праву.",
+  "Algieba",
+  "Say quietly, in a hollow, sad but kind whisper of the ghost of a once noble warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_00145dae23bc.wav": [
+  "Враги за барьером. Ты знаешь, что делать с ветром.",
+  "Algieba",
+  "Say quietly, in a hollow, sad but kind whisper of the ghost of a once noble warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_60c1344327af.wav": [
+  "Здесь гномы оставили каменного стража. Позови его — он встанет рядом.",
+  "Algieba",
+  "Say quietly, in a hollow, sad but kind whisper of the ghost of a once noble warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_4ca53a2f7a4d.wav": [
+  "Здесь мы шли с братьями десять лет назад. Тогда мост казался шире.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_ee48e7f02cdd.wav": [
+  "Мои братья где-то здесь. Если встретим их кости в доспехах — бей без жалости. Им так будет легче.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_f4a3a422e7ca.wav": [
+  "Мост целый. Уже хорошо. Дальше лес — держись тропы.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_828ea8065589.wav": [
+  "Склеп. За такие места мне обычно платят вдвое.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_299c3e3e9d00.wav": [
+  "Неплохо для новичка.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
   "gemini-2.5-flash-preview-tts"
  ]
 }

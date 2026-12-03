@@ -10,6 +10,7 @@ var player: Player
 var camera_rig: CameraRig
 var hud: PlayHud
 var dialogue: DialogueBox
+var story: StoryDirector     # сюжетные триггеры, реплики и задания (data/story/triggers.json)
 var tokens: AttackTokens
 var combat := {}            # data/combat.json
 var enemies: Array = []
@@ -104,13 +105,17 @@ func add_player(pos: Vector3, yaw: float) -> void:
 	dialogue = DialogueBox.new()
 	dialogue.name = "Разговор"
 	layer.add_child(dialogue)
+	story = StoryDirector.attach(self)
 	Companion.spawn_all(self, {"world": "town", "home": ""}.get(id, "dungeon"))     # спутники героя — рядом с ним
 
 
 ## Разговор из файла .dtl; [signal arg="…"] из разговора приходит в on_dialogue_signal.
 func talk(path: String) -> void:
 	if dialogue != null and not dialogue.talking:
-		dialogue.open(path, player, on_dialogue_signal)
+		dialogue.open(path, player, func(arg: String) -> void:
+			on_dialogue_signal(arg)
+			if story != null:
+				story.event({"on": "signal", "arg": arg}))
 
 
 func on_dialogue_signal(_arg: String) -> void:
@@ -158,6 +163,13 @@ func spawn_enemy(kind: String, title: String, pos: Vector3, yaw: float = 0.0) ->
 	e.home = pos
 	e.facing_yaw = yaw
 	e.died.connect(_on_enemy_died)
+	e.died.connect(func(_x: Enemy) -> void:
+		if story != null:
+			story.event({"on": "enemy_died", "kind": kind, "name": title}))
+	if e is Boss:
+		(e as Boss).phase_changed.connect(func(ph: int) -> void:
+			if story != null:
+				story.event({"on": "boss_phase", "name": title, "phase": ph}))
 	enemies.append(e)
 	return e
 

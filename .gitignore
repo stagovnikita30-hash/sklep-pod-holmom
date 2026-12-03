@@ -33,3 +33,4 @@ data/build_stamp.txt
 
 # запечённая земля мира — собирается сама (tools/bake_terrain.gd, build.bat)
 art/terrain/
+__pycache__/

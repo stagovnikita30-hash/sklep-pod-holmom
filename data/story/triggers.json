@@ -1,0 +1,43 @@
+{
+  "_comment": "Сюжетные триггеры (StoryDirector, правила — src/story/story_rules.gd, там же полный формат). level — world | crypt | caves | home | arena (пусто — любой). on — повод: area (at [x,z], radius), room (буква комнаты), enter_level, enemy_died (kind/name), quest (quest, stage), flag, combat (what: parry/block/hit/cast_<id>), boss_phase (name, phase), signal (arg из разговора или узла StoryTrigger). if — условие как в разговорах. once (по умолчанию true) — один раз за игру; иначе cooldown секунд. chance, delay. do — действия: say, say_one, quest [id, этап] (только вперёд), flag, tip, notice, talk. Комнаты подземелий — буквами (переживут перестройку уровней). Задание q_road — «Дорога к склепу» (акт I, STORY_AND_QUESTS.md §3).",
+  "triggers": [
+    {"id": "road_start", "on": "quest", "quest": "bell", "stage": 1, "if": "{quest.q_road} == 0",
+     "do": [{"quest": ["q_road", 1]}, {"say": "narr.road.start"}], "delay": 1.5},
+    {"id": "road_bridge", "level": "world", "on": "area", "at": [0, -58], "radius": 9,
+     "if": "{quest.q_road} == 1", "do": [{"quest": ["q_road", 2]}, {"say": "narr.road.bridge"}]},
+    {"id": "road_cemetery", "level": "world", "on": "area", "at": [-100, -139], "radius": 18,
+     "if": "{quest.q_road} >= 1 and {quest.q_road} < 3", "do": [{"quest": ["q_road", 3]}, {"say": "narr.road.cemetery"}]},
+    {"id": "road_crypt", "level": "crypt", "on": "enter_level",
+     "if": "{quest.q_road} >= 1 and {quest.q_road} < 4", "do": [{"quest": ["q_road", 4]}]},
+
+    {"id": "lm_mill", "level": "world", "on": "area", "at": [-33, -45], "radius": 9, "do": [{"say": "narr.mill"}]},
+    {"id": "lm_camp", "level": "world", "on": "area", "at": [85, -20], "radius": 26, "do": [{"say": "narr.camp"}]},
+    {"id": "lm_lake", "level": "world", "on": "area", "at": [-100, 2], "radius": 27, "do": [{"say": "narr.lake"}]},
+    {"id": "lm_castle", "level": "world", "on": "area", "at": [44, 37], "radius": 9, "if": "{quest.castle} < 3", "do": [{"say": "narr.castle"}]},
+    {"id": "bell_rings", "level": "world", "on": "quest", "quest": "bell", "stage": 2, "delay": 5.0, "do": [{"say": "narr.bell.rings"}]},
+
+    {"id": "comp_bridge_rat", "level": "world", "on": "area", "at": [0, -58], "radius": 9, "if": "{flag.with_ratibor}", "delay": 6.0, "do": [{"say": "rat.bridge"}]},
+    {"id": "comp_bridge_yar", "level": "world", "on": "area", "at": [0, -58], "radius": 9, "if": "{flag.with_yaroslav}", "delay": 9.0, "do": [{"say": "yar.bridge"}]},
+    {"id": "comp_crypt_rat", "level": "crypt", "on": "room", "room": "H", "if": "{flag.with_ratibor}", "do": [{"say": "rat.crypt"}]},
+    {"id": "comp_crypt_yar", "level": "crypt", "on": "room", "room": "H", "if": "{flag.with_yaroslav}", "delay": 4.0, "do": [{"say": "yar.crypt"}]},
+    {"id": "comp_parry_rat", "on": "combat", "what": "parry", "if": "{flag.with_ratibor}", "once": false, "cooldown": 45, "chance": 0.5,
+     "do": [{"say_one": ["rat.parry.1", "rat.parry.2"]}]},
+    {"id": "comp_parry_yar", "on": "combat", "what": "parry", "if": "{flag.with_yaroslav}", "once": false, "cooldown": 50, "chance": 0.5,
+     "do": [{"say_one": ["yar.parry.1", "yar.parry.2"]}]},
+
+    {"id": "crypt_enter", "level": "crypt", "on": "room", "room": "E", "do": [{"say": "shadow.crypt.enter"}], "delay": 0.8},
+    {"id": "crypt_torches", "level": "crypt", "on": "room", "room": "T", "do": [{"say": "shadow.crypt.torches"}]},
+    {"id": "crypt_plate", "level": "crypt", "on": "room", "room": "B", "do": [{"say": "shadow.crypt.plate"}]},
+    {"id": "crypt_archers", "level": "crypt", "on": "room", "room": "L", "if": "not {spell.wind}", "do": [{"say": "shadow.crypt.archers"}]},
+    {"id": "crypt_wind", "level": "crypt", "on": "room", "room": "L", "if": "{spell.wind}", "do": [{"say": "shadow.crypt.wind"}]},
+    {"id": "voevoda_phase2", "level": "crypt", "on": "boss_phase", "name": "Воевода", "phase": 2, "delay": 5.0, "do": [{"say": "shadow.voevoda.phase2"}]},
+    {"id": "voevoda_free", "level": "crypt", "on": "enemy_died", "name": "Воевода", "delay": 7.0, "do": [{"say": "shadow.voevoda.free"}]},
+    {"id": "crypt_shard", "level": "crypt", "on": "flag", "flag": "shard", "delay": 0.6, "do": [{"say": "narr.shard"}]},
+
+    {"id": "caves_enter", "level": "caves", "on": "enter_level", "do": [{"say": "narr.caves.enter"}]},
+    {"id": "caves_ogre", "level": "caves", "on": "enemy_died", "name": "Огр-сторож", "delay": 2.0, "do": [{"say": "narr.ogre.down"}]},
+    {"id": "caves_wind", "level": "caves", "on": "room", "room": "W", "do": [{"say": "shadow.caves.wind"}]},
+    {"id": "caves_golem", "level": "caves", "on": "room", "room": "Q", "if": "not {spell.golem}", "do": [{"say": "shadow.caves.golem"}]},
+    {"id": "caves_shard2", "level": "caves", "on": "flag", "flag": "shard_caves", "delay": 0.8, "do": [{"say": "shadow.caves.shard2"}]}
+  ]
+}
