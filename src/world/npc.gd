@@ -58,6 +58,7 @@ func setup(d: Dictionary) -> Npc:
 		view.apply_look(look)
 	elif view.scene_mode:
 		view.show_items(d.get("items", []))
+		view.set_proportions(ActorView.body_scales(str(d.get("body", ActorView.default_npc_body()))))
 	idle_anim = str(d.get("anim", "Idle")) if view.has_clip(str(d.get("anim", "Idle"))) else "Idle"
 	work_anim = str(d.get("work", "")) if view.has_clip(str(d.get("work", ""))) else ""
 	work_every = float(d.get("work_every", 2.5))

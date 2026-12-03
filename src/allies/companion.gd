@@ -87,6 +87,7 @@ func setup(p: Player, cid: String) -> Companion:
 		view.apply_look(look)
 	elif view.scene_mode:
 		view.show_items(cfg.get("items", []))
+		view.set_proportions(ActorView.body_scales(str(cfg.get("body", ActorView.default_npc_body()))))
 	view.play("Idle", 0.0)
 	_voice = AudioStreamPlayer.new()
 	_voice.bus = "Dialogue" if AudioServer.get_bus_index("Dialogue") >= 0 else "Master"

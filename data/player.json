@@ -1,8 +1,9 @@
 {
-  "_comment": "Герой: модель, скорости (м/с), перекат, камера, захват цели. Времена — в секундах, углы — в градусах. Числа стартовые, тюнятся в игре. anim_speeds — с какой скоростью ног (м/с) клип выглядит без скольжения при скорости воспроизведения 1.",
+  "_comment": "Герой: модель, скорости (м/с), перекат, камера, захват цели. Времена — в секундах, углы — в градусах. Числа стартовые, тюнятся в игре. anim_speeds — с какой скоростью ног (м/с) клип выглядит без скольжения при скорости воспроизведения 1 (с ногами телосложения slim — на 15 % длиннее шаг).",
   "model": "res://assets/kaykit/adventurers/characters/Knight.glb",
   "items": ["1H_Sword", "Badge_Shield"],
-  "proportions": {"head": 0.72},
+  "body": "slim",
+  "proportions": {"head": 0.85},
   "model_height": 2.15,
   "model_yaw_deg": 180.0,
   "capsule_radius": 0.32,
@@ -25,7 +26,7 @@
   "roll_iframes": [0.033, 0.433],
   "roll_buffer_from": 0.35,
   "buffer_sec": 0.15,
-  "anim_speeds": {"Walk": 0.62, "Jog_Slow": 1.9, "Jog_Fwd": 3.5, "walk_max": 1.2, "jog_max": 3.4},
+  "anim_speeds": {"Walk": 0.71, "Jog_Slow": 2.19, "Jog_Fwd": 4.03, "walk_max": 1.2, "jog_max": 3.4},
   "camera": {
     "distance": 4.3,
     "lock_distance": 4.8,

@@ -81,6 +81,34 @@ func _prepare_scene_clips() -> void:
 			player.get_animation(nm).loop_mode = Animation.LOOP_LINEAR
 
 
+static var _bodies := {}
+
+
+static func _load_bodies() -> Dictionary:
+	if _bodies.is_empty():
+		var t := FileAccess.get_file_as_string("res://data/bodies.json")
+		var parsed = JSON.parse_string(t) if t != "" else null
+		_bodies = parsed if parsed is Dictionary else {}
+	return _bodies
+
+
+## Масштабы костей телосложения из data/bodies.json (slim, lean) с пропорциями облика поверх. Пустое имя — только extra.
+static func body_scales(body: String, extra: Dictionary = {}) -> Dictionary:
+	var out := {}
+	var preset = _load_bodies().get(body, {}) if body != "" else {}
+	if preset is Dictionary:
+		for k in preset.keys():
+			out[k] = preset[k]
+	for k in extra.keys():
+		out[k] = extra[k]
+	return out
+
+
+## Телосложение жителя или спутника без облика (data/bodies.json → default_npc), если своё body не задано.
+static func default_npc_body() -> String:
+	return str(_load_bodies().get("default_npc", ""))
+
+
 ## Пропорции: уменьшить/увеличить кости (имя кости → множитель) поверх анимации.
 func set_proportions(scales: Dictionary) -> void:
 	if skeleton == null or scales.is_empty():
@@ -126,8 +154,8 @@ func apply_look(lk: Dictionary) -> void:
 		for mi in _meshes(model):
 			if str(mi.name) == str(nm):
 				(mi as Node3D).visible = false
-	if lk.has("proportions"):
-		set_proportions(lk["proportions"])
+	if lk.has("proportions") or lk.has("body"):
+		set_proportions(body_scales(str(lk.get("body", "")), lk.get("proportions", {})))
 	var rc: Dictionary = lk.get("recolor", {})
 	if not rc.is_empty():
 		_recolor(rc)

@@ -106,7 +106,7 @@ func _ready() -> void:
 	view.setup(str(cfg.get("model", "")), float(cfg.get("model_height", 1.75)), float(cfg.get("model_yaw_deg", 0.0)))
 	if view.scene_mode:
 		view.show_items(cfg.get("items", []))
-		view.set_proportions(cfg.get("proportions", {}))
+		view.set_proportions(ActorView.body_scales(str(cfg.get("body", "")), cfg.get("proportions", {})))
 	else:
 		Gear.hide_bone(view, "weapon_r")
 		Gear.attach_sword(view)

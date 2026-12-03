@@ -44,18 +44,18 @@ func use_environment(e: Environment) -> void:
 func apply_prefs() -> void:
 	if env == null:
 		return
-	var q := str(Prefs.get_value("quality"))
-	env.ssao_enabled = q != "low"
-	env.sdfgi_enabled = q == "high" and wants_sdfgi()
-	env.ssil_enabled = q == "high" and not wants_sdfgi()     # отражённый свет факелов от стен и пола
+	var f := RenderRules.flags(str(Prefs.get_value("quality")))
+	env.ssao_enabled = bool(f["ssao"])
+	env.sdfgi_enabled = bool(f["gi"]) and wants_sdfgi()
+	env.ssil_enabled = bool(f["gi"]) and not wants_sdfgi()     # отражённый свет факелов от стен и пола
 	env.ssil_intensity = 1.2
-	env.volumetric_fog_enabled = q == "high"
+	env.volumetric_fog_enabled = bool(f["volumetric_fog"])
 	env.adjustment_brightness = float(Prefs.get_value("brightness"))
 	env.adjustment_contrast = float(Prefs.get_value("contrast"))
 	env.adjustment_saturation = float(Prefs.get_value("saturation")) * 1.02
 	var sun := get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
-		sun.shadow_enabled = q != "low"
+		sun.shadow_enabled = bool(f["sun_shadow"])
 
 
 func wants_sdfgi() -> bool:
@@ -66,7 +66,7 @@ func wants_sdfgi() -> bool:
 func lamp(pos: Vector3, color: Color = Color(1.0, 0.66, 0.32), energy: float = 2.2, rng: float = 7.0, shadow: bool = false) -> OmniLight3D:
 	var l := OmniLight3D.new()
 	l.light_bake_mode = Light3D.BAKE_DISABLED
-	if shadow and str(Prefs.get_value("quality")) == "high":
+	if shadow and bool(RenderRules.flags(str(Prefs.get_value("quality")))["lamp_shadow"]):
 		l.shadow_enabled = true
 		l.shadow_bias = 0.06
 		l.shadow_normal_bias = 1.2

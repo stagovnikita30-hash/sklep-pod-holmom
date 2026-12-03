@@ -16,6 +16,7 @@ const TESTS := [
 	"test_kaykit_view", "test_impact",
 	"test_spell_rules", "test_spell_data", "test_game_state", "test_yard", "test_crypt_rules", "test_boss_rules",
 	"test_dtl", "test_dialogue_files", "test_trials", "test_world_traps", "test_world_bounds", "test_contract_rooms", "test_save_roundtrip",
+	"test_render_rules", "test_bodies",
 ]
 
 
@@ -948,4 +949,43 @@ func test_save_roundtrip() -> bool:
 	ok(Game.quest("c_goblin") == 2 and Game.has_flag("castle_open") and Game.knows("wind"), "задания, флаги, заклинания")
 	ok(is_equal_approx(Game.clock, 21.5) and Game.day == 4 and Game.house_level == 3, "время и дом")
 	Game.reset()
+	return true
+
+
+## Шейдерный слой: флаги качества совпадают с прежним поведением (low — без теней и SSAO, high — всё).
+func test_render_rules() -> bool:
+	var lo := RenderRules.flags("low")
+	var mid := RenderRules.flags("medium")
+	var hi := RenderRules.flags("high")
+	for k in lo.keys():
+		ok(not lo[k], "low: %s выключено" % k)
+	eq([mid["ssao"], mid["sun_shadow"], mid["gi"], mid["volumetric_fog"], mid["lamp_shadow"]], [true, true, false, false, false], "medium: только SSAO и тень солнца")
+	for k in hi.keys():
+		ok(hi[k], "high: %s включено" % k)
+	eq(RenderRules.flags("что-то"), hi, "неизвестный уровень — как high")
+	return true
+
+
+## Телосложения (GAME_BIBLE §3.1): герой худой, тяжёлые архетипы широкие, пропорции облика поверх тела.
+func test_bodies() -> bool:
+	var slim := ActorView.body_scales("slim")
+	ok(slim.has("chest") and slim["chest"] is Array, "slim: грудь сужается масштабом [x, y, z]")
+	ok(float(slim["chest"][0]) <= 0.7, "slim: грудь уже на 30 % и больше (ширина корпуса ≈ 0,44 роста до шеи)")
+	var lean := ActorView.body_scales("lean")
+	ok(float(lean["chest"][0]) > float(slim["chest"][0]), "lean шире slim")
+	var hero: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/player.json"))
+	eq(str(hero.get("body", "")), "slim", "герой — slim")
+	var merged := ActorView.body_scales("slim", {"head": 0.85, "chest": 1.2})
+	eq(merged["head"], 0.85, "пропорции облика добавляются к телу")
+	eq(merged["chest"], 1.2, "пропорции облика перекрывают тело")
+	eq(ActorView.body_scales("", {"head": 1.1}), {"head": 1.1}, "без тела — только пропорции")
+	ok(ActorView.default_npc_body() in ["slim", "lean"], "жители без облика получают телосложение")
+	var looks: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/looks.json"))
+	for heavy in ["ogre", "ogre_chief", "bull", "golem", "gnome", "dark_knight"]:
+		ok(not (looks[heavy] as Dictionary).has("body"), "%s — тяжёлый, без худого тела" % heavy)
+	for id in looks.keys():
+		if str(id).begins_with("_"):
+			continue
+		var b := str((looks[id] as Dictionary).get("body", ""))
+		ok(b == "" or not ActorView.body_scales(b).is_empty(), "%s: телосложение %s есть в bodies.json" % [id, b])
 	return true
