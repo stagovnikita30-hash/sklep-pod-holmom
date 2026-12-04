@@ -6,46 +6,83 @@
 
 ## 04.12.2026 (вечер) — бой, камера, эффекты, ИИ врагов, боссы, рикошет (этап 4, задание `7.txt`)
 
-**Этап / задача**
-- Этап 4 ROADMAP «Бой и камера: ощущение». Всё описано в новом `COMBAT_AND_AI.md` (§1 — что смотрели в Mini Ninjas
-  и 6 перенесённых приёмов; §2–§9 — как устроено).
-- Джем `C:\GD\adventure` не трогали. Из `C:\Work_Refs` в проект не попало ни одного файла (`check_refs_clean.py`).
+Коммиты в `rework`: cedf3d1 (основа), 765d9b1 (тесты, сюжет, сценарии, документ), 1fe5a58 (живой проход, бот), b13c1cc
+(итоги), плюс коммит этой записи. Ничего не отправлено на сервер. Джем `C:\GD\adventure` не трогали.
 
-**Что сделано**
-- Камера: дистанция/FOV по бою, боссу, спринту, прыжку, рывку; упреждение; мягкий захват; усики от стен; толчок-пружина.
-- Меч: проверка по дуге клинка только в активные кадры (`SwordArc`); удар с прыжка; парирование с отбросом врага.
-- Кинжалы с рикошетом (V): тап — бросок, держать — прицел с линией отскоков; отбитые снаряды тоже отскакивают.
-- Эффекты: распад-шейдер (5 стилей), взрыв, пороховые бочки цепью, ящики и кувшины разлетаются по частям, всё убирает себя.
-- Звуки смерти: синтез для героя, мелкого, громилы, мага, босса и «пуф» распада.
-- Враги: страж с щитом, арбалетчик (луч, болт по дуге, укрытия), колдун (руна, сферы, щит, телепорт), Палач,
-  Упырь-воевода (3 фазы, каст вампиризма — сорвать рикошетом в спину, окна уязвимости, веер сфер).
-- Сюжет: событие `boss_defeated`, бой шлёт `cast_broken`, `boss_opened`, `ricochet_hit`; задание `q_lab` и реплики
-  «Мастер Ирма» в лаборатории.
-- Лаборатория боя `scenes/test/combat_lab.tscn`: рельеф, овраг с мостом, руины, арена; отряды на тактических точках,
-  зоны безопасности без врагов; F1–F8.
+**Этап / Задача**
+- Этап 4 ROADMAP «Бой и камера: ощущение» (задание `7.txt`). Полное описание — новый `COMBAT_AND_AI.md` (§1–§9).
+- Механики: живая камера, меч и щит (связка, парирование, рывок, удар с прыжка), метательные кинжалы с рикошетом,
+  эффекты (распад, взрыв, бочки, раскол), звуки смерти, умное появление отрядов, архетипы врагов, боссы с фазами.
+- Слова джема в этом этапе не задействованы. Сюжет и задания затронуты только новым событием `boss_defeated` и
+  примером для арены (задание `q_lab`); прежние триггеры, озвучка, персонажи и мир не менялись.
 
-**Файлы** — см. `git show --stat` двух коммитов этапа 7. Новое: `src/combat/{sword_arc,ricochet_rules,vampire_rules,
-archetype_rules,dagger}.gd`, `src/enemies/{vampire_cast.gd,brains/*}`, `src/vfx/{death_fx,explosion}.gd`,
-`art/shaders/vfx_dissolve.gdshader`, `src/world/interact/{powder_keg,shatter_prop}.gd`, `src/world/combat_lab.gd`,
-`src/rules/camera_rules.gd`, `data/combat_lab.json`, `tests/scenarios/combat_lab_*.json`.
+**Референсы «за ширмой»** (подробно — `COMBAT_AND_AI.md` §1, `docs/refs/REFS_NOTES.md`; ни одного файла не скопировано)
+- Mini Ninjas, `C:\Work_Refs\extracted\mini_ninjas\models_and_data\`:
+  - `animations\all_clips_by_character.json` — 25 кадр/с, какие клипы есть и их длительность;
+  - `animations\decoded_clips\` (замер своим скриптом в черновике): героя `#combo*`, `#come*`, `#swing*`,
+    `#step_forward_attack*`, `#*SLAM*`, `#*knockback*`, `#block_hit_front`; самурая `#swing_sword_forward`,
+    `#attack_*`, `#knockback*`, `#impact_front*`, `#stand_to_block*`, `#vulnerable`; среднего `Samurai_Med_*`,
+    большого `Samurai_Large_*CC_Club#*`, лучника `RangedCombat_*Samurai_BowArrow#*`;
+  - `property_strings_all_levels.txt`, `sound_event_strings_all_levels.txt`, `levels\C03_BossChamber_Main\layout.json`;
+  - `audio\SFX\Impacts\Death`, `audio\SFX\AnimalRelease` — только длительность и огибающая.
+- Числа: связка 18–24 кадра, рывок корня 65–93 см за ≤0,12 с; удар с прыжка о землю на 12-м кадре; отброс от блока
+  23 кадра / 2,86 м; замах самурая до пика 22 кадра (0,88 с), дубины — 24 (0,96 с); «уязвим» 2,8 с; перезарядка лука
+  ~1 с; у арены C03 20 укрытий; мелкая смерть — мгновенная атака и хвост 2–4 с, крупная — пик ~0,6 с.
+- Перенесено с нуля (6 приёмов): короткая связка с рывком и окнами ввода; попадание только в активные кадры по дуге
+  клинка; честный замах врага и окно уязвимости; удар с прыжка (зависание → пике → круг); отклик удара (стоп-кадр,
+  отброс, вспышка, толчок камеры, отброс врага при парировании); распад со вспышкой и свой звук смерти по размеру.
+- Ghost of a Tale: только имена событий анимаций (оружие включает коллайдер на окно удара). Пещеры и текстуры не брали.
 
-**Проверки**
-- `tools\check.bat` — 3427 проверок, 0 упало (новые тесты: камера, дуга, рикошет, вампиризм, архетипы, push_out,
-  взрыв, стиль распада, голос смерти, данные лаборатории).
-- Сценарии: `combat_lab_tour`, `combat_lab_core`, `combat_lab_enemies`, `combat_lab_boss`, `combat_lab_boss_live` —
-  прошли; прежние combat, boss, lock, move, brawl, magic, ranged_death, living_dungeon, crypt_smoke, goblin, golem,
-  living_world, foliage, overworld — прошли; `story` падал и до этапа (мост, сказительница) — не чинили.
-- Сценарии `combat_lab_walk` (живой проход) и `combat_lab_boss_live` (босс без заморозки) — прошли. Остальные 31 сценарий
-  прогнаны: 30 прошли, `companion` падает (спутник атакует сразу после входа в склеп) — так же и на коммите до этапа 7.
-- Бот: «знаток» — 3 из 3. «Обычный игрок» (skill 0.6) нестабилен и до этапа 7: на раскладе 2 до этапа 2 из 3, после — 0 из 3
-  в одной пачке и 2 из 3 в другой. Урон в боях близкий (Громила: до 2/7/1, после 1/6/6 сердец). Провалы — гибель в новом
-  месте, после которой бот откатывается к далёкой точке (ключ уже потрачен) — это слабость маршрута бота, не исправлена.
-  Исправлено: бот терял нажатие «действие» у места отдыха, если в этот миг держал щит.
+**Сделано**
+- Камера: `src/rules/camera_rules.gd` (правила), `src/player/camera_rig.gd` (дистанция/FOV по бою, боссу, бегу,
+  прыжку, рывку; упреждение; мягкий захват; усики от стен; толчок-пружина), числа — `data/player.json → camera`.
+- Бой героя: `src/player/player.gd` (дуга клинка, удар с прыжка, кинжалы, прицел с линией отскоков, `drain`),
+  `src/combat/sword_arc.gd`, `src/combat/ricochet_rules.gd`, `src/combat/dagger.gd`, `src/core/input_setup.gd`
+  (V / крестовина вверх — «бросок»), числа — `data/combat.json → player`.
+- Эффекты: `art/shaders/vfx_dissolve.gdshader` (распад), `src/vfx/death_fx.gd` (5 стилей), `src/vfx/explosion.gd`
+  (взрыв, кольцо, ожог), `src/world/interact/powder_keg.gd` (бочка с фитилём, цепь), `src/world/interact/shatter_prop.gd`
+  (ящик и кувшин из частей), `src/core/fx.gd` (`Fx.impulse`).
+- Звуки смерти: `tools/gen_death_sfx.py` → `audio/sfx/death_{hero,light,brute,mage,boss,poof}*.wav`,
+  `src/rules/death_sound_rules.gd` (`voice_class`).
+- ИИ: `src/enemies/enemy.gd` (щит стража, отдача от блока, мозги, распад), `src/enemies/brains/{enemy_brain,
+  marksman_brain,mage_brain}.gd`, `src/combat/archetype_rules.gd`, `src/enemies/boss.gd` (фазы, очередь ударов фазы,
+  окно уязвимости, серия ударов, каст вампиризма, веер сфер), `src/enemies/vampire_cast.gd`, `src/combat/vampire_rules.gd`,
+  `src/enemies/arrow.gd` (болт по дуге, самонаведение, отбитые снаряды отскакивают).
+- Враги и облики: `data/combat.json` (guard, crossbowman, warlock, headsman, vampire_lord, блок `death_fx`),
+  `data/looks.json` (headsman, vampire_lord), `data/tips.json` (vampire, guard), `data/living_world.json` (классы звуков,
+  новые id моделей).
+- Появление и сюжет: `src/rules/spawn_rules.gd` (`push_out`), `src/story/story_rules.gd` (`boss_defeated`),
+  `src/world/level.gd` (события боссов в сюжет), `data/story/triggers.json`, `data/dialogue/lines.json` (`lab.*`),
+  `data/quests.json` (`q_lab`).
+- Арена: `scenes/test/combat_lab.tscn`, `src/world/combat_lab.gd`, `data/combat_lab.json`, `src/game/main.gd`.
+- Проверки: `tests/test_runner.gd` (10 новых тестов), `tests/scenarios/combat_lab_{tour,core,enemies,walk,boss,boss_live}.json`,
+  `src/game/scenario_runner.gd` (шаг `camera_yaw_to`), `src/game/autoplay.gd` (бот не теряет «действие» в щите).
+- Документы: `COMBAT_AND_AI.md`, `ROADMAP.md` (этап 4), `art/custom/README.md` (7 новых id), `docs/refs/REFS_NOTES.md`.
 
-**Ограничения / дальше**
-- Капитан ещё не играл в лабораторию. Выносливость на блок, хёртбоксы на костях, ракурсы головоломок — не делали.
-- Остальные типы врагов игры по архетипам не разложены; новые враги пока только в лаборатории.
-- Реплики «Мастер Ирма» без озвучки (только субтитры).
+**Точки входа и настройки**
+- Godot: `C:\GD\_godot\Godot_v4.7.2-stable_win64_console.exe`, проект `C:\GD\adventure_rework`.
+- Главная сцена проверки: `scenes/test/combat_lab.tscn` (F6 в редакторе). Клавиши: F1 заново, F2 мост, F3 руины,
+  F4 Палач, F5 босс, F6 босс во 2-й фазе, F7 враги вкл/выкл, F8 замедление ×0,3; V — кинжал (тап/держать),
+  C — прыжок (+ЛКМ в воздухе — удар с прыжка), R — рывок, ПКМ — щит.
+- Числа без кода: `data/player.json → camera`, `data/combat.json → player` (attacks.*.arc, block, daggers, air_slam),
+  `enemies.*`, `death_fx`; `data/combat_lab.json` (зоны безопасности, отряды, бочки).
+- Свои модели: `art/custom/<id>.glb` — `throw_dagger`, `crossbow_bolt`, `powder_keg`, `crate`, `jug`, `ricochet_stone`,
+  `blood_altar`.
+- Сценарий: `powershell -File tools\shot_quiet.ps1 -GameArgs "--scenario=res://tests/scenarios/combat_lab_boss.json
+  --out=C:/GD/adventure_rework/build/scenarios/combat_lab_boss"`; пачкой — `sh build/run_regress.sh <имена>`
+  (итог в `build/regress.txt`, папка build не в git).
+
+**Тесты, известные ограничения и следующий шаг**
+- `tools\check.bat` — 3427 проверок, 0 упало. `check_refs_clean.py` — копий нет.
+- Сценарии: 6 арены прошли; из прежних 47 прошли 45, падают `story` и `companion` — так же на коммите до этапа 7.
+- Бот: «знаток» 3 из 3. «Обычный игрок» (skill 0.6) нестабилен и до этапа: на раскладе 2 до этапа 2 из 3, после —
+  0–2 из 3. Урон в боях близкий. Провал — гибель в новом месте и откат к далёкой точке (ключ уже потрачен): слабость
+  маршрута бота, не исправлена.
+- Не проверено: перебежка арбалетчика в укрытие (только юнит-тест), рывок на склонах и в воздухе. Не делали:
+  выносливость на блок, хёртбоксы на костях, ракурсы головоломок, раскладку прочих врагов по архетипам (новые враги
+  только на арене). Реплики «Мастер Ирма» без озвучки.
+- Следующий шаг: капитан играет арену и даёт отзыв по ощущению боя → правки чисел в данных. Потом — задание 8
+  (`DUNGEONS_AND_PUZZLES.md`), затем 9 (интеграция).
 
 ---
 
