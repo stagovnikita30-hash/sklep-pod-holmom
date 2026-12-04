@@ -29,6 +29,7 @@ const TESTS := [
 	"test_camera_rules", "test_sword_arc", "test_ricochet_rules", "test_vampire_rules", "test_archetype_rules",
 	"test_spawn_push_out", "test_explosion_falloff", "test_death_fx_style", "test_death_voice_class", "test_combat_lab_data",
 	"test_dungeon_puzzles", "test_victim_rules", "test_cave_sdf", "test_cave_mesher", "test_dungeon_data",
+	"test_light_budget_rules", "test_dungeon_props", "test_cave_pbr_look", "test_dress_rules",
 ]
 
 
@@ -2466,3 +2467,198 @@ func test_dungeon_data() -> bool:
 	ok(str(q).contains("q_incubator"), "задание «Инкубатор» есть")
 	ok(str(dg["exits"]["up"]["spawn"]) == "cave_exit", "выход ведёт к пещере в мире")
 	return true
+
+
+## Бюджет теней (DUNGEONS_AND_PUZZLES.md §3.5): тень — у n ближайших горящих огней не дальше max_d; у кого тень уже
+## была, тот «ближе» на hold м (на границе тени не мигают).
+func test_light_budget_rules() -> bool:
+	var pos := PackedVector3Array([Vector3(0, 0, 0), Vector3(5, 0, 0), Vector3(10, 0, 0), Vector3(20, 0, 0), Vector3(2, 0, 0)])
+	var on := PackedByteArray([1, 1, 1, 1, 0])
+	eq(Array(LightBudgetRules.pick(pos, on, Vector3.ZERO, 2, 14.0)), [0, 1], "две ближайшие горящие, потухшая не в счёт")
+	eq(Array(LightBudgetRules.pick(pos, on, Vector3.ZERO, 5, 14.0)), [0, 1, 2], "дальше 14 м тени нет")
+	eq(Array(LightBudgetRules.pick(pos, on, Vector3.ZERO, 0, 14.0)), [], "n = 0 — теней нет")
+	# камера на 7,8: до огня 2 — 2,2 м, до огня 1 — 2,8 м; у огня 1 тень уже была — держится (2,8 − 1,5 < 2,2)
+	var from := Vector3(7.8, 0, 0)
+	eq(Array(LightBudgetRules.pick(pos, on, from, 1, 14.0)), [2], "без памяти — ближайший")
+	eq(Array(LightBudgetRules.pick(pos, on, from, 1, 14.0, PackedInt32Array([1]), 1.5)), [1], "прежняя тень держится")
+	eq(Array(LightBudgetRules.pick(pos, on, Vector3(9.5, 0, 0), 1, 14.0, PackedInt32Array([1]), 1.5)), [2],
+		"ушёл далеко — тень переходит")
+	var dg := _dungeon()
+	var fc: Dictionary = dg.get("fire", {})
+	ok(int(fc.get("shadows_near", 0)) >= 2 and int(fc.get("shadows_near", 0)) <= 4, "подземелье: теней 2–4 (Ghost of a Tale)")
+	ok(float(fc.get("sconce", {}).get("range", 0.0)) >= 4.0 and float(fc.get("sconce", {}).get("range", 0.0)) <= 8.0,
+		"факел светит на 4–8 м")
+	return true
+
+
+## Каталог реквизита (DUNGEONS_AND_PUZZLES.md §10): у каждого предмета есть файл или своя форма; все строятся,
+## твёрдые получают тело; партии собираются в MultiMesh.
+func test_dungeon_props() -> bool:
+	var cat := DungeonProps.cat()
+	ok(not cat.get("props", {}).is_empty(), "каталог читается")
+	var root := Node3D.new()
+	add_child(root)
+	var kit := DungeonProps.new(root, 3)
+	var solid := 0
+	var x := 0.0
+	for id in cat["props"].keys():
+		var sp: Dictionary = cat["props"][id]
+		var src := str(sp.get("src", ""))
+		if src.begins_with("ph:"):
+			var p := "res://assets/polyhaven/models/%s/%s_1k.gltf" % [src.substr(3), src.substr(3)]
+			ok(ResourceLoader.exists(p), "%s: модель на месте (%s)" % [id, p])
+		elif src.begins_with("kk:"):
+			ok(ResourceLoader.exists("res://assets/kaykit/%s.gltf" % src.substr(3)), "%s: модель KayKit на месте" % id)
+		else:
+			ok(src.begins_with("proc:"), "%s: источник ph:/kk:/proc:" % id)
+		if bool(sp.get("solid", false)):
+			solid += 1
+			ok(sp.has("col"), "%s: у твёрдого есть форма столкновения" % id)
+		kit.add(str(id), Transform3D(Basis.IDENTITY, Vector3(x, 0, 0)))
+		if not src.begins_with("proc:"):
+			ok(not DungeonProps._load_src(src, sp).is_empty(), "%s: сетка загружается" % id)
+		x += 3.0
+	kit.commit()
+	ok(kit.body.get_child_count() >= solid, "у твёрдых есть тела (%d из %d)" % [kit.body.get_child_count(), solid])
+	ok(root.find_children("*", "MultiMeshInstance3D", true, false).size() > 0, "партии собраны в MultiMesh")
+	var webs := root.find_children("*", "Cobweb", true, false)
+	ok(webs.size() == 1 and (webs[0] as Node).is_in_group("flammable"), "паутина горит (группа flammable)")
+	ok(root.find_children("Клетка*", "Node3D", true, false).size() == 2, "две клетки — висячая и напольная")
+	eq(int(kit.stats()["props"]) >= cat["props"].size(), true, "всё поставлено")
+	root.free()
+	return true
+
+
+## Фото-камень (art/shaders/cave_pbr.gdshader, CaveLook.pbr): текстуры на месте, материал строится и берёт числа
+## из данных; при пустых данных — запасной процедурный камень.
+func test_cave_pbr_look() -> bool:
+	var dg := _dungeon()
+	var pb: Dictionary = dg["look"]["pbr"]
+	ok(CaveLook.pbr_ready([str(pb["a"]), str(pb["floor"])]), "текстуры пород и пола на месте")
+	ok(FileAccess.file_exists(CaveLook.tex_path(str(pb["b"]), "diff")), "порода B на месте")
+	var m := CaveLook.pbr(pb)
+	ok(m is ShaderMaterial, "материал строится")
+	if m is ShaderMaterial:
+		ok(absf(float((m as ShaderMaterial).get_shader_parameter("gain_b")) - float(pb["gain_b"])) < 0.001, "числа из данных")
+		CaveLook.set_drips(m, [Vector3(1, 2, 3)], 1.1)
+		eq(int((m as ShaderMaterial).get_shader_parameter("drip_count")), 1, "капель передаётся в материал")
+	ok(CaveLook.pbr({"a": "нет_такой", "floor": "нет_такой"}) == null, "нет файлов — запасной камень")
+	ok(not CaveLook.pbr_ready(["нет_такой"]), "проверка файлов честная")
+	return true
+
+
+## Реквизит склепа и пещер (DressRules, DUNGEONS_AND_PUZZLES.md §10.3): раскладка повторяется; твёрдое — не у проходов,
+## предметов, точек появления, не в комнатах с блоками/плитами/шипами/боссом и не на маршрутах сценариев и бота
+## (собираются здесь же из tests/scenarios и tests/autoplay — новый маршрут: python -I -X utf8 tools/gen_dress_keep.py);
+## всё — внутри своей комнаты; у факела нет паутины.
+func test_dress_rules() -> bool:
+	# маленькая проверка на выдуманной карте: комната 3×3, проход на восток
+	var toy := {"cell": 4.0, "origin": [0, 0], "map": ["AAAB", "AAAB", "AAAB"],
+		"links": [{"id": "д", "a": [2, 1], "b": [3, 1]}], "objects": [], "spawns": {}, "torches": [[0, 0, "n"]]}
+	var slots := DressRules.wall_slots(toy)
+	var corners := 0
+	for s in slots:
+		if str(s["room"]) == "A" and bool(s["corner"]):
+			corners += 1
+		ok(not (s["cell"] == Vector2i(2, 1) and s["out"] == Vector2i(1, 0)), "у прохода места нет")
+	eq(corners, 4, "у комнаты 3×3 четыре угла")
+	var lay := DressRules.layout(toy, {"per_room": {"barrel": {"per_cell": 1.0, "max": 3, "at": "corner"},
+		"cobweb": {"per_cell": 1.0, "max": 4, "at": "ceil"}}, "solid": ["barrel"]})
+	for it in lay:
+		var outv: Vector2 = it["out"]
+		var face := Vector2(sin(float(it["yaw"])), cos(float(it["yaw"])))
+		ok(face.dot(outv) < 0.0, "%s смотрит от стены в комнату" % it["id"])
+		if str(it["id"]) == "barrel":
+			ok(Vector2(float(it["x"]), float(it["z"])).distance_to(Vector2(10, 4)) >= 2.8, "бочка не у прохода")
+	var webs := lay.filter(func(it): return str(it["id"]) == "cobweb")
+	for w in webs:
+		ok(Vector2(float(w["x"]), float(w["z"])).distance_to(Vector2(0, -1.8)) >= 1.2, "паутина не на факеле")
+	for lvl in ["crypt", "caves"]:
+		var d := Content.load_json("res://data/%s.json" % lvl)
+		var dc: Dictionary = d.get("dress", {})
+		ok(not dc.is_empty(), "%s: есть dress" % lvl)
+		var a := DressRules.layout(d, dc)
+		var b := DressRules.layout(d, dc)
+		eq(a.size(), b.size(), "%s: раскладка повторяется" % lvl)
+		ok(a.size() >= 20, "%s: реквизита достаточно (%d)" % [lvl, a.size()])
+		var cell := float(d["cell"])
+		var org := Vector2(float(d["origin"][0]), float(d["origin"][1]))
+		var solid_ids: Array = dc.get("solid", [])
+		var open := DressRules.open_rooms(d)
+		var routes := _dress_routes(lvl)
+		ok(routes.size() > 5, "%s: маршруты сценариев и бота найдены (%d)" % [lvl, routes.size()])
+		var r_route := float(dc.get("clear", {}).get("route", 1.3))
+		var bad_room := 0
+		var bad_route := 0
+		var bad_near := 0
+		for it in a:
+			var m := Vector2(float(it["x"]), float(it["z"]))
+			var cc := Vector2i(int(round(m.x / cell + org.x)), int(round(m.y / cell + org.y)))
+			if DungeonRules.cell(d["map"], cc.x, cc.y) != str(it["room"]):
+				bad_room += 1
+			if not (str(it["id"]) in solid_ids):
+				continue
+			ok(not open.has(str(it["room"])), "%s: %s не в комнате-головоломке %s" % [lvl, it["id"], it["room"]])
+			for k in routes:
+				if DressRules.seg_dist(m, k) < r_route - 0.01:
+					bad_route += 1
+					break
+			for bl in DressRules.blockers(d):
+				var bm: Vector2 = ((bl["at"] as Vector2) - org) * cell
+				var lim := 2.8 if bl["kind"] == "link" else (2.0 if bl["kind"] == "obj" else (2.4 if bl["kind"] == "spawn" else 0.0))
+				if m.distance_to(bm) < lim - 0.01:
+					bad_near += 1
+		eq(bad_room, 0, "%s: всё внутри своих комнат" % lvl)
+		eq(bad_route, 0, "%s: твёрдое не на маршрутах" % lvl)
+		eq(bad_near, 0, "%s: твёрдое не у проходов, предметов и точек появления" % lvl)
+	return true
+
+
+## Маршруты героя по уровню: телепорты сценариев и пути бота (точки и отрезки, м) — как tools/gen_dress_keep.py.
+func _dress_routes(level: String) -> Array:
+	var out: Array = []
+	for f in DirAccess.get_files_at("res://tests/scenarios"):
+		if not f.ends_with(".json"):
+			continue
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://tests/scenarios/" + f))
+		if not (d is Dictionary):
+			continue
+		var lv := str(d.get("level", "arena"))
+		for st in d.get("steps", []):
+			if not (st is Dictionary):
+				continue
+			if st.get("level") is String:
+				lv = str(st["level"])
+			if lv == level and st.get("teleport") is Array and (st["teleport"] as Array).size() >= 3:
+				out.append(Vector2(float(st["teleport"][0]), float(st["teleport"][2])))
+	for f in DirAccess.get_files_at("res://tests/autoplay"):
+		if not f.ends_with(".json"):
+			continue
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://tests/autoplay/" + f))
+		if not (d is Dictionary):
+			continue
+		var lv := str(d.get("level", "world"))
+		var prev = null
+		for t in d.get("tasks", []):
+			if not (t is Dictionary):
+				continue
+			if str(t.get("do", "")) == "wait_level":
+				lv = str(t.get("id", lv))
+				prev = null
+				continue
+			if lv != level:
+				continue
+			var pts: Array = []
+			if t.get("path") is Array:
+				for p in t["path"]:
+					if p is Array and (p as Array).size() >= 2:
+						pts.append(Vector2(float(p[0]), float(p[1])))
+			if t.get("from") is Array:
+				pts.append(Vector2(float(t["from"][0]), float(t["from"][1])))
+			for p in pts:
+				if prev != null and prev != p:
+					out.append([prev, p])
+				else:
+					out.append(p)
+				prev = p
+	return out

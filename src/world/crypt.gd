@@ -55,6 +55,9 @@ func build_level(spawn: String = "") -> Level:
 		Game.set_flag("blessed", false)             # благословение жрицы — снова, когда вернёшься из подземелья
 	_torches()
 	_chains()
+	_build_fills()
+	_build_dress()
+	_build_budget()
 	_trial_setup()
 	Fx.prewarm(self)
 	Audio.set_zone(str(data.get("zone", "crypt")))
@@ -622,8 +625,17 @@ func _torches() -> void:
 		m.position = edge + inward * 0.5 + Vector3.UP * 2.0
 		m.rotation.y = atan2(inward.x, inward.z)
 		add_child(m)
-		var tc := Color(str(data.get("look", {}).get("torch_color", "#ff9e4d")))
-		lamp(edge + inward * 1.3 + Vector3.UP * 2.7, tc, float(data.get("look", {}).get("torch_energy", 2.4)), 8.5, bool(data.get("look", {}).get("torch_shadows", false)))
+		var lk: Dictionary = data.get("look", {})
+		var tc := Color(str(lk.get("torch_color", "#ff9e4d")))
+		var budgeted := lk.has("shadows")
+		var tl := lamp(edge + inward * 1.3 + Vector3.UP * 2.7, tc, float(lk.get("torch_energy", 2.4)),
+			float(lk.get("torch_range", 8.5)), bool(lk.get("torch_shadows", false)) and not budgeted)
+		tl.light_volumetric_fog_energy = float(lk.get("torch_fog", 1.0))
+		torch_lights.append(tl)
+		var smoke := CaveFire.smoke_node(lk.get("torch_smoke", {}))
+		if smoke != null:
+			smoke.position = edge + inward * 0.95 + Vector3.UP * 2.95
+			add_child(smoke)
 		var flame := Fx.fire_trail()
 		if data.get("look", {}).has("torch_color"):
 			flame.color_ramp = Fx._ramp(Color(tc.lightened(0.45), 0.9), Color(tc.darkened(0.3), 0.0))
@@ -631,6 +643,100 @@ func _torches() -> void:
 		flame.amount = 10
 		flame.position = edge + inward * 0.95 + Vector3.UP * 2.62
 		add_child(flame)
+
+
+var torch_lights: Array = []        # свет настенных факелов (бюджет теней, мерцание)
+var fills: Array = []               # холодное заполнение комнат
+var props: DungeonProps             # реквизит у стен (dress)
+var budget: LightBudget
+var flicker: TorchFlicker
+
+
+## Холодное заполнение (Ghost of a Tale: 1–2 широких слабых холодных света на зал, без теней; тёплое — от факелов).
+## look.fills: color, energy, range_k (радиус в половинах длинной стороны комнаты), height_k (доля высоты свода),
+## two_from (с какого числа клеток — два света вдоль длинной стороны).
+func _build_fills() -> void:
+	var fc: Dictionary = data.get("look", {}).get("fills", {})
+	if fc.is_empty():
+		return
+	var box := {}
+	var map: Array = data["map"]
+	for r in map.size():
+		for c in str(map[r]).length():
+			var me := DungeonRules.cell(map, c, r)
+			if me == " ":
+				continue
+			if not box.has(me):
+				box[me] = [Vector2(c, r), Vector2(c, r), 0]
+			box[me][0] = Vector2(minf(box[me][0].x, c), minf(box[me][0].y, r))
+			box[me][1] = Vector2(maxf(box[me][1].x, c), maxf(box[me][1].y, r))
+			box[me][2] += 1
+	var cy := float(data.get("look", {}).get("ceiling_y", 4.0))
+	var rooms: Array = box.keys()
+	rooms.sort()
+	for rm in rooms:
+		var mn: Vector2 = box[rm][0]
+		var mx: Vector2 = box[rm][1]
+		var size := (mx - mn + Vector2.ONE) * _cell
+		var n := 2 if int(box[rm][2]) >= int(fc.get("two_from", 16)) else 1
+		var along_x := size.x >= size.y
+		for i in n:
+			var f := 0.5 if n == 1 else 0.25 + 0.5 * i
+			var cp := Vector2(lerpf(mn.x, mx.x, f if along_x else 0.5), lerpf(mn.y, mx.y, 0.5 if along_x else f))
+			var l := OmniLight3D.new()
+			l.name = "Заполнение_%s_%d" % [str(rm), i]
+			l.light_bake_mode = Light3D.BAKE_DISABLED
+			l.light_color = Color(str(fc.get("color", "#7d95c4")))
+			l.light_energy = float(fc.get("energy", 0.35))
+			l.omni_range = maxf(size.x, size.y) * (0.5 if n == 1 else 0.32) * float(fc.get("range_k", 1.5))
+			l.omni_attenuation = float(fc.get("attenuation", 0.8))
+			l.light_specular = float(fc.get("specular", 0.15))
+			l.light_volumetric_fog_energy = float(fc.get("fog_energy", 0.35))
+			l.shadow_enabled = false
+			l.position = at([cp.x, cp.y]) + Vector3.UP * cy * float(fc.get("height_k", 0.8))
+			add_child(l)
+			fills.append(l)
+
+
+## Реквизит у стен по правилам DressRules (data → dress): бочки и ящики в углах, кости, паутина под сводом, клетки.
+## Карта, проходы, предметы сюжета и враги не меняются.
+func _build_dress() -> void:
+	var dc: Dictionary = data.get("dress", {})
+	if dc.is_empty():
+		return
+	props = DungeonProps.new(self, int(dc.get("seed", 7)))
+	var cy := float(data.get("look", {}).get("ceiling_y", 4.0))
+	for it in DressRules.layout(data, dc):
+		var pos := Vector3(float(it["x"]), float(it["y"]), float(it["z"]))
+		var extra := {}
+		if str(it["id"]) == "cage_hang":
+			extra["ceil"] = cy - pos.y
+		props.add(str(it["id"]), Transform3D(Basis(Vector3.UP, float(it["yaw"])), pos), extra)
+	props.commit()
+
+
+## Тени — только у 2–4 ближайших к камере факелов (LightBudget), остальные светят без теней; мерцание всех факелов.
+func _build_budget() -> void:
+	var lk: Dictionary = data.get("look", {})
+	if lk.has("shadows"):
+		budget = LightBudget.new().setup(lk["shadows"])
+		add_child(budget)
+		for l in torch_lights:
+			budget.add_light(l)
+	if lk.has("flicker"):
+		flicker = TorchFlicker.new().setup(lk["flicker"])
+		add_child(flicker)
+		for l in torch_lights:
+			flicker.add(l)
+
+
+func debug_level_state() -> Dictionary:
+	var st := {"dg_lights": torch_lights.size(), "dg_fills": fills.size()}
+	if budget != null:
+		st["dg_shadowed"] = int(budget.debug_state().get("shadowed", 0))
+	if props != null:
+		st["dg_props"] = int(props.stats()["props"])
+	return st
 
 
 ## Фонарь героя: мягкий тёплый свет вокруг, чтобы в тёмных углах было видно.
@@ -1039,6 +1145,12 @@ func _look_setup() -> void:
 		return
 	_wall_mat = _pbr(str(lk.get("wall", "castle_wall_slates")), float(lk.get("wall_size", 3.0)), Color(str(lk.get("wall_tint", "#ffffff"))))
 	_floor_mat = _pbr(str(lk.get("floor", "monastery_stone_floor")), float(lk.get("floor_size", 3.0)), Color(str(lk.get("floor_tint", "#ffffff"))))
+	var pb: Dictionary = lk.get("pbr", {})
+	if not pb.is_empty():
+		var m := CaveLook.pbr(pb)
+		if m != null:                    # стены и пол — один материал: пол по маске высоты, у пола сырость и мох
+			_wall_mat = m
+			_floor_mat = m
 
 
 var _stone_cache := {}

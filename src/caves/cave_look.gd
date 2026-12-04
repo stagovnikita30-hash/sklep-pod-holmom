@@ -36,7 +36,86 @@ static func _textures() -> void:
 	_fbm = ImageTexture.create_from_image(img2)
 
 
+## Фото-камень CC0 (art/shaders/cave_pbr.gdshader): look.pbr — {a, b, floor — id текстур Poly Haven; size_*, tint_*, …
+## — параметры шейдера}. Нет записи или нет хотя бы одного файла — null (вызывающий берёт процедурный камень).
+const PH := "res://assets/polyhaven/"
+const PBR_SHADER := "res://art/shaders/cave_pbr.gdshader"
+static var _pbr_cache := {}
+
+
+static func tex_path(id: String, map: String) -> String:
+	return "%s%s/%s_%s_1k.jpg" % [PH, id, id, map]
+
+
+static func pbr_ready(ids: Array) -> bool:
+	for id in ids:
+		if str(id) == "":
+			continue
+		for m in ["diff", "nor_gl", "arm"]:
+			if not ResourceLoader.exists(tex_path(str(id), m)):
+				return false
+	return true
+
+
+static func pbr(cfg: Dictionary) -> ShaderMaterial:
+	if cfg.is_empty():
+		return null
+	var key := JSON.stringify(cfg)
+	if _pbr_cache.has(key):
+		return _pbr_cache[key]
+	var a := str(cfg.get("a", ""))
+	var b := str(cfg.get("b", ""))
+	var f := str(cfg.get("floor", ""))
+	if a == "" or not pbr_ready([a, b, f]):
+		_pbr_cache[key] = null
+		return null
+	_textures()
+	var m := ShaderMaterial.new()
+	m.shader = load(PBR_SHADER)
+	m.set_shader_parameter("tex_fbm", _fbm)
+	m.set_shader_parameter("alb_a", load(tex_path(a, "diff")))
+	m.set_shader_parameter("nrm_a", load(tex_path(a, "nor_gl")))
+	m.set_shader_parameter("arm_a", load(tex_path(a, "arm")))
+	m.set_shader_parameter("alb_b", load(tex_path(b if b != "" else a, "diff")))
+	if b == "":
+		m.set_shader_parameter("mix_b", 0.0)
+	var fl := f if f != "" else a
+	m.set_shader_parameter("alb_f", load(tex_path(fl, "diff")))
+	m.set_shader_parameter("nrm_f", load(tex_path(fl, "nor_gl")))
+	m.set_shader_parameter("arm_f", load(tex_path(fl, "arm")))
+	if f == "":
+		m.set_shader_parameter("use_floor", bool(cfg.get("use_floor", false)))
+	for k in cfg.keys():
+		if k in ["a", "b", "floor", "_comment"]:
+			continue
+		var v = cfg[k]
+		m.set_shader_parameter(k, Color(str(v)) if v is String else v)
+	_pbr_cache[key] = m
+	return m
+
+
+## Мокрые пятна под капелью на материале камня (до 12): точки пола и радиус.
+static func set_drips(mat: Material, pts: Array, r: float) -> void:
+	var sm := mat as ShaderMaterial
+	if sm == null or sm.shader == null or sm.shader.resource_path != PBR_SHADER:
+		return
+	var arr := PackedVector4Array()
+	for p in pts:
+		if arr.size() >= 12:
+			break
+		var v: Vector3 = p
+		arr.append(Vector4(v.x, v.y, v.z, r))
+	while arr.size() < 12:
+		arr.append(Vector4.ZERO)
+	sm.set_shader_parameter("drips", arr)
+	sm.set_shader_parameter("drip_count", mini(pts.size(), 12))
+
+
 static func rock(look: Dictionary = {}) -> ShaderMaterial:
+	_look = look
+	var pm := pbr(look.get("pbr", {}))
+	if pm != null:
+		return pm
 	if _rock == null:
 		_textures()
 		_rock = ShaderMaterial.new()
@@ -49,7 +128,13 @@ static func rock(look: Dictionary = {}) -> ShaderMaterial:
 	return _rock
 
 
+static var _look: Dictionary = {}
+
+
 static func masonry() -> ShaderMaterial:
+	var pm := pbr(_look.get("pbr_mason", {}))
+	if pm != null:
+		return pm
 	if _mason == null:
 		_textures()
 		_mason = ShaderMaterial.new()

@@ -1,0 +1,27 @@
+{
+  "_comment": "Каталог реквизита подземелий (DungeonProps, DUNGEONS_AND_PUZZLES.md §10). src: ph:<id> — модель Poly Haven (assets/polyhaven/models/<id>/<id>_1k.gltf, CC0), kk:<путь> — KayKit (assets/kaykit/<путь>.gltf, CC0), proc:<вид> — своя форма кодом. h — высота в метрах (масштаб по ней) или scale; низ модели — на полу, центр по x/z — в точке. solid — твёрдое (тело на слое «тела»), col — форма столкновения {box: [x, y, z]} / {cyl: [r, h]}. batch — рисовать пачкой (MultiMesh). vis — дальше скольких метров не рисовать. shadow — отбрасывает тень. tint — множитель цвета. Своя модель: art/custom/dg_<id>.glb.",
+  "materials": {
+    "wood": {"tex": "rough_wood", "size": 1.6, "tint": "#a3907a"},
+    "iron": {"tex": "rust_coarse_01", "size": 0.9, "tint": "#5a4a40", "metallic": 0.55}
+  },
+  "props": {
+    "barrel": {"src": "ph:wine_barrel_01", "h": 1.05, "solid": true, "col": {"cyl": [0.4, 1.05]}, "batch": true, "vis": 45, "jitter_scale": 0.06},
+    "crate": {"src": "ph:wooden_crate_01", "h": 0.5, "solid": true, "col": {"box": [1.0, 0.5, 0.52]}, "batch": true, "vis": 40, "yaw": 0},
+    "bucket": {"src": "ph:wooden_bucket_01", "h": 0.42, "solid": false, "batch": true, "vis": 28, "shadow": false},
+    "shelf": {"src": "ph:wooden_bookshelf_worn", "h": 2.1, "solid": true, "col": {"box": [1.4, 2.1, 0.6]}, "batch": true, "vis": 45, "tint": "#8c7c6c"},
+    "lantern": {"src": "ph:wooden_lantern_01", "h": 0.5, "solid": false, "batch": true, "vis": 30, "shadow": false},
+    "rock": {"src": "ph:rock_moss_set_01", "part": 1, "h": 0.55, "solid": false, "batch": true, "vis": 40, "tint": "#8a8a84", "jitter_scale": 0.25},
+    "rock_b": {"src": "ph:rock_moss_set_01", "part": 3, "h": 0.8, "solid": true, "col": {"cyl": [0.55, 0.7]}, "batch": true, "vis": 45, "tint": "#8a8a84", "jitter_scale": 0.2},
+    "stool": {"src": "ph:wooden_stool_01", "h": 0.45, "solid": false, "batch": true, "vis": 30},
+    "table": {"src": "ph:WoodenTable_01", "h": 0.78, "solid": true, "col": {"box": [1.85, 0.8, 0.7]}, "batch": true, "vis": 40},
+    "skull": {"src": "kk:halloween/skull", "h": 0.2, "solid": false, "batch": true, "vis": 25, "shadow": false, "tint": "#d6ccb6"},
+    "bone": {"src": "kk:halloween/bone_A", "scale": 0.55, "solid": false, "batch": true, "vis": 22, "shadow": false, "tint": "#d6ccb6"},
+    "ribcage": {"src": "kk:halloween/ribcage", "h": 0.3, "solid": false, "batch": true, "vis": 25, "shadow": false, "tint": "#d6ccb6"},
+    "bone_pile": {"src": "proc:bone_pile", "bones": 4, "solid": false},
+    "cobweb": {"src": "proc:cobweb", "size": 1.25, "corner_back": 0.75, "rise": 1.4, "tint": "#cfc9bf", "solid": false, "vis": 35, "shadow": false},
+    "cage_hang": {"src": "proc:cage_hang", "cage_r": 0.46, "cage_h": 1.3, "hang_y": 2.1, "ceil": 4.0, "solid": false, "vis": 50},
+    "cage_floor": {"src": "proc:cage_floor", "cage_w": 1.6, "cage_h": 2.1, "solid": true, "col": {"box": [1.7, 2.1, 1.7]}, "vis": 50},
+    "beam": {"src": "proc:beam", "span": 3.0, "beam_h": 3.3, "thick": 0.24, "solid": true, "col": {"posts": [3.0, 3.3, 0.26]}, "vis": 55},
+    "walkway": {"src": "proc:walkway", "len": 3.0, "w": 1.0, "solid": false, "vis": 40}
+  }
+}

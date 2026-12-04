@@ -184,7 +184,10 @@ func _cell_vertex(i: int, j: int, k: int, id: int) -> void:
 	var ao := clampf(0.35 + (-a1) * 0.45 + (-a2) * 0.25, 0.25, 1.0)
 	var floorish := clampf((nrm.y - 0.45) / 0.45, 0.0, 1.0)
 	var tint := 0.5 + 0.5 * _tint.get_noise_3dv(p)
-	_vc.append(Color(ao, floorish, tint, 1.0))
+	# a — высота над полом под точкой (0…4 м → 0…1): сырость и мох у пола в шейдере cave_pbr
+	var fy := sdf.floor_at(p.x, p.z, p.y) if sdf != null else NAN
+	var above := 1.0 if is_nan(fy) else clampf((p.y - fy) / 4.0, 0.0, 1.0)
+	_vc.append(Color(ao, floorish, tint, above))
 
 
 ## Поле по решётке (трилинейно); вне посчитанного — камень.

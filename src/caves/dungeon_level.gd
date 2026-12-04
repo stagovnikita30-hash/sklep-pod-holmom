@@ -50,6 +50,10 @@ var _crown_plate: Node3D
 var _panel: Label
 var _rng := RandomNumberGenerator.new()
 var _brood_n := 0
+var budget: LightBudget              # тени только у 2–4 ближайших огней (DUNGEONS_AND_PUZZLES.md §3.5)
+var props: DungeonProps              # реквизит (§10)
+var fills: Array = []                # холодные заполняющие огни залов
+var _rock_mat: Material
 
 
 func _init(lab: bool = false) -> void:
@@ -80,6 +84,9 @@ func build_level(spawn: String = "") -> Level:
 	_build_decode()
 	_build_rest()
 	_build_finale()
+	_build_fills()
+	_build_dress()
+	_build_budget()
 	var sp: Dictionary = data.get("spawns", {}).get(spawn, data.get("start", {}))
 	var at := CaveSdf.v3(sp.get("at", [0, 0, 0]))
 	at.y = _floor_y(at) + 0.05
@@ -113,6 +120,7 @@ func _build_rock() -> void:
 	body.collision_mask = 0
 	add_child(body)
 	var mat := CaveLook.rock(data.get("look", {}))
+	_rock_mat = mat
 	for part in parts:
 		var mi := MeshInstance3D.new()
 		mi.name = "Кусок_%s" % str(part["key"])
@@ -269,10 +277,11 @@ func _make_fire(kind: String, at: Vector3, lit: bool, shadow: bool, title: Strin
 	return f
 
 
-## Факел на стене: от точки в зале идём к стене (поле пещеры) и вешаем скобу на высоте 1,9 м над полом.
+## Факел на стене: от точки в зале идём к стене (поле пещеры) и вешаем скобу на высоте fire.sconce.mount_h над полом
+## (Ghost of a Tale: скоба 2,5–2,9 м при герое 1,4 м — у нас 2,3 м).
 func _sconce(at: Vector3, wall: Vector3, lit: bool, shadow: bool, title: String = "") -> CaveFire:
 	var fl := _on_floor(at)
-	var from := fl + Vector3.UP * 1.9 - wall.normalized() * 1.2
+	var from := fl + Vector3.UP * float(data.get("fire", {}).get("sconce", {}).get("mount_h", 1.9)) - wall.normalized() * 1.2
 	var hit := _wall_hit(from, wall)
 	var f := _make_fire("sconce", hit - wall.normalized() * 0.1, lit, shadow, title)
 	f.rotation.y = atan2(wall.x, wall.z)          # +z скобы — в стену
@@ -306,6 +315,10 @@ func _build_drips() -> void:
 		d.position = p
 		add_child(d)
 		drips.append(d)
+	var wet: Array = []
+	for d in drips:
+		wet.append((d as Node3D).position)
+	CaveLook.set_drips(_rock_mat, wet, float(cfg.get("wet_r", 1.1)))
 
 
 func _build_shafts() -> void:
@@ -571,6 +584,73 @@ func _build_rest() -> void:
 		var rp := RestPoint.new().setup("Камень_отдыха-%d" % n)
 		rp.position = _on_floor(CaveSdf.v3(r["at"]))
 		add_child(rp)
+
+
+# ---------------------------------------------------------------- свет залов, реквизит, бюджет теней (§3.5, §10)
+
+## Холодное заполнение (числа Ghost of a Tale — REFS_NOTES): 1–2 широких слабых синих огня на зал под сводом,
+## без теней — формы читаются вдали от факелов; тёплые огни короткие (4–7 м), тени — у ближайших (бюджет).
+func _build_fills() -> void:
+	var fc: Dictionary = data.get("fills", {})
+	if fc.is_empty():
+		return
+	for rd in data.get("rooms", []):
+		var c := CaveSdf.v3(rd["c"])
+		var r: Array = rd.get("r", [6, 6])
+		var rad := maxf(float(r[0]), float(r[1]))
+		var n := int(rd.get("fills", fc.get("per_room", 1)))
+		for i in n:
+			var off := Vector3.ZERO
+			if n > 1:
+				var a := TAU * i / n + 0.6
+				off = Vector3(cos(a) * float(r[0]) * 0.45, 0, sin(a) * float(r[1]) * 0.45)
+			var top := minf(float(rd.get("ceil", 6.0)) * float(fc.get("height_k", 0.7)), float(rd.get("ceil", 6.0)) - 0.8)
+			var l := OmniLight3D.new()
+			l.name = "Заполнение_%s_%d" % [str(rd["id"]), i]
+			l.light_bake_mode = Light3D.BAKE_DISABLED
+			l.light_color = Color(str(rd.get("fill_color", fc.get("color", "#7f97c4"))))
+			l.light_energy = float(rd.get("fill_energy", fc.get("energy", 0.6)))
+			l.omni_range = rad * float(fc.get("range_k", 1.5))
+			l.omni_attenuation = float(fc.get("attenuation", 0.8))
+			l.light_specular = float(fc.get("specular", 0.15))
+			l.light_volumetric_fog_energy = float(fc.get("fog_energy", 0.4))
+			l.shadow_enabled = false
+			l.position = c + off + Vector3.UP * top
+			add_child(l)
+			fills.append(l)
+
+
+## Реквизит по данным: dress.place — [{id, at: [x, y, z], yaw, wall: [x, y, z] (прижать к стене)}].
+func _build_dress() -> void:
+	props = DungeonProps.new(self, int(data.get("seed", 11)) + 3)
+	for p in data.get("dress", {}).get("place", []):
+		var at := CaveSdf.v3(p["at"])
+		if p.has("wall"):
+			var wd := CaveSdf.v3(p["wall"]).normalized()
+			var fl := _on_floor(at)
+			var hit := _wall_hit(fl + Vector3.UP * float(p.get("probe_y", 0.6)), wd)
+			at = hit - wd * float(p.get("gap", 0.5))
+			at.y = fl.y
+		else:
+			at = _on_floor(at) if not bool(p.get("air", false)) else at
+		if bool(p.get("ceil", false)):
+			at.y = _ceil_y(_on_floor(at)) - float(p.get("below", 1.9))
+		var yaw := deg_to_rad(float(p.get("yaw", _rng.randf() * 360.0)))
+		var xf := Transform3D(Basis(Vector3.UP, yaw), at)
+		if p.has("scale"):
+			xf = xf.scaled_local(Vector3.ONE * float(p["scale"]))
+		var extra: Dictionary = p.get("set", {}).duplicate()
+		if str(p["id"]) == "cage_hang":
+			extra["ceil"] = _ceil_y(at) - at.y - 0.1          # цепь клетки — до свода над ней
+		props.add(str(p["id"]), xf, extra)
+	props.commit()
+
+
+func _build_budget() -> void:
+	budget = LightBudget.new().setup(data.get("fire", {}))
+	add_child(budget)
+	for f in fires:
+		budget.add_fire(f as CaveFire)
 
 
 # ---------------------------------------------------------------- Инкубатор: «Жертва» и выбор
@@ -1122,6 +1202,13 @@ func debug_level_state() -> Dictionary:
 	st["dg_hollow_knocks"] = hollow_k
 	st["dg_solid_knocks"] = solid_k
 	st["dg_wall_broken"] = broken
+	if budget != null:
+		var b := budget.debug_state()
+		st["dg_lights"] = int(b["lights"])
+		st["dg_shadowed"] = int(b["shadowed"])
+	if props != null:
+		st["dg_props"] = int(props.stats()["props"])
+	st["dg_fills"] = fills.size()
 	if victim != null and is_instance_valid(victim):
 		st["dg_victim_hp"] = victim.hp
 		st["dg_victim_choosing"] = victim.choosing

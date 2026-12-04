@@ -27,18 +27,70 @@
   "ceiling_size": 4.0,
   "ceiling_tint": "#3c423e",
   "ceiling_y": 4.0,
-  "ambient": 0.34,
-  "torch_energy": 3.0,
+  "ambient": 0.42,
+  "torch_energy": 2.1,
   "torch_shadows": true,
-  "torch_color": "#7dffb4",
-  "ambient_color": "#8c8676",
-  "fog_color": "#0a0d0b",
-  "haze_color": "#b8c4bc",
+  "torch_range": 6.5,
+  "torch_color": "#ffbe85",
+  "ambient_color": "#4e5a72",
+  "fog_color": "#0b0e14",
+  "haze_color": "#a8b4c6",
   "haze": 0.009,
   "motes": 220,
-  "motes_color": "#9dffb0",
-  "motes_glow": 2.6,
-  "motes_rise": 0.03
+  "motes_color": "#cfe6b0",
+  "motes_glow": 1.6,
+  "motes_rise": 0.03,
+  "_comment_6b": "Этап 6б (DUNGEONS_AND_PUZZLES.md §11): факелы тёплые, холодное заполнение, зелёное — только светящиеся споры (GAME_BIBLE §7.1: уйти от зелёного тумана); pbr — фото-камень (две породы, земля, сырость, мох).",
+  "pbr": {
+   "a": "rock_face_03",
+   "b": "dark_rock_02",
+   "floor": "forest_ground_04",
+   "size_a": 3.2,
+   "size_b": 4.6,
+   "size_f": 2.6,
+   "tint_a": "#d8dde6",
+   "tint_b": "#d0d4dc",
+   "tint_f": "#b8b8b0",
+   "gain_a": 1.25,
+   "gain_b": 4.2,
+   "gain_f": 1.4,
+   "desat_a": 0.8,
+   "desat_f": 0.45,
+   "mix_b": 0.5,
+   "macro": 0.2,
+   "vertex_floor": false,
+   "floor_y": 0.0,
+   "wet_band": 0.9,
+   "wet_amount": 0.6,
+   "moss": "#2e3a1c",
+   "moss_amount": 0.45,
+   "ao_strength": 0.0
+  },
+  "fills": {
+   "color": "#7093b5",
+   "energy": 0.6,
+   "range_k": 1.4,
+   "height_k": 0.8,
+   "two_from": 16
+  },
+  "shadows": {
+   "shadows_near": 3,
+   "shadow_max_d": 14.0
+  },
+  "flicker": {
+   "flicker": 0.14,
+   "jitter": 0.07,
+   "flicker_freq": 2.6
+  },
+  "torch_smoke": {
+   "amount": 5,
+   "life": 2.6,
+   "rise": 0.35,
+   "size": 0.35,
+   "alpha": 0.22,
+   "color": "#1d1b19"
+  },
+  "torch_fog": 0.45
  },
  "room_tips": {
   "W": [
@@ -1103,5 +1155,17 @@
  ],
   "_comment_living": "entrances и chains — как в crypt.json (FOLIAGE_AND_AMBIENCE.md §11–12).",
   "entrances": ["top"],
-  "chains": [[7.0, 9.0, 14, "hook"], [9.6, 8.2, 15, "lantern"], [5.4, 2.6, 13, "shackle"]]
+  "chains": [[7.0, 9.0, 14, "hook"], [9.6, 8.2, 15, "lantern"], [5.4, 2.6, 13, "shackle"]],
+  "dress": {"_comment": "Реквизит у стен (DressRules, DUNGEONS_AND_PUZZLES.md §10.3) — как в crypt.json; в пещерах больше камней и крепей, меньше ящиков.",
+    "seed": 11, "solid": ["barrel", "crate", "shelf", "rock_b", "cage_floor", "table", "beam"],
+    "clear": {"link": 2.8, "object": 2.0, "spawn": 2.4, "torch": 1.2, "route": 1.3},
+    "per_room": {"cobweb": {"per_cell": 0.1, "min": 1, "max": 3, "at": "ceil", "y": 1.9},
+      "rock": {"per_cell": 0.25, "max": 6, "at": "wall", "offset_k": 0.8, "turn": 180, "cluster": [1, 4], "spread": 0.5},
+      "rock_b": {"per_cell": 0.07, "max": 2, "at": "corner", "turn": 180},
+      "beam": {"per_cell": 0.04, "max": 1, "at": "wall", "offset_k": 0.75, "pad": 1.6},
+      "bone_pile": {"per_cell": 0.08, "max": 2, "at": "wall", "turn": 180},
+      "skull": {"per_cell": 0.05, "max": 2, "at": "wall", "offset_k": 0.7, "turn": 60},
+      "barrel": {"per_cell": 0.03, "max": 1, "at": "corner", "turn": 180},
+      "bucket": {"per_cell": 0.03, "max": 1, "at": "wall", "offset_k": 0.8, "turn": 180}},
+    "keep": [[0.0, -12.0], [-7.0, -15.5], [-6.0, 24.4], [-8.0, 16.4], [-22.0, 12.4], [-8.0, 4.4], [12.0, 8.4], [12.0, -7.6], [26.0, -11.6], [0.0, -11.6], [-12.0, -11.6], [-12.0, -27.6], [-6.0, 18.4], [-6.0, 18.4, -8.0, 12.8], [-8.0, 12.8, -3.2, 13.6], [-3.2, 13.6, -11.2, 14.4], [-11.2, 14.4, -3.2, 14.4], [-3.2, 14.4, -3.2, 11.6], [-3.2, 11.6, -13.6, 12.0], [-13.6, 12.0, -19.2, 12.0], [-19.2, 12.0, -22.0, 10.6], [-22.0, 10.6, -13.6, 12.0], [-13.6, 12.0, -12.0, 9.6], [-12.0, 9.6, -12.0, 8.0], [-12.0, 8.0, -12.0, 4.8], [-12.0, 4.8, -10.0, 2.4], [-10.0, 2.4, -10.4, -1.6], [-10.4, -1.6, -10.2, -2.0], [-10.2, -2.0, -3.2, 2.0], [-3.2, 2.0, 2.4, 1.6], [2.4, 1.6, 7.2, 1.6], [7.2, 1.6, 10.4, 2.4], [10.4, 2.4, 18.4, -0.6], [18.4, -0.6, 7.6, -1.6], [7.6, -1.6, 12.0, -2.4], [12.0, -2.4, 12.0, -7.2], [12.0, -7.2, 8.0, -9.6], [8.0, -9.6], [8.0, -9.6, 14.0, -11.6], [14.0, -11.6, 21.2, -10.8], [21.2, -10.8, 25.6, -12.0], [25.6, -12.0, 28.0, -13.0], [28.0, -13.0, 20.0, -10.8], [20.0, -10.8, 6.4, -11.2], [6.4, -11.2, 4.8, -12.0], [4.8, -12.0, 0.0, -11.6], [0.0, -11.6, -3.2, -12.0], [-3.2, -12.0, -12.0, -22.4], [-12.0, -22.4, -12.0, -27.2], [-12.0, -27.2, -12.0, -28.8], [-8.0, 24.0], [-8.0, 24.0, -8.0, 27.5], [-12.0, -28.8, -8.0, -28.6], [-8.0, -28.6, -6.4, -30.4], [-6.4, -30.4, -7.6, -30.4], [14.0, -11.6]]}
 }

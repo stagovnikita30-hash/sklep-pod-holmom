@@ -28,6 +28,8 @@ var _base_pos := Vector3.ZERO
 var _flame_y := 1.0
 var _pending := -1
 var _lean := Vector3.ZERO    ## сквозняк клонит пламя (головоломка «пустой стены»)
+var fixed := false           ## настенный факел склепа: не гаснет от ветра, E не трогает (ставить до setup)
+var _smoke: CPUParticles3D
 
 
 func setup(kind_: String, cfg_: Dictionary, start_lit: bool, title: String = "") -> CaveFire:
@@ -80,13 +82,17 @@ func setup(kind_: String, cfg_: Dictionary, start_lit: bool, title: String = "")
 	_sparks.position = Vector3(0, _flame_y + 0.1, 0)
 	_sparks.emitting = false
 	add_child(_sparks)
+	_smoke = _make_smoke(k.get("smoke", cfg.get("smoke", {})))
 	var sc: Dictionary = cfg.get("sound", {})
 	_crackle = SfxBank.player3d(self, sc, "Треск")
 	_crackle.position = Vector3(0, _flame_y, 0)
 	_fx = SfxBank.player3d(self, sc, "Огниво")
 	_fx.position = Vector3(0, _flame_y, 0)
-	add_to_group("flammable")
-	add_to_group("windable")
+	if fixed:
+		toggle_by_hand = false
+	else:
+		add_to_group("flammable")
+		add_to_group("windable")
 	add_to_group("cave_fires")
 	if is_inside_tree():
 		_show(start_lit, false)
@@ -177,11 +183,9 @@ func _show(v: bool, sound: bool = true) -> void:
 	_light.visible = v
 	_flame.emitting = v
 	_sparks.emitting = v
-	_light.shadow_enabled = v and shadow and bool(RenderRules.flags(str(Prefs.get_value("quality"))).get("lamp_shadow", false))
-	if _light.shadow_enabled:
-		_light.shadow_bias = 0.05
-		_light.shadow_normal_bias = 1.4
-		_light.shadow_blur = 1.6
+	if _smoke != null:
+		_smoke.emitting = v
+	_apply_shadow()
 	prompt = "Погасить" if v else "Зажечь"
 	if v:
 		if _crackle.is_inside_tree():
@@ -194,6 +198,77 @@ func _show(v: bool, sound: bool = true) -> void:
 		SfxBank.play(_fx, "fire_ignite" if v else "fire_out", 1.0, 0.0, -4.0)
 		if v:
 			Fx.fire_burst(get_parent(), global_position + Vector3.UP * _flame_y, 0.25)
+
+
+## Тень этого огня (решает бюджет теней уровня — LightBudget: 2–4 ближайших к камере).
+func set_shadow(on: bool) -> void:
+	shadow = on
+	if _light != null:
+		_apply_shadow()
+
+
+func light() -> OmniLight3D:
+	return _light
+
+
+func _apply_shadow() -> void:
+	_light.shadow_enabled = lit and shadow and bool(RenderRules.flags(str(Prefs.get_value("quality"))).get("lamp_shadow", false))
+	if _light.shadow_enabled:
+		_light.shadow_bias = 0.05
+		_light.shadow_normal_bias = 1.4
+		_light.shadow_blur = 1.6
+
+
+## Дым над пламенем: тёмные мягкие клубы поднимаются, расплываются и тают у свода. cfg — fire.<вид>.smoke / fire.smoke.
+func _make_smoke(c: Dictionary) -> CPUParticles3D:
+	var p := smoke_node(c)
+	if p == null:
+		return null
+	p.position = Vector3(0, _flame_y + 0.25, 0)
+	p.emitting = false
+	add_child(p)
+	return p
+
+
+## Дым как отдельный узел (факелы склепа и пещер берут его же). Не в дереве, emitting = true.
+static func smoke_node(c: Dictionary) -> CPUParticles3D:
+	if c.is_empty() or int(c.get("amount", 0)) <= 0:
+		return null
+	var p := CPUParticles3D.new()
+	p.name = "Дым"
+	p.amount = int(c.get("amount", 8))
+	p.lifetime = float(c.get("life", 3.2))
+	p.preprocess = p.lifetime
+	p.direction = Vector3.UP
+	p.spread = 12.0
+	p.initial_velocity_min = float(c.get("rise", 0.45)) * 0.7
+	p.initial_velocity_max = float(c.get("rise", 0.45))
+	p.gravity = Vector3(0, 0.05, 0)
+	p.damping_min = 0.15
+	p.damping_max = 0.3
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.06
+	p.scale_amount_min = float(c.get("size", 0.5)) * 0.6
+	p.scale_amount_max = float(c.get("size", 0.5))
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.35))
+	grow.add_point(Vector2(1.0, 1.6))
+	p.scale_amount_curve = grow
+	var col := Color(str(c.get("color", "#1c1a18")))
+	p.color_ramp = Fx._ramp(Color(col, float(c.get("alpha", 0.35))), Color(col, 0.0))
+	var q := QuadMesh.new()
+	q.size = Vector2(1, 1)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = Fx._dot_texture()
+	m.disable_receive_shadows = true
+	q.material = m
+	p.mesh = q
+	p.local_coords = false
+	return p
 
 
 func _start_crackle() -> void:
