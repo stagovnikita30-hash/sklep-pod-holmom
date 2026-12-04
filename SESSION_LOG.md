@@ -27,7 +27,7 @@
 - Проверки: `tools\check.bat` 3616/0; `journey` прошёл; старые `world`, `audit_world`, `living_world`, `overworld`,
   `dungeon_overworld`, `dungeon_return` прошли; новый мир без сценария, с врагами — без ошибок, 7 лагерей, у прибытия
   врагов нет; чистота от референсов — копий нет.
-- Пересобрано `toolsuild.bat` (exe 369 МБ, pck 260 МБ, ключей в сборке нет); `--main-pack` с `--level=world --spawn=far_road`
+- Пересобрано `tools\build.bat` (exe 369 МБ, pck 260 МБ, ключей в сборке нет); `--main-pack` с `--level=world --spawn=far_road`
   и `--level=overworld --spawn=village` — без ошибок, вывески, дым и задание на месте. Релиз и GitHub не трогали.
 - Долг: раскладка вывесок (`_clear_spot`, `_sees`) живёт в узле уровня и с числами в коде (отступы 4 м, шаг 0,33 рад),
   а не в `*_rules.gd` с тестом — перенести после сдачи.
