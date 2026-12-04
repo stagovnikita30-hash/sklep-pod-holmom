@@ -57,8 +57,12 @@ static func pbr_ready(ids: Array) -> bool:
 	return true
 
 
-static func pbr(cfg: Dictionary) -> ShaderMaterial:
+## quality — уровень графики ("" — из настроек): на low фото-камня нет, уровень берёт процедурный (он легче).
+static func pbr(cfg: Dictionary, quality: String = "") -> ShaderMaterial:
 	if cfg.is_empty():
+		return null
+	var q := quality if quality != "" else str(Prefs.get_value("quality"))
+	if not bool(RenderRules.flags(q).get("photo_stone", true)):
 		return null
 	var key := JSON.stringify(cfg)
 	if _pbr_cache.has(key):

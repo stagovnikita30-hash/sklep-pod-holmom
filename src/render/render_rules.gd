@@ -15,4 +15,5 @@ static func flags(quality: String) -> Dictionary:
 		"volumetric_fog": q == "high",
 		"sun_shadow": q != "low",
 		"lamp_shadow": q == "high",      # тени от факелов, которым они разрешены
+		"photo_stone": q != "low",       # фото-камень подземелий (cave_pbr); low — прежний процедурный, он легче
 	}

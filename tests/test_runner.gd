@@ -977,6 +977,7 @@ func test_render_rules() -> bool:
 	for k in lo.keys():
 		ok(not lo[k], "low: %s выключено" % k)
 	eq([mid["ssao"], mid["sun_shadow"], mid["gi"], mid["volumetric_fog"], mid["lamp_shadow"]], [true, true, false, false, false], "medium: только SSAO и тень солнца")
+	ok(mid["photo_stone"], "medium: фото-камень подземелий есть")
 	for k in hi.keys():
 		ok(hi[k], "high: %s включено" % k)
 	eq(RenderRules.flags("что-то"), hi, "неизвестный уровень — как high")
@@ -2537,8 +2538,9 @@ func test_cave_pbr_look() -> bool:
 	var pb: Dictionary = dg["look"]["pbr"]
 	ok(CaveLook.pbr_ready([str(pb["a"]), str(pb["floor"])]), "текстуры пород и пола на месте")
 	ok(ResourceLoader.exists(CaveLook.tex_path(str(pb["b"]), "diff")), "порода B на месте")
-	var m := CaveLook.pbr(pb)
+	var m := CaveLook.pbr(pb, "high")
 	ok(m is ShaderMaterial, "материал строится")
+	ok(CaveLook.pbr(pb, "low") == null, "низкое качество — процедурный камень (легче)")
 	if m is ShaderMaterial:
 		ok(absf(float((m as ShaderMaterial).get_shader_parameter("gain_b")) - float(pb["gain_b"])) < 0.001, "числа из данных")
 		CaveLook.set_drips(m, [Vector3(1, 2, 3)], 1.1)
