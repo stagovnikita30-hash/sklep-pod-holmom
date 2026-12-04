@@ -112,6 +112,7 @@ static func _house_body(kit: MeshKit, body: StaticBody3D, w: float, d: float, fl
 		var cx := w * (0.28 if rng.randf() < 0.5 else -0.28)
 		kit.cube(Vector3(cx, top + rh * 0.55, -top_d * 0.12), Vector3(0.75, rh * 1.1 + 1.2, 0.75), stone.darkened(0.1))   # труба
 		kit.cube(Vector3(cx, top + rh * 1.1 + 0.62, -top_d * 0.12), Vector3(0.9, 0.18, 0.9), stone.darkened(0.25))
+		body.set_meta("chimney", Vector3(cx, top + rh * 1.1 + 0.75, -top_d * 0.12))   # для дыма (FoliageAmbience)
 
 
 ## Фахверк: стойки, ригели, раскосы по модулю 2 м — тёмные балки чуть выступают из штукатурки.

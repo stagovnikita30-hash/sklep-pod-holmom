@@ -25,7 +25,8 @@ extends Node
 ##   {"at": 5.0, "expect_flag": {"clear_M": true}}       — флаги Game; "set_flag": {"shard": true} — поставить
 ##   {"set_quest": {"bell": 1}} — этап задания; в expect_game: "story_text" (сюжетный субтитр), "story_notice" (отметка задания)
 ##   {"at": 5.0, "expect_game": {"level": "crypt", "item_key": 1, "spell_wind": true, "hp_bonus": 2, "quest_bell": 1,
-##                                "talking": true, "speaker": "Староста", "line": "…", "options": 2}} — разговор и задания
+##                                "talking": true, "speaker": "Староста", "line": "…", "options": 2}} — разговор и задания;
+##                                у уровня с debug_level_state() — и его ключи (верхний мир: fol_instances, fol_trample…)
 ##   у врага "attack": "slam" — каким ударом бить по "do": "attack" (босс)
 ##   {"at": 0.1, "photo": {"hud": false, "scale": 1.5}} — фоторежим: без интерфейса, картинка чётче
 ##   {"at": 0.1, "time": 21.0, "weather": "storm"} — час суток и погода (иначе в сценариях полдень и ясно)
@@ -94,7 +95,10 @@ func _physics_process(dt: float) -> void:
 			_fails.append("t=%.2f: бьют сразу %d врага ближнего боя" % [_t, n])
 	if _t >= _next_log:
 		_next_log = _t + 0.1
-		_write({"t": snappedf(_t, 0.01), "fps": Engine.get_frames_per_second()}.merged(arena.player.debug_state()))
+		var row := {"t": snappedf(_t, 0.01), "fps": Engine.get_frames_per_second()}.merged(arena.player.debug_state())
+		if arena.has_method("debug_level_state"):
+			row.merge(arena.call("debug_level_state"))
+		_write(row)
 
 
 func _run(s: Dictionary) -> void:
@@ -226,6 +230,8 @@ func _run(s: Dictionary) -> void:
 		if arena.story != null:       # сюжетные субтитры: текст на экране и последняя отметка задания
 			st["story_text"] = arena.story.subs.current_text()
 			st["story_notice"] = arena.story.subs.notice_text()
+		if arena.has_method("debug_level_state"):   # своё состояние уровня (трава верхнего мира: fol_*)
+			st.merge(arena.call("debug_level_state"), true)
 		_check(eg, st)
 	if s.has("expect_gone") and _actor(str(s["expect_gone"])) != null:
 		_fails.append("t=%.2f: %s должен был исчезнуть" % [_t, str(s["expect_gone"])])

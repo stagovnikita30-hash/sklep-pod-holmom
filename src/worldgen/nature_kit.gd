@@ -10,7 +10,13 @@ const TREE_KINDS := ["oak", "beech", "birch", "spruce"]
 
 static var _near: Dictionary = {}
 static var _far: Dictionary = {}
+static var _fancy: Dictionary = {}
+static var _bush: Dictionary = {}
 static var _rock_mesh: ArrayMesh
+
+## Крона для «живой» версии (FOLIAGE_AND_AMBIENCE.md §5): центр и полуоси объёма кроны по породе (м, до масштаба дерева).
+const CROWN := {"oak": [Vector3(0, 6.3, 0), Vector3(3.9, 2.5, 3.9)], "beech": [Vector3(0, 6.9, 0), Vector3(3.3, 2.5, 3.3)],
+	"birch": [Vector3(0, 6.9, 0), Vector3(2.3, 2.7, 2.3)], "spruce": [Vector3(0, 5.4, 0), Vector3(2.6, 5.2, 2.6)]}
 
 
 ## Полная модель дерева в метрах (масштаб 1 ≈ 9–14 м). Цвет вершин; листва зеленее коры (для подсветки на просвет).
@@ -18,6 +24,13 @@ static func tree_mesh(kind: String) -> ArrayMesh:
 	if _near.has(kind):
 		return _near[kind]
 	var kit := MeshKit.new()
+	_tree_parts(kit, kind)
+	var m := kit.commit()
+	_near[kind] = m
+	return m
+
+
+static func _tree_parts(kit: MeshKit, kind: String) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind)
 	match kind:
@@ -53,9 +66,132 @@ static func tree_mesh(kind: String) -> ArrayMesh:
 				var a := rng.randf() * TAU
 				var r := rng.randf_range(0.6, 2.8)
 				kit.blob(Vector3(cos(a) * r, rng.randf_range(5.0, 7.6) - r * 0.2, sin(a) * r), Vector3(2.5, 2.0, 2.5) * rng.randf_range(0.85, 1.15), c[k % 3], rng, 3, 7)
+
+
+## Ближняя модель для живой растительности: та же порода, но крона с мягким объёмом — нормали листвы смотрят от
+## центра кроны (свет ложится на крону как на один ком, без «гранёных» пятен), в альфе вершин — затенение глубины
+## кроны (внутри и снизу темнее), по краю — 70–110 «листьев»-ромбиков: силуэт рваный, лиственный, а не гладкий шар
+## (приём «насыпных листьев» вокруг кроны из Mini Ninjas, сделан геометрией, без текстур).
+static func tree_mesh_fancy(kind: String) -> ArrayMesh:
+	if _fancy.has(kind):
+		return _fancy[kind]
+	var kit := MeshKit.new()
+	_tree_parts(kit, kind)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(kind) + 17
+	var cr: Array = CROWN.get(kind, CROWN["oak"])
+	var leaf := Color(0.24, 0.40, 0.15)
+	match kind:
+		"birch":
+			leaf = Color(0.44, 0.60, 0.24)
+		"beech":
+			leaf = Color(0.27, 0.45, 0.16)
+		"spruce":
+			leaf = Color(0.12, 0.26, 0.15)
+	crownify(kit, cr[0], cr[1], rng, 0 if kind == "spruce" else (80 if kind == "birch" else 110), leaf, 0.55)
 	var m := kit.commit()
-	_near[kind] = m
+	_fancy[kind] = m
 	return m
+
+
+## Мягкий объём кроны: нормали листвы (зелёные вершины) — от центра, альфа — затенение глубины; leaves ромбиков по краю.
+static func crownify(kit: MeshKit, center: Vector3, radius: Vector3, rng: RandomNumberGenerator, leaves: int, leaf: Color, leaf_size: float) -> void:
+	for k in leaves:
+		var u := rng.randf_range(-0.35, 1.0)                # больше листьев сверху и по бокам
+		var a := rng.randf() * TAU
+		var dir := Vector3(cos(a) * sqrt(1.0 - u * u), u, sin(a) * sqrt(1.0 - u * u))
+		var p := center + dir * radius * rng.randf_range(0.82, 1.06)
+		var side := dir.cross(Vector3.UP if absf(dir.y) < 0.9 else Vector3.RIGHT).normalized()
+		var up := side.cross(dir).normalized()
+		var sz := leaf_size * rng.randf_range(0.7, 1.3)
+		var rot := rng.randf() * TAU
+		var ax := (side * cos(rot) + up * sin(rot)) * sz
+		var ay := (up * cos(rot) - side * sin(rot)) * sz * 0.55
+		var c := leaf.lightened(rng.randf_range(0.0, 0.14) + maxf(dir.y, 0.0) * 0.1).darkened(rng.randf_range(0.0, 0.08))
+		var o := dir * 0.04
+		kit.tri(p - ax + o, p + ay + o, p + ax + o, c)
+		kit.tri(p - ax + o, p + ax + o, p - ay + o, c)
+	for i in kit.verts.size():
+		var col: Color = kit.cols[i]
+		if col.g <= col.r:
+			continue
+		var v: Vector3 = kit.verts[i]
+		var q := (v - center) / radius
+		var sph := q.normalized() if q.length() > 0.01 else Vector3.UP
+		kit.norms[i] = (kit.norms[i] * 0.3 + sph * 0.7).normalized()
+		var depth := clampf(q.length(), 0.0, 1.0)
+		var low := smoothstep(center.y - radius.y, center.y + radius.y * 0.8, v.y)
+		col.a = clampf((0.3 + 0.7 * depth) * (0.65 + 0.35 * low), 0.0, 1.0)
+		kit.cols[i] = col
+
+
+## Куст (3 вида): ком из 4–7 «шаров» листвы с мягким объёмом и рваным краем; вид 2 — с ягодами.
+static func bush_mesh(v: int) -> ArrayMesh:
+	if _bush.has(v):
+		return _bush[v]
+	var kit := MeshKit.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242 + v * 31
+	var greens := [Color(0.22, 0.38, 0.13), Color(0.27, 0.43, 0.15), Color(0.19, 0.33, 0.12)]
+	var r := 1.0 if v != 1 else 0.8
+	var hgt := 0.85 if v != 1 else 1.25
+	var n := 5 if v != 1 else 6
+	kit.cylinder(Transform3D(Basis.IDENTITY, Vector3(0, -0.1, 0)), 0.09, 0.05, 0.5, 5, Color(0.30, 0.22, 0.15), false)
+	for k in n:
+		var a := TAU * k / n + rng.randf() * 0.5
+		var rr := rng.randf_range(0.2, 0.55) * r
+		kit.blob(Vector3(cos(a) * rr, hgt * rng.randf_range(0.45, 0.8), sin(a) * rr), Vector3(0.62, 0.52, 0.62) * r * rng.randf_range(0.85, 1.15),
+			greens[k % 3], rng, 3, 6)
+	kit.blob(Vector3(0, hgt * 0.95, 0), Vector3(0.55, 0.45, 0.55) * r, greens[1].lightened(0.05), rng, 3, 6)
+	var center := Vector3(0, hgt * 0.62, 0)
+	var rad := Vector3(1.05 * r, hgt * 0.62, 1.05 * r)
+	crownify(kit, center, rad, rng, 70, greens[0], 0.2)
+	if v == 2:                                          # ягоды: красные точки по поверхности
+		for k in 26:
+			var a := rng.randf() * TAU
+			var u := rng.randf_range(-0.1, 0.9)
+			var dir := Vector3(cos(a) * sqrt(1.0 - u * u), u, sin(a) * sqrt(1.0 - u * u))
+			var p := center + dir * rad * 1.02
+			kit.cube(p, Vector3(0.07, 0.07, 0.07), Color(0.75, 0.10, 0.12))
+	var m := kit.commit()
+	_bush[v] = m
+	return m
+
+
+## Кусты мира: MultiMesh по участкам REGION м, по виду; видны до vis м; столкновений нет (куст раздвигается героем).
+static func build_bushes(bushes: Array, mat: Material, vis: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Кусты"
+	var groups := {}
+	for b in bushes:
+		var p: Vector3 = b["p"]
+		var key := "%d,%d,%d" % [int(floor(p.x / REGION)), int(floor(p.z / REGION)), int(b["v"])]
+		if not groups.has(key):
+			groups[key] = []
+		var s := float(b["s"])
+		(groups[key] as Array).append(Transform3D(Basis(Vector3.UP, float(b["yaw"])).scaled(Vector3(s, s * 0.95, s)), p))
+	for key in groups:
+		var parts: PackedStringArray = (key as String).split(",")
+		var origin := Vector3((int(parts[0]) + 0.5) * REGION, 0.0, (int(parts[1]) + 0.5) * REGION)
+		var xfs: Array = groups[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = bush_mesh(int(parts[2]))
+		mm.instance_count = xfs.size()
+		for i in xfs.size():
+			var xf: Transform3D = xfs[i]
+			xf.origin -= origin
+			mm.set_instance_transform(i, xf)
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "куст_%s" % key.replace(",", "_")
+		mmi.multimesh = mm
+		mmi.material_override = mat
+		mmi.position = origin
+		mmi.visibility_range_end = vis
+		mmi.visibility_range_end_margin = 20.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		root.add_child(mmi)
+	return root
 
 
 ## Дальняя «карточка»: крестом две ромбовидные плоскости-силуэта и пенёк ствола — 10–40 треугольников.
@@ -98,13 +234,18 @@ static func rock_mesh() -> ArrayMesh:
 
 ## Все деревья мира: участки по REGION м, в каждом по MultiMesh на вид дерева (ближний и дальний).
 ## Стволы — цилиндры в одном StaticBody3D.
-static func build_trees(trees: Array, cfg: Dictionary) -> Node3D:
+## mat — материал живой растительности (FoliageSystem.tree_material): тогда вблизи — крона с мягким объёмом
+## (tree_mesh_fancy); без него — прежние модели и шейдер foliage_sway (режим «--foliage=old»).
+static func build_trees(trees: Array, cfg: Dictionary, live_mat: Material = null) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Деревья"
 	var near_r := float(cfg.get("near_range", 260.0))
 	var far_r := float(cfg.get("far_range", 1300.0))
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://art/shaders/foliage_sway.gdshader")
+	var mat: Material = live_mat
+	if mat == null:
+		var sm := ShaderMaterial.new()
+		sm.shader = load("res://art/shaders/foliage_sway.gdshader")
+		mat = sm
 	var groups := {}          # "rx,rz,kind" → Array[Transform3D]
 	for tr in trees:
 		var p: Vector3 = tr["p"]
@@ -120,7 +261,10 @@ static func build_trees(trees: Array, cfg: Dictionary) -> Node3D:
 		for lod in 2:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = tree_mesh(parts[2]) if lod == 0 else far_mesh(parts[2])
+			if lod == 0:
+				mm.mesh = tree_mesh_fancy(parts[2]) if live_mat != null else tree_mesh(parts[2])
+			else:
+				mm.mesh = far_mesh(parts[2])
 			mm.instance_count = xfs.size()
 			for i in xfs.size():
 				var xf: Transform3D = xfs[i]

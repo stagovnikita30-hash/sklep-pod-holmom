@@ -19,6 +19,9 @@ var road_d := PackedFloat32Array() # расстояние до ближайше�
 var busy := PackedByteArray()      # 1 — занято постройкой/ориентиром/мостом (деревья и камни сюда не ставим)
 var water_y := 1.2
 var snow_line := 72.0
+## Поле растительности (FoliageField): если задано, земля под густой травой окрашивается в цвет травы у корней —
+## дальняя зона «окрашенная земля» читается как луг, а у корней пучков нет шва (FOLIAGE_AND_AMBIENCE.md §3).
+var foliage: RefCounted = null
 var _tint := FastNoiseLite.new()
 
 
@@ -186,6 +189,9 @@ func ground_color(i: int, nrm: Vector3, x: float, z: float) -> Color:
 	var t := _tint.get_noise_2d(x, z) * 0.5 + 0.5
 	var c := Color(0.25, 0.37, 0.14).lerp(Color(0.38, 0.47, 0.19), t)
 	c = c.lerp(Color(0.47, 0.45, 0.25), smoothstep(0.62, 0.85, t) * 0.5)          # сухие пятна
+	if foliage != null:
+		var gm: Color = foliage.call("ground_mix", x, z)
+		c = c.lerp(Color(gm.r, gm.g, gm.b), gm.a * (1.0 - smoothstep(0.06, 0.22, 1.0 - nrm.y)))
 	var sl := 1.0 - nrm.y
 	c = c.lerp(Color(0.42, 0.34, 0.22), smoothstep(0.10, 0.22, sl))                  # земля на склоне
 	var rock := Color(0.47, 0.46, 0.44).lerp(Color(0.36, 0.35, 0.34), t)

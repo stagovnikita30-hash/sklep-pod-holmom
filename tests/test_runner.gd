@@ -21,6 +21,8 @@ const TESTS := [
 	"test_char_rig", "test_char_bodies_proportions", "test_progression", "test_heir", "test_jump_dash_data", "test_npc_cart_collision",
 	"test_worldgen_seed", "test_worldgen_relief", "test_worldgen_roads", "test_worldgen_landmarks", "test_worldgen_houses",
 	"test_worldgen_bridges", "test_horse_rules",
+	"test_foliage_data", "test_foliage_rules", "test_foliage_meshes", "test_foliage_trample", "test_foliage_masks",
+	"test_foliage_meadow", "test_foliage_clear",
 ]
 
 
@@ -1530,4 +1532,292 @@ func test_horse_rules() -> bool:
 	ok(HorseRules.can_step(2.0, 1.0, 1.5, cfg), "брод 0,5 м — можно")
 	ok(HorseRules.can_step(4.0, 4.0, 1.2, cfg), "мост над водой — можно (опора выше воды)")
 	ok(not HorseRules.can_step(4.0, NAN, -INF, cfg), "нет опоры — не шагнуть")
+	return true
+
+
+# ---------------------------------------------------------------- растительность: трава и жизнь (FOLIAGE_AND_AMBIENCE.md)
+
+func test_foliage_data() -> bool:
+	var fs := load("res://data/foliage.tres") as FoliageSettings
+	ok(fs != null, "data/foliage.tres читается как FoliageSettings")
+	if fs == null:
+		return true
+	ok(fs.density > 0.0 and fs.max_height > fs.base_height and fs.reed_height > fs.max_height, "высоты: обычная < высокая < камыш")
+	ok(fs.near_dist < fs.mid_dist and fs.fade_band > 0.0, "зоны дальности: ближняя < средняя")
+	ok(fs.recover_sec > 1.0 and fs.max_bend_deg <= 85.0, "трава поднимается за секунды и не ложится плашмя")
+	return true
+
+
+func test_foliage_rules() -> bool:
+	var s := FoliageSettings.new()
+	eq(FoliageRules.hero_push("ride", 5.0, s)["s"], 0.0, "верхом герой не приминает (приминает лошадь)")
+	eq(FoliageRules.hero_push("swim", 2.0, s)["s"], 0.0, "в воде — нет")
+	var walk := FoliageRules.hero_push("move", 2.0, s)
+	var run := FoliageRules.hero_push("move", 6.5, s)
+	var dash := FoliageRules.hero_push("dash", 12.0, s)
+	ok(float(run["r"]) > float(walk["r"]) and float(dash["r"]) > float(run["r"]), "пятно: шаг < бег < рывок")
+	ok(float(FoliageRules.hero_push("move", 0.0, s)["s"]) < float(walk["s"]), "стоя — слабее, чем на ходу")
+	eq(FoliageRules.landing_push(s.land_min_fall - 0.5, s)["s"], 0.0, "мягкое приземление — без всплеска")
+	var land := FoliageRules.landing_push(s.land_min_fall + 6.0, s)
+	ok(float(land["r"]) >= s.land_radius and float(land["s"]) > 1.0, "жёсткое приземление — широкое кольцо")
+	var hw := FoliageRules.horse_push(1, s)
+	var hg := FoliageRules.horse_push(3, s)
+	ok(float(hg["r"]) > float(hw["r"]) and float(hg["s"]) > float(hw["s"]), "галоп приминает шире и сильнее шага")
+	ok(float(hg["r"]) > float(dash["r"]), "лошадь в галопе — шире героя в рывке")
+	var gp := FoliageRules.generic_push(0.6, 1.0, 0.0)
+	ok(float(gp["s"]) < float(FoliageRules.generic_push(0.6, 1.0, 4.0)["s"]), "тележка стоя приминает слабее, чем на ходу")
+	eq(FoliageRules.height_fade(0.0, s.pusher_max_height), 1.0, "на земле — полная сила")
+	eq(FoliageRules.height_fade(s.pusher_max_height + 0.1, s.pusher_max_height), 0.0, "в прыжке над травой — ничего")
+	eq(FoliageRules.kernel(0.0, 1.0, 1.0), 1.0, "в центре пятна — полная сила")
+	eq(FoliageRules.kernel(1.0, 1.0, 1.0), 0.0, "на краю пятна — ноль")
+	ok(FoliageRules.decay(1.0, 0.05 * s.recover_sec, s.recover_sec) > 0.99, "сразу после — лежит")
+	ok(FoliageRules.decay(1.0, 0.6 * s.recover_sec, s.recover_sec) < 0.6, "через полсрока — поднимается")
+	eq(FoliageRules.decay(1.0, s.recover_sec, s.recover_sec), 0.0, "через recover_sec — стоит")
+	ok(FoliageRules.bend_angle(5.0, s.max_bend_deg) <= deg_to_rad(s.max_bend_deg) + 1e-5, "наклон не больше max_bend_deg")
+	return true
+
+
+## Пучки — объёмные: изогнутые травинки из нескольких отрезков, у дальнего вида — меньше треугольников.
+func test_foliage_meshes() -> bool:
+	for k in FoliageField.LAYERS:
+		var m0 := FoliageMeshes.clump(k, 0)
+		var m1 := FoliageMeshes.clump(k, 1)
+		var t0 := FoliageMeshes.tri_count(m0)
+		var t1 := FoliageMeshes.tri_count(m1)
+		ok(t0 >= 40, "%s: в пучке ≥ 40 треугольников (%d)" % [k, t0])
+		ok(t1 < t0, "%s: дальний вид проще (%d < %d)" % [k, t1, t0])
+		ok(t0 <= 400, "%s: пучок не тяжелее 400 треугольников (%d)" % [k, t0])
+		var ab := m0.get_aabb()
+		ok(ab.size.y > 0.5 and ab.size.y < 1.4, "%s: высота пучка около 1 (масштаб = высота, %.2f)" % [k, ab.size.y])
+		ok(ab.size.x > 0.15 and ab.size.z > 0.15, "%s: пучок объёмный, не плоский крест" % k)
+	return true
+
+
+func test_foliage_trample() -> bool:
+	var s := FoliageSettings.new()
+	var tr := FoliageTrample.new().setup(s)
+	var p := Vector3(10.0, 0.0, -20.0)
+	tr.stamp(p, {"r": 1.0, "s": 1.0}, Vector2(1, 0))
+	ok(tr.strength_at(p.x, p.z) > 0.9, "под ногой трава легла")
+	ok(tr.strength_at(p.x + 3.0, p.z) < 0.01, "в трёх метрах — стоит")
+	tr.stamp(p, {"r": 1.0, "s": 0.3})
+	ok(tr.strength_at(p.x, p.z) > 0.9, "слабый толчок не поднимает лежащую траву")
+	tr.update(s.recover_sec * 0.5)
+	var mid := tr.strength_at(p.x, p.z)
+	ok(mid > 0.05 and mid < 0.95, "через полсрока поднимается (%.2f)" % mid)
+	tr.update(s.recover_sec * 0.5 + 0.6)
+	ok(tr.strength_at(p.x, p.z) < 0.01, "через recover_sec — поднялась")
+	ok(tr.active_count() == 0, "старые следы стёрты с карты")
+	# карта по кругу: след в 2 картах от первого — то же место карты, старый не мешает
+	var far := p + Vector3(s.trample_map_m * 2.0, 0, 0)
+	tr.stamp(far, {"r": 1.0, "s": 1.0})
+	ok(tr.strength_at(far.x, far.z) > 0.9, "карта по кругу работает вдали от начала")
+	return true
+
+
+## Строгие маски: ни одного пучка на дорогах, в домах, на крыльце, на мостах, у входа в пещеру и в воде (зёрна 7 и 3).
+func test_foliage_masks() -> bool:
+	var data := Content.load_json("res://data/overworld.json")
+	var s := FoliageSettings.new()
+	for sd in [7, 3]:
+		var g := _world() if sd == 7 else WorldGen.generate(data, 3, 0, 4.0)
+		var sum0 := g.t.checksum()
+		var nt := g.trees.size()
+		var f := FoliageField.build(g, data, s)
+		eq(g.t.checksum(), sum0, "зерно %d: поле травы не меняет рельеф" % sd)
+		eq(g.trees.size(), nt, "зерно %d: поле травы не меняет деревья" % sd)
+		var keys := {}
+		for h in g.houses:
+			_fol_keys(keys, h["c"], s.chunk)
+		for br in g.bridges:
+			var a: Vector3 = br["a"]
+			var b: Vector3 = br["b"]
+			_fol_keys(keys, Vector2(a.x, a.z), s.chunk)
+			_fol_keys(keys, Vector2(b.x, b.z), s.chunk)
+		for cv in g.caves:
+			var cp: Vector3 = cv["pos"]
+			_fol_keys(keys, Vector2(cp.x, cp.z), s.chunk)
+		for r in g.roads:
+			var pts: PackedVector3Array = r["pts"]
+			for i in range(0, pts.size(), 40):
+				_fol_keys(keys, Vector2(pts[i].x, pts[i].z), s.chunk)
+		var bad := {"house": 0, "door": 0, "road": 0, "bridge": 0, "cave": 0, "water": 0}
+		var n := 0
+		var first := {}
+		for k in keys:
+			var res := f.scatter_chunk(k, s.chunk)
+			var c: Vector3 = res["center"]
+			for ln in FoliageField.LAYERS:
+				var L: Dictionary = res["layers"][ln]
+				var buf: PackedFloat32Array = L["buf"]
+				for i in int(L["count"]):
+					var o := i * FoliageField.STRIDE
+					var p := Vector2(c.x + buf[o + 3], c.z + buf[o + 11])
+					var y := c.y + buf[o + 7]
+					n += 1
+					var why := _fol_violation(g, f, p, y, ln)
+					if why != "":
+						bad[why] += 1
+						if not first.has(why):
+							first[why] = "%s %s %.2f край дороги %.2f до фигур %.2f" % [ln, str(p), y, f.road_edge(p.x, p.y), f.hard_sd(p)]
+		ok(n > 5000, "зерно %d: у построек и дорог трава есть (%d пучков)" % [sd, n])
+		for k in bad:
+			eq(bad[k], 0, "зерно %d: пучков в запретной зоне «%s» (первый: %s)" % [sd, k, first.get(k, "-")])
+		var bb := 0
+		var bwhy := ""
+		for bu in f.bushes():
+			var bp: Vector3 = bu["p"]
+			var w := _fol_violation(g, f, Vector2(bp.x, bp.z), bp.y + 0.1, "bush")
+			if w != "":
+				bb += 1
+				bwhy = "%s %s" % [w, str(bp)]
+		eq(bb, 0, "зерно %d: кусты не на дорогах, не в домах и не в воде (%s)" % [sd, bwhy])
+	return true
+
+
+func _fol_keys(keys: Dictionary, p: Vector2, ch: float) -> void:
+	var k := Vector2i(int(floor(p.x / ch)), int(floor(p.y / ch)))
+	for dz in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			keys[k + Vector2i(dx, dz)] = true
+
+
+## Нарушение маски в точке — независимой от поля травы геометрией (дом по размеру, дорога по ломаной, мост по оси).
+func _fol_violation(g: WorldGen, f: FoliageField, p: Vector2, y: float, ln: String) -> String:
+	for h in g.houses:
+		var hc: Vector2 = h["c"]
+		var yaw := float(h["yaw"])
+		var dlt := p - hc
+		var lx := dlt.dot(Vector2(cos(yaw), -sin(yaw)))
+		var lz := dlt.dot(Vector2(sin(yaw), cos(yaw)))
+		if absf(lx) < float(h["w"]) * 0.5 + 0.2 and absf(lz) < float(h["d"]) * 0.5 + 0.2:
+			return "house"
+		if p.distance_to(BuildingRules.door_point(hc, float(h["d"]), yaw, 1.2)) < 1.6:
+			return "door"
+	for br in g.bridges:
+		var a: Vector3 = br["a"]
+		var b: Vector3 = br["b"]
+		if Geometry2D.get_closest_point_to_segment(p, Vector2(a.x, a.z), Vector2(b.x, b.z)).distance_to(p) < float(br.get("width", 4.0)) * 0.5:
+			return "bridge"
+	for cv in g.caves:
+		var cp: Vector3 = cv["pos"]
+		if p.distance_to(Vector2(cp.x, cp.z)) < 3.5:
+			return "cave"
+	for r in g.roads:
+		var pts: PackedVector3Array = r["pts"]
+		for i in pts.size() - 1:
+			var a2 := Vector2(pts[i].x, pts[i].z)
+			if a2.distance_to(p) > 12.0:
+				continue
+			if Geometry2D.get_closest_point_to_segment(p, a2, Vector2(pts[i + 1].x, pts[i + 1].z)).distance_to(p) < f.road_half:
+				return "road"
+	if ln != "reed" and (g.t.water_kind(p.x, p.y) != 0 or y < g.t.water_y):
+		return "water"
+	if ln == "reed" and g.t.water_y - g.t.height(p.x, p.y) > 0.6:
+		return "water"
+	return ""
+
+
+## Дикий луг: трава густая и высокая (по колено — по пояс герою 1,74 м), у воды — камыш, всё одинаково по зерну.
+func test_foliage_meadow() -> bool:
+	var data := Content.load_json("res://data/overworld.json")
+	var s := FoliageSettings.new()
+	var g := _world()
+	var f := FoliageField.build(g, data, s)
+	var sp := f.find_spot("meadow", Vector2(g.spawn.x, g.spawn.z))
+	ok(sp != Vector3.INF, "дикий луг нашёлся")
+	if sp == Vector3.INF:
+		return true
+	var key := Vector2i(int(floor(sp.x / s.chunk)), int(floor(sp.z / s.chunk)))
+	var a := f.scatter_chunk(key, s.chunk)
+	var b := f.scatter_chunk(key, s.chunk)
+	var same := true
+	for ln in FoliageField.LAYERS:
+		same = same and (a["layers"][ln]["buf"] as PackedFloat32Array) == (b["layers"][ln]["buf"] as PackedFloat32Array)
+	ok(same, "кусок травы одинаков при повторной раскладке")
+	var blades := 0.0
+	var per := {"grass": 10.0, "tall": 8.0, "reed": 7.0, "flower": 3.0, "fern": 7.0}
+	var tall_h: Array = []
+	var grass_h: Array = []
+	for ln in FoliageField.LAYERS:
+		var L: Dictionary = a["layers"][ln]
+		blades += int(L["count"]) * float(per[ln])
+		var top := FoliageMeshes.clump(ln, 0).get_aabb().end.y
+		var buf: PackedFloat32Array = L["buf"]
+		for i in int(L["count"]):
+			var h := buf[i * FoliageField.STRIDE + 5] * top
+			if ln == "tall":
+				tall_h.append(h)
+			elif ln == "grass":
+				grass_h.append(h)
+	var bpm := blades / (s.chunk * s.chunk)
+	ok(bpm >= 25.0, "на лугу ≥ 25 травинок на м² (было 5; сейчас %.0f)" % bpm)
+	tall_h.sort()
+	grass_h.sort()
+	ok(tall_h.size() > 200, "на лугу много высокой травы (%d пучков)" % tall_h.size())
+	if tall_h.size() > 0 and grass_h.size() > 0:
+		var tm: float = tall_h[tall_h.size() / 2]
+		var gm: float = grass_h[grass_h.size() / 2]
+		ok(tm >= 0.75 and tm <= 1.25, "высокая трава — от колена до пояса (медиана %.2f м)" % tm)
+		ok(gm >= 0.4 and gm <= 0.95, "обычная трава на лугу — до колена и выше (медиана %.2f м)" % gm)
+		ok(float(tall_h[int(tall_h.size() * 0.9)]) >= 0.95, "десятая часть — по пояс (%.2f м)" % float(tall_h[int(tall_h.size() * 0.9)]))
+	# у дороги трава ниже, чем в поле (маска уменьшает высоту, а не только густоту)
+	var near := 0.0
+	var far := 0.0
+	var cnt := 0
+	for r in g.roads:
+		var pts: PackedVector3Array = r["pts"]
+		for i in range(10, pts.size() - 10, 25):
+			var dv := Vector2(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z).normalized()
+			var side := Vector2(-dv.y, dv.x)
+			var q1 := Vector2(pts[i].x, pts[i].z) + side * (f.road_half + s.road_pad + 0.6)
+			var q2 := Vector2(pts[i].x, pts[i].z) + side * (f.road_half + s.road_pad + s.road_short + 3.0)
+			var s1 := f.site(q1.x, q1.y)
+			var s2 := f.site(q2.x, q2.y)
+			if bool(s1["ok"]) and bool(s2["ok"]) and float(s2["sd"]) > 5.0 and float(s1["sd"]) > 5.0:
+				near += float(s1["h_mul"])
+				far += float(s2["h_mul"])
+				cnt += 1
+	ok(cnt > 10 and near < far * 0.75, "у края дороги трава ниже (%.2f против %.2f, точек %d)" % [near / maxi(cnt, 1), far / maxi(cnt, 1), cnt])
+	var shore := f.find_spot("shore", Vector2(g.spawn.x, g.spawn.z))
+	ok(shore != Vector3.INF, "берег с камышом нашёлся")
+	if shore != Vector3.INF:
+		var sk := f.scatter_chunk(Vector2i(int(floor(shore.x / s.chunk)), int(floor(shore.z / s.chunk))), s.chunk)
+		ok(int(sk["layers"]["reed"]["count"]) > 30, "у воды растёт камыш (%d)" % int(sk["layers"]["reed"]["count"]))
+	return true
+
+
+## Очистка на ходу (открылся вход в пещеру): в круге нет травы, круг переживает пересборку поля системой.
+func test_foliage_clear() -> bool:
+	var data := Content.load_json("res://data/overworld.json")
+	var s := FoliageSettings.new()
+	var g := _world()
+	var f := FoliageField.build(g, data, s)
+	var sp := f.find_spot("meadow", Vector2(g.spawn.x, g.spawn.z))
+	ok(sp != Vector3.INF, "луг для очистки нашёлся")
+	if sp == Vector3.INF:
+		return true
+	var c := Vector2(sp.x, sp.z)
+	ok(bool(f.site(c.x, c.y)["ok"]), "до очистки трава растёт")
+	f.clear_area(c, 4.0)
+	ok(not bool(f.site(c.x, c.y)["ok"]), "после очистки в центре круга не растёт")
+	var key := Vector2i(int(floor(c.x / s.chunk)), int(floor(c.y / s.chunk)))
+	var inside := 0
+	for dz in [-1, 0, 1]:
+		for dx in [-1, 0, 1]:
+			var res := f.scatter_chunk(key + Vector2i(dx, dz), s.chunk)
+			var cc: Vector3 = res["center"]
+			for ln in FoliageField.LAYERS:
+				var L: Dictionary = res["layers"][ln]
+				var buf: PackedFloat32Array = L["buf"]
+				for i in int(L["count"]):
+					var o := i * FoliageField.STRIDE
+					if Vector2(cc.x + buf[o + 3], cc.z + buf[o + 11]).distance_to(c) < 4.0:
+						inside += 1
+	eq(inside, 0, "в очищенном круге ни одного пучка")
+	var sys := FoliageSystem.new().setup(f, s, g, data)
+	sys.clear_area(sp, 4.0)
+	sys.rebuild()
+	ok(sys.field != f and not bool(sys.field.site(c.x, c.y)["ok"]), "после пересборки поля круг остался чистым")
+	sys.free()
 	return true

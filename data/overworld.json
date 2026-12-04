@@ -83,5 +83,9 @@
     "feed_price": 45, "feed_carry_max": 3, "boost_mul": 2.0, "boost_sec": 60.0,
     "max_slope_deg": 38.0, "ledge_drop": 3.5, "water_max_depth": 1.0, "seat_h": 1.85
   },
-  "lab": {"start_coins": 400, "spawn": "town"}
+  "lab": {"start_coins": 400, "spawn": "town"},
+  "foliage": {
+    "_comment": "Трава: числа — data/foliage.tres (FOLIAGE_AND_AMBIENCE.md §7). overrides — ручные круги без травы: {\"at\": [x, z], \"r\": 4} или {\"cave\": \"cave0\", \"r\": 8}.",
+    "overrides": []
+  }
 }

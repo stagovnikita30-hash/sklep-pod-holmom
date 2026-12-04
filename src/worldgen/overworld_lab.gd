@@ -6,9 +6,12 @@ extends Level
 ## Клавиши: F1 — новый мир (следующее зерно), F2 — +200 монет, F3 — перенестись к следующему месту
 ## (ориентиры, мосты, пещеры, конюшня), F4 — +1 мера овса бесплатно (проверка ускорения).
 ## Лошадь — в конюшне Подхолмья: E — купить (120), ларь рядом — овёс (45). Верхом: WASD, Shift — галоп, G — овёс, E — слезть.
+## Трава и жизнь (FOLIAGE_AND_AMBIENCE.md): F5 — трава вкл/выкл, F7 — ветер (штиль/ветер/буря), F8 — густота.
+## «-- --foliage=old» — старая трава этапа 5 для сравнения, «--foliage=off» — без травы.
 
 const DATA := "res://data/overworld.json"
-const HERO_KEYS := "F1 — новый мир   F2 — +200 монет   F3 — к следующему месту   F4 — +1 овёс\nE — купить/сесть/слезть   Shift — галоп   G — покормить (×2 на 60 с)"
+const FOLIAGE := "res://data/foliage.tres"
+const HERO_KEYS := "F1 — новый мир   F2 — +200 монет   F3 — к следующему месту   F4 — +1 овёс\nE — купить/сесть/слезть   Shift — галоп   G — покормить (×2 на 60 с)\nF5 — трава вкл/выкл   F7 — ветер   F8 — густота травы"
 
 var data: Dictionary = {}
 var seed_value := 7
@@ -16,7 +19,13 @@ var gen: WorldGen
 var terrain: OverworldTerrain
 var world_root: Node3D
 var horizon: HorizonLayers
-var grass: GrassStreamer
+var grass: GrassStreamer                 # старая трава этапа 5 (только --foliage=old)
+var foliage_mode := "new"                # new — новая трава (FOLIAGE_AND_AMBIENCE.md), old — старая, off — без травы
+var foliage_settings: FoliageSettings
+var foliage_field: FoliageField
+var foliage: FoliageSystem
+var ambience: FoliageAmbience
+var _fol_ms := {}                        # время сборки травы: поле, деревья, кусты (мс)
 var horse: Horse
 var oat_bin: OatBin
 var places: Array = []        # {name, stand: Vector3, look: Vector3}
@@ -35,13 +44,21 @@ func build_level(_spawn: String = "") -> Level:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seed="):
 			seed_value = a.trim_prefix("--seed=").to_int()
+		elif a.begins_with("--foliage="):
+			foliage_mode = a.trim_prefix("--foliage=")
+	foliage_settings = load(FOLIAGE) as FoliageSettings
+	if foliage_settings == null:
+		foliage_settings = FoliageSettings.new()
 	_build_environment()
 	regenerate(seed_value)
 	add_player(gen.spawn + Vector3.UP * 0.3, gen.spawn_yaw)
 	camera_rig.camera.far = float(data.get("fog", {}).get("camera_far", 4200.0))
 	Game.add_item("coin", int(data.get("lab", {}).get("start_coins", 400)))
-	grass = GrassStreamer.new().setup(terrain, player)
-	add_child(grass)
+	if foliage_mode == "old":
+		grass = GrassStreamer.new().setup(terrain, player)
+		add_child(grass)
+	if foliage != null:
+		foliage.target = player
 	_build_panel()
 	return self
 
@@ -55,13 +72,25 @@ func regenerate(s: int) -> void:
 		world_root.queue_free()
 	if horizon != null:
 		horizon.queue_free()
+	if foliage != null:
+		foliage.queue_free()
+		foliage = null
+	if ambience != null:
+		ambience.queue_free()
+		ambience = null
 	seed_value = s
 	gen = WorldGen.generate(data, s)
 	terrain = gen.t
+	foliage_field = null
+	if foliage_mode == "new":
+		foliage_field = FoliageField.build(gen, data, foliage_settings)
+		_fol_ms["field"] = foliage_field.build_ms
+		terrain.foliage = foliage_field          # подкраска земли под травой
 	world_root = Node3D.new()
 	world_root.name = "Мир_%d" % s
 	add_child(world_root)
 	_build_terrain()
+	terrain.foliage = null                   # нужна только для краски земли; иначе рельеф и поле держат друг друга в памяти
 	_build_water()
 	_build_far_ground()
 	var hcfg: Dictionary = data.get("houses", {})
@@ -79,9 +108,24 @@ func regenerate(s: int) -> void:
 	var bcfg: Dictionary = data.get("bridges", {})
 	for br in gen.bridges:
 		world_root.add_child(BridgeKit.build(br, terrain, bcfg))
-	world_root.add_child(NatureKit.build_trees(gen.trees, data.get("trees", {})))
+	var tt := Time.get_ticks_msec()
+	if foliage_field != null:
+		foliage = FoliageSystem.new().setup(foliage_field, foliage_settings, gen, data)
+		add_child(foliage)
+		world_root.add_child(NatureKit.build_trees(gen.trees, data.get("trees", {}), foliage.tree_material))
+		_fol_ms["trees"] = Time.get_ticks_msec() - tt
+		tt = Time.get_ticks_msec()
+		world_root.add_child(NatureKit.build_bushes(foliage_field.bushes(), foliage.bush_material, foliage_settings.bush_range))
+		_fol_ms["bushes"] = Time.get_ticks_msec() - tt
+	else:
+		world_root.add_child(NatureKit.build_trees(gen.trees, data.get("trees", {})))
 	world_root.add_child(NatureKit.build_rocks(gen.rocks))
 	_add_horse(stable_node)
+	if foliage != null:
+		foliage.horse = horse
+		foliage.target = player
+		ambience = FoliageAmbience.new().setup(foliage, world_root)
+		add_child(ambience)
 	horizon = HorizonLayers.new().build(data.get("horizon", {}), s)
 	add_child(horizon)
 	_collect_places()
@@ -92,8 +136,8 @@ func regenerate(s: int) -> void:
 	if player != null:
 		_teleport(gen.spawn, gen.spawn + Vector3(-sin(gen.spawn_yaw), 0, -cos(gen.spawn_yaw)))
 	build_ms = Time.get_ticks_msec() - t0
-	Trace.line("overworld seed %d gen %d ms build %d ms houses %d bridges %d trees %d" % [s, gen.total_ms(), build_ms,
-		gen.houses.size(), gen.bridges.size(), gen.trees.size()])
+	Trace.line("overworld seed %d gen %d ms build %d ms houses %d bridges %d trees %d foliage %s" % [s, gen.total_ms(), build_ms,
+		gen.houses.size(), gen.bridges.size(), gen.trees.size(), str(_fol_ms)])
 
 
 # ---------------------------------------------------------------- уровень для героя
@@ -367,7 +411,9 @@ func _build_panel() -> void:
 
 
 ## Команды для сценариев проверки (tests/scenarios/overworld_*.json): флаг Game → действие, флаг снимается.
-const COMMANDS := ["lab_goto_horse", "lab_goto_next", "lab_regen", "lab_road_run"]
+const COMMANDS := ["lab_goto_horse", "lab_goto_next", "lab_regen", "lab_road_run", "lab_foliage_meadow", "lab_foliage_shore",
+	"lab_foliage_forest", "lab_foliage_off", "lab_foliage_on", "lab_horse_meadow", "lab_cart", "lab_wind_storm",
+	"lab_density_half", "lab_density_full", "lab_clear_here"]
 
 
 func _commands() -> void:
@@ -385,6 +431,97 @@ func _commands() -> void:
 				regenerate(seed_value + 1)
 			"lab_road_run":
 				_road_run()
+			"lab_foliage_meadow", "lab_foliage_shore", "lab_foliage_forest":
+				_goto_foliage(c.trim_prefix("lab_foliage_"))
+			"lab_foliage_off", "lab_foliage_on":
+				if foliage != null:
+					foliage.enabled = c == "lab_foliage_on"
+			"lab_horse_meadow":
+				_horse_meadow()
+			"lab_cart":
+				_spawn_cart()
+			"lab_wind_storm":
+				if foliage != null:
+					foliage_settings.wind_strength = 1.15
+					foliage_settings.gust_strength = 1.2
+			"lab_density_half", "lab_density_full":     # как правка в инспекторе: трава пересоберётся через 0,5 с
+				foliage_settings.density = 0.5 if c == "lab_density_half" else 1.0
+			"lab_clear_here":                           # как открытие входа в пещеру: круг 4 м вокруг героя без травы
+				if foliage != null:
+					foliage.clear_area(player.global_position, 4.0)
+
+
+## Поле травы, по которому сейчас растёт трава (после пересборки F8 — новое).
+func _field() -> FoliageField:
+	return foliage.field if foliage != null else foliage_field
+
+
+## Герой — на луг / к берегу / на опушку (место ищет поле травы), лицом к самой густой траве.
+func _goto_foliage(kind: String) -> void:
+	if _field() == null:
+		return
+	var near := Vector2(gen.spawn.x, gen.spawn.z)
+	var p := _field().find_spot(kind, near)
+	if p == Vector3.INF:
+		Trace.line("lab foliage %s: места нет" % kind)
+		return
+	var look := p + Vector3(6, 0, 0)
+	var best := -1.0
+	for i in 8:
+		var a := TAU * i / 8.0
+		var q := p + Vector3(cos(a), 0, sin(a)) * 6.0
+		var st := _field().site(q.x, q.z)
+		var v := float(st.get("tall", 0.0)) + float(st.get("dens", 0.0)) if bool(st.get("ok", false)) else -1.0
+		if v > best:
+			best = v
+			look = q
+	_teleport(p, look)
+	Trace.line("lab foliage %s at %s" % [kind, str(p)])
+
+
+## Лошадь со всадником — на край луга, мордой через луг (галоп по высокой траве).
+func _horse_meadow() -> void:
+	if _field() == null or horse == null:
+		return
+	var p := _field().find_spot("meadow", Vector2(gen.spawn.x, gen.spawn.z))
+	if p == Vector3.INF:
+		return
+	var yaw := 0.0
+	var best := -1.0
+	for i in 16:                             # направление, где впереди дольше всего трава и нет препятствий
+		var a := TAU * i / 16.0
+		var dir := Vector2(-sin(a), -cos(a))
+		var run := 0.0
+		for k in range(1, 13):
+			var q := Vector2(p.x, p.z) + dir * k * 4.0
+			var st := _field().site(q.x, q.y)
+			if not bool(st.get("ok", false)) or terrain.is_busy(q.x, q.y) or terrain.slope(q.x, q.y) > 0.35:
+				break
+			run += float(st.get("tall", 0.0)) + 0.3
+		if run > best:
+			best = run
+			yaw = a
+	horse.global_position = Vector3(p.x, terrain.height(p.x, p.z) + 0.2, p.z)
+	horse.facing = yaw
+	horse.rotation.y = yaw
+	horse.speed = 0.0
+	horse.reset_physics_interpolation()
+	if horse.rider != null:
+		horse.rider.reset_physics_interpolation()
+	if camera_rig != null:
+		camera_rig.yaw = yaw
+		camera_rig.snap()
+	Trace.line("lab horse meadow at %s yaw %.0f" % [str(p), rad_to_deg(yaw)])
+
+
+## Тележка-болванка перед камерой: едет поперёк кадра слева направо 12 с и приминает траву колёсами (FoliagePusher).
+func _spawn_cart() -> void:
+	var cart := LabCart.new()
+	world_root.add_child(cart)
+	var yaw := camera_rig.yaw if camera_rig != null else 0.0
+	var f := Vector3(-sin(yaw), 0, -cos(yaw))
+	var right := Vector3(-f.z, 0, f.x)
+	cart.start(terrain, player.global_position + f * 7.0 - right * 6.0, right)
 
 
 ## Лошадь (с всадником, если сидит) — в начало прямого ровного куска дороги, мордой вдоль, камера сзади.
@@ -421,6 +558,24 @@ func _road_run() -> void:
 			return
 
 
+## Для сценариев (expect_game) и журнала: состояние травы вокруг героя.
+func debug_level_state() -> Dictionary:
+	if foliage == null:
+		return {"fol_enabled": false}
+	var st := foliage.debug_state()
+	if ambience != null:
+		st["fol_smokes"] = ambience.smokes.size()
+		st["fol_pollen"] = ambience.pollen.emitting and ambience.pollen.amount_ratio > 0.0
+		st["fol_leaves"] = snappedf(ambience.leaves.amount_ratio if ambience.leaves.emitting else 0.0, 0.01)
+	st["fol_density"] = foliage_settings.density
+	var pt := 0.0                                # примятие под толкателями (колёса тележки и т.п.)
+	for n in get_tree().get_nodes_in_group("foliage_pushers"):
+		var p3 := (n as Node3D).global_position
+		pt = maxf(pt, foliage.trample.strength_at(p3.x, p3.z))
+	st["fol_pusher_trample"] = snappedf(pt, 0.01)
+	return st
+
+
 func _process(dt: float) -> void:
 	super._process(dt)
 	if player != null and gen != null:
@@ -438,6 +593,15 @@ func _process(dt: float) -> void:
 		Game.item_count("coin"), Game.item_count("horse_feed"), hs,
 		["стоит", "шаг", "рысь", "галоп"][horse.gait] if horse != null else "-", horse.speed if horse != null else 0.0, boost,
 		("   (%s)" % ("обрыв" if horse.blocked_reason == "ledge" else "глубоко")) if horse != null and horse.blocked_reason != "" else ""]
+	if foliage != null:
+		var fs := foliage.stats
+		var st := _field().site(p.x, p.z)
+		_panel.text += "\nтрава: кусков %d  пучков %d  в работе %d  кусок %.1f мс   густота %.2f  ветер %.2f   высокая %.2f  примято %.2f%s" % [
+			int(fs["chunks"]), int(fs["instances"]), int(fs["jobs"]), float(fs["build_ms"]), foliage_settings.density,
+			foliage_settings.wind_strength, float(st.get("tall", 0.0)), foliage.trample.strength_at(p.x, p.z),
+			"" if foliage.enabled else "   (выключена)"]
+	elif foliage_mode != "new":
+		_panel.text += "\nтрава: %s" % ("старая (этап 5)" if foliage_mode == "old" else "выключена")
 
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -455,3 +619,19 @@ func _unhandled_input(ev: InputEvent) -> void:
 				Game.toast.emit(n)
 		KEY_F4:
 			Game.add_item("horse_feed", 1)
+		KEY_F5:
+			if foliage != null:
+				foliage.enabled = not foliage.enabled
+				Game.toast.emit("Трава " + ("есть" if foliage.enabled else "выключена"))
+		KEY_F7:
+			if foliage != null:
+				Game.toast.emit("Ветер: " + foliage.cycle_wind())
+		KEY_F8:
+			if foliage != null:
+				var steps := [1.0, 0.5, 1.5]
+				var i := 0
+				for k in steps.size():
+					if absf(foliage_settings.density - steps[k]) < 0.01:
+						i = k
+				foliage_settings.density = steps[(i + 1) % steps.size()]
+				Game.toast.emit("Густота травы ×%.1f" % foliage_settings.density)
