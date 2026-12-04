@@ -25,6 +25,8 @@ const TESTS := [
 	"test_foliage_meadow", "test_foliage_clear",
 	"test_living_data", "test_death_sound_rules", "test_spawn_rules", "test_spawn_director", "test_door_curve", "test_cave_vestibule",
 	"test_model_overrides",
+	"test_camera_rules", "test_sword_arc", "test_ricochet_rules", "test_vampire_rules", "test_archetype_rules",
+	"test_spawn_push_out", "test_explosion_falloff", "test_death_fx_style", "test_death_voice_class", "test_combat_lab_data",
 ]
 
 
@@ -160,7 +162,7 @@ func test_audio_data() -> bool:
 func test_input_setup() -> bool:
 	InputSetup.install()
 	InputSetup.install()
-	for a in ["move_forward", "move_back", "move_left", "move_right", "sprint", "roll", "lock", "attack", "block", "grab", "interact", "spell_1", "spell_4", "feed"]:
+	for a in ["move_forward", "move_back", "move_left", "move_right", "sprint", "roll", "lock", "attack", "block", "grab", "interact", "spell_1", "spell_4", "feed", "throw"]:
 		ok(InputMap.has_action(a), "есть действие " + a)
 	var w := InputEventKey.new()
 	w.physical_keycode = KEY_W
@@ -2040,4 +2042,207 @@ func test_model_overrides() -> bool:
 	ModelOverrides.reset()
 	ok(not ModelOverrides.has("door_house") and ModelOverrides.instance("chain_link") == null, "файлы убраны — снова процедурные модели")
 	await get_tree().process_frame
+	return true
+
+
+# --- этап 7: бой, камера, ИИ (COMBAT_AND_AI.md) ---
+
+## Живая камера: бой — дальше, босс — ещё дальше и выше, рывок — шире FOV; упреждение по ходу; толчок затухает.
+func test_camera_rules() -> bool:
+	var cfg: Dictionary = (JSON.parse_string(FileAccess.get_file_as_string("res://data/player.json")) as Dictionary)["camera"]
+	var calm := CameraRules.want({}, cfg)
+	eq(calm["dist"], float(cfg["distance"]), "спокойно — обычная дистанция")
+	var fight := CameraRules.want({"threat": 1.0}, cfg)
+	ok(float(fight["dist"]) > float(calm["dist"]), "в бою камера отъезжает")
+	var boss := CameraRules.want({"boss": true}, cfg)
+	ok(float(boss["dist"]) >= float(cfg["boss_distance"]) and float(boss["height"]) > float(calm["height"]), "босс — дальше и выше")
+	var dash := CameraRules.want({"dash": true}, cfg)
+	ok(float(dash["fov"]) > float(calm["fov"]), "рывок расширяет FOV")
+	eq(CameraRules.want({}, {})["dist"], 4.3, "без ключей — прежняя камера")
+	eq(CameraRules.lead(Vector3.ZERO, cfg), Vector3.ZERO, "стоим — без упреждения")
+	var ld := CameraRules.lead(Vector3(0, 0, -7.6), cfg)
+	ok(ld.z < -0.5 and absf(ld.y) < 0.001, "упреждение вперёд по ходу")
+	eq(CameraRules.threat([], 10.0), 0.0, "никого — угрозы нет")
+	ok(CameraRules.threat([2.0, 3.0, 4.0], 10.0) >= 0.99, "трое рядом — угроза полная")
+	var cands := [{"pos": Vector3(0, 0, -4), "alive": true, "alerted": true}, {"pos": Vector3(0, 0, 4), "alive": true, "alerted": true},
+		{"pos": Vector3(0.2, 0, -2), "alive": false, "alerted": true}]
+	eq(CameraRules.soft_pick(Vector3.ZERO, Vector3(0, 0, -1), cands, {"soft_range": 8.0}), 0, "мягкий захват — живой враг перед камерой")
+	eq(CameraRules.soft_pick(Vector3.ZERO, Vector3(0, 0, -1), cands, {}), -1, "без soft_range захвата нет")
+	var y := CameraRules.soft_yaw(0.0, Vector3.ZERO, Vector3(20, 0, 0), {"soft_max_deg": 30.0})
+	ok(absf(absf(y) - deg_to_rad(30.0)) < 0.001, "доворот камеры ограничен soft_max_deg")
+	var st := [Vector3(0.3, 0, 0), Vector3.ZERO]
+	for i in 240:
+		st = CameraRules.spring_step(st[0], st[1], 1.0 / 60.0, 120.0, 2.0 * sqrt(120.0))
+	ok((st[0] as Vector3).length() < 0.001, "толчок затухает за 4 с")
+	eq(CameraRules.impulse_falloff(1.0, 0.0, 10.0), 1.0, "вплотную — полный толчок")
+	eq(CameraRules.impulse_falloff(1.0, 10.0, 10.0), 0.0, "на радиусе — ноль")
+	return true
+
+
+## Дуга меча: пусто вне активных кадров; лезвие идёт по дуге; цель сбоку задевается, сзади — нет.
+func test_sword_arc() -> bool:
+	var atk := {"startup": 0.1, "active": 0.1, "arc": {"from": -80.0, "to": 80.0, "r0": 0.3, "r1": 2.1, "h": 0.9, "step_deg": 10.0}}
+	eq(SwordArc.progress(0.05, atk), -1.0, "в замахе дуги нет")
+	eq(SwordArc.progress(0.25, atk), -1.0, "в откате дуги нет")
+	ok(absf(SwordArc.progress(0.15, atk) - 0.5) < 0.001, "середина активных кадров — полдуги")
+	eq(SwordArc.blades(atk["arc"], -1.0, 0.5, Vector3.ZERO, 0.0).size(), 0, "вне кадров — ни одного лезвия")
+	var bl := SwordArc.blades(atk["arc"], 0.0, 1.0, Vector3.ZERO, 0.0)
+	ok(bl.size() >= 17, "дуга 160° шагом 10° — не меньше 17 лезвий")
+	var hit_side := false
+	var hit_back := false
+	for seg in bl:
+		if SwordArc.blade_hits_capsule(seg[0], seg[1], 0.24, Vector3(-1.5, 0, -0.3), 1.0, 0.3):
+			hit_side = true
+		if SwordArc.blade_hits_capsule(seg[0], seg[1], 0.24, Vector3(0, 0, 1.5), 1.0, 0.3):
+			hit_back = true
+	ok(hit_side, "дуга задевает цель сбоку-спереди")
+	ok(not hit_back, "цель за спиной не задета")
+	ok(not SwordArc.blade_hits_capsule(Vector3(0, 0.9, -0.3), Vector3(0, 0.9, -2.1), 0.24, Vector3(0, 0, -1.2), 0.3, 0.2), "низкий предмет под высоким лезвием не задет")
+	ok(SwordArc.has_arc(atk) and not SwordArc.has_arc({}), "has_arc")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/combat.json"))
+	for id in ["light1", "light2", "light3", "heavy", "counter"]:
+		ok(SwordArc.has_arc(data["player"]["attacks"][id]), "у удара %s есть дуга" % id)
+	return true
+
+
+## Рикошет: зеркальный отскок, пол не отражает, спина — по направлению, путь трассы через подменённую стену.
+func test_ricochet_rules() -> bool:
+	var r := RicochetRules.reflect(Vector3(1, 0, 0), Vector3(-1, 0, 0), 0.8)
+	ok(r.is_equal_approx(Vector3(-0.8, 0, 0)), "отскок от стены — назад с потерей скорости")
+	ok(RicochetRules.can_bounce(0, Vector3(1, 0, 0), {}), "стена отражает")
+	ok(not RicochetRules.can_bounce(0, Vector3(0, 1, 0), {}), "пол не отражает")
+	ok(not RicochetRules.can_bounce(3, Vector3(1, 0, 0), {"max_bounces": 3}), "запас отскоков кончился")
+	ok(RicochetRules.from_behind(Vector3(0, 0, -1), Vector3(0, 0, -1), 70.0), "летит туда же, куда смотрит цель — в спину")
+	ok(not RicochetRules.from_behind(Vector3(0, 0, 1), Vector3(0, 0, -1), 70.0), "в лицо — не спина")
+	eq(RicochetRules.damage(2, 2, {"bonus_per_bounce": 0.5}), 3, "бонус за отскоки")
+	# стена x = 5 с нормалью −X: летим вправо, отскакиваем влево
+	var wall := func(a: Vector3, b: Vector3) -> Dictionary:
+		if a.x < 5.0 and b.x >= 5.0:
+			var k := (5.0 - a.x) / (b.x - a.x)
+			return {"position": a.lerp(b, k), "normal": Vector3(-1, 0, 0)}
+		return {}
+	var pts := RicochetRules.trace(Vector3(0, 1, 0), Vector3(20, 0, -5), {"keep": 0.85, "max_bounces": 2}, wall, 0.8)
+	ok(pts.size() == 3, "путь: начало, отскок, конец (получено %d)" % pts.size())
+	ok(absf((pts[1] as Vector3).x - 5.0) < 0.01, "точка отскока на стене")
+	ok((pts[2] as Vector3).x < 5.0, "после отскока летит назад")
+	return true
+
+
+## Вампиризм: срывает только рикошет в спину; лечение и сток по тикам; нить рвётся вне дальности.
+func test_vampire_rules() -> bool:
+	var atk := {"need_ricochet": true, "min_bounces": 1, "heal_per_sec": 3.0, "drain_tick": 1.25, "drain": 1, "drain_range": 10.0}
+	ok(not VampireRules.interrupts({"from_behind": false, "bounces": 2}, atk), "в лицо — не срывает")
+	ok(not VampireRules.interrupts({"from_behind": true, "bounces": 0}, atk), "в спину без отскока — не срывает")
+	ok(VampireRules.interrupts({"from_behind": true, "bounces": 1}, atk), "рикошет в спину — срывает")
+	ok(VampireRules.shield_absorbs({"from_behind": false}, atk), "щит гасит прямое попадание")
+	var t := VampireRules.tick(0.0, 2.5, atk, true)
+	ok(absf(float(t["heal"]) - 7.5) < 0.001, "лечение 3/с × 2,5 с")
+	eq(t["drain"], 2, "за 2,5 с — 2 тика стока")
+	eq(VampireRules.tick(0.0, 2.5, atk, false)["drain"], 0, "герой вне нити — стока нет")
+	ok(VampireRules.in_range(8.0, true, atk) and not VampireRules.in_range(12.0, true, atk), "дальность нити")
+	ok(not VampireRules.in_range(5.0, false, atk), "нить нужна видимость")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/combat.json"))
+	var v: Dictionary = data["enemies"]["vampire_lord"]["attacks"]["vampire"]
+	ok(float(v["cast_sec"]) >= 3.0, "каст долгий — есть время на рикошет")
+	return true
+
+
+## Архетипы: маг выбирает приём по дистанции, телепорт не в зону безопасности, укрытие — назад; фазы и серии.
+func test_archetype_rules() -> bool:
+	var m := {"panic_dist": 3.2, "zone_min": 3.0, "zone_max": 12.0, "orbs_max": 16.0}
+	eq(ArchetypeRules.mage_action(2.0, {}, false, m), "teleport", "вплотную — телепорт")
+	eq(ArchetypeRules.mage_action(2.0, {"teleport": 3.0}, false, m), "shield", "телепорт на перезарядке — щит")
+	eq(ArchetypeRules.mage_action(6.0, {}, false, m), "zone", "средняя дистанция — круг")
+	eq(ArchetypeRules.mage_action(14.0, {}, false, m), "orbs", "далеко — сферы")
+	eq(ArchetypeRules.mage_action(14.0, {"orbs": 1.0}, false, m), "keep", "ничего не готово — держать дистанцию")
+	var zones := [{"c": Vector2(10, 0), "r": 3.0}]
+	var spot := ArchetypeRules.teleport_spot([Vector3(10, 0, 0), Vector3(0, 0, 9)], Vector3.ZERO, zones, {})
+	ok(spot.is_equal_approx(Vector3(0, 0, 9)), "телепорт не в зону безопасности")
+	eq(ArchetypeRules.teleport_spot([Vector3(1, 0, 0)], Vector3.ZERO, [], {}), Vector3.INF, "нет места — INF")
+	var cv := ArchetypeRules.cover_spot([Vector3(0, 0, 3), Vector3(0, 0, 12)], Vector3(0, 0, 9), Vector3.ZERO, 6.0, 16.0)
+	ok(cv.is_equal_approx(Vector3(0, 0, 12)), "укрытие — дальше от героя, а не навстречу")
+	eq(ArchetypeRules.phase_for(1.0, [0.66, 0.33]), 1, "полное здоровье — фаза 1")
+	eq(ArchetypeRules.phase_for(0.5, [0.66, 0.33]), 2, "половина — фаза 2")
+	eq(ArchetypeRules.phase_for(0.2, [0.66, 0.33]), 3, "мало — фаза 3")
+	eq(ArchetypeRules.hit_streak(3, 0.5, 1.6, 5)["count"], 4, "серия растёт")
+	eq(ArchetypeRules.hit_streak(3, 2.0, 1.6, 5)["count"], 1, "пауза — серия заново")
+	ok(ArchetypeRules.hit_streak(4, 0.5, 1.6, 5)["broken"], "пятый подряд — открылся")
+	eq(ArchetypeRules.guard_after_block(2, 2), "guard_break", "после двух отбитых — пролом")
+	eq(ArchetypeRules.guard_after_block(1, 2), "recoil", "первый отбитый — отшатнулся")
+	return true
+
+
+## Умное появление: точку из зоны безопасности выносит за край (с запасом), точку снаружи не трогает.
+func test_spawn_push_out() -> bool:
+	var zones := [{"c": Vector2(0, 50), "r": 11.0}, {"c": Vector2(0, -35.5), "r": 4.0}]
+	var p := SpawnRules.push_out(Vector2(2, 48), zones, 1.5)
+	ok(SpawnRules.in_zone(p, zones) == "", "вынесено из зоны")
+	ok(absf(p.distance_to(Vector2(0, 50)) - 12.5) < 0.01, "на краю зоны + запас")
+	eq(SpawnRules.push_out(Vector2(30, 0), zones, 1.5), Vector2(30, 0), "снаружи — без изменений")
+	ok(SpawnRules.in_zone(SpawnRules.push_out(Vector2(0, 50), zones, 1.0), zones) == "", "центр зоны тоже выносится")
+	return true
+
+
+## Взрыв: полный урон в ядре, ноль на радиусе; у бочек в лаборатории радиус больше ядра.
+func test_explosion_falloff() -> bool:
+	eq(Explosion.falloff(0.5, 1.4, 3.6), 1.0, "в ядре — полный")
+	eq(Explosion.falloff(3.6, 1.4, 3.6), 0.0, "на радиусе — ноль")
+	ok(absf(Explosion.falloff(2.5, 1.4, 3.6) - 0.5) < 0.001, "посередине — половина")
+	var lab: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/combat_lab.json"))
+	ok(float(lab["keg"]["blast"]["radius"]) > float(lab["keg"]["blast"]["inner"]), "у бочки радиус больше ядра")
+	return true
+
+
+## Распад: поле death_fx важнее; босс → boss; скелет → ash; громила → brute; остальные — light. Стили есть в данных.
+func test_death_fx_style() -> bool:
+	eq(DeathFx.style_for("x", {"death_fx": "mage"}), "mage", "death_fx в данных важнее")
+	eq(DeathFx.style_for("x", {"boss": true}), "boss", "босс")
+	eq(DeathFx.style_for("x", {"model": "res://a/Skeleton_Minion.glb"}), "ash", "скелет — пепел")
+	eq(DeathFx.style_for("goblin", {"hp": 3}), "light", "мелочь — лёгкий")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/combat.json"))
+	var styles: Dictionary = data["death_fx"]
+	for k in data["enemies"]:
+		var st := DeathFx.style_for(k, data["enemies"][k])
+		ok(styles.has(st), "у врага %s стиль распада %s описан" % [k, st])
+	return true
+
+
+## Голос смерти: death_sound важнее, босс — boss_class, иначе light/brute; у каждого класса есть звук.
+func test_death_voice_class() -> bool:
+	var c := {"light_kinds": ["goblin"], "brute_kinds": ["golem"], "boss_class": "boss"}
+	eq(DeathSoundRules.voice_class("warlock", {"death_sound": "mage"}, c), "mage", "death_sound важнее")
+	eq(DeathSoundRules.voice_class("lord", {"boss": true}, c), "boss", "босс — свой рёв")
+	eq(DeathSoundRules.voice_class("lord", {"boss": true}, {}), "brute", "без boss_class — как раньше")
+	eq(DeathSoundRules.voice_class("goblin", {}, c), "light", "мелочь")
+	var cfg := DeathSoundRules.cfg()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/combat.json"))
+	for k in data["enemies"]:
+		var ev := DeathSoundRules.event(DeathSoundRules.voice_class(k, data["enemies"][k], cfg), cfg)
+		var found := FileAccess.file_exists("res://audio/sfx/%s.wav" % ev) or FileAccess.file_exists("res://audio/sfx/%s_1.wav" % ev)
+		ok(found, "у врага %s есть звук смерти %s" % [k, ev])
+	return true
+
+
+## Лаборатория боя: все виды врагов есть, тактические точки и отряды — вне зон безопасности, триггеры заданы.
+func test_combat_lab_data() -> bool:
+	var lab: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/combat_lab.json"))
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/combat.json"))
+	var zones: Array = []
+	for z in lab["safe_zones"]:
+		zones.append({"c": Vector2(z["c"][0], z["c"][1]), "r": float(z["r"])})
+	ok(SpawnRules.in_zone(Vector2(lab["spawn"][0], lab["spawn"][1]), zones) != "", "старт героя — в зоне безопасности")
+	var kinds := {}
+	for e in lab["encounters"]:
+		ok(["distance", "trigger", "zone"].has(str(e["wake"])), "%s: способ пробуждения известен" % e["id"])
+		if str(e["wake"]) == "trigger":
+			ok(e.has("trigger") and float(e.get("trigger_r", 0)) > 0.0, "%s: задан круг-триггер" % e["id"])
+		if str(e["wake"]) == "zone":
+			ok(e.has("zone"), "%s: задана зона" % e["id"])
+		for mbr in e["members"]:
+			kinds[str(mbr["kind"])] = true
+			ok(data["enemies"].has(str(mbr["kind"])), "%s: вид %s есть в combat.json" % [e["id"], mbr["kind"]])
+			var p := Vector2(e["at"][0] + mbr["off"][0], e["at"][1] + mbr["off"][1])
+			ok(SpawnRules.in_zone(p, zones) == "", "%s: %s стоит вне зоны безопасности" % [e["id"], mbr["kind"]])
+	for k in ["guard", "crossbowman", "warlock", "headsman", "vampire_lord"]:
+		ok(kinds.has(k), "в лаборатории есть %s" % k)
 	return true

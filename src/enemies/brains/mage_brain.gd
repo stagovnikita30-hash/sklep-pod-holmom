@@ -2,7 +2,8 @@ class_name MageBrain
 extends EnemyBrain
 ## Колдун (COMBAT_AND_AI.md §5.3). Держит дистанцию и выбирает приём (ArchetypeRules.mage_action):
 ##   teleport — герой слишком близко: схлопывается дымом и появляется в стороне (не в зоне безопасности);
-##   shield   — светящийся пузырь: гасит удары спереди shield_hits раз; удар в спину, взрыв или удар с прыжка ломают сразу;
+##   shield   — светящийся пузырь: гасит удары спереди из списка blocks (меч, кинжал) hits раз; удар в спину,
+##              тяжёлый, с прыжка, взрыв, магия ломают его сразу;
 ##   zone     — круг рун под героем: светится delay с (видно, куда не стоять), потом магический взрыв (щит не держит);
 ##   orbs     — веер медленных самонаводящихся сфер (можно отбить парированием обратно).
 ## Каст — состояние DRAW: удар по колдуну во время каста сбивает его (как сбивают лучника).
@@ -61,13 +62,26 @@ func engage(dt: float) -> bool:
 	if action in ["zone", "orbs"] and (e._cooldown > 0.0 or e.tokens == null or not e.tokens.request(e.get_instance_id(), "ranged")):
 		_keep(dt, dist)
 		return true
+	begin(action)
+	return true
+
+
+## Начать приём act: состояние DRAW (каст), клип, у круга — руны под героем сразу (видно, куда не стоять).
+func begin(act: String) -> void:
+	action = act
 	e._go(Enemy.S.DRAW)
 	var c: Dictionary = cfg.get(action, {})
 	e.view.play_from(str(c.get("clip", "Spellcast_Raise")), 0.0, float(c.get("clip_speed", 1.0)), 0.08)
-	if action == "zone":
+	if action == "zone" and e.target != null:
 		_zone_at = e.target.global_position
 		_rune(_zone_at, float(c.get("radius", 2.6)), float(c.get("cast", 0.5)) + float(c.get("delay", 1.1)))
 	Audio.play_at("conjure" if action != "teleport" else "levitate", e.global_position, -4.0, 1.1)
+
+
+func force(id: String) -> bool:
+	if not cfg.has(id) or e.target == null:
+		return false
+	begin(id)
 	return true
 
 
@@ -218,13 +232,16 @@ func on_hit(hit: Dictionary) -> String:
 	var kind := str(hit.get("kind", ""))
 	var src := hit.get("source") as Node3D
 	var behind := bool(hit.get("from_behind", false))
+	var blocks: Array = cfg.get("shield", {}).get("blocks", ["light1", "light2", "light3", "counter", "dagger", "deflect"])
 	if not behind and is_instance_valid(src):
 		var to := src.global_position - e.global_position
 		to.y = 0.0
 		behind = to.length() > 0.1 and e.forward_dir().angle_to(to.normalized()) > deg_to_rad(110.0)
-	if behind or kind.begins_with("blast") or kind in (cfg.get("shield", {}).get("breakers", ["air_slam", "heavy"]) as Array):
+	if kind == "script":
+		return ""             # проверки сценариев: удар проходит, щит стоит
+	if behind or not kind in blocks:
 		_break_shield(true)
-		return ""             # удар проходит
+		return ""             # удар со спины, тяжёлый, с прыжка, взрыв, магия — ломают щит и проходят
 	shield_left -= 1
 	Fx.spark(e.get_parent(), hit.get("pos", e.global_position + Vector3.UP), "block")
 	_bmat.albedo_color = Color(0.9, 0.8, 1.0, 0.6)
@@ -250,4 +267,6 @@ func on_die() -> void:
 
 func debug() -> Dictionary:
 	return {"brain": "mage", "action": action, "shield": shield_left, "casts": casts.duplicate(),
+		"cast_zone": int(casts.get("zone", 0)), "cast_orbs": int(casts.get("orbs", 0)),
+		"cast_shield": int(casts.get("shield", 0)), "cast_teleport": int(casts.get("teleport", 0)),
 		"cd": {"teleport": snappedf(cd["teleport"], 0.1), "zone": snappedf(cd["zone"], 0.1), "orbs": snappedf(cd["orbs"], 0.1)}}

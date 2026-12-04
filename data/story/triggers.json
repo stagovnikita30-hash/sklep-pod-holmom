@@ -1,5 +1,5 @@
 {
-  "_comment": "Сюжетные триггеры (StoryDirector, правила — src/story/story_rules.gd, там же полный формат). level — world | crypt | caves | home | arena (пусто — любой). on — повод: area (at [x,z], radius), room (буква комнаты), enter_level, enemy_died (kind/name), quest (quest, stage), flag, combat (what: parry/block/hit/cast_<id>), boss_phase (name, phase), signal (arg из разговора или узла StoryTrigger). if — условие как в разговорах. once (по умолчанию true) — один раз за игру; иначе cooldown секунд. chance, delay. do — действия: say, say_one, quest [id, этап] (только вперёд), flag, tip, notice, talk. Комнаты подземелий — буквами (переживут перестройку уровней). Задание q_road — «Дорога к склепу» (акт I, STORY_AND_QUESTS.md §3).",
+  "_comment": "Сюжетные триггеры (StoryDirector, правила — src/story/story_rules.gd, там же полный формат). level — world | crypt | caves | home | arena | combat_lab (пусто — любой). on — повод: area (at [x,z], radius), room (буква комнаты), enter_level, enemy_died (kind/name), quest (quest, stage), flag, combat (what: parry/block/hit/cast_<id>), boss_phase (name, phase), signal (arg из разговора или узла StoryTrigger). if — условие как в разговорах. once (по умолчанию true) — один раз за игру; иначе cooldown секунд. chance, delay. do — действия: say, say_one, quest [id, этап] (только вперёд), flag, tip, notice, talk. Комнаты подземелий — буквами (переживут перестройку уровней). Задание q_road — «Дорога к склепу» (акт I, STORY_AND_QUESTS.md §3).",
   "triggers": [
     {"id": "road_start", "on": "quest", "quest": "bell", "stage": 1, "if": "{quest.q_road} == 0",
      "do": [{"quest": ["q_road", 1]}, {"say": "narr.road.start"}], "delay": 1.5},
@@ -38,6 +38,17 @@
     {"id": "caves_ogre", "level": "caves", "on": "enemy_died", "name": "Огр-сторож", "delay": 2.0, "do": [{"say": "narr.ogre.down"}]},
     {"id": "caves_wind", "level": "caves", "on": "room", "room": "W", "do": [{"say": "shadow.caves.wind"}]},
     {"id": "caves_golem", "level": "caves", "on": "room", "room": "Q", "if": "not {spell.golem}", "do": [{"say": "shadow.caves.golem"}]},
-    {"id": "caves_shard2", "level": "caves", "on": "flag", "flag": "shard_caves", "delay": 0.8, "do": [{"say": "shadow.caves.shard2"}]}
+    {"id": "caves_shard2", "level": "caves", "on": "flag", "flag": "shard_caves", "delay": 0.8, "do": [{"say": "shadow.caves.shard2"}]},
+
+    {"id": "lab_enter", "level": "combat_lab", "on": "enter_level", "once": false, "cooldown": 5, "delay": 1.0, "do": [{"quest": ["q_lab", 1]}, {"say": "lab.enter"}]},
+    {"id": "lab_yard", "level": "combat_lab", "on": "combat", "what": "encounter_yard", "once": false, "cooldown": 20, "do": [{"say": "lab.yard"}, {"tip": "guard"}]},
+    {"id": "lab_bridge", "level": "combat_lab", "on": "combat", "what": "encounter_bridge", "once": false, "cooldown": 20, "do": [{"say": "lab.bridge"}]},
+    {"id": "lab_ruins", "level": "combat_lab", "on": "combat", "what": "encounter_ruins", "once": false, "cooldown": 20, "do": [{"say": "lab.ruins"}]},
+    {"id": "lab_headsman", "level": "combat_lab", "on": "combat", "what": "encounter_headsman", "once": false, "cooldown": 20, "do": [{"say": "lab.headsman"}]},
+    {"id": "lab_boss", "level": "combat_lab", "on": "combat", "what": "encounter_boss", "once": false, "cooldown": 20, "delay": 1.5, "do": [{"quest": ["q_lab", 2]}, {"say": "lab.boss"}, {"tip": "vampire"}]},
+    {"id": "lab_ricochet", "level": "combat_lab", "on": "combat", "what": "ricochet_hit", "once": false, "cooldown": 30, "do": [{"say": "lab.ricochet"}]},
+    {"id": "lab_cast_broken", "level": "combat_lab", "on": "combat", "what": "cast_broken", "once": false, "cooldown": 10, "do": [{"say": "lab.cast_broken"}]},
+    {"id": "lab_headsman_dead", "level": "combat_lab", "on": "boss_defeated", "kind": "headsman", "once": false, "cooldown": 5, "do": [{"say": "lab.headsman_dead"}]},
+    {"id": "lab_boss_dead", "level": "combat_lab", "on": "boss_defeated", "kind": "vampire_lord", "once": false, "cooldown": 5, "do": [{"quest": ["q_lab", 3]}, {"say": "lab.boss_dead"}]}
   ]
 }

@@ -28,5 +28,16 @@
   "yar.bridge": {"speaker": "Наёмник Ярослав", "text": "Мост целый. Уже хорошо. Дальше лес — держись тропы.", "emotion": "calm", "priority": "normal", "voice": "res://audio/voice/v_f4a3a422e7ca.wav"},
   "yar.crypt": {"speaker": "Наёмник Ярослав", "text": "Склеп. За такие места мне обычно платят вдвое.", "emotion": "calm", "priority": "normal", "voice": "res://audio/voice/v_828ea8065589.wav"},
   "yar.parry.1": {"speaker": "Наёмник Ярослав", "text": "Ловко.", "emotion": "calm", "priority": "ambient"},
-  "yar.parry.2": {"speaker": "Наёмник Ярослав", "text": "Неплохо для новичка.", "emotion": "happy", "priority": "ambient", "voice": "res://audio/voice/v_299c3e3e9d00.wav"}
+  "yar.parry.2": {"speaker": "Наёмник Ярослав", "text": "Неплохо для новичка.", "emotion": "happy", "priority": "ambient", "voice": "res://audio/voice/v_299c3e3e9d00.wav"},
+
+  "lab.enter": {"speaker": "Мастер Ирма", "text": "Это учебное поле, путник. Двор, холмы со стрелками, мост, руины, Палач — и упырь у алтаря. Иди по тропе на север.", "emotion": "calm", "priority": "story"},
+  "lab.yard": {"speaker": "Мастер Ирма", "text": "Страж держит щит спереди — лёгким ударом его не пробить. Зайди сбоку или проломи стойку тяжёлым.", "emotion": "calm", "priority": "story"},
+  "lab.bridge": {"speaker": "Мастер Ирма", "text": "На мосту не стой столбом. Рывок сквозь удар — и ты уже за спиной.", "emotion": "calm", "priority": "story"},
+  "lab.ruins": {"speaker": "Мастер Ирма", "text": "Колдун прыгает, как блоха. Не гоняйся — жди, пока он начнёт круг, и бей.", "emotion": "calm", "priority": "story"},
+  "lab.headsman": {"speaker": "Мастер Ирма", "text": "Палач медленный, но бьёт насмерть. Пять ударов подряд — и он откроется.", "emotion": "calm", "priority": "story"},
+  "lab.boss": {"speaker": "Мастер Ирма", "text": "Упырь пьёт кровь через щит. В лицо не пробить — брось кинжал в камень, пусть ударит в спину.", "emotion": "calm", "priority": "story"},
+  "lab.ricochet": {"speaker": "Мастер Ирма", "text": "Вот так! Камень — твой второй бросок.", "emotion": "calm", "priority": "story"},
+  "lab.cast_broken": {"speaker": "Мастер Ирма", "text": "Каст сорван! Бей, пока он шатается.", "emotion": "calm", "priority": "story"},
+  "lab.headsman_dead": {"speaker": "Мастер Ирма", "text": "Палач лёг. Дальше — алтарь.", "emotion": "calm", "priority": "story"},
+  "lab.boss_dead": {"speaker": "Мастер Ирма", "text": "Упырь повержен. Поле пройдено — можешь начать заново на F1.", "emotion": "calm", "priority": "story"}
 }

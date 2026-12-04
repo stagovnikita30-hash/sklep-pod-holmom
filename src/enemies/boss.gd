@@ -251,7 +251,7 @@ func take_hit(hit: Dictionary) -> String:
 			return "ignored"            # щит крови: спереди не пробить
 	if is_vulnerable():
 		hit = hit.duplicate()
-		hit["damage"] = int(ceil(float(hit.get("damage", 1)) * float(d.get("vuln_mul", 1.5))))
+		hit["damage"] = int(ceil(float(hit.get("damage", 1)) * float(d.get("vuln_mul", 1.0))))
 	var was := state
 	var r := super.take_hit(hit)
 	if r == "hit" and state != S.DEAD and was != S.STUNNED and state != S.STUNNED and d.has("break_hits"):

@@ -45,12 +45,20 @@ func setup(kind_: String, drop_: String = "") -> ShatterProp:
 	return self
 
 
+## Часть: сетка собрана в координатах предмета — оборачиваем её в узел-ось в центре части, чтобы при разлёте
+## она крутилась вокруг себя и летела от центра предмета, а не вращалась вокруг его основания.
 func _piece(k: MeshKit, nm: String) -> void:
 	if k.is_empty():
 		return
 	var mi := k.instance(nm)
-	add_child(mi)
-	_pieces.append(mi)
+	var c := mi.get_aabb().get_center()
+	var pivot := Node3D.new()
+	pivot.name = nm
+	pivot.position = c
+	add_child(pivot)
+	mi.position = -c
+	pivot.add_child(mi)
+	_pieces.append(pivot)
 
 
 ## Ящик: 4 стенки из 3 досок, крышка из досок, угловые брусья, диагональные распорки — каждая доска своей частью.
@@ -162,7 +170,7 @@ func _break(from: Vector3) -> void:
 		remove_child(n)
 		deb.add_child(n)
 		n.global_transform = xf
-		var c := n.global_transform * Vector3(0, height * 0.5, 0) - global_position
+		var c := n.global_position - (global_position + Vector3.UP * height * 0.5)
 		var out := Vector3(c.x, 0.0, c.z).normalized() if Vector2(c.x, c.z).length() > 0.05 else away
 		deb.add_piece(n, (out * randf_range(1.5, 3.5) + away * 2.0 + Vector3.UP * randf_range(2.5, 4.5)),
 			Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9)))

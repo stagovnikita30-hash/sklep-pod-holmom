@@ -36,9 +36,9 @@
           "to": 80,
           "r0": 0.3,
           "r1": 2.1,
-          "h": 1.05,
-          "h_to": 1.0,
-          "blade_r": 0.2,
+          "h": 0.9,
+          "h_to": 0.8,
+          "blade_r": 0.24,
           "step_deg": 10
         }
       },
@@ -66,9 +66,9 @@
           "to": -65,
           "r0": 0.3,
           "r1": 2.1,
-          "h": 1.6,
-          "h_to": 0.65,
-          "blade_r": 0.2,
+          "h": 1.5,
+          "h_to": 0.5,
+          "blade_r": 0.24,
           "step_deg": 10
         }
       },
@@ -158,8 +158,8 @@
           "to": -8,
           "r0": 0.3,
           "r1": 2.4,
-          "h": 1.15,
-          "h_to": 1.1,
+          "h": 0.95,
+          "h_to": 0.9,
           "blade_r": 0.3,
           "step_deg": 4
         },
@@ -1673,11 +1673,11 @@
       },
       "guard": {
         "front_deg": 70.0,
-        "break_kinds": [
-          "light3",
-          "heavy",
-          "air_slam",
-          "counter"
+        "blocks": [
+          "light1",
+          "light2",
+          "dagger",
+          "deflect"
         ],
         "poise_mul": 0.5,
         "push_hero": 2.8
@@ -1797,13 +1797,15 @@
           "cooldown": 9.0,
           "hits": 2,
           "sec": 6.0,
-          "breakers": [
+          "clip": "Spellcast_Raise",
+          "blocks": [
+            "light1",
+            "light2",
             "light3",
-            "heavy",
-            "air_slam",
-            "counter"
-          ],
-          "clip": "Spellcast_Raise"
+            "counter",
+            "dagger",
+            "deflect"
+          ]
         },
         "zone": {
           "cast": 0.6,
@@ -1845,7 +1847,11 @@
       },
       "shoot": {
         "recovery": 0.6,
-        "cooldown": 1.4
+        "cooldown": 1.4,
+        "clip": "Spellcast_Raise",
+        "hold_clip": "Spellcasting",
+        "release_clip": "Spellcast_Shoot",
+        "draw": 0.7
       },
       "stun_sec": 1.5,
       "hit_stun": 0.35,
@@ -1858,7 +1864,6 @@
     },
     "headsman": {
       "name": "Палач",
-      "model": "char:brute",
       "height": 2.6,
       "hp": 34,
       "poise": 10,
@@ -2032,10 +2037,13 @@
         "window": 1.6,
         "stun": 2.2
       },
-      "taunt_clip": "Taunt_Longer",
+      "taunt_clip": "Cheer",
       "intro_line": "Плаха заждалась.",
       "rage_line": "Хватит бегать!",
-      "defeat_line": "Топор… тяжёл…"
+      "defeat_line": "Топор… тяжёл…",
+      "death_fx": "brute",
+      "death_sound": "brute",
+      "look": "headsman"
     },
     "vampire_lord": {
       "name": "Упырь-воевода",
@@ -2172,9 +2180,9 @@
         "leap": {
           "type": "melee",
           "range": 13.0,
-          "clip": "1H_Melee_Attack_Jump_Chop",
+          "clip": "2H_Melee_Attack_Chop",
           "clip_from": 0.0,
-          "clip_speed": 0.66,
+          "clip_speed": 0.6,
           "telegraph": 1.15,
           "active": 0.18,
           "recovery": 1.2,
@@ -2222,10 +2230,10 @@
           "type": "vampire",
           "phase": 2,
           "range": 99.0,
-          "clip": "Taunt_Longer",
+          "clip": "Spellcast_Raise",
           "clip_from": 0.0,
-          "clip_speed": 1.0,
-          "hold_clip": "Taunt_Longer",
+          "clip_speed": 0.8,
+          "hold_clip": "Spellcasting",
           "telegraph": 0.9,
           "active": 0.1,
           "recovery": 0.8,
@@ -2244,15 +2252,17 @@
           "turn_rate": 1.2,
           "use": {
             "far": 0.25
-          }
+          },
+          "lunge": 0.0,
+          "tip": "vampire"
         },
         "volley": {
           "type": "volley",
           "phase": 3,
           "range": 14.0,
-          "clip": "2H_Melee_Attack_Spin",
+          "clip": "Spellcast_Shoot",
           "clip_from": 0.0,
-          "clip_speed": 0.7,
+          "clip_speed": 0.8,
           "telegraph": 0.8,
           "active": 0.2,
           "recovery": 0.8,
@@ -2272,7 +2282,8 @@
           "use": {
             "mid": 0.7,
             "far": 1.0
-          }
+          },
+          "lunge": 0.0
         }
       },
       "cries": {
@@ -2281,7 +2292,7 @@
         "alert": "cry_beast"
       },
       "coins": 30, "crystals": 8,
-      "taunt_clip": "Taunt_Longer",
+      "taunt_clip": "Cheer",
       "intro_line": "Тёплая кровь сама пришла к алтарю.",
       "rage_line": "Твоё сердце бьётся для меня!",
       "defeat_line": "Кровь… остыла…"

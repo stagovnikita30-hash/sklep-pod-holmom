@@ -12,6 +12,13 @@
 | `door_cave_gate` | одна створка ворот пещеры | `src/worldgen/hinged_door.gd` |
 | `chain_link` | одно звено цепи (первая сетка файла) | `src/worldgen/swinging_chain.gd` |
 | `cave_vestibule` | облик сеней пещеры; коллизия, ворота и цепи остаются свои | `src/worldgen/cave_vestibule.gd` |
+| `throw_dagger` | метательный кинжал героя (острие — к `-Z`) | `src/combat/dagger.gd` |
+| `crossbow_bolt` | болт арбалетчика (острие — к `-Z`) | `src/enemies/arrow.gd` |
+| `powder_keg` | пороховая бочка (коллизия и фитиль остаются свои) | `src/world/interact/powder_keg.gd` |
+| `crate` | ящик; при ударе разлетается файл целиком, сжимаясь | `src/world/interact/shatter_prop.gd` |
+| `jug` | кувшин; так же, как ящик | `src/world/interact/shatter_prop.gd` |
+| `ricochet_stone` | камень отскока у алтаря (коллизия своя, плита) | `src/world/combat_lab.gd` |
+| `blood_altar` | алтарь арены босса | `src/world/combat_lab.gd` |
 
 Правила для файла:
 - метры; низ модели — `y = 0`;

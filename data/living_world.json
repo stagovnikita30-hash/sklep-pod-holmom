@@ -56,7 +56,7 @@
   "models": {
     "_comment": "Подмена процедурных моделей своими .glb: положи файл res://art/custom/<id>.glb (импортируется редактором) или user://custom/<id>.glb (грузится на ходу, без импорта). Нет файла — строится процедурная модель. Ось +Z модели — вперёд для лошади и тележки (сами повернём), низ — y=0. scale — множитель к размеру файла.",
     "dir": "res://art/custom/", "user_dir": "user://custom/",
-    "ids": ["horse", "cart", "door_house", "door_cave_gate", "chain_link", "cave_vestibule", "throw_dagger", "powder_keg", "crate", "jug", "ricochet_stone", "blood_altar"],
+    "ids": ["horse", "cart", "door_house", "door_cave_gate", "chain_link", "cave_vestibule", "throw_dagger", "crossbow_bolt", "powder_keg", "crate", "jug", "ricochet_stone", "blood_altar"],
     "scale": {}
   }
 }

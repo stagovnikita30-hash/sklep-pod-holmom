@@ -482,6 +482,8 @@ func start_attack_now() -> void:
 		return
 	if tokens != null:
 		tokens.request(get_instance_id(), "melee")
+	if brain != null and brain.force(atk_id):
+		return
 	if ranged:
 		_go(S.DRAW)
 		view.play_from(str(d.get("shoot", {}).get("clip", "Spell_Simple_Enter")), 0.0, 0.66, 0.1)
@@ -547,7 +549,7 @@ func _telegraph(dt: float) -> void:
 		var danger := bool(atk.get("unparryable", false)) or bool(atk.get("unblockable", false))
 		var lvl := get_parent() as Level
 		if lvl != null:
-			lvl.tip("slam" if str(atk.get("type", "")) == "slam" else ("danger" if danger else "first_enemy"))
+			lvl.tip(str(atk.get("tip", "slam" if str(atk.get("type", "")) == "slam" else ("danger" if danger else "first_enemy"))))
 		Fx.spark(get_parent(), global_position + Vector3.UP * _height * 0.85 + _forward() * 0.45, "danger" if danger else "tell")
 		view.flash(Color(1.0, 0.2, 0.12) if danger else Color(1.0, 0.85, 0.45), 0.25 if not danger else 0.4)
 		Audio.play_at("ui_quill", global_position, -2.0, 1.1 if danger else 1.8)
@@ -623,14 +625,14 @@ func _on_blocked() -> void:
 
 
 ## Щит стража (data "guard"): удар героя спереди в спокойных состояниях принят на щит — искры, отброс героя.
-## Не держит: удар со спины, тяжёлый удар, удар с прыжка, взрыв, оглушённый страж, удары из break_kinds.
+## Держит только удары из blocks (лёгкие удары серии, кинжал спереди); со спины, третий удар серии, тяжёлый,
+## с прыжка, взрыв, магия, бросок — проходят. Во время своего удара и после него страж открыт.
 func _guards(hit: Dictionary) -> bool:
 	var g: Dictionary = d["guard"]
 	if not state in [S.IDLE, S.CHASE, S.CIRCLE]:       # после своего удара (RECOVER) страж открыт — наказывай
 		return false
-	var kind := str(hit.get("kind", ""))
-	if kind.begins_with("blast") or kind in (g.get("break_kinds", ["heavy", "air_slam", "counter"]) as Array):
-		return false
+	if not str(hit.get("kind", "")) in (g.get("blocks", ["light1", "light2", "dagger", "deflect"]) as Array):
+		return false             # щитом берёт только перечисленное (лёгкие удары, кинжал спереди); остальное проходит
 	if bool(hit.get("from_behind", false)):
 		return false
 	var src := hit.get("source") as Node3D
@@ -1151,4 +1153,4 @@ func debug_state() -> Dictionary:
 		"dist": snappedf(_player_dist(), 0.01) if target != null else -1.0,
 		"pos": [snappedf(global_position.x, 0.01), snappedf(global_position.y, 0.01), snappedf(global_position.z, 0.01)],
 		"guard_blocks": guard_blocks, "guard_breaks": guard_breaks, "death_fx": death_fx, "attack_id": atk_id,
-		"brain": brain.debug() if brain != null else {}}
+		"brain": brain.debug() if brain != null else {}}.merged(brain.debug() if brain != null else {})

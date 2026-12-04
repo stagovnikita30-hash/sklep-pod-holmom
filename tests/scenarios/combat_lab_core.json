@@ -1,0 +1,46 @@
+{
+ "_comment": "Этап 7 (COMBAT_AND_AI.md §2, §3, §4, §8): живая камера (дистанция и FOV на бегу), рывок по мосту над оврагом с неуязвимостью, удар с прыжка, цепь пороховых бочек, ящик и кувшин разлетаются на части, обломки и распад сами себя убирают.",
+ "level": "combat_lab",
+ "steps": [
+  {"at": 0.1, "set_flag": {"lab_spawn_off": true}},
+  {"at": 1.2, "expect": {"cam_dist_max": 4.6, "cam_fov_max": 63.0, "cam_threat": 0.0}},
+  {"at": 1.2, "expect_game": {"lab_kegs": 6, "lab_crates": 7, "lab_spawned": 0}},
+  {"at": 2.6, "expect_game": {"quest_q_lab": 1}},
+  {"at": 1.3, "hold": ["move_forward", "sprint"]},
+  {"at": 2.6, "expect": {"cam_fov_min": 64.0, "cam_dist_min": 4.4}},
+  {"at": 2.7, "release": ["move_forward", "sprint"]},
+
+  {"at": 3.0, "teleport": [0, 4, 8], "yaw": 0},
+  {"at": 3.6, "expect": {"on_floor": true, "y_min": 1.0}},
+  {"at": 3.7, "press": "roll"},
+  {"at": 3.8, "expect": {"invulnerable": true}},
+  {"at": 3.82, "shot": "01_dash_bridge"},
+  {"at": 4.6, "expect": {"on_floor": true, "y_min": 1.0, "z_max": 6.0}},
+
+  {"at": 5.0, "teleport": [0, 3, 30], "yaw": 0},
+  {"at": 5.5, "hold": ["jump"]},
+  {"at": 5.85, "press": "attack"},
+  {"at": 5.9, "release": ["jump"]},
+  {"at": 6.6, "expect": {"slams_min": 1}},
+
+  {"at": 7.0, "player": {"hp": 10}},
+  {"at": 7.1, "teleport": [-6.1, 3, 38.4], "yaw": 0},
+  {"at": 7.6, "press": "attack"},
+  {"at": 8.8, "shot": "02_keg_chain"},
+  {"at": 10.0, "expect_game": {"lab_kegs_max": 3, "lab_scorch_min": 1}},
+
+  {"at": 10.2, "player": {"hp": 10}},
+  {"at": 10.3, "teleport": [5.0, 3, 37.5], "yaw": 0},
+  {"at": 10.8, "press": "attack"},
+  {"at": 11.2, "expect_game": {"lab_shards_min": 1, "lab_crates_max": 6}},
+  {"at": 11.25, "shot": "03_crate_shatter"},
+  {"at": 13.5, "expect_game": {"lab_shards": 0}},
+
+  {"at": 13.6, "teleport": [-4.0, 3, 31.3], "yaw": 0},
+  {"at": 14.1, "press": "attack"},
+  {"at": 14.5, "expect_game": {"lab_shards_min": 1}},
+  {"at": 14.55, "shot": "04_jug_shatter"},
+  {"at": 17.0, "expect_game": {"lab_shards": 0, "lab_daggers": 0}},
+  {"at": 17.1, "end": true}
+ ]
+}

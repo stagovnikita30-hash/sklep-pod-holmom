@@ -1,0 +1,26 @@
+{
+ "_comment": "Этап 7 (COMBAT_AND_AI.md §5.4, §7): тот же бой с упырём, но без заморозки — босс сам просыпается от зоны, сам уходит к алтарю и кастует; герой срывает каст рикошетом, бьёт в окно уязвимости; победа доходит до сюжета (задание q_lab → 3).",
+ "level": "combat_lab",
+ "spawn": "boss",
+ "steps": [
+  {"at": 0.3, "teleport": [0, 3, -40], "yaw": 0},
+  {"at": 0.4, "player": {"hp": 10}},
+  {"at": 0.7, "expect_game": {"enc_boss": "active"}},
+  {"at": 0.8, "set_flag": {"lab_boss_phase2": true}},
+  {"at": 1.0, "expect_enemy": {"name": "Упырь-воевода", "phase": 2, "awake": true}},
+  {"at": 2.6, "teleport": [0, 3, -44], "yaw": 0},
+  {"at": 2.7, "player": {"hp": 10}},
+  {"at": 3.8, "expect_enemy": {"name": "Упырь-воевода", "casting": true}},
+  {"at": 3.8, "expect_game": {"quest_q_lab": 2}},
+  {"at": 3.9, "hold": ["throw"]},
+  {"at": 4.2, "camera_yaw_to": [-2.2, -53.5]},
+  {"at": 4.4, "expect": {"aiming": true, "aim_bounces_min": 1}},
+  {"at": 4.5, "release": ["throw"]},
+  {"at": 5.8, "expect_enemy": {"name": "Упырь-воевода", "casts_broken": 1, "casting": false, "state": "stunned", "vulnerable": true}},
+  {"at": 5.85, "shot": "01_live_cast_broken"},
+  {"at": 6.0, "enemy": {"name": "Упырь-воевода", "kill": true}},
+  {"at": 6.1, "expect_enemy": {"name": "Упырь-воевода", "state": "dead", "death_fx": "boss"}},
+  {"at": 7.5, "expect_game": {"quest_q_lab": 3}},
+  {"at": 7.6, "end": true}
+ ]
+}

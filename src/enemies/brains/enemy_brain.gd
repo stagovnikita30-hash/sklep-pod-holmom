@@ -41,6 +41,11 @@ func draw(_dt: float) -> bool:
 	return false
 
 
+## Сценарии: начать приём id сейчас (у колдуна — teleport/shield/zone/orbs, у стрелка — выстрел). true — начал.
+func force(_id: String) -> bool:
+	return false
+
+
 ## Удар по врагу до урона: "" — обычная обработка; иначе ответ удара ("ignored" — погашено).
 func on_hit(_hit: Dictionary) -> String:
 	return ""

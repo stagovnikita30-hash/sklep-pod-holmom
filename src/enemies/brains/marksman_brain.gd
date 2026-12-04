@@ -75,6 +75,13 @@ func engage(dt: float) -> bool:
 	return true
 
 
+func force(_id: String) -> bool:
+	e._go(Enemy.S.DRAW)
+	_locked = false
+	e.view.play_from(str(e.d.get("shoot", {}).get("clip", "2H_Ranged_Aiming")), 0.0, 0.8, 0.1)
+	return true
+
+
 func draw(dt: float) -> bool:
 	e._slow(dt)
 	var sh: Dictionary = e.d.get("shoot", {})
