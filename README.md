@@ -84,4 +84,5 @@ Godot_v4.7.2-stable_win64.exe --main-pack Sklep_pod_holmom.pck
   [opengameart.org](https://opengameart.org/content/ashbringer-epic-main-menu-theme), CC-BY 4.0;
 - озвучка персонажей записана заранее голосами Gemini TTS (сгенерирована ИИ); во время игры сеть не нужна.
 
-Остальные звуки, модели и код сделаны командой.
+Часть звуков и эффектов — CC0, часть моделей персонажей сделана с помощью ИИ; откуда что взято — в
+[docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
