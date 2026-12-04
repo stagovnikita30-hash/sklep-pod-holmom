@@ -22,19 +22,20 @@
 | Что | Файл / папка | Что взяли (числа, не данные) |
 |---|---|---|
 | Список клипов по персонажам | `animations/all_clips_by_character.json` | 25 кадров/с; какие у героя есть связки, прыжок-удар, отскок от блока, у врагов — «уязвим», перезарядка лука |
-| Связка героя | `animations/decoded_clips/CloseCombat_Ninja_Hero_CloseCombat#combo_one_variation_two.json`, `…_three`, `…_five`, `#combo_three_variation_two.json` | клип 18–24 кадра (0,72–0,96 с); рывок корня вперёд 65–93 см успевает за ≤0,12 с; пик взмаха ~0,12–0,16 с |
-| Удар с прыжка | `…Hero_CloseCombat#Ninja_jump_SLAM_attack_variation_two.json`, `#Ninja_jump_forward_SLAM_attack_variation_two.json`, `#PowerAttackChargeInAir.json` | зависание в воздухе, потом отвесно вниз; удар о землю на 12-м кадре (~0,48 с) |
-| Отдача и блок | `…Hero_CloseCombat#Ninja_block_knockback.json`, `#block_hit_front.json` (+ back/left/right), `#Mega_Knockback_Tense.json` | отброс 23 кадра / 2,86 м; удар в блок спереди — 22 кадра |
-| Самурай (обычный) | `…Samurai_CloseCombat#vulnerable.json`, `#Samurai_vulnerable_no_move.json`, `#Mega_KnockBack*.json`, `#Run_Charge_Attack_Aim.json` | замах до пика 22 кадра (~0,88 с) — честный, читаемый телеграф; «уязвим» 2,8 с |
-| Самурай большой | `…Samurai_Large_Samurai_Large_CC_Club#Club_Vertical.json` | пик удара дубиной на 24-м кадре (~0,96 с) — тяжёлым ещё дольше замах |
-| Самурай средний | `…Samurai_Med_Samurai_Med_CloseCombat#vulnerable.json`, `#Captain_vulnerable_no_move.json` | у капитана своё окно уязвимости |
-| Лучник | `…Samurai_CloseCombat#vulnerable_archer.json`, `#Samurai_Archer_VulnerableNoMove.json`, клипы `RangedCombat_*Samurai_BowArrow*` | перезарядка ~1,0 с; у лучника есть клипы «спрятаться/укрытие» — стрелок меняет позицию |
-| Босс | `…Bosses_Evil_Warlord_Damage#Vulnerable.json`, `#Idle_to_Vulnerable_variation1.json` | у босса явная поза «открылся» после серии/срыва |
+| Связка героя (разбор костей своим скриптом-замером) | `animations/decoded_clips/CloseCombat_Ninja_Hero_CloseCombat#combo*.json` (все варианты `combo_one_…`, `combo_three_…`), `#come*`, `#swing*`, `#step_forward_attack*` | клип 18–24 кадра (0,72–0,96 с); рывок корня вперёд 65–93 см успевает за ≤0,12 с; пик взмаха ~0,12–0,16 с |
+| Удар с прыжка | `…Hero_CloseCombat#*SLAM*.json` (`Ninja_jump_SLAM_attack_variation_two`, `Ninja_jump_forward_SLAM_attack_variation_two`) | зависание в воздухе, потом отвесно вниз; удар о землю на 12-м кадре (~0,48 с) |
+| Отдача и блок | `…Hero_CloseCombat#*knockback*.json` (`Ninja_block_knockback`, `Mega_Knockback_Tense`), `#block_hit_front.json` | отброс 23 кадра / 2,86 м; удар в блок спереди — 22 кадра |
+| Самурай (обычный) | `…Samurai_CloseCombat#swing*.json` (`swing_sword_forward`, `swing_sword_step_forward`), `#attack_*.json`, `#knockback*.json`, `#impact_front*.json`, `#stand_to_block*.json`, `#vulnerable.json` | `swing_sword_forward`: 32 кадра, пик на 22-м (~0,88 с) — честный, читаемый телеграф; `vulnerable` — 70 кадров (2,8 с); отброс 37 кадров |
+| Самурай большой | `…Samurai_Large_Samurai_Large_CC_Club#*.json` (`Club_Vertical`, `Swipe_Horizontal`, `Bash_*`) | `Club_Vertical` — пик на 24-м кадре (~0,96 с), `Swipe_Horizontal` — на 30-м: тяжёлым ещё дольше замах |
+| Самурай средний | `…Samurai_Med_Samurai_Med_CloseCombat#*.json` (`Swing_Sword_Brave_01`, `Parry_Vertical`, `Knockback_01`, `vulnerable`, `Captain_vulnerable_no_move`) | быстрый удар «храбреца» — пик на 5-м кадре; у капитана своё окно уязвимости |
+| Лучник | `RangedCombat_Ninja_Enemies_Samurai_BowArrow#*.json` (замер), длительности — из `all_clips_by_character.json` | перезарядка ~1,0 с; у лучника есть клипы «спрятаться/укрытие» — стрелок меняет позицию |
+| Босс (только по имени) | в списке клипов есть `Bosses_Evil_Warlord_Damage#Vulnerable`, `#Idle_to_Vulnerable_variation1` — сами файлы не открывали | у босса явная поза «открылся» после серии/срыва |
 | Свойства уровней | `property_strings_all_levels.txt` | имена-подсказки: FleePoints, PathBlockers, SpawnPool_squad, OnBackAttack, Hint_JumpAttack, DieEffects |
 | Звуковые события | `sound_event_strings_all_levels.txt` | у смерти — отдельные события по размеру врага; у распада — вспышка |
 | Арена босса | `levels/C03_BossChamber_Main/layout.json` | 20 укрытий-коробов по кругу арены — арена читается, есть за чем прятаться и от чего отскакивать |
 | Звуки (только длительность) | `audio/SFX/Impacts/Death`, `audio/SFX/AnimalRelease` | у мелких смертей атака мгновенная и хвост 2–4 с; у крупных пик ~0,6 с; «пуф» освобождения зверька — короткий всплеск с шипением |
 
+Клипы разбирали своим скриптом-замером в черновой папке (кадры, пик скорости кисти, путь корня) — в проект он не входит.
 Звуки и клипы **не копировали и не конвертировали** — только смотрели длительность и форму огибающей.
 
 ### 1.2 Шесть приёмов, перенесённых с нуля
@@ -45,8 +46,8 @@
 2. **Проверка попадания только в активные кадры, по дуге клинка.** Как в MN удар бьёт в момент пика, а не весь клип:
    `SwordArc.progress()` возвращает −1 вне `startup..startup+active` — замах и откат никого не задевают
    (тележки, лишние пропсы). Тот же принцип у GoaT в событиях `OnToggleWeaponCollider` — включить/выключить оружие.
-3. **Честный телеграф врага и окно уязвимости.** Замах обычного врага ≥0,34 с (тест), у самурая-образца 0,88 с,
-   у тяжёлого — 0,96 с; после оглушения/срыва — поза «уязвим» с повышенным уроном (`Boss.is_vulnerable`, `vuln_mul`).
+3. **Честный телеграф врага и окно уязвимости.** Замах обычного врага ≥0,34 с (тест), у самурая-образца (`swing_sword_forward`) 0,88 с,
+   у тяжёлого (`Club_Vertical`) — 0,96 с; после оглушения/срыва — поза «уязвим» с повышенным уроном (`Boss.is_vulnerable`, `vuln_mul`).
 4. **Удар с прыжка (SLAM):** короткое зависание (0,12 с), отвесное пике, круговой удар при касании земли, толчок
    камеры (`player.air_slam`). Приём из MN `Ninja_jump_SLAM_attack`.
 5. **Отклик удара:** хит-стоп 0,075–0,15 с, отброс, белая вспышка цели, толчок камеры-пружины (`Fx.impulse`),
@@ -96,7 +97,8 @@ light1 → light2 → light3 (буфер ввода), удержание — т�
 - Парирование: щит поднят за ≤0,3 с до удара → искра, звук, хит-стоп 0,14 с, замедление, враг отброшен на
   `parry_push` 3 м и ошеломлён (крупным нужно несколько), толчок камеры, окно для `counter`.
 - Рывок (`dash` в `data/player.json`): 0,35 с, неуязвим первые 0,2 с; работает на мосту, склонах, в воздухе
-  (если открыт `air_dash`). Проверено сценарием `combat_lab_core` (рывок по мосту над оврагом).
+  (только после ветки «Рывок в воздухе», `air_dash`). Сценарием проверен рывок по мосту над оврагом
+  (`combat_lab_core`); на склонах и в воздухе — не проверяли.
 - Удар с прыжка (`air_slam`): в воздухе выше 0,7 м — зависание, пике, круг 2,4 м.
 
 ## 4. Эффекты
@@ -173,14 +175,17 @@ light1 → light2 → light3 (буфер ввода), удержание — т�
 с колоннами, алтарём и камнями отскока.
 
 **Умное появление:** отряды (`encounters`) просыпаются на тактических точках — по дистанции и видимости,
-по кругу-триггеру или по зоне. В зонах безопасности (`safe_zones`) врагов нет: точку выносит `SpawnRules.push_out`.
+по кругу-триггеру или по зоне. Проснувшиеся по кругу и зоне — засада, сразу в бою; по дистанции ближний бой героя
+ещё не заметил (можно обойти), а стрелки-дозорные замечают сразу. В зонах безопасности (`safe_zones`) врагов нет: точку выносит `SpawnRules.push_out`.
 
 Клавиши: F1 заново · F2 к мосту · F3 к руинам · F4 к Палачу · F5 к боссу · F6 босс во 2-й фазе ·
 F7 враги вкл/выкл · F8 замедление ×0,3 · V кинжал (тап/держать) · прыжок+удар — удар с прыжка.
 
-Сценарии: `combat_lab_tour` (обзор), `combat_lab_core` (камера, рывок по мосту, удар с прыжка, цепь бочек, ящик,
+Сценарии: `combat_lab_tour` (обзор), `combat_lab_walk` (живой проход без заморозки: отряды просыпаются сами, арбалетчик
+сам стреляет, колдун сам колдует, в зонах безопасности пусто), `combat_lab_core` (камера, рывок по мосту, удар с прыжка, цепь бочек, ящик,
 кувшин, уборка обломков), `combat_lab_enemies` (страж, арбалетчик, колдун, Палач, распады), `combat_lab_boss`
-(каст вампиризма, щит, рикошет в спину, уязвимость, победа).
+(каст вампиризма, щит, рикошет в спину, уязвимость, победа), `combat_lab_boss_live` (то же без заморозки,
+победа доходит до задания `q_lab`). Перебежка арбалетчика в укрытие проверена только юнит-тестом (`cover_spot`).
 
 ## 9. Свои модели вместо процедурных
 `art/custom/<id>.glb` (или `user://custom/<id>.glb`): `throw_dagger`, `crossbow_bolt`, `powder_keg`, `crate`, `jug`,

@@ -66,15 +66,15 @@
   взмаха ~0,12–0,16 с; удар с прыжка бьёт о землю на 12-м кадре (~0,48 с); отброс от блока — 23 кадра / 2,86 м,
   удар в блок спереди — 22 кадра.
   **Где:** `mini_ninjas\models_and_data\animations\all_clips_by_character.json`,
-  `animations\decoded_clips\CloseCombat_Ninja_Hero_CloseCombat#combo_one_variation_{two,three,five}.json`,
-  `#combo_three_variation_two.json`, `#Ninja_jump_SLAM_attack_variation_two.json`, `#Ninja_block_knockback.json`,
-  `#block_hit_front.json`.
+  `animations\decoded_clips\CloseCombat_Ninja_Hero_CloseCombat#combo*.json`, `#come*`, `#swing*`,
+  `#step_forward_attack*`, `#*SLAM*`, `#*knockback*`, `#block_hit_front.json` (замер своим скриптом в черновике).
   **Решение:** короткие удары с рывком `lunge` и окнами ввода, удар с прыжка (зависание 0,12 с → пике → круг),
   отброс от щита 2,5–3 м (`data/combat.json → player`).
 - **Что:** замах самурая до пика 22 кадра (~0,88 с), большого с дубиной — 24 (~0,96 с); «уязвим» 2,8 с; у лучника
   перезарядка ~1,0 с и клипы укрытия.
-  **Где:** `…Samurai_CloseCombat#vulnerable.json`, `#vulnerable_archer.json`, `…Samurai_Large_Samurai_Large_CC_Club#Club_Vertical.json`,
-  `…Samurai_Med_Samurai_Med_CloseCombat#Captain_vulnerable_no_move.json`, `…Bosses_Evil_Warlord_Damage#Vulnerable.json`.
+  **Где:** `…Samurai_CloseCombat#swing_sword_forward.json` (пик на 22-м из 32 кадров), `#vulnerable.json` (70 кадров),
+  `…Samurai_Large_Samurai_Large_CC_Club#Club_Vertical.json`, `…Samurai_Med_Samurai_Med_CloseCombat#*.json`,
+  `RangedCombat_Ninja_Enemies_Samurai_BowArrow#*.json`. Клипы босса `Evil_Warlord_Damage#Vulnerable` — только по имени в списке.
   **Решение:** честный телеграф ≥0,34 с (тест), тяжёлым дольше; окно уязвимости босса после оглушения; арбалетчик
   с лучом прицела и перебежкой в укрытие.
 - **Что:** в свойствах уровней MN — FleePoints, PathBlockers, SpawnPool_squad, OnBackAttack, Hint_JumpAttack, DieEffects;

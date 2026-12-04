@@ -269,4 +269,5 @@ func debug() -> Dictionary:
 	return {"brain": "mage", "action": action, "shield": shield_left, "casts": casts.duplicate(),
 		"cast_zone": int(casts.get("zone", 0)), "cast_orbs": int(casts.get("orbs", 0)),
 		"cast_shield": int(casts.get("shield", 0)), "cast_teleport": int(casts.get("teleport", 0)),
+		"cast_total": int(casts.values().reduce(func(a, b): return a + int(b), 0)),
 		"cd": {"teleport": snappedf(cd["teleport"], 0.1), "zone": snappedf(cd["zone"], 0.1), "orbs": snappedf(cd["orbs"], 0.1)}}

@@ -667,7 +667,9 @@ func _wake(enc: Dictionary) -> void:
 			pos = altar_top + Vector3.UP * 0.05
 		var to_hero := player.global_position - pos
 		var e := spawn_enemy(str(m["kind"]), str(m.get("name", m["kind"])), pos, PlayerRules.yaw_of(to_hero))
-		e.alerted = str(cfg.get("wake", "distance")) != "distance"
+		# по кругу-триггеру и зоне — засада, сразу в бой; по дистанции ближний бой ещё не заметил героя (можно обойти),
+		# а стрелки — дозорные: точка проснулась, потому что герой у них на виду, и они бьют издалека
+		e.alerted = str(cfg.get("wake", "distance")) != "distance" or e.ranged
 		(enc["members"] as Array).append(e)
 		spawned += 1
 		_appear_fx(pos, e._height)

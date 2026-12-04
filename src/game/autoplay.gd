@@ -326,9 +326,19 @@ func _use(t: Dictionary, p: Player, dt: float) -> bool:
 	if p.nearest == n:
 		_steer(p, Vector3.ZERO)
 		if not _sub.has("pressed"):
+			if p.state != Player.State.MOVE:
+				# щит поднят (замах врага где-то рядом) — нажатие «действие» в щите пропадёт: сперва опустить
+				Input.action_release("block")
+				_block_until = clock
+				return false
 			_sub["pressed"] = clock
 			_tap_action("interact")
 		elif clock - float(_sub["pressed"]) > float(t.get("wait", 1.2)):
+			# место отдыха не зажглось — нажатие не дошло (щит, удар): ещё раз, не больше трёх
+			if n.has_method("debug_state") and (n.call("debug_state") as Dictionary).get("lit", true) == false 					and int(_sub.get("tries", 0)) < 3:
+				_sub["tries"] = int(_sub.get("tries", 0)) + 1
+				_sub.erase("pressed")
+				return false
 			return true
 		return false
 	if _sub.has("pressed") and clock - float(_sub["pressed"]) > float(t.get("wait", 1.2)):
