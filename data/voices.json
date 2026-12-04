@@ -35,7 +35,7 @@
       "tag": "cheerful market woman, lively, friendly",
       "model": "gemini-3.8-flash-lite-tts"
     },
-    "Жертва": {"voice": "Algenib", "tag": "chained starving prisoner, hoarse broken whisper, terrified", "model": "gemini-2.5-flash-preview-tts", "style": "Say in a hoarse, broken, terrified whisper of a starving chained prisoner: ", "note": "предложение 04.12 (подземелье «Инкубатор»), не утверждено"},
+    "Жертва": {"voice": "Algenib", "tag": "chained starving prisoner, hoarse broken whisper, terrified", "model": "gemini-2.5-flash-preview-tts", "style": "Say in a hoarse, broken, terrified whisper of a starving chained prisoner: ", "note": "утверждено капитаном 05.12 (подземелье «Инкубатор»)"},
     "Костяной воевода": {
       "voice": "Algieba",
       "tag": "ancient undead warlord, deep hollow voice, slow, menacing",
