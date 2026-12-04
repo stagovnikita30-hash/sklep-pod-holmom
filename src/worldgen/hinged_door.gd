@@ -239,6 +239,8 @@ func debug_state() -> Dictionary:
 ## поперечины и раскос, кованые петли-полосы, кольцо-ручка; у ворот пещеры — железные пояса и заклёпки.
 func _leaf_model(lw: float, side: float) -> Node3D:
 	var id := model_id if model_id != "" else ("door_cave_gate" if style == "cave_gate" else "door_house")
+	if side > 0.0 and ModelOverrides.has(id + "_r"):   # правая створка двойных ворот — своя половина, если положена
+		id += "_r"
 	var custom := ModelOverrides.instance(id)
 	if custom != null:
 		var holder := Node3D.new()

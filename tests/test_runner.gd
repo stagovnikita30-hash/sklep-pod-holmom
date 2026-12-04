@@ -25,6 +25,7 @@ const TESTS := [
 	"test_foliage_meadow", "test_foliage_clear",
 	"test_living_data", "test_death_sound_rules", "test_spawn_rules", "test_spawn_director", "test_door_curve", "test_cave_vestibule",
 	"test_model_overrides",
+	"test_custom_models_fit",
 	"test_camera_rules", "test_sword_arc", "test_ricochet_rules", "test_vampire_rules", "test_archetype_rules",
 	"test_spawn_push_out", "test_explosion_falloff", "test_death_fx_style", "test_death_voice_class", "test_combat_lab_data",
 	"test_dungeon_puzzles", "test_victim_rules", "test_cave_sdf", "test_cave_mesher", "test_dungeon_data",
@@ -2048,6 +2049,62 @@ func test_model_overrides() -> bool:
 	ok(not ModelOverrides.has("door_house") and ModelOverrides.instance("chain_link") == null, "файлы убраны — снова процедурные модели")
 	await get_tree().process_frame
 	return true
+
+
+## Свои модели капитана в art/custom/: размеры совпадают с проёмом/лошадью, правая створка ворот — своя половина.
+## Нет файла — проверка этой модели пропускается (процедурные модели проверяет test_model_overrides).
+func test_custom_models_fit() -> bool:
+	var want := {"door_house": Vector3(1.36, 2.38, 0.12), "door_cave_gate": Vector3(1.75, 3.7, 0.16),
+		"door_cave_gate_r": Vector3(1.75, 3.7, 0.16)}
+	for id: String in want:
+		if not ResourceLoader.exists("res://art/custom/%s.glb" % id):
+			continue
+		var inst := ModelOverrides.instance(id)
+		ok(inst != null, "%s создаётся" % id)
+		if inst == null:
+			continue
+		var bb := _mesh_aabb(inst, Transform3D.IDENTITY)
+		var sz: Vector3 = want[id]
+		ok(absf(bb.size.x - sz.x) < 0.03 and absf(bb.size.y - sz.y) < 0.03 and absf(bb.size.z - sz.z) < 0.03,
+			"%s по размеру проёма (%s)" % [id, str(bb.size)])
+		ok(absf(bb.position.y) < 0.02 and absf(bb.get_center().x) < 0.02, "%s: низ на y=0, по центру X" % id)
+		inst.free()
+	if ResourceLoader.exists("res://art/custom/horse.glb"):
+		var h := ModelOverrides.instance("horse")
+		var hb := _mesh_aabb(h, Transform3D.IDENTITY)
+		ok(hb.size.y > 2.0 and hb.size.y < 2.6 and hb.size.z > hb.size.x * 1.8, "лошадь: рост 2–2,6 м, длинная вдоль Z (%s)" % str(hb.size))
+		ok(absf(hb.position.y) < 0.02, "лошадь стоит на y=0")
+		h.free()
+	if ResourceLoader.exists("res://art/custom/door_cave_gate_r.glb"):
+		var g := HingedDoor.new()
+		g.leaves = 2
+		g.width = 3.5
+		g.height = 3.7
+		g.style = "cave_gate"
+		g.setup("Проба-ворота", ModelOverrides.cfg()["doors"])
+		add_child(g)
+		ok(g.get_node("Створка0").find_children("Модель_door_cave_gate", "", true, false).size() == 1, "левая створка — левая половина")
+		ok(g.get_node("Створка1").find_children("Модель_door_cave_gate_r", "", true, false).size() == 1, "правая створка — правая половина")
+		g.queue_free()
+		await get_tree().process_frame
+	ModelOverrides.reset()                      # не держать загруженные модели до выхода
+	return true
+
+
+func _mesh_aabb(n: Node, xf: Transform3D) -> AABB:
+	var out := AABB()
+	var first := true
+	var here := xf * ((n as Node3D).transform if n is Node3D else Transform3D.IDENTITY)
+	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+		out = here * (n as MeshInstance3D).mesh.get_aabb()
+		first = false
+	for c in n.get_children():
+		var cb := _mesh_aabb(c, here)
+		if cb.size == Vector3.ZERO:
+			continue
+		out = cb if first else out.merge(cb)
+		first = false
+	return out
 
 
 # --- этап 7: бой, камера, ИИ (COMBAT_AND_AI.md) ---

@@ -9,7 +9,8 @@
 | `horse` | тело лошади (голова и ноги тогда не качаются отдельно) | `src/worldgen/horse.gd` |
 | `cart` | тележка испытательной сцены | `src/worldgen/lab_cart.gd` |
 | `door_house` | одна створка двери дома или церкви | `src/worldgen/hinged_door.gd` |
-| `door_cave_gate` | одна створка ворот пещеры | `src/worldgen/hinged_door.gd` |
+| `door_cave_gate` | одна створка ворот пещеры (у двойных ворот — левая) | `src/worldgen/hinged_door.gd` |
+| `door_cave_gate_r` | правая створка ворот пещеры; нет файла — правая тоже из `door_cave_gate` | `src/worldgen/hinged_door.gd` |
 | `chain_link` | одно звено цепи (первая сетка файла) | `src/worldgen/swinging_chain.gd` |
 | `cave_vestibule` | облик сеней пещеры; коллизия, ворота и цепи остаются свои | `src/worldgen/cave_vestibule.gd` |
 | `throw_dagger` | метательный кинжал героя (острие — к `-Z`) | `src/combat/dagger.gd` |
@@ -24,6 +25,16 @@
 | `cave_candles` | свечи на выступе (то же) | `src/caves/cave_fire.gd` |
 | `stone_door` | плита каменной двери-подъёмника (столкновение и ход — свои) | `src/caves/stone_door.gd` |
 | `decode_door` | круглая дверь «Дешифровки» (кольца знаков и рукояти — свои) | `src/caves/stone_door.gd` |
+
+Сейчас лежат (модели капитана из `Desktop\3 д модельки\`, 04.12.2026; подготовлены `tools/blender/prep_custom_model.py`):
+
+| файл | из модели | как подготовлен |
+|---|---|---|
+| `door_house.glb` | «Деревянная дверь» | `leaf … 1.36 2.38 0.12` |
+| `door_cave_gate.glb` / `door_cave_gate_r.glb` | «Деревянные ворота» (двойные) | `leaf … 1.75 3.7 0.16 half=left` / `half=right` |
+| `horse.glb` | «Лошадь» | `horse … 2.3 90` (морда к +Z, высота до ушей 2,3 м) |
+
+Убрать модель — удалить файл (и его `.import`): вернётся процедурная.
 
 Правила для файла:
 - метры; низ модели — `y = 0`;
