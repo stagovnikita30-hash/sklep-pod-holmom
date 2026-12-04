@@ -38,6 +38,12 @@ var build_ms := 0
 var _place_i := -1
 var _panel: Label
 var _sun: DirectionalLight3D
+## Игровой режим «Дальние земли» (герой пришёл из деревни, INTEGRATION_AND_PLAYTEST.md): без панели испытаний, без F-клавиш
+## и без стартовых монет лаборатории; у точки прибытия — дорога назад в деревню и вывески, над пещерой-подземельем — дым.
+var journey := false
+var _home_exit := Vector3.INF              # где дорога назад в деревню (сценарии: journey_goto_home)
+var _cave_sign := Vector3.INF              # вывеска к пещере и точка дыма над ней (journey_goto_cave_sign)
+var _cave_look := Vector3.INF
 
 
 func build_level(_spawn: String = "") -> Level:
@@ -56,6 +62,11 @@ func build_level(_spawn: String = "") -> Level:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--spawn="):
 			spawn_on = a.trim_prefix("--spawn=") != "off"
+	if _spawn == "village":
+		Game.set_flag("far_lands")           # пришёл по дороге из деревни — дальше этот мир всегда игровой
+	journey = Game.has_flag("far_lands")
+	if journey:
+		seed_value = int(data.get("journey", {}).get("seed", seed_value))
 	foliage_settings = load(FOLIAGE) as FoliageSettings
 	if foliage_settings == null:
 		foliage_settings = FoliageSettings.new()
@@ -63,17 +74,238 @@ func build_level(_spawn: String = "") -> Level:
 	regenerate(seed_value)
 	add_player(gen.spawn + Vector3.UP * 0.3, gen.spawn_yaw)
 	camera_rig.camera.far = float(data.get("fog", {}).get("camera_far", 4200.0))
-	if _spawn != "cave_exit":                # из подземелья — с тем, что было: стартовые монеты лаборатории не повторяются
+	if _spawn != "cave_exit" and not journey:    # из подземелья — с тем, что было; в игре монеты свои, не лабораторные
 		Game.add_item("coin", int(data.get("lab", {}).get("start_coins", 400)))
 	if foliage_mode == "old":
 		grass = GrassStreamer.new().setup(terrain, player)
 		add_child(grass)
 	if foliage != null:
 		foliage.target = player
-	_build_panel()
+	if journey:
+		_build_journey()
+	else:
+		_build_panel()
 	if _spawn == "cave_exit":
 		_from_dungeon()
 	return self
+
+
+## Дальние земли: дорога назад в деревню (E у вывески за точкой прибытия) и вывеска к пещере с дымом.
+func _build_journey() -> void:
+	var jc: Dictionary = data.get("journey", {})
+	var fwd := Vector3(-sin(gen.spawn_yaw), 0, -cos(gen.spawn_yaw))
+	var bd := float(jc.get("back_dist", 4.0))
+	var back := _clear_spot(gen.spawn, -fwd, [bd, bd + 2.0, bd + 4.0, bd + 7.0, bd + 10.0])
+	add_child(_sign(str(jc.get("home_sign", "Деревня у холма")), back, _yaw_to(back, gen.spawn)))
+	var x := LevelExit.new()
+	add_child(x)
+	x.setup("Дорога-в-деревню", "world", str(jc.get("home_spawn", "far_road")), false,
+		str(jc.get("home_prompt", "Вернуться в деревню у холма")))
+	x.reach = 3.2
+	x.position = back
+	_home_exit = back
+	var cave := _dungeon_cave()
+	var side := Vector3.INF
+	var look_at := gen.spawn + fwd * 10.0
+	if not cave.is_empty():                                # вывеска к пещере — там, откуда виден дым (не за церковью)
+		look_at = _smoke_pos(cave) + Vector3.UP * float(jc.get("smoke_seen_h", 30.0))
+		var d := look_at - gen.spawn
+		var base := atan2(d.x, d.z)
+		for dd in jc.get("cave_sign_dists", [6, 9, 12, 16, 20, 25, 30]):
+			for i in 19:
+				var k := floorf(float(i + 1) * 0.5) * 0.33 * (1.0 if i % 2 == 1 else -1.0)   # 0, +, −, ++, −− … по кругу
+				var p := gen.spawn + Vector3(sin(base + k), 0, cos(base + k)) * float(dd)
+				if not _spot_ok(p, [back]):
+					continue
+				p.y = terrain.height(p.x, p.z)
+				var dir := Vector3(look_at.x - p.x, 0, look_at.z - p.z).normalized()
+				var stand := p - dir * 4.0                     # откуда читать: вывеска и дым впереди
+				if _in_house(Vector2(stand.x, stand.z), 1.5):
+					continue
+				if _sees(p + Vector3.UP * 1.7, look_at):
+					side = p
+					break
+			if side != Vector3.INF:
+				break
+	var seen := side != Vector3.INF
+	if side == Vector3.INF:
+		var to := look_at - gen.spawn
+		to.y = 0.0
+		side = _clear_spot(gen.spawn, to.normalized(), [6.0, 9.0, 12.0, 16.0], [back])
+	add_child(_sign(str(jc.get("cave_sign", "Стонущая пещера — иди на дым")), side, _yaw_to(side, look_at)))
+	_cave_sign = side
+	_cave_look = look_at
+	Trace.line("overworld journey: back road at %s, cave sign at %s (smoke seen %s)" % [str(back), str(side), str(seen)])
+
+
+## Свободное место для вывески у origin: первое по расстояниям dists, ближе к направлению dir (±80°),
+## не в доме и не у его стены, не в воде, не на круче, не в дереве и камне, не у точек avoid.
+func _clear_spot(origin: Vector3, dir: Vector3, dists: Array, avoid: Array = []) -> Vector3:
+	var base := atan2(dir.x, dir.z)
+	for dd in dists:
+		for k: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4]:
+			var p := origin + Vector3(sin(base + k), 0, cos(base + k)) * float(dd)
+			if _spot_ok(p, avoid):
+				p.y = terrain.height(p.x, p.z)
+				return p
+	var q := origin + dir * float(dists[0])
+	q.y = terrain.height(q.x, q.z)
+	Trace.line("overworld journey: no clear spot near %s" % str(origin))
+	return q
+
+
+func _spot_ok(p: Vector3, avoid: Array) -> bool:
+	var p2 := Vector2(p.x, p.z)
+	if _in_house(p2, 4.0):                     # 4 м: у стены стоят прилавки и ящики (овёс у конюшни)
+		return false
+	for t in gen.trees:
+		var tp: Vector3 = t["p"]
+		if p2.distance_to(Vector2(tp.x, tp.z)) < 3.0:
+			return false
+	for r in gen.rocks:
+		var rp: Vector3 = r["p"]
+		if p2.distance_to(Vector2(rp.x, rp.z)) < float(r["s"]) + 2.0:
+			return false
+	for a: Vector3 in avoid:
+		if p2.distance_to(Vector2(a.x, a.z)) < 5.0:
+			return false
+	var y := terrain.height(p.x, p.z)
+	if y < float(data.get("river", {}).get("water_y", 1.2)) + 0.5:
+		return false
+	for o: Vector2 in [Vector2(1.6, 0), Vector2(-1.6, 0), Vector2(0, 1.6), Vector2(0, -1.6)]:
+		if absf(terrain.height(p.x + o.x, p.z + o.y) - y) > 0.8:
+			return false
+	return true
+
+
+## Точка в доме (прямоугольник дома, расширенный на margin м).
+func _in_house(p2: Vector2, margin: float) -> bool:
+	for h in gen.houses:
+		var rel: Vector2 = p2 - (h["c"] as Vector2)
+		var yaw := float(h["yaw"])
+		var lx := rel.dot(Vector2(cos(yaw), -sin(yaw)))
+		var lz := rel.dot(Vector2(sin(yaw), cos(yaw)))
+		if absf(lx) < float(h["w"]) * 0.5 + margin and absf(lz) < float(h["d"]) * 0.5 + margin:
+			return true
+	return false
+
+
+## Видно ли b из a: рельеф ниже луча, и в первые 150 м луч не идёт сквозь дома (крыши не считаем — строго).
+func _sees(a: Vector3, b: Vector3) -> bool:
+	var flat := Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z))
+	var n := maxi(2, int(flat / 3.0))
+	for i in range(1, n):
+		var t := float(i) / float(n)
+		var q := a.lerp(b, t)
+		if terrain.height(q.x, q.z) > q.y - 0.3:
+			return false
+		if flat * t < 150.0 and _in_house(Vector2(q.x, q.z), 0.5):
+			return false
+	return true
+
+
+func _dungeon_cave() -> Dictionary:
+	for cv in gen.caves:
+		if CaveVestibule.is_dungeon(cv):
+			return cv
+	return {}
+
+
+## Откуда идёт дым: вглубь холма от входа на journey.smoke.back м, у земли.
+func _smoke_pos(cv: Dictionary) -> Vector3:
+	var fc: Vector2 = cv["facing"]
+	var p: Vector3 = cv["pos"] - Vector3(fc.x, 0, fc.y) * float(data.get("journey", {}).get("smoke", {}).get("back", 9.0))
+	p.y = terrain.height(p.x, p.z) + 0.5
+	return p
+
+
+## Поворот вывески лицом к точке (доска — в плоскости XY узла).
+func _yaw_to(from: Vector3, to: Vector3) -> float:
+	return atan2(to.x - from.x, to.z - from.z)
+
+
+## Столб дыма над пещерой, что ведёт в подземелье: ориентир «вижу — могу дойти» (дым жаровен Инкубатора).
+func _build_cave_smoke() -> void:
+	if ambience == null:
+		return
+	var sc: Dictionary = data.get("journey", {}).get("smoke", {})
+	for cv in gen.caves:
+		if not CaveVestibule.is_dungeon(cv):
+			continue
+		var p := _smoke_pos(cv)
+		var sm := ambience._smoke()
+		sm.name = "Дым-над-пещерой"
+		sm.amount = int(sc.get("amount", 70))
+		sm.lifetime = float(sc.get("lifetime", 16.0))
+		sm.preprocess = sm.lifetime
+		sm.visibility_range_end = 0.0                      # виден издалека — это ориентир
+		sm.visibility_aabb = AABB(Vector3(-40, -2, -40), Vector3(80, 90, 80))
+		var pm := sm.process_material as ParticleProcessMaterial
+		pm.emission_sphere_radius = 1.4
+		pm.initial_velocity_min = float(sc.get("speed_min", 2.6))
+		pm.initial_velocity_max = float(sc.get("speed_max", 3.6))
+		var s0 := float(sc.get("size_min", 9.0))
+		var s1 := float(sc.get("size_max", 14.0))
+		var avg := (s0 + s1) * 0.5
+		(sm.draw_pass_1 as QuadMesh).size = Vector2(avg, avg)            # размер клуба — самим квадом (свой у каждого дыма)
+		pm.scale_min = s0 / avg
+		pm.scale_max = s1 / avg
+		var wd := foliage_settings.wind_dir.normalized() if foliage_settings.wind_dir.length() > 0.01 else Vector2(1, 0)
+		pm.gravity = Vector3(wd.x, 0, wd.y) * float(sc.get("drift", 0.35)) + Vector3(0, float(sc.get("lift", 0.15)), 0)   # без этого — земное притяжение, дым падает
+		var col: Array = sc.get("color", [0.3, 0.28, 0.27, 0.8])          # тёмный дым жаровен: светлый тонет в дымке
+		pm.color_ramp = FoliageAmbience._fade_ramp(Color(float(col[0]), float(col[1]), float(col[2]), float(col[3])))
+		sm.position = p
+		world_root.add_child(sm)
+		Trace.line("overworld: smoke over dungeon cave %s at %s" % [str(cv.get("id", "")), str(p)])
+		return
+	Trace.line("overworld: no dungeon cave for smoke (%d caves)" % gen.caves.size())
+
+
+## Деревянная вывеска на двух столбах с надписью с обеих сторон (как в деревне, World._build_signs).
+func _sign(text: String, at: Vector3, yaw: float) -> Node3D:
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.45, 0.31, 0.19)
+	wood.roughness = 0.9
+	var body := StaticBody3D.new()
+	body.name = "Вывеска-" + text
+	body.collision_layer = Player.LAYER_WORLD
+	body.collision_mask = 0
+	body.position = at
+	body.rotation.y = yaw
+	for sx: float in [-1.25, 1.25]:
+		var post := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = Vector3(0.14, 2.8, 0.14)
+		post.mesh = pm
+		post.material_override = wood
+		post.position = Vector3(sx, 1.4, 0)
+		body.add_child(post)
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = pm.size
+		cs.shape = bs
+		cs.position = post.position
+		body.add_child(cs)
+	var board := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(2.9, 0.8, 0.1)
+	board.mesh = bm
+	board.material_override = wood
+	board.position = Vector3(0, 2.35, 0)
+	body.add_child(board)
+	for s: float in [1.0, -1.0]:
+		var lb := Label3D.new()
+		lb.text = text
+		lb.font_size = 64
+		lb.pixel_size = 0.0062 if text.length() <= 18 else 0.0046
+		lb.outline_size = 10
+		lb.modulate = Color(1.0, 0.93, 0.75)
+		lb.outline_modulate = Color(0.12, 0.07, 0.03)
+		lb.double_sided = false
+		lb.position = Vector3(0, 2.35, s * 0.12)
+		lb.rotation.y = 0.0 if s > 0.0 else PI
+		body.add_child(lb)
+	return body
 
 
 ## Герой вышел из подземелья: перед аркой сеней той пещеры, что ведёт вниз, лицом наружу.
@@ -159,6 +391,7 @@ func regenerate(s: int) -> void:
 		add_child(ambience)
 		far_cards = FoliageFarCards.new().setup(foliage)
 		add_child(far_cards)
+		_build_cave_smoke()
 	spawner = SpawnDirector.new().setup(self, gen, ModelOverrides.cfg().get("spawn", {}))
 	spawner.enabled = spawn_on and bool(spawner.cfg.get("enabled", true))
 	add_child(spawner)
@@ -450,7 +683,7 @@ func _build_panel() -> void:
 const COMMANDS := ["lab_goto_horse", "lab_goto_next", "lab_regen", "lab_road_run", "lab_foliage_meadow", "lab_foliage_shore",
 	"lab_foliage_forest", "lab_foliage_off", "lab_foliage_on", "lab_horse_meadow", "lab_cart", "lab_wind_storm",
 	"lab_density_half", "lab_density_full", "lab_clear_here", "lab_spawn_on", "lab_spawn_off", "lab_goto_camp", "lab_goto_door",
-	"lab_open_door", "lab_goto_cave", "lab_walk_chain", "lab_shoot_chain", "lab_far_view"]
+	"lab_open_door", "lab_goto_cave", "lab_walk_chain", "lab_shoot_chain", "lab_far_view", "journey_goto_home", "journey_goto_cave_sign"]
 
 
 func _commands() -> void:
@@ -509,6 +742,14 @@ func _commands() -> void:
 					SwingingChain.projectile_pass(get_tree(), mid + Vector3(-3, 0, 0.1), mid + Vector3(3, 0, 0.1), Vector3(24, 0, 0))
 			"lab_far_view":
 				_far_view()
+			"journey_goto_home":                    # к вывеске «Деревня у холма», лицом к ней
+				if _home_exit != Vector3.INF:
+					var to := Vector3(gen.spawn.x - _home_exit.x, 0, gen.spawn.z - _home_exit.z)
+					_teleport(_home_exit + to.normalized() * 2.2, _home_exit)
+			"journey_goto_cave_sign":               # перед вывеской к пещере, лицом к дыму (вывеска и дым в кадре)
+				if _cave_sign != Vector3.INF:
+					var dir := Vector3(_cave_look.x - _cave_sign.x, 0, _cave_look.z - _cave_sign.z).normalized()
+					_teleport(_cave_sign - dir * 4.0, _cave_look)
 
 
 ## Поле травы, по которому сейчас растёт трава (после пересборки F8 — новое).
@@ -674,8 +915,8 @@ func _process(dt: float) -> void:
 
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if not (ev is InputEventKey and ev.pressed and not ev.echo):
-		return
+	if journey or not (ev is InputEventKey and ev.pressed and not ev.echo):
+		return                                   # в игре F-клавиш испытаний нет
 	match (ev as InputEventKey).physical_keycode:
 		KEY_F1:
 			regenerate(seed_value + 1)

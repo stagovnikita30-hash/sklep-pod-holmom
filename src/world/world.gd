@@ -32,6 +32,7 @@ func build_level(spawn: String = "") -> Level:
 	_build_props(data.get("props", []))
 	_build_signs(data.get("signs", []))
 	_build_hero_home(data.get("hero_home", {}))
+	_build_far_road(data.get("far_road", {}))
 	_build_lamps(data.get("lamps", []))
 	_build_castle()
 	_build_bell()
@@ -329,6 +330,18 @@ func _build_hero_home(h: Dictionary) -> void:
 	add_child(x)
 	x.setup("Дверь-домой", "home", "door", false, "Войти в свой дом")
 	x.position = xz(h["door"])
+
+
+## Дорога в Дальние земли (новый верхний мир): за лагерем у вывески, E — переход (data/world.json → far_road).
+func _build_far_road(r: Dictionary) -> void:
+	if r.is_empty():
+		return
+	var x := LevelExit.new()
+	add_child(x)
+	x.setup("Дорога-в-Дальние-земли", str(r.get("to", "overworld")), str(r.get("spawn", "village")), false,
+		str(r.get("prompt", "Отправиться в Дальние земли")))
+	x.reach = 3.2
+	x.position = xz(r["at"])
 
 
 ## Фонари на улицах города: столб, перекладина, фонарь со светом; зажигаются в сумерках (SkyCycle). [[x, z], …]
