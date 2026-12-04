@@ -25,6 +25,7 @@
 | `cave_candles` | свечи на выступе (то же) | `src/caves/cave_fire.gd` |
 | `stone_door` | плита каменной двери-подъёмника (столкновение и ход — свои) | `src/caves/stone_door.gd` |
 | `decode_door` | круглая дверь «Дешифровки» (кольца знаков и рукояти — свои) | `src/caves/stone_door.gd` |
+| `dg_<id>` | предмет реквизита подземелий, склепа и пещер: `dg_barrel`, `dg_crate`, `dg_bucket`, `dg_shelf`, `dg_lantern`, `dg_rock`, `dg_rock_b`, `dg_stool`, `dg_table`, `dg_skull`, `dg_bone`, `dg_ribcage`, `dg_bone_pile`, `dg_cobweb`, `dg_cage_hang`, `dg_cage_floor`, `dg_beam`, `dg_walkway` (тело и логика — свои; такой предмет ставится отдельно, не партией) | `src/caves/dungeon_props.gd` |
 
 Сейчас лежат (модели капитана из `Desktop\3 д модельки\`, 04.12.2026; подготовлены `tools/blender/prep_custom_model.py`):
 
