@@ -526,5 +526,65 @@
   "sec": 1.85,
   "date": "20261203_152158",
   "batch": false
+ },
+ "v_801403e5d1e4.wav": {
+  "speaker": "Рыцарь Ратибор",
+  "text": "Повержен.",
+  "emotion": "",
+  "source": "companion:ratibor.kill",
+  "id": "",
+  "voice": "Sadaltager",
+  "model": "gemini-2.5-flash-preview-tts",
+  "sec": 1.07,
+  "date": "20261204_161118",
+  "batch": false
+ },
+ "v_42dbdd726bd1.wav": {
+  "speaker": "Тень воеводы",
+  "text": "Второй осколок? Значит, правда. Когда я пал, заря раскололась на три части. Третья — за горами, на перевале.",
+  "emotion": "surprised",
+  "source": "lines:shadow.caves.shard2",
+  "id": "shadow.caves.shard2",
+  "voice": "Algieba",
+  "model": "gemini-2.5-flash-preview-tts",
+  "sec": 16.55,
+  "date": "20261204_161118",
+  "batch": false
+ },
+ "v_46366a031c51.wav": {
+  "speaker": "Рыцарь Ратибор",
+  "text": "Чисто отбил!",
+  "emotion": "happy",
+  "source": "lines:rat.parry.1",
+  "id": "rat.parry.1",
+  "voice": "Sadaltager",
+  "model": "gemini-2.5-flash-preview-tts",
+  "sec": 1.89,
+  "date": "20261204_161118",
+  "batch": false
+ },
+ "v_d5150503a631.wav": {
+  "speaker": "Рыцарь Ратибор",
+  "text": "Вот это щит!",
+  "emotion": "happy",
+  "source": "lines:rat.parry.2",
+  "id": "rat.parry.2",
+  "voice": "Sadaltager",
+  "model": "gemini-2.5-flash-preview-tts",
+  "sec": 1.62,
+  "date": "20261204_161118",
+  "batch": false
+ },
+ "v_0571d3506bf5.wav": {
+  "speaker": "Наёмник Ярослав",
+  "text": "Ловко.",
+  "emotion": "calm",
+  "source": "lines:yar.parry.1",
+  "id": "yar.parry.1",
+  "voice": "Umbriel",
+  "model": "gemini-2.5-flash-preview-tts",
+  "sec": 0.93,
+  "date": "20261204_161118",
+  "batch": false
  }
 }

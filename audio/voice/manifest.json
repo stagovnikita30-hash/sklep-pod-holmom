@@ -1218,5 +1218,35 @@
   "Umbriel",
   "Say in a low, laconic voice of a tough sellsword with dry humor: ",
   "gemini-2.5-flash-preview-tts"
+ ],
+ "v_801403e5d1e4.wav": [
+  "Повержен.",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_42dbdd726bd1.wav": [
+  "Второй осколок? Значит, правда. Когда я пал, заря раскололась на три части. Третья — за горами, на перевале.",
+  "Algieba",
+  "Say quietly, in a hollow, sad but kind whisper of the ghost of a once noble warlord: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_46366a031c51.wav": [
+  "Чисто отбил!",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_d5150503a631.wav": [
+  "Вот это щит!",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_0571d3506bf5.wav": [
+  "Ловко.",
+  "Umbriel",
+  "Say in a low, laconic voice of a tough sellsword with dry humor: ",
+  "gemini-2.5-flash-preview-tts"
  ]
 }
