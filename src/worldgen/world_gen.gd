@@ -83,7 +83,29 @@ func run(data: Dictionary, seed_: int, size_: float, cell_: float) -> void:
 	_step("houses", _place_houses)
 	_step("water_mask", _update_water_mask)
 	_step("trees", _scatter)
+	_step("vestibules", _clear_vestibules)
 	_choose_spawn()
+
+
+## Сени пещер выступают из скалы (CaveVestibule): деревья и камни с их площади убираем. Без случайности — раскладка
+## всего остального мира по зерну не меняется.
+func _clear_vestibules() -> void:
+	if caves.is_empty():
+		return
+	var fps: Array = []
+	for cv in caves:
+		fps.append(CaveVestibule.footprint(cv))
+	var inside := func(p: Vector3, pad: float) -> bool:
+		for fp in fps:
+			var yaw := float(fp["yaw"])
+			var q := Vector2(p.x, p.z) - (fp["c"] as Vector2)
+			var lx := q.dot(Vector2(cos(yaw), -sin(yaw)))
+			var lz := q.dot(Vector2(sin(yaw), cos(yaw)))
+			if absf(lx) < float(fp["hw"]) + pad and absf(lz) < float(fp["hd"]) + pad:
+				return true
+		return false
+	trees = trees.filter(func(tr: Dictionary) -> bool: return not inside.call(tr["p"], 2.5))
+	rocks = rocks.filter(func(rk: Dictionary) -> bool: return not inside.call(rk["p"], 0.8 * float(rk["s"])))
 
 
 func _step(id: String, f: Callable) -> void:

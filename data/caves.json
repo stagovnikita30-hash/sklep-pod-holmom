@@ -1100,5 +1100,8 @@
    14,
    "e"
   ]
- ]
+ ],
+  "_comment_living": "entrances и chains — как в crypt.json (FOLIAGE_AND_AMBIENCE.md §11–12).",
+  "entrances": ["top"],
+  "chains": [[7.0, 9.0, 14, "hook"], [9.6, 8.2, 15, "lantern"], [5.4, 2.6, 13, "shackle"]]
 }

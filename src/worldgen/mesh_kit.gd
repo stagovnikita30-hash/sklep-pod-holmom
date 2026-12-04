@@ -129,6 +129,22 @@ func blob(center: Vector3, radius: Vector3, col: Color, rng: RandomNumberGenerat
 			quad(a, b, c, d, shade)
 
 
+## Гладкий эллипсоид (без случайной неровности, в отличие от blob): тело, голова, суставы. xf — центр и поворот.
+func ellipsoid(xf: Transform3D, radius: Vector3, col: Color, rings: int = 6, segs: int = 10) -> void:
+	var pts: Array = []
+	for j in rings + 1:
+		var row: Array = []
+		var v := PI * j / rings
+		for i in segs:
+			var u := TAU * i / segs
+			row.append(xf * Vector3(sin(v) * cos(u) * radius.x, cos(v) * radius.y, sin(v) * sin(u) * radius.z))
+		pts.append(row)
+	for j in rings:
+		var shade := col.lightened(0.06 * (1.0 - float(j) / rings)).darkened(0.16 * float(j) / rings)
+		for i in segs:
+			quad(pts[j][i], pts[j][(i + 1) % segs], pts[j + 1][(i + 1) % segs], pts[j + 1][i], shade)
+
+
 ## Добавить другой набор, сдвинув его на xf.
 func append_kit(other: MeshKit, xf: Transform3D = Transform3D.IDENTITY) -> void:
 	for i in other.verts.size():

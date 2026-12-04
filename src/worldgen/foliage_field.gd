@@ -278,6 +278,8 @@ func _collect_shapes(gen: WorldGen, data: Dictionary) -> void:
 		var fc: Vector2 = cv["facing"]
 		_add_circle(Vector2(p.x, p.z), s.cave_r, "cave")
 		_add_capsule(Vector2(p.x, p.z), Vector2(p.x, p.z) + fc * s.cave_apron, 2.6, "cave_apron")
+		var fp := CaveVestibule.footprint(cv)            # сени перед скалой: стены, осыпь, арка
+		_add_rect(fp["c"], float(fp["hw"]), float(fp["hd"]), float(fp["yaw"]), "cave_vestibule")
 	for lm in gen.landmarks:
 		if not lm.has("pos") or str(lm["kind"]) == "church":
 			continue

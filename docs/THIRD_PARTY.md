@@ -98,6 +98,8 @@
 
 Свои (синтезированы кодом команды, `tools/gen_audio.py`): `cry_groan`, `cry_groan_f`, `cry_bones`, `cry_slime`, `cry_stone`, `cry_beast`, `cry_poof`.
 
+Звуки смерти, дверей и цепей (с 04.12.2026) — свои, синтез кодом `tools/gen_death_sfx.py` (только stdlib): `death_hero`, `death_light`, `death_brute` (по 3 варианта), `door_open`, `door_close` (по 2), `door_rattle`, `chain_clink` (3), `chain_creak` (2). Сторонних записей нет.
+
 CC0 (общественное достояние). Исходники лежат в `audio_src/cc0/` (в сборку не входят), нарезка и громкость —
 `tools/make_cries.py`, изменения: вырезаны куски, сдвинута высота тона, выровнена громкость, добавлены затухания.
 Лицензия каждого звука Volvion подтверждена файлом `_readme_and_license.txt` из скачанного архива («license: Creative Commons 0»);

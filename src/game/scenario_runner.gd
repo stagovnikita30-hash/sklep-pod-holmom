@@ -230,6 +230,13 @@ func _run(s: Dictionary) -> void:
 		if arena.story != null:       # сюжетные субтитры: текст на экране и последняя отметка задания
 			st["story_text"] = arena.story.subs.current_text()
 			st["story_notice"] = arena.story.subs.notice_text()
+		var chains := arena.get_tree().get_nodes_in_group(SwingingChain.GROUP)   # цепи в любом уровне (склеп, пещеры)
+		if not chains.is_empty():
+			var hits := 0
+			for ch in chains:
+				hits += (ch as SwingingChain).hits
+			st["chains"] = chains.size()
+			st["chain_hits"] = hits
 		if arena.has_method("debug_level_state"):   # своё состояние уровня (трава верхнего мира: fol_*)
 			st.merge(arena.call("debug_level_state"), true)
 		_check(eg, st)

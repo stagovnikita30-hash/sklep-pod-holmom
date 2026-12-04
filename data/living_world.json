@@ -1,0 +1,62 @@
+{
+  "_comment": "Живой мир (FOLIAGE_AND_AMBIENCE.md §10–14): двери, вход-сени в пещеру, цепи, умный спавн врагов, звуки смерти. Метры, секунды, градусы, дБ. Каждый узел (HingedDoor, SwingingChain) берёт числа отсюда, а поля с @export можно переопределить у конкретного узла в инспекторе.",
+
+  "doors": {
+    "_comment": "Створки на петлях. open_deg — на сколько открывается; open_sec/close_sec — время хода (пружина без рывка, в конце лёгкий перехлёст overshoot); auto_radius — герой ближе — дверь открывается сама (0 — только по E); auto_close_sec — закрыть, когда рядом никого столько секунд; locked_rattle_deg — дрожь запертой створки. Звуки — события audio/sfx/<имя>.wav (+_v2…), свой AudioStreamPlayer3D у каждой двери: unit_size/max_distance — затухание по расстоянию. house_niche — глубина сеней за дверью дома (проход 1,5 м внутрь стены).",
+    "open_deg": 100.0, "open_sec": 0.95, "close_sec": 0.8, "overshoot": 0.07,
+    "auto_radius": 0.0, "auto_close_sec": 3.5, "reach": 2.3,
+    "locked_rattle_deg": 2.2,
+    "sound_open": "door_open", "sound_close": "door_close", "sound_locked": "door_rattle",
+    "volume_db": -1.0, "unit_size": 5.0, "max_distance": 34.0,
+    "house_doors": true, "house_niche": 1.5,
+    "landmark_doors_locked": true
+  },
+
+  "caves": {
+    "_comment": "Вход-сени в пещеру (стык с этапом подземелий): каменный портал выступает из подножия обрыва на depth м (пол — на выровненной площадке, рельеф не режем), ширина и высота проёма по клетке 4 м, ворота — в глубине у скалы. open — ворота открываются (за ними пока тупик-тьма); false — заперты и дребезжат. lamp — тусклый свет внутри (0 — выключен). max_shift — если подножие пологое и склон заходит в сени, они отходят от скалы наружу не дальше этого (м).",
+    "depth": 7.0, "width": 4.0, "height": 4.4, "open": false,
+    "lamp": 1.4, "chains": 3, "max_shift": 3.5
+  },
+
+  "chains": {
+    "_comment": "Подвешенные цепи (скрипт-маятник, без суставов физики): links звеньев по link_len м; damping — затухание качания (доля в секунду); stiffness — итераций выпрямления; push — сила толчка от тела (на м/с скорости); projectile_push — от стрелы и снаряда; react_radius — на каком расстоянии от цепи тело её толкает; idle_sway — слабое качание от сквозняка (0 — висит неподвижно и спит); sleep_speed — ниже этой скорости звеньев цепь засыпает и не считается. Звук: clink — звон при ударе (не чаще clink_gap с), creak — скрип в крайних точках сильного качания.",
+    "links": 10, "link_len": 0.17, "link_thick": 0.022, "gravity": 9.8, "damping": 0.55, "stiffness": 6,
+    "push": 1.4, "projectile_push": 4.5, "react_radius": 0.75, "max_speed": 7.0,
+    "idle_sway": 0.035, "sleep_speed": 0.03, "sleep_after": 1.2,
+    "sound_clink": "chain_clink", "sound_creak": "chain_creak", "clink_gap": 0.22, "clink_min_impulse": 0.6, "creak_min_swing_deg": 18.0,
+    "volume_db": -3.0, "unit_size": 4.0, "max_distance": 28.0,
+    "weights": ["hook", "shackle", "lantern"]
+  },
+
+  "spawn": {
+    "_comment": "Умный спавн: лагеря (отряды) по местам генератора — у руин, у концов мостов, на подходе к пещерам, на опушке у дороги. Запрет: safe_spawn_r вокруг точки появления героя, safe_entrance_r у входов в пещеры (и у их ворот), поселения — радиус + safe_settlement_pad. Отряд: squad_min..squad_max бойцов в круге squad_radius, доля громил brute_chance. Пробуждение (как отряд + триггер-зона Mini Ninjas): герой ближе near_dist — всегда; ближе activate_dist — если лагерь виден (need_sight) ИЛИ герой пересёк триггер на дороге в trigger_ahead м перед лагерем (радиус trigger_r). Никогда не появляться ближе min_player_dist к герою. dungeon_safe_r — зона у входа в подземелье (ключ entrances уровня): враг из данных, стоящий ближе, переносится в ближайшую точку своей комнаты вне зоны. Засыпание — дальше deactivate_dist и не в бою; убитые не возвращаются (respawn_sec 0) или возвращаются через respawn_sec, когда героя нет рядом. tick — как часто думает режиссёр (с).",
+    "enabled": true,
+    "camp_count": 7, "camp_spacing": 90.0,
+    "safe_spawn_r": 60.0, "safe_entrance_r": 22.0, "safe_settlement_pad": 25.0, "safe_stable_r": 30.0,
+    "squad_min": 2, "squad_max": 4, "squad_radius": 2.8, "brute_chance": 0.3,
+    "near_dist": 22.0, "activate_dist": 55.0, "need_sight": true, "trigger_ahead": 40.0, "trigger_r": 7.0,
+    "deactivate_dist": 115.0, "min_player_dist": 13.0, "respawn_sec": 0.0, "tick": 0.2,
+    "dungeon_safe_r": 6.0,
+    "site_weights": {"ruin": 1.0, "bridge": 0.9, "cave": 0.8, "forest": 0.6, "road": 0.4},
+    "kinds": {
+      "light": {"id": "ow_grunt", "base": "swordsman", "body": "grunt", "title": "Разбойник"},
+      "brute": {"id": "ow_brute", "base": "brute", "body": "brute", "title": "Громила"}
+    },
+    "trample_radius": 0.55
+  },
+
+  "death_sounds": {
+    "_comment": "Звуки смерти — свои, синтез tools/gen_death_sfx.py. Класс врага: brute — если вид в brute_kinds, босс, hp ≥ brute_hp или рост ≥ brute_height; иначе light. Событие <prefix><класс> (death_hero, death_light, death_brute), у каждого 3 варианта. keep_voice — записанный голос («death» из озвучки) звучит поверх; material_cries — неречевые звуки тела (кости, камень, слизь), которые остаются вместе с синтезом.",
+    "prefix": "death_", "hero": "hero", "brute_hp": 15, "brute_height": 2.3,
+    "brute_kinds": ["lab_brute", "ow_brute"], "light_kinds": [],
+    "volume_db": 0.0, "hero_volume_db": 1.0, "keep_voice": true,
+    "material_cries": ["cry_bones", "cry_stone", "cry_slime", "cry_poof"]
+  },
+
+  "models": {
+    "_comment": "Подмена процедурных моделей своими .glb: положи файл res://art/custom/<id>.glb (импортируется редактором) или user://custom/<id>.glb (грузится на ходу, без импорта). Нет файла — строится процедурная модель. Ось +Z модели — вперёд для лошади и тележки (сами повернём), низ — y=0. scale — множитель к размеру файла.",
+    "dir": "res://art/custom/", "user_dir": "user://custom/",
+    "ids": ["horse", "cart", "door_house", "door_cave_gate", "chain_link", "cave_vestibule"],
+    "scale": {}
+  }
+}

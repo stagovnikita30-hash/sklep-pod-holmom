@@ -108,6 +108,7 @@ func _physics_process(dt: float) -> void:
 	velocity.y -= _grav * dt
 	var from := global_position
 	var to := from + velocity * dt
+	SwingingChain.projectile_pass(get_tree(), from, to, velocity)    # цепи в подземельях качаются от пролетевшей стрелы
 	# стена или земля
 	var q := PhysicsRayQueryParameters3D.create(from, to, Player.LAYER_WORLD)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)

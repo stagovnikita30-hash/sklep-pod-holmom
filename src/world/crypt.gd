@@ -41,6 +41,10 @@ func build_level(spawn: String = "") -> Level:
 	_build_links()
 	var sps: Dictionary = data["spawns"]
 	var sp: Dictionary = sps.get(spawn, sps.get("door", sps.values()[0]))
+	var arrival := spawn if sps.has(spawn) else ("door" if sps.has("door") else str(sps.keys()[0]))
+	if arrival in data.get("entrances", ["door"]):     # вход в подземелье: рядом с героем враги не появляются
+		_guard = {"at": Vector2(float(sp["at"][0]), float(sp["at"][1])),
+			"r": float(ModelOverrides.cfg().get("spawn", {}).get("dungeon_safe_r", 6.0)) / _cell}
 	add_player(at(sp["at"]) + Vector3.UP * 0.1, deg_to_rad(float(sp.get("yaw", 0))))
 	_lantern()
 	_build_objects()
@@ -50,6 +54,7 @@ func build_level(spawn: String = "") -> Level:
 		Contracts.spawn_into(self, level_key)       # именные монстры по взятым заказам гильдии
 		Game.set_flag("blessed", false)             # благословение жрицы — снова, когда вернёшься из подземелья
 	_torches()
+	_chains()
 	_trial_setup()
 	Fx.prewarm(self)
 	Audio.set_zone(str(data.get("zone", "crypt")))
@@ -457,6 +462,7 @@ func _object(o: Dictionary) -> Node3D:
 		"enemy":
 			if Game.has_flag(fl("dead_" + nm)):
 				return null
+			pos = _guarded(o, pos)
 			var e := spawn_enemy(str(o["kind"]), nm, pos + Vector3.UP * 0.1, deg_to_rad(float(o.get("yaw", 180))))
 			e.leash = room_rect(str(o["room"]))
 			if e is Boss:
@@ -471,6 +477,50 @@ func _object(o: Dictionary) -> Node3D:
 
 
 ## Низкий барьер: тело не пройдёт, а ветер, огонь и взгляд проходят (слой «тела», не «мир»).
+## Зона безопасности у входа (data/living_world.json → spawn.dungeon_safe_r, ключ уровня entrances): враг, который по
+## данным стоит ближе к точке входа, переносится в ближайшую точку своей комнаты вне зоны (SpawnRules.relocate) —
+## привязь к комнате не ломается. Боссы не переносятся (их зал — сам по себе событие).
+var _guard: Dictionary = {}
+var guard_moved: Array = []
+
+
+func _guarded(o: Dictionary, pos: Vector3) -> Vector3:
+	if _guard.is_empty() or bool(combat.get("enemies", {}).get(str(o["kind"]), {}).get("boss", false)):
+		return pos
+	var c := Vector2(float(o["at"][0]), float(o["at"][1]))
+	var zc: Vector2 = _guard["at"]
+	var r := float(_guard["r"])
+	if c.distance_to(zc) >= r:
+		return pos
+	var room := str(o.get("room", ""))
+	var pts: Array = []
+	var map: Array = data["map"]
+	for row in map.size():
+		for col in str(map[row]).length():
+			if DungeonRules.cell(map, col, row) == room:
+				for d in [Vector2.ZERO, Vector2(0.3, 0.3), Vector2(-0.3, 0.3), Vector2(0.3, -0.3), Vector2(-0.3, -0.3)]:
+					pts.append(Vector2(col, row) + d)
+	var nc := SpawnRules.relocate(c, zc, r, pts)
+	guard_moved.append(str(o.get("name", "")))
+	Trace.line("spawn guard: %s %s → %s" % [str(o.get("name", "")), str(c), str(nc)])
+	return at([nc.x, nc.y])
+
+
+## Подвешенные цепи (SwingingChain) из данных уровня: "chains": [[x, z, звеньев, "груз"], …] — клетки, подвес у потолка.
+func _chains() -> void:
+	var cy := float(data.get("look", {}).get("ceiling_y", 4.0)) - 0.05
+	var k := 0
+	for c in data.get("chains", []):
+		var ch := SwingingChain.new()
+		ch.name = "Цепь-%d" % k
+		ch.links = int(c[2]) if c.size() > 2 else 14
+		ch.weight = str(c[3]) if c.size() > 3 else ""
+		ch.position = at([c[0], c[1]]) + Vector3.UP * cy
+		ch.setup()
+		add_child(ch)
+		k += 1
+
+
 func _barrier(title: String) -> Node3D:
 	var b := StaticBody3D.new()
 	b.name = title

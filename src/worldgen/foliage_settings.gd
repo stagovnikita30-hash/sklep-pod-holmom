@@ -223,3 +223,22 @@ extends Resource
 ## Облачко семян и травинок при приземлении и галопе в высокой траве.
 @export var seed_puffs := true:
 	set(v): seed_puffs = v; emit_changed()
+
+@export_group("Дальние пятна")
+## Карточки-пятна высокой травы за mid_dist (2 треугольника, к камере): луга с горы читаются фактурой.
+@export var far_cards := true:
+	set(v): far_cards = v; emit_changed()
+## До какой дальности, м (дальше — только окрашенная земля).
+@export_range(60.0, 400.0, 5.0) var far_dist := 150.0:
+	set(v): far_dist = v; emit_changed()
+## Шаг решётки, м (меньше — гуще и дороже раскладка).
+@export_range(1.5, 10.0, 0.1) var far_step := 3.0:
+	set(v): far_step = v; emit_changed()
+## Ширина карточки, м, и с какой «высокости» поляны она ставится (0..1).
+@export_range(0.5, 8.0, 0.1) var far_card_width := 3.0:
+	set(v): far_card_width = v; emit_changed()
+@export_range(0.0, 1.0, 0.01) var far_min_tall := 0.3:
+	set(v): far_min_tall = v; emit_changed()
+## Пересобрать кольцо, когда герой отошёл на столько метров.
+@export_range(5.0, 80.0, 1.0) var far_rebuild := 24.0:
+	set(v): far_rebuild = v; emit_changed()

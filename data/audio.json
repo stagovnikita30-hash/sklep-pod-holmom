@@ -659,6 +659,49 @@
       "gap": 1.0,
       "priority": 0,
       "dist": "far"
+    },
+    "death_": {
+      "_comment": "Звуки смерти по классу (tools/gen_death_sfx.py, data/living_world.json → death_sounds): герой, лёгкий враг, громила.",
+      "pitch": [
+        0.96,
+        1.04
+      ],
+      "vol": [
+        -1.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.05,
+      "priority": 2,
+      "dist": "mid"
+    },
+    "door_": {
+      "pitch": [
+        0.95,
+        1.05
+      ],
+      "vol": [
+        -1.5,
+        0.0
+      ],
+      "max": 2,
+      "gap": 0.1,
+      "priority": 1,
+      "dist": "close"
+    },
+    "chain_": {
+      "pitch": [
+        0.92,
+        1.1
+      ],
+      "vol": [
+        -2.0,
+        0.0
+      ],
+      "max": 3,
+      "gap": 0.08,
+      "priority": 0,
+      "dist": "close"
     }
   },
   "distance": {

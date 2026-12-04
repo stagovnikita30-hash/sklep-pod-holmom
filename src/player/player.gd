@@ -929,7 +929,9 @@ func _die() -> void:
 	_set_state(State.DEAD)
 	_set_lock(null)
 	view.hold_end("Death01", 0.1, 1.2)
-	Audio.play_at("death", global_position)
+	var dc := DeathSoundRules.cfg()                  # свой синтез «смерть героя» (tools/gen_death_sfx.py); нет файла — прежний
+	var dev := DeathSoundRules.event("hero", dc)
+	Audio.play_at(dev if not SfxBank.variants(dev).is_empty() else "death", global_position + Vector3.UP, float(dc.get("hero_volume_db", 0.0)))
 	Trace.line("player died")
 	died.emit()
 

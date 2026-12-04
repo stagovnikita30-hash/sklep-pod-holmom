@@ -802,7 +802,7 @@ func _die() -> void:
 	if _holder != null:
 		_holder = null
 	_go(S.DEAD)
-	_cry("death")
+	_death_sound()
 	view.hold_end("Death01", 0.08, 1.3)
 	remove_from_group("lock_target")
 	remove_from_group("hurtable")
@@ -939,7 +939,22 @@ var _bark_at := -99.0
 
 ## Выкрик: записанный голос (audio/voice/<тип>_<вид>.wav) или прежний неречевой звук.
 ## Голос — не чаще раза в 2,5 с; «больно» — через раз и вперемешку с репликой react.
-func _cry(what: String) -> void:
+## Звук смерти: свой синтез по классу врага (лёгкий / громила — DeathSoundRules, data/living_world.json) и поверх —
+## записанный голос, если он есть. Неречевой «крик» тела (кости, камень, слизь) звучит вместе с синтезом, голосовая
+## заглушка — нет. Нет файлов синтеза — как раньше, только крик.
+func _death_sound() -> void:
+	var c := DeathSoundRules.cfg()
+	var ev := DeathSoundRules.event(DeathSoundRules.klass(kind, d, c), c)
+	if SfxBank.variants(ev).is_empty():
+		_cry("death")
+		return
+	Audio.play_at(ev, global_position + Vector3.UP * _height * 0.6, float(c.get("volume_db", 0.0)))
+	var material := DeathSoundRules.keep_material_cry(str(d.get("cries", {}).get("death", "")), c)
+	if bool(c.get("keep_voice", true)) or material:
+		_cry("death", material)
+
+
+func _cry(what: String, fallback: bool = true) -> void:
 	var voiced := false
 	if _clock - _bark_at > 2.5 or what == "death":
 		var pick := what
@@ -962,7 +977,7 @@ func _cry(what: String) -> void:
 			p.play()
 			_bark_at = _clock
 			voiced = true
-	if voiced:
+	if voiced or not fallback:
 		return
 	var ev := str(d.get("cries", {}).get(what, ""))
 	if ev != "":

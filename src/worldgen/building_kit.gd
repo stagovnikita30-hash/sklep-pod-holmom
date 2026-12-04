@@ -3,7 +3,8 @@ extends RefCounted
 ## Модульные постройки средневековой Европы (GAME_BIBLE §4.2, WORLD_GEN_PLAN.md §4), собранные кодом из коробок и призм:
 ## фахверк (белёная штукатурка и тёмные балки) или камень, каменный цоколь, крутые крыши (черепица, сланец, солома),
 ## трубы, ставни, ступени к двери. Размеры: модуль стены 4 м, этаж 3,2 м, дверь 2,4 м — дом на 15–20 % крупнее
-## настоящего, чтобы герой с крупной головой не упирался в притолоку. Внутрь не войти (оболочки) — интерьеры не этап 5.
+## настоящего, чтобы герой с крупной головой не упирался в притолоку. Внутрь не войти (оболочки) — интерьеры не этап 5;
+## за дверью на петлях (HingedDoor) — сени 1,5 м, в них можно зайти (FOLIAGE_AND_AMBIENCE.md §10).
 ##
 ## Посадка (BuildingRules.seat): пол выше самой высокой точки земли под домом, цоколь уходит ниже самой низкой;
 ## порог выше 0,38 м — ступени. Столкновения: коробки стен и цоколя, призма крыши, ступени — простые формы отдельно от вида.
@@ -83,14 +84,18 @@ static func _house_body(kit: MeshKit, body: StaticBody3D, w: float, d: float, fl
 	var stone: Color = STONE[rng.randi() % STONE.size()]
 	var shutter: Color = SHUTTER[rng.randi() % SHUTTER.size()]
 	var jetty := 0.35 if floors > 1 else 0.0
+	var niche := door and doors_on()
 	for f in floors:
 		var fd := d + (jetty * 2.0 if f > 0 else 0.0)          # второй этаж нависает (как в старых городах Европы)
 		var y0 := f * FH
 		var stony := style == "stone" and f == 0
 		var wall_c := stone if stony else plaster
-		kit.cube(Vector3(0, y0 + FH * 0.5, 0), Vector3(w, FH, fd), wall_c)
+		if f == 0 and niche:
+			_niche_block(kit, body, w, fd, FH, wall_c)          # первый этаж с сенями за дверью: проход внутрь стены
+		else:
+			kit.cube(Vector3(0, y0 + FH * 0.5, 0), Vector3(w, FH, fd), wall_c)
 		if not stony:
-			_frame(kit, w, fd, y0, rng)
+			_frame(kit, w, fd, y0, rng, DOOR_W * 0.5 + 0.3 if f == 0 and niche else 0.0)
 		else:
 			_quoins(kit, w, fd, y0, stone)
 		_windows(kit, w, fd, y0, shutter, f == 0 and door, rng)
@@ -98,9 +103,15 @@ static func _house_body(kit: MeshKit, body: StaticBody3D, w: float, d: float, fl
 			kit.cube(Vector3(0, y0 + 0.08, 0), Vector3(w + 0.1, 0.22, fd + 0.1), BEAM)     # балка выноса
 	var top := floors * FH
 	var top_d := d + (jetty * 2.0 if floors > 1 else 0.0)
-	_col_box(body, Vector3(0, top * 0.5, 0), Vector3(w, top, top_d))
-	if door:
-		_door(kit, w, d)
+	if niche:
+		if floors > 1:
+			_col_box(body, Vector3(0, FH + (top - FH) * 0.5, 0), Vector3(w, top - FH, top_d))
+		_door_frame(kit, d * 0.5)
+		_add_door(body, d * 0.5, "plank", false)
+	else:
+		_col_box(body, Vector3(0, top * 0.5, 0), Vector3(w, top, top_d))
+		if door:
+			_door(kit, w, d)
 	var rh := top_d * 0.5 * tan(deg_to_rad(52.0))
 	var rc: Array = ROOF.get(roof, ROOF["tile"])
 	var roof_c: Color = rc[rng.randi() % rc.size()]
@@ -116,17 +127,26 @@ static func _house_body(kit: MeshKit, body: StaticBody3D, w: float, d: float, fl
 
 
 ## Фахверк: стойки, ригели, раскосы по модулю 2 м — тёмные балки чуть выступают из штукатурки.
-static func _frame(kit: MeshKit, w: float, d: float, y0: float, _rng: RandomNumberGenerator) -> void:
+## gap — полуширина дверного проёма на переднем фасаде (0 — проёма нет): стойки и нижние ригели его обходят.
+static func _frame(kit: MeshKit, w: float, d: float, y0: float, _rng: RandomNumberGenerator, gap: float = 0.0) -> void:
 	var e := 0.07
 	for face in 4:
 		var length := w if face < 2 else d
 		var basis := Basis(Vector3.UP, [0.0, PI, PI * 0.5, -PI * 0.5][face])
 		var off := (d * 0.5 if face < 2 else w * 0.5) + e
 		var n := maxi(2, int(round(length / 2.0)))
+		var g := gap if face == 0 else 0.0
 		for k in n + 1:
 			var x := -length * 0.5 + length * k / n
+			if g > 0.0 and absf(x) < g:
+				continue
 			kit.box(Transform3D(basis, basis * Vector3(x, y0 + FH * 0.5, off)), Vector3(0.22, FH, 0.14), BEAM)
 		for y: float in [0.12, 1.05, FH - 0.12]:
+			if g > 0.0 and y < DOOR_H + 0.3:            # ригель у проёма — два куска по бокам
+				var half := (length * 0.5 + 0.05 - g)
+				for sx: float in [-1.0, 1.0]:
+					kit.box(Transform3D(basis, basis * Vector3(sx * (g + half * 0.5), y0 + y, off)), Vector3(half, 0.2, 0.14), BEAM)
+				continue
 			kit.box(Transform3D(basis, basis * Vector3(0, y0 + y, off)), Vector3(length + 0.1, 0.2, 0.14), BEAM)
 		for k in n:                              # раскосы — в крайних пролётах
 			if k != 0 and k != n - 1:
@@ -171,6 +191,62 @@ static func _windows(kit: MeshKit, w: float, d: float, y0: float, shutter: Color
 				kit.box(Transform3D(basis, basis * Vector3(x + sd * 0.82, wy, off + 0.03)), Vector3(0.6, 1.4, 0.06), shutter)
 
 
+## Двери (data/living_world.json → doors): house_doors — настоящие створки на петлях с сенями за ними.
+static func doors_on() -> bool:
+	return bool(ModelOverrides.cfg().get("doors", {}).get("house_doors", true))
+
+
+## Блок стены высотой h с сенями за дверью: задняя часть, два простенка и перемычка над проёмом, внутри — тёмные
+## стены, потолок и дощатый пол сеней. Столкновения — те же куски, проём свободен на глубину сеней (герой входит в
+## дверь, дальше — закрытая внутренняя дверь, интерьеров пока нет).
+static func _niche_block(kit: MeshKit, body: StaticBody3D, w: float, d: float, h: float, col: Color) -> void:
+	var nd := float(ModelOverrides.cfg().get("doors", {}).get("house_niche", 1.5))
+	var nw := DOOR_W + 0.06
+	var zb := d * 0.5 - nd                       # задняя стенка сеней
+	var parts := [
+		[Vector3(0, h * 0.5, (-d * 0.5 + zb) * 0.5), Vector3(w, h, zb + d * 0.5)],                              # задняя часть
+		[Vector3(-(w * 0.5 + nw * 0.5) * 0.5, h * 0.5, d * 0.5 - nd * 0.5), Vector3(w * 0.5 - nw * 0.5, h, nd)], # простенки
+		[Vector3((w * 0.5 + nw * 0.5) * 0.5, h * 0.5, d * 0.5 - nd * 0.5), Vector3(w * 0.5 - nw * 0.5, h, nd)],
+		[Vector3(0, (DOOR_H + h) * 0.5, d * 0.5 - nd * 0.5), Vector3(nw, h - DOOR_H, nd)]]                       # над проёмом
+	for pp in parts:
+		kit.cube(pp[0], pp[1], col)
+		_col_box(body, pp[0], pp[1])
+	var inner := Color(0.12, 0.085, 0.06)
+	kit.cube(Vector3(0, DOOR_H * 0.5, zb + 0.03), Vector3(nw, DOOR_H, 0.06), inner.darkened(0.35))              # тьма за сенями
+	kit.cube(Vector3(0, DOOR_H * 0.5 + 0.1, zb + 0.08), Vector3(DOOR_W * 0.8, DOOR_H * 0.8, 0.04), inner.lightened(0.05))   # внутренняя дверь
+	for sx: float in [-1.0, 1.0]:
+		kit.cube(Vector3(sx * (nw * 0.5 - 0.02), DOOR_H * 0.5, d * 0.5 - nd * 0.5), Vector3(0.04, DOOR_H, nd), inner)
+	kit.cube(Vector3(0, DOOR_H - 0.02, d * 0.5 - nd * 0.5), Vector3(nw, 0.04, nd), inner.darkened(0.2))
+	for k in 4:                                  # пол сеней — доски
+		var px := -nw * 0.5 + nw * (k + 0.5) / 4.0
+		kit.cube(Vector3(px, 0.02, d * 0.5 - nd * 0.5), Vector3(nw / 4.0 - 0.015, 0.04, nd), WOOD.darkened(0.1 + 0.04 * (k % 2)))
+	kit.cube(Vector3(0, 0.05, d * 0.5 - 0.06), Vector3(nw + 0.2, 0.1, 0.16), PLINTH.lightened(0.08))         # порог
+
+
+## Наличник: притолока, косяки, навес над дверью — без полотна (полотно — HingedDoor).
+static func _door_frame(kit: MeshKit, z_face: float) -> void:
+	var z := z_face + 0.08
+	kit.cube(Vector3(0, DOOR_H + 0.12, z), Vector3(DOOR_W + 0.5, 0.24, 0.16), BEAM)       # притолока
+	for sx: float in [-1.0, 1.0]:
+		kit.cube(Vector3(sx * (DOOR_W * 0.5 + 0.12), DOOR_H * 0.5, z), Vector3(0.2, DOOR_H, 0.14), BEAM)
+	kit.cube(Vector3(0, DOOR_H + 0.6, z + 0.33), Vector3(DOOR_W + 1.0, 0.1, 0.8), DOOR.darkened(0.2))   # навес над дверью
+	for sx: float in [-1.0, 1.0]:                # кронштейны навеса
+		kit.box(Transform3D(Basis(Vector3.RIGHT, 0.75), Vector3(sx * (DOOR_W * 0.5 + 0.3), DOOR_H + 0.38, z + 0.2)), Vector3(0.08, 0.5, 0.08), BEAM)
+
+
+## Створка на петлях в проёме фасада z_face. locked — запертая (ориентиры: башня, мельница), иначе E открывает.
+static func _add_door(body: Node3D, z_face: float, style: String, is_locked: bool) -> HingedDoor:
+	var dr := HingedDoor.new()
+	dr.width = DOOR_W - 0.04
+	dr.height = DOOR_H - 0.02
+	dr.style = style
+	dr.locked = is_locked
+	dr.position = Vector3(0, 0.0, z_face - (0.1 if not is_locked else -0.06))
+	dr.setup("Дверь")
+	body.add_child(dr)
+	return dr
+
+
 static func _door(kit: MeshKit, _w: float, d: float) -> void:
 	var z := d * 0.5 + 0.06
 	kit.cube(Vector3(0, DOOR_H * 0.5, z), Vector3(DOOR_W, DOOR_H, 0.1), DOOR)
@@ -198,14 +274,21 @@ static func _steps(kit: MeshKit, body: StaticBody3D, d: float, rise: float, n: i
 static func _church(kit: MeshKit, body: StaticBody3D, w: float, d: float, _rng: RandomNumberGenerator) -> void:
 	var stone: Color = STONE[2]
 	var hgt := 6.4
-	kit.cube(Vector3(0, hgt * 0.5, 0), Vector3(w, hgt, d), stone)
-	_col_box(body, Vector3(0, hgt * 0.5, 0), Vector3(w, hgt, d))
+	if doors_on():
+		_niche_block(kit, body, w, d, hgt, stone)
+	else:
+		kit.cube(Vector3(0, hgt * 0.5, 0), Vector3(w, hgt, d), stone)
+		_col_box(body, Vector3(0, hgt * 0.5, 0), Vector3(w, hgt, d))
 	for k in 4:                                    # высокие стрельчатые окна вдоль нефа
 		var x := -w * 0.5 + 2.5 + k * 3.0
 		for sz: float in [-1.0, 1.0]:
 			kit.cube(Vector3(x, 3.4, sz * (d * 0.5 + 0.05)), Vector3(0.9, 2.6, 0.08), GLASS)
 			kit.cube(Vector3(x, 4.85, sz * (d * 0.5 + 0.05)), Vector3(0.5, 0.5, 0.08), GLASS)
-	_door(kit, w, d)
+	if doors_on():
+		_door_frame(kit, d * 0.5)
+		_add_door(body, d * 0.5, "iron", false)
+	else:
+		_door(kit, w, d)
 	var rh := d * 0.5 * tan(deg_to_rad(55.0))
 	kit.gable_roof(Transform3D(Basis.IDENTITY, Vector3(0, hgt, 0)), w, d, rh, 0.4, ROOF["slate"][0], stone)
 	_col_roof(body, w + 0.8, d + 0.8, rh, hgt)
@@ -322,7 +405,11 @@ static func _watchtower(kit: MeshKit, body: StaticBody3D) -> void:
 			var x := -2.2 + k * 2.2
 			kit.box(Transform3D(basis, basis * Vector3(x, h + 1.15, 2.9)), Vector3(1.0, 1.1, 0.5), s)
 		kit.box(Transform3D(basis, basis * Vector3(0, h * 0.55, 2.72)), Vector3(0.5, 1.2, 0.06), GLASS)   # бойница
-	kit.cube(Vector3(0, DOOR_H * 0.5, 2.75), Vector3(DOOR_W, DOOR_H, 0.08), DOOR)
+	if doors_on():
+		_door_frame(kit, 2.7)
+		_add_door(body, 2.7, "iron", bool(ModelOverrides.cfg().get("doors", {}).get("landmark_doors_locked", true)))
+	else:
+		kit.cube(Vector3(0, DOOR_H * 0.5, 2.75), Vector3(DOOR_W, DOOR_H, 0.08), DOOR)
 	kit.cylinder(Transform3D(Basis.IDENTITY, Vector3(1.6, h + 0.6, 1.6)), 0.07, 0.07, 3.6, 5, WOOD)          # флагшток
 	kit.cube(Vector3(2.35, h + 3.6, 1.6), Vector3(1.4, 0.8, 0.04), Color(0.62, 0.12, 0.10))
 
@@ -387,7 +474,12 @@ static func _windmill(kit: MeshKit, body: StaticBody3D) -> void:
 	_col_cyl(body, Vector3(0, 4.0, 0), 3.0, 10.0)
 	kit.cylinder(Transform3D(Basis.IDENTITY, Vector3(0, 9.5, 0)), 2.75, 2.75, 0.3, 12, BEAM)
 	kit.cone(Transform3D(Basis.IDENTITY, Vector3(0, 9.8, 0)), 2.9, 3.2, 12, ROOF["thatch"][0])
-	kit.cube(Vector3(0, DOOR_H * 0.5, 3.15), Vector3(DOOR_W, DOOR_H, 0.3), DOOR)
+	if doors_on():
+		kit.cube(Vector3(0, DOOR_H * 0.5 + 0.1, 2.98), Vector3(DOOR_W + 0.6, DOOR_H + 0.4, 0.5), s.darkened(0.08))   # выступ под дверь на круглой стене
+		_door_frame(kit, 3.23)
+		_add_door(body, 3.23, "plank", bool(ModelOverrides.cfg().get("doors", {}).get("landmark_doors_locked", true)))
+	else:
+		kit.cube(Vector3(0, DOOR_H * 0.5, 3.15), Vector3(DOOR_W, DOOR_H, 0.3), DOOR)
 	kit.cube(Vector3(0, 6.0, 2.85), Vector3(0.8, 1.0, 0.2), GLASS)
 	var sails := Spinner.new()
 	sails.name = "Крылья"
@@ -461,7 +553,9 @@ static func _great_tree(kit: MeshKit, body: StaticBody3D, rng: RandomNumberGener
 
 ## Вход в пещеру у подножия обрыва (стык с этапом 6): каменная арка, тёмный проём, уходящий в скалу, осыпь вокруг.
 ## Ось +z узла — наружу. Клетка 4 м: проём 4 × 4,4 м — по сетке модулей пещер (GAME_BIBLE §7, клетка 4 м).
-static func build_cave_mouth(cv: Dictionary) -> Node3D:
+static func build_cave_mouth(cv: Dictionary, terrain: OverworldTerrain = null) -> Node3D:
+	if not ModelOverrides.cfg().get("caves", {}).is_empty():
+		return CaveVestibule.build(cv, terrain)        # сени с воротами и цепями (FOLIAGE_AND_AMBIENCE.md §11)
 	var pos: Vector3 = cv["pos"]
 	var body := StaticBody3D.new()
 	body.name = str(cv["id"])

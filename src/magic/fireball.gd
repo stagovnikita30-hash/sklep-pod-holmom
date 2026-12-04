@@ -67,6 +67,7 @@ func _physics_process(dt: float) -> void:
 	_t += dt
 	var from := global_position
 	var to := from + velocity * dt
+	SwingingChain.projectile_pass(get_tree(), from, to, velocity)    # снаряд героя тоже качает цепи
 	# враги по пути
 	var r := float(spell.get("radius", 0.35))
 	for n in get_tree().get_nodes_in_group("hurtable"):
@@ -96,6 +97,7 @@ func _explode() -> void:
 	_done = true
 	var pos := global_position
 	var blast := float(spell.get("blast", 1.6))
+	SwingingChain.blast_at(get_tree(), pos, blast + 0.6)        # взрывная волна раскачивает цепи рядом
 	for n in get_tree().get_nodes_in_group("hurtable"):
 		var node := n as Node3D
 		if node == null or node == caster or not node.has_method("hurtbox"):

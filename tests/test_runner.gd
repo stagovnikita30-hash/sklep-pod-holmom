@@ -23,6 +23,8 @@ const TESTS := [
 	"test_worldgen_bridges", "test_horse_rules",
 	"test_foliage_data", "test_foliage_rules", "test_foliage_meshes", "test_foliage_trample", "test_foliage_masks",
 	"test_foliage_meadow", "test_foliage_clear",
+	"test_living_data", "test_death_sound_rules", "test_spawn_rules", "test_spawn_director", "test_door_curve", "test_cave_vestibule",
+	"test_model_overrides",
 ]
 
 
@@ -1820,4 +1822,222 @@ func test_foliage_clear() -> bool:
 	sys.rebuild()
 	ok(sys.field != f and not bool(sys.field.site(c.x, c.y)["ok"]), "после пересборки поля круг остался чистым")
 	sys.free()
+	return true
+
+
+# ---------------------------------------------------------------- задание 6, часть 2: живой мир (FOLIAGE_AND_AMBIENCE.md §10–14)
+
+## Конфиг живого мира читается, у всех разделов есть ключевые числа; свои звуки есть на диске.
+func test_living_data() -> bool:
+	var c := ModelOverrides.cfg()
+	for k in ["doors", "caves", "chains", "spawn", "death_sounds", "models"]:
+		ok(c.has(k), "в living_world.json есть раздел %s" % k)
+	ok(float(c["doors"]["open_deg"]) > 45.0 and float(c["doors"]["open_sec"]) > 0.2, "дверь открывается заметно и не мгновенно")
+	ok(float(c["spawn"]["safe_spawn_r"]) >= 30.0, "у точки появления широкая зона без врагов")
+	ok(int(c["chains"]["links"]) >= 4, "в цепи есть звенья")
+	for ev in ["death_hero", "death_light", "death_brute", "door_open", "door_close", "door_rattle", "chain_clink", "chain_creak"]:
+		ok(SfxBank.variants(ev).size() >= 1, "есть звук %s" % ev)
+	for ev in ["death_hero", "death_light", "death_brute"]:
+		ok(SfxBank.variants(ev).size() >= 3, "у %s несколько вариантов" % ev)
+	ok(ModelOverrides.instance("horse") == null or ModelOverrides.has("horse"), "без своего файла подмены нет")
+	ok(not ModelOverrides.has("__нет_такой_модели__"), "несуществующей подмены нет")
+	return true
+
+
+## Звуки смерти: герой, лёгкий враг и громила — разные события.
+func test_death_sound_rules() -> bool:
+	var c := DeathSoundRules.cfg()
+	eq(DeathSoundRules.event("hero", c), "death_hero", "событие героя")
+	eq(DeathSoundRules.klass("goblin", {"hp": 3}, c), "light", "гоблин — лёгкий")
+	eq(DeathSoundRules.klass("ow_brute", {"hp": 5}, c), "brute", "громила по списку")
+	eq(DeathSoundRules.klass("x", {"hp": 40}, c), "brute", "много здоровья — громила")
+	eq(DeathSoundRules.klass("x", {"hp": 3, "boss": true}, c), "brute", "босс — громила")
+	eq(DeathSoundRules.klass("x", {"hp": 3, "height": 2.6}, c), "brute", "высокий — громила")
+	eq(DeathSoundRules.event("light", c), "death_light", "событие лёгкого")
+	eq(DeathSoundRules.event("brute", c), "death_brute", "событие громилы")
+	ok(DeathSoundRules.keep_material_cry("cry_bones", c), "стук костей остаётся")
+	ok(not DeathSoundRules.keep_material_cry("cry_goblin", c), "голосовой крик не дублируется")
+	var combat := Content.load_json("res://data/combat.json")
+	var kinds := {}
+	for k in combat.get("enemies", {}):
+		kinds[DeathSoundRules.klass(k, combat["enemies"][k], c)] = true
+	ok(kinds.has("light") and kinds.has("brute"), "среди боевых видов есть и лёгкие, и громилы")
+	return true
+
+
+## Умный спавн: зоны, выбор лагерей (вне зон, с промежутком, по зерну), пробуждение, перенос у входа в подземелье.
+func test_spawn_rules() -> bool:
+	var cfg: Dictionary = ModelOverrides.cfg()["spawn"]
+	var zones := [{"c": Vector2.ZERO, "r": 60.0, "kind": "spawn"}, {"c": Vector2(200, 0), "r": 22.0, "kind": "entrance"}]
+	eq(SpawnRules.in_zone(Vector2(10, 10), zones), "spawn", "у точки появления — зона")
+	eq(SpawnRules.in_zone(Vector2(210, 0), zones), "entrance", "у входа — зона")
+	ok(SpawnRules.is_safe(Vector2(120, 0), zones), "между ними — можно")
+	var cands: Array = []
+	for i in 60:
+		var a := i * 0.7
+		cands.append({"c": Vector2(cos(a), sin(a)) * (20.0 + i * 6.0), "site": ["ruin", "bridge", "road", "forest"][i % 4], "score": 1.0})
+	var camps := SpawnRules.pick_camps(cands, zones, cfg, 7)
+	ok(camps.size() >= 2 and camps.size() <= int(cfg["camp_count"]), "лагерей сколько надо (%d)" % camps.size())
+	var sr := float(cfg["squad_radius"])
+	for c in camps:
+		var cc: Vector2 = c["c"]
+		for z in zones:
+			ok(cc.distance_to(z["c"]) >= float(z["r"]) + sr, "лагерь %s не задевает зону %s" % [c["id"], z["kind"]])
+		for m in c["members"]:
+			ok(SpawnRules.is_safe(cc + (m["off"] as Vector2), zones), "боец лагеря вне зоны")
+		ok(c["members"].size() >= int(cfg["squad_min"]) and c["members"].size() <= int(cfg["squad_max"]), "размер отряда в пределах")
+		for o in camps:
+			if o != c:
+				ok(cc.distance_to(o["c"]) >= float(cfg["camp_spacing"]), "лагеря не слиплись")
+	var again := SpawnRules.pick_camps(cands, zones, cfg, 7)
+	eq(again.size(), camps.size(), "то же зерно — столько же лагерей")
+	ok(again.size() > 0 and (again[0]["c"] as Vector2) == (camps[0]["c"] as Vector2), "то же зерно — те же места")
+	# пробуждение
+	ok(not SpawnRules.should_wake(5.0, true, true, cfg), "под носом у героя не появляются")
+	ok(SpawnRules.should_wake(float(cfg["near_dist"]) - 1.0, false, false, cfg), "рядом — просыпаются всегда")
+	ok(SpawnRules.should_wake(40.0, true, false, cfg), "видно с 40 м — просыпаются")
+	ok(not SpawnRules.should_wake(40.0, false, false, cfg), "не видно и триггер не пройден — спят")
+	ok(SpawnRules.should_wake(40.0, false, true, cfg), "прошёл триггер на дороге — просыпаются")
+	ok(not SpawnRules.should_wake(500.0, true, true, cfg), "очень далеко — спят")
+	ok(SpawnRules.should_sleep(200.0, false, cfg) and not SpawnRules.should_sleep(200.0, true, cfg), "засыпают далеко и не в бою")
+	ok(not SpawnRules.should_respawn(9999.0, 999.0, cfg) or float(cfg["respawn_sec"]) > 0.0, "убитые не возвращаются при respawn_sec 0")
+	# подземелье: враг у входа переносится внутри своей комнаты за зону
+	var pts: Array = []
+	for x in range(8, 13):
+		for z in range(11, 16):
+			pts.append(Vector2(x, z))
+	var moved := SpawnRules.relocate(Vector2(10, 13.2), Vector2(10, 14.3), 1.5, pts)
+	ok(moved.distance_to(Vector2(10, 14.3)) >= 1.5, "перенесён за зону входа (%s)" % str(moved))
+	ok(moved in pts, "перенесён в точку своей комнаты")
+	eq(SpawnRules.relocate(Vector2(10, 8), Vector2(10, 14.3), 1.5, pts), Vector2(10, 8), "дальний враг остаётся на месте")
+	return true
+
+
+## Режиссёр на мире по зерну: лагеря есть, ни один отряд не стоит в зоне; кандидаты не на воде и не на склоне.
+func test_spawn_director() -> bool:
+	var g := _world()
+	var cfg: Dictionary = ModelOverrides.cfg()["spawn"]
+	var zones := SpawnDirector.build_zones(g, cfg)
+	ok(zones.size() >= 1 + g.caves.size() + g.settlements.size(), "зоны: появление, входы, поселения")
+	var cands := SpawnDirector.candidates(g, cfg)
+	ok(cands.size() >= 5, "мест под лагеря хватает (%d)" % cands.size())
+	var camps := SpawnRules.pick_camps(cands, zones, cfg, g.seed_value)
+	ok(camps.size() >= 3, "лагерей в мире хватает (%d)" % camps.size())
+	var bad := 0
+	for c in camps:
+		for m in c["members"]:
+			if not SpawnRules.is_safe((c["c"] as Vector2) + (m["off"] as Vector2), zones):
+				bad += 1
+	eq(bad, 0, "ни одного бойца в зоне безопасности")
+	var sp := Vector2(g.spawn.x, g.spawn.z)
+	for c in camps:
+		ok((c["c"] as Vector2).distance_to(sp) >= float(cfg["safe_spawn_r"]), "лагерь далеко от точки появления")
+	return true
+
+
+## Ход двери: начало и конец точные, ход монотонный до перехлёста, перехлёст небольшой.
+func test_door_curve() -> bool:
+	ok(is_zero_approx(HingedDoor.curve(0.0, 0.07)), "начало хода — закрыта")
+	ok(is_equal_approx(HingedDoor.curve(1.0, 0.07), 1.0), "конец хода — ровно открыта")
+	var mx := 0.0
+	for i in 101:
+		mx = maxf(mx, HingedDoor.curve(i / 100.0, 0.07))
+	ok(mx > 1.0 and mx < 1.06, "перехлёст есть и небольшой (%.3f)" % mx)
+	ok(HingedDoor.curve(0.5, 0.0) == 0.5, "без перехлёста — середина в середине")
+	var d := HingedDoor.new().setup("Проба", ModelOverrides.cfg()["doors"])
+	add_child(d)
+	ok(d.get_child_count() > 0, "у двери есть створки")
+	d.set_open_now(true)
+	ok(d.is_open and d.amount >= 0.99, "сразу открытая — открыта")
+	d.set_locked(true)
+	ok(d.locked, "запирается")
+	d.queue_free()
+	return true
+
+
+## Сени пещеры: на площади нет травы, деревьев и камней; очистка не трогает рельеф и раскладку по зерну.
+func test_cave_vestibule() -> bool:
+	var g := _world()
+	if g.caves.is_empty():
+		ok(false, "в мире есть пещеры")
+		return true
+	var data := Content.load_json("res://data/overworld.json")
+	var s := FoliageSettings.new()
+	var f := FoliageField.build(g, data, s)
+	var bad_grass := 0
+	var bad_trees := 0
+	for cv in g.caves:
+		var fp := CaveVestibule.footprint(cv)
+		var cc: Vector2 = fp["c"]
+		var yaw := float(fp["yaw"])
+		for i in 5:
+			for j in 5:
+				var lx := (i / 4.0 - 0.5) * float(fp["hw"]) * 1.6
+				var lz := (j / 4.0 - 0.5) * float(fp["hd"]) * 1.6
+				var p := cc + Vector2(cos(yaw), -sin(yaw)) * lx + Vector2(sin(yaw), cos(yaw)) * lz
+				if bool(f.site(p.x, p.y).get("ok", false)):
+					bad_grass += 1
+		for tr in g.trees:
+			if Vector2((tr["p"] as Vector3).x, (tr["p"] as Vector3).z).distance_to(cc) < minf(float(fp["hw"]), float(fp["hd"])):
+				bad_trees += 1
+	eq(bad_grass, 0, "в сенях трава не растёт")
+	eq(bad_trees, 0, "в сенях нет деревьев")
+	var root := CaveVestibule.build(g.caves[0], g.t)
+	add_child(root)
+	var doors := root.find_children("*", "HingedDoor", true, false)
+	eq(doors.size(), 1, "у сеней есть ворота")
+	ok(root.find_children("*", "SwingingChain", true, false).size() >= 1, "в сенях висят цепи")
+	ok(root.find_children("*", "CollisionShape3D", true, false).size() >= 6, "у сеней есть стены, пол и свод с коллизией")
+	root.queue_free()
+	return true
+
+
+## Подмена моделей: настоящий .glb в user://custom/ ставится вместо процедурной створки и звена; без файла — процедурные.
+## Свои файлы пользователя тест не трогает: если такой уже лежит — проверка пропускается.
+func test_model_overrides() -> bool:
+	var dir := str(ModelOverrides.cfg()["models"].get("user_dir", "user://custom/"))
+	var ids := ["door_house", "chain_link"]
+	for id in ids:
+		if FileAccess.file_exists(dir + id + ".glb") or ResourceLoader.exists("res://art/custom/%s.glb" % id):
+			ok(true, "у пользователя своя %s — проверка пропущена" % id)
+			return true
+	DirAccess.make_dir_recursive_absolute(dir)
+	for id in ids:
+		var root := Node3D.new()
+		root.name = id
+		var mi := MeshInstance3D.new()
+		mi.name = "Сетка"
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.3, 0.2, 0.05)
+		mi.mesh = bm
+		root.add_child(mi)
+		mi.owner = root
+		var doc := GLTFDocument.new()
+		var st := GLTFState.new()
+		eq(doc.append_from_scene(root, st), OK, "сцена %s собрана в glTF" % id)
+		eq(doc.write_to_filesystem(st, dir + id + ".glb"), OK, "файл %s.glb записан" % id)
+		root.free()
+	ModelOverrides.reset()
+	ok(ModelOverrides.has("door_house") and ModelOverrides.path_for("door_house").begins_with("user://"), "файл найден в user://custom/")
+	var inst := ModelOverrides.instance("door_house")
+	ok(inst != null and str(inst.name) == "Модель_door_house", "модель из файла создаётся")
+	if inst != null:
+		inst.free()
+	var d := HingedDoor.new().setup("Проба-glb", ModelOverrides.cfg()["doors"])
+	add_child(d)
+	ok(d.find_children("Модель_door_house", "", true, false).size() >= 1, "створка двери — из файла")
+	d.queue_free()
+	var ch := SwingingChain.new()
+	ch.links = 6
+	add_child(ch)
+	var mmis := ch.find_children("*", "MultiMeshInstance3D", true, false)
+	ok(mmis.size() == 1 and (mmis[0] as MultiMeshInstance3D).multimesh.mesh != null, "звенья цепи есть")
+	var mesh_aabb := (mmis[0] as MultiMeshInstance3D).multimesh.mesh.get_aabb() if mmis.size() == 1 else AABB()
+	ok(mesh_aabb.size.is_equal_approx(Vector3(0.3, 0.2, 0.05)), "звено цепи — сетка из файла (%s)" % str(mesh_aabb.size))
+	ch.queue_free()
+	for id in ids:
+		DirAccess.remove_absolute(dir + id + ".glb")
+	ModelOverrides.reset()
+	ok(not ModelOverrides.has("door_house") and ModelOverrides.instance("chain_link") == null, "файлы убраны — снова процедурные модели")
+	await get_tree().process_frame
 	return true

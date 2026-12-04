@@ -8,10 +8,12 @@ extends Level
 ## Лошадь — в конюшне Подхолмья: E — купить (120), ларь рядом — овёс (45). Верхом: WASD, Shift — галоп, G — овёс, E — слезть.
 ## Трава и жизнь (FOLIAGE_AND_AMBIENCE.md): F5 — трава вкл/выкл, F7 — ветер (штиль/ветер/буря), F8 — густота.
 ## «-- --foliage=old» — старая трава этапа 5 для сравнения, «--foliage=off» — без травы.
+## Живой мир (§10–14 того же документа): двери домов по E, сени пещер с воротами и цепями, лагеря врагов (F9 — вкл/выкл;
+## «--spawn=on|off»; в сценариях по умолчанию выключены — включает команда lab_spawn_on).
 
 const DATA := "res://data/overworld.json"
 const FOLIAGE := "res://data/foliage.tres"
-const HERO_KEYS := "F1 — новый мир   F2 — +200 монет   F3 — к следующему месту   F4 — +1 овёс\nE — купить/сесть/слезть   Shift — галоп   G — покормить (×2 на 60 с)\nF5 — трава вкл/выкл   F7 — ветер   F8 — густота травы"
+const HERO_KEYS := "F1 — новый мир   F2 — +200 монет   F3 — к следующему месту   F4 — +1 овёс\nE — купить/сесть/слезть, открыть дверь   Shift — галоп   G — покормить (×2 на 60 с)\nF5 — трава вкл/выкл   F7 — ветер   F8 — густота травы   F9 — враги вкл/выкл"
 
 var data: Dictionary = {}
 var seed_value := 7
@@ -28,6 +30,9 @@ var ambience: FoliageAmbience
 var _fol_ms := {}                        # время сборки травы: поле, деревья, кусты (мс)
 var horse: Horse
 var oat_bin: OatBin
+var spawner: SpawnDirector               # лагеря врагов (FOLIAGE_AND_AMBIENCE.md §12)
+var spawn_on := true                     # --spawn=on|off; в сценариях по умолчанию off
+var far_cards: FoliageFarCards           # дальние пятна травы (силуэт лугов на 60–150 м)
 var places: Array = []        # {name, stand: Vector3, look: Vector3}
 var build_ms := 0
 var _place_i := -1
@@ -46,6 +51,11 @@ func build_level(_spawn: String = "") -> Level:
 			seed_value = a.trim_prefix("--seed=").to_int()
 		elif a.begins_with("--foliage="):
 			foliage_mode = a.trim_prefix("--foliage=")
+		elif a.begins_with("--scenario="):
+			spawn_on = false                     # проверки идут по своим маршрутам — враги только по команде
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--spawn="):
+			spawn_on = a.trim_prefix("--spawn=") != "off"
 	foliage_settings = load(FOLIAGE) as FoliageSettings
 	if foliage_settings == null:
 		foliage_settings = FoliageSettings.new()
@@ -75,6 +85,10 @@ func regenerate(s: int) -> void:
 	if foliage != null:
 		foliage.queue_free()
 		foliage = null
+	_free_spawner()
+	if far_cards != null:
+		far_cards.queue_free()
+		far_cards = null
 	if ambience != null:
 		ambience.queue_free()
 		ambience = null
@@ -104,7 +118,7 @@ func regenerate(s: int) -> void:
 		if str(lm["kind"]) != "church":
 			world_root.add_child(BuildingKit.build_landmark(lm, terrain))
 	for cv in gen.caves:
-		world_root.add_child(BuildingKit.build_cave_mouth(cv))
+		world_root.add_child(BuildingKit.build_cave_mouth(cv, terrain))
 	var bcfg: Dictionary = data.get("bridges", {})
 	for br in gen.bridges:
 		world_root.add_child(BridgeKit.build(br, terrain, bcfg))
@@ -126,6 +140,11 @@ func regenerate(s: int) -> void:
 		foliage.target = player
 		ambience = FoliageAmbience.new().setup(foliage, world_root)
 		add_child(ambience)
+		far_cards = FoliageFarCards.new().setup(foliage)
+		add_child(far_cards)
+	spawner = SpawnDirector.new().setup(self, gen, ModelOverrides.cfg().get("spawn", {}))
+	spawner.enabled = spawn_on and bool(spawner.cfg.get("enabled", true))
+	add_child(spawner)
 	horizon = HorizonLayers.new().build(data.get("horizon", {}), s)
 	add_child(horizon)
 	_collect_places()
@@ -413,7 +432,8 @@ func _build_panel() -> void:
 ## Команды для сценариев проверки (tests/scenarios/overworld_*.json): флаг Game → действие, флаг снимается.
 const COMMANDS := ["lab_goto_horse", "lab_goto_next", "lab_regen", "lab_road_run", "lab_foliage_meadow", "lab_foliage_shore",
 	"lab_foliage_forest", "lab_foliage_off", "lab_foliage_on", "lab_horse_meadow", "lab_cart", "lab_wind_storm",
-	"lab_density_half", "lab_density_full", "lab_clear_here"]
+	"lab_density_half", "lab_density_full", "lab_clear_here", "lab_spawn_on", "lab_spawn_off", "lab_goto_camp", "lab_goto_door",
+	"lab_open_door", "lab_goto_cave", "lab_walk_chain", "lab_shoot_chain", "lab_far_view"]
 
 
 func _commands() -> void:
@@ -449,6 +469,29 @@ func _commands() -> void:
 			"lab_clear_here":                           # как открытие входа в пещеру: круг 4 м вокруг героя без травы
 				if foliage != null:
 					foliage.clear_area(player.global_position, 4.0)
+			"lab_spawn_on", "lab_spawn_off":
+				spawn_on = c == "lab_spawn_on"
+				if spawner != null:
+					spawner.enabled = spawn_on
+			"lab_goto_camp":
+				_goto_camp()
+			"lab_goto_door":
+				_goto_door()
+			"lab_open_door":
+				var dr := _nearest_door()
+				if dr != null:
+					dr.interact(player)
+			"lab_goto_cave":
+				_goto_cave()
+			"lab_walk_chain":
+				_walk_chain()
+			"lab_shoot_chain":
+				var ch := _nearest_chain()
+				if ch != null:
+					var mid := ch.global_position + Vector3.DOWN * ch.length() * 0.6
+					SwingingChain.projectile_pass(get_tree(), mid + Vector3(-3, 0, 0.1), mid + Vector3(3, 0, 0.1), Vector3(24, 0, 0))
+			"lab_far_view":
+				_far_view()
 
 
 ## Поле травы, по которому сейчас растёт трава (после пересборки F8 — новое).
@@ -560,9 +603,12 @@ func _road_run() -> void:
 
 ## Для сценариев (expect_game) и журнала: состояние травы вокруг героя.
 func debug_level_state() -> Dictionary:
+	var live := living_state() if player != null else {}
 	if foliage == null:
-		return {"fol_enabled": false}
+		live["fol_enabled"] = false
+		return live
 	var st := foliage.debug_state()
+	st.merge(live)
 	if ambience != null:
 		st["fol_smokes"] = ambience.smokes.size()
 		st["fol_pollen"] = ambience.pollen.emitting and ambience.pollen.amount_ratio > 0.0
@@ -602,6 +648,12 @@ func _process(dt: float) -> void:
 			"" if foliage.enabled else "   (выключена)"]
 	elif foliage_mode != "new":
 		_panel.text += "\nтрава: %s" % ("старая (этап 5)" if foliage_mode == "old" else "выключена")
+	var ls := living_state()
+	_panel.text += "\nдвери %d (открыто %d)   цепи %d (качается %d)   дальних пятен %d" % [int(ls["doors"]), int(ls["doors_open"]),
+		int(ls["chains"]), int(ls["chains_awake"]), int(ls.get("far_cards", 0))]
+	if spawner != null:
+		_panel.text += "\nвраги: %s   лагерей %d, бодрствует %d, разбито %d, живых %d" % ["вкл" if spawner.enabled else "выкл (F9)",
+			int(ls["spawn_camps"]), int(ls["spawn_awake"]), int(ls["spawn_cleared"]), int(ls["spawn_alive"])]
 
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -626,6 +678,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 		KEY_F7:
 			if foliage != null:
 				Game.toast.emit("Ветер: " + foliage.cycle_wind())
+		KEY_F9:
+			spawn_on = not spawn_on
+			if spawner != null:
+				spawner.enabled = spawn_on
+			Game.toast.emit("Враги " + ("есть" if spawn_on else "выключены"))
 		KEY_F8:
 			if foliage != null:
 				var steps := [1.0, 0.5, 1.5]
@@ -635,3 +692,203 @@ func _unhandled_input(ev: InputEvent) -> void:
 						i = k
 				foliage_settings.density = steps[(i + 1) % steps.size()]
 				Game.toast.emit("Густота травы ×%.1f" % foliage_settings.density)
+
+
+# ---------------------------------------------------------------- живой мир: двери, сени, цепи, враги
+
+func _free_spawner() -> void:
+	if spawner == null:
+		return
+	for c in spawner.camps:
+		for e in c.get("nodes", []):
+			if e != null and is_instance_valid(e):
+				enemies.erase(e)
+				(e as Node).queue_free()
+	spawner.queue_free()
+	spawner = null
+
+
+func _doors() -> Array:
+	return get_tree().get_nodes_in_group("interactable").filter(func(n: Node) -> bool: return n is HingedDoor)
+
+
+func _nearest_door(only_unlocked: bool = true) -> HingedDoor:
+	var best: HingedDoor = null
+	var bd := INF
+	for n in _doors():
+		var dr := n as HingedDoor
+		if only_unlocked and dr.locked:
+			continue
+		var d := dr.global_position.distance_to(player.global_position)
+		if d < bd:
+			bd = d
+			best = dr
+	return best
+
+
+func _nearest_chain() -> SwingingChain:
+	var best: SwingingChain = null
+	var bd := INF
+	for n in get_tree().get_nodes_in_group(SwingingChain.GROUP):
+		var d := (n as Node3D).global_position.distance_to(player.global_position)
+		if d < bd:
+			bd = d
+			best = n as SwingingChain
+	return best
+
+
+## Герой — перед дверью ближайшего к точке появления дома (2,6 м от проёма), лицом к ней.
+func _goto_door() -> void:
+	var best: HingedDoor = null
+	var bd := INF
+	for n in _doors():
+		var dr := n as HingedDoor
+		if dr.locked:
+			continue
+		var d := dr.global_position.distance_to(gen.spawn)
+		if d < bd:
+			bd = d
+			best = dr
+	if best == null:
+		return
+	var out := best.global_basis.z.normalized()
+	_teleport(best.global_position + out * 2.6, best.global_position)
+	Trace.line("lab door %s" % str(best.get_parent().name))
+
+
+## Герой — перед аркой сеней первой пещеры (снаружи, 3 м), лицом внутрь.
+func _goto_cave() -> void:
+	if gen.caves.is_empty():
+		return
+	var cv: Dictionary = gen.caves[0]
+	var p: Vector3 = cv["pos"]
+	var fc: Vector2 = cv["facing"]
+	var depth := float(CaveVestibule.cfg().get("depth", 7.0)) + float(CaveVestibule.cfg().get("max_shift", 3.5))
+	var stand := p + Vector3(fc.x, 0, fc.y) * (depth + 3.0)
+	_teleport(stand, p)
+	Trace.line("lab cave %s at %s" % [str(cv["id"]), str(p)])
+
+
+## Герой — в 1,3 м перед ближайшей цепью (по оси сеней), лицом к ней: дальше сценарий ведёт его сквозь цепь.
+func _walk_chain() -> void:
+	var ch := _nearest_chain()
+	if ch == null:
+		return
+	var cp := ch.global_position
+	var fwd: Vector3 = (ch.get_parent() as Node3D).global_basis.z.normalized() if ch.get_parent() is Node3D else Vector3.BACK
+	var stand := cp + fwd * 1.3
+	var floor_y := cp.y - ch.length() - 1.0
+	var q := PhysicsRayQueryParameters3D.create(Vector3(stand.x, cp.y - 0.3, stand.z), Vector3(stand.x, cp.y - 8.0, stand.z), Player.LAYER_WORLD)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		floor_y = (hit["position"] as Vector3).y
+	if horse != null and horse.rider != null:
+		horse.dismount()
+	player.global_position = Vector3(stand.x, floor_y + 0.2, stand.z)
+	player.velocity = Vector3.ZERO
+	var yaw := atan2(fwd.x, fwd.z)                  # спиной к выходу — лицом к цепи
+	player.facing_yaw = yaw
+	player.rotation.y = yaw
+	player.reset_physics_interpolation()
+	if camera_rig != null:
+		camera_rig.yaw = yaw + 0.5
+		camera_rig.snap()
+
+
+## Герой — у ближайшего к точке появления лагеря: на ~0,8 activate_dist, лицом к лагерю.
+func _goto_camp() -> void:
+	if spawner == null or spawner.camps.is_empty():
+		return
+	var c := spawner.nearest_camp(Vector2(gen.spawn.x, gen.spawn.z))
+	var cc: Vector2 = c["c"]
+	var want := float(spawner.cfg.get("activate_dist", 55.0)) * 0.8
+	var stand := _stand_near(Vector3(cc.x, float(c["y"]), cc.y), want)
+	var s2 := Vector2(stand.x, stand.z)
+	if SpawnRules.in_zone(s2, spawner.zones) != "" or s2.distance_to(cc) > float(spawner.cfg.get("activate_dist", 55.0)):
+		var away := (s2 - cc).normalized() if s2.distance_to(cc) > 1.0 else Vector2(1, 0)
+		s2 = cc + away * want
+		stand = Vector3(s2.x, 0, s2.y)
+	_teleport(stand, Vector3(cc.x, float(c["y"]), cc.y))
+	Trace.line("lab camp %s (%s) d=%.0f" % [str(c["id"]), str(c["site"]), s2.distance_to(cc)])
+
+
+## С возвышенности — на дальние луга (снимок дальних пятен травы): перебор мест через 40 м и 8 направлений; лучшее —
+## где в секторе 50–150 м больше всего высокой травы и откуда смотреть сверху. Направление — по нему, камера чуть вниз.
+func _far_view() -> void:
+	var f := _field()
+	if f == null:
+		return
+	var s := foliage.settings if foliage != null else FoliageSettings.new()
+	var best := Vector3.INF
+	var best_dir := Vector2(0, -1)
+	var best_score := -INF
+	var x := -gen.play
+	while x <= gen.play:
+		var z := -gen.play
+		while z <= gen.play:
+			var h := terrain.height(x, z)
+			if terrain.water_at(x, z) < h and terrain.slope(x, z) < 0.45 and not terrain.is_busy(x, z):
+				for k in 8:
+					var a := TAU * k / 8.0
+					var d := Vector2(cos(a), sin(a))
+					var tall := 0
+					var drop := 0.0
+					for i in 12:
+						var q := Vector2(x, z) + d * lerpf(55.0, 145.0, i / 11.0)
+						var si := f.site(q.x, q.y)
+						if bool(si.get("ok", false)) and float(si.get("tall", 0.0)) >= s.far_min_tall:
+							tall += 1
+						drop += h - terrain.height(q.x, q.y)
+					var score := tall + clampf(drop / 12.0, -10.0, 15.0) * 0.4
+					if tall >= 4 and score > best_score:
+						best_score = score
+						best = Vector3(x, h, z)
+						best_dir = d
+			z += 40.0
+		x += 40.0
+	if best == Vector3.INF:
+		return
+	_teleport(best, best + Vector3(best_dir.x, 0, best_dir.y) * 100.0)
+	if camera_rig != null:
+		camera_rig.pitch = -0.22
+		camera_rig.snap()
+	Trace.line("lab far view %s score %.1f" % [str(best), best_score])
+
+
+func living_state() -> Dictionary:
+	var st := {}
+	var doors := _doors()
+	var open := 0
+	for n in doors:
+		if (n as HingedDoor).is_open:
+			open += 1
+	st["doors"] = doors.size()
+	st["doors_open"] = open
+	var nd := _nearest_door(false)
+	st["door_amount"] = snappedf(nd.amount, 0.01) if nd != null else 0.0
+	st["door_near_d"] = snappedf(nd.global_position.distance_to(player.global_position), 0.1) if nd != null else -1.0
+	# с какой стороны проёма герой: > 0 — снаружи (ось +Z двери смотрит на улицу), < 0 — внутри сеней
+	st["door_side"] = snappedf((player.global_position - nd.global_position).dot(nd.global_basis.z.normalized()), 0.01) if nd != null else 0.0
+	var chains := get_tree().get_nodes_in_group(SwingingChain.GROUP)
+	var awake := 0
+	var hits := 0
+	var swing := 0.0
+	for n in chains:
+		var ch := n as SwingingChain
+		if not ch.asleep:
+			awake += 1
+		hits += ch.hits
+		swing = maxf(swing, ch.swing_deg)
+	st["chains"] = chains.size()
+	st["chains_awake"] = awake
+	st["chain_hits"] = hits
+	st["chain_swing"] = snappedf(swing, 0.1)
+	if spawner != null:
+		var ss := spawner.debug_state()
+		for k in ss:
+			st["spawn_" + str(k)] = ss[k]
+		st["spawn_in_zones"] = spawner.enemies_in_zones()
+		st["spawn_enabled"] = spawner.enabled
+	if far_cards != null:
+		st["far_cards"] = far_cards.count
+	return st

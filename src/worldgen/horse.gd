@@ -4,7 +4,7 @@ extends CharacterBody3D
 ## WASD — ехать (поворачивает к направлению относительно камеры, а не идёт боком), Shift — галоп,
 ## G — покормить овсом (×2 скорости ровно на 60 с, пока сыта — новый овёс не берёт).
 ## Не прыгает с обрывов выше ledge_drop и не заходит в воду глубже water_max_depth; круче max_slope_deg — стена.
-## Тело — временное, из коробок (своё); ноги качаются по шагу. Правила — HorseRules.
+## Тело — своё, из гладких объёмов (или art/custom/horse.glb); ноги качаются по шагу. Правила — HorseRules.
 
 const RIDER_DROP := 0.55      # насколько ниже седла ставится герой (поза «сидя»: таз на седле)
 
@@ -186,43 +186,57 @@ func _floor_y(p: Vector3) -> float:
 	return (hit["position"] as Vector3).y
 
 
-# ---------------------------------------------------------------- тело (временное, своё)
+# ---------------------------------------------------------------- тело (своё, округлое; или art/custom/horse.glb)
 
+## Тело из гладких объёмов (эллипсоиды, конусы-цилиндры) с шарнирами головы и ног под шаг. Если положен свой файл
+## horse.glb (ModelOverrides, data/living_world.json → models) — ставится он, повернутый мордой вперёд (−Z игры).
 func _build_body() -> void:
+	var custom := ModelOverrides.instance("horse")
+	if custom != null:
+		custom.rotation.y = PI                          # у файла вперёд +Z, у лошади вперёд −Z
+		add_child(custom)
+		return
 	var coat := Color(0.42, 0.27, 0.16)
 	var dark := Color(0.16, 0.11, 0.08)
+	var leather := Color(0.30, 0.16, 0.09)
 	var kit := MeshKit.new()
-	kit.box(Transform3D(Basis.IDENTITY, Vector3(0, 1.32, 0)), Vector3(0.78, 0.8, 2.0), coat)                     # туловище
-	kit.box(Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, 1.38, 0.95)), Vector3(0.74, 0.74, 0.5), coat.lightened(0.03))
-	kit.box(Transform3D(Basis.IDENTITY, Vector3(0, 1.74, 0.05)), Vector3(0.84, 0.16, 0.8), Color(0.30, 0.16, 0.09))   # седло
-	kit.box(Transform3D(Basis.IDENTITY, Vector3(0, 1.4, 0.05)), Vector3(0.9, 0.5, 0.05), Color(0.55, 0.12, 0.10))    # чепрак
+	kit.ellipsoid(Transform3D(Basis.IDENTITY, Vector3(0, 1.31, 0.02)), Vector3(0.37, 0.39, 0.86), coat)          # бочка
+	kit.ellipsoid(Transform3D(Basis(Vector3.RIGHT, 0.18), Vector3(0, 1.38, -0.68)), Vector3(0.36, 0.43, 0.42), coat.lightened(0.03))  # грудь
+	kit.ellipsoid(Transform3D(Basis.IDENTITY, Vector3(0, 1.39, 0.70)), Vector3(0.39, 0.41, 0.44), coat)          # круп
+	for sx: float in [-1.0, 1.0]:                                                                                   # плечи и бёдра — под ноги
+		kit.ellipsoid(Transform3D(Basis.IDENTITY, Vector3(sx * 0.2, 1.17, -0.68)), Vector3(0.15, 0.3, 0.2), coat)
+		kit.ellipsoid(Transform3D(Basis.IDENTITY, Vector3(sx * 0.21, 1.2, 0.76)), Vector3(0.17, 0.32, 0.25), coat)
+	kit.ellipsoid(Transform3D(Basis.IDENTITY, Vector3(0, 1.69, 0.05)), Vector3(0.36, 0.1, 0.36), leather)         # седло
+	kit.ellipsoid(Transform3D(Basis.IDENTITY, Vector3(0, 1.76, 0.33)), Vector3(0.24, 0.08, 0.08), leather.darkened(0.1))   # задняя лука
+	kit.ellipsoid(Transform3D(Basis.IDENTITY, Vector3(0, 1.77, -0.25)), Vector3(0.12, 0.08, 0.07), leather.darkened(0.1))  # передняя лука
+	kit.box(Transform3D(Basis.IDENTITY, Vector3(0, 1.42, 0.05)), Vector3(0.82, 0.48, 0.04), Color(0.55, 0.12, 0.10))    # чепрак (ткань)
 	for sx: float in [-1.0, 1.0]:
-		kit.box(Transform3D(Basis.IDENTITY, Vector3(sx * 0.47, 1.05, 0.05)), Vector3(0.04, 0.5, 0.04), dark)             # путлище
-		kit.box(Transform3D(Basis.IDENTITY, Vector3(sx * 0.47, 0.78, 0.05)), Vector3(0.12, 0.05, 0.16), Color(0.6, 0.6, 0.62))
-	kit.box(Transform3D(Basis(Vector3.RIGHT, -0.5), Vector3(0, 1.35, -1.08)), Vector3(0.14, 0.7, 0.14), dark)        # хвост
-	var body := kit.instance("Тело")
-	add_child(body)
+		kit.box(Transform3D(Basis.IDENTITY, Vector3(sx * 0.44, 1.05, 0.05)), Vector3(0.03, 0.5, 0.04), dark)               # путлище
+		kit.cylinder(Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(sx * 0.44, 0.79, 0.05)), 0.07, 0.07, 0.04, 8, Color(0.6, 0.6, 0.62))
+	kit.cylinder(Transform3D(Basis(Vector3.RIGHT, 2.55), Vector3(0, 1.62, 1.08)), 0.1, 0.035, 0.85, 8, dark)    # хвост
+	add_child(kit.instance("Тело"))
 	_head = Node3D.new()
 	_head.name = "Голова"
 	_head.position = Vector3(0, 1.55, -0.85)
 	var hk := MeshKit.new()
-	hk.box(Transform3D(Basis(Vector3.RIGHT, 0.75), Vector3(0, 0.32, -0.2)), Vector3(0.36, 0.95, 0.42), coat)        # шея
-	hk.box(Transform3D(Basis(Vector3.RIGHT, 0.75), Vector3(0, 0.36, -0.12)), Vector3(0.1, 0.9, 0.2), dark)          # грива
-	hk.box(Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(0, 0.72, -0.62)), Vector3(0.3, 0.32, 0.66), coat)       # морда
-	hk.box(Transform3D(Basis.IDENTITY, Vector3(0, 0.62, -0.95)), Vector3(0.26, 0.2, 0.16), dark)
+	hk.cylinder(Transform3D(Basis(Vector3.RIGHT, -0.72), Vector3(0, -0.05, 0.12)), 0.25, 0.15, 1.0, 10, coat)      # шея
+	hk.cylinder(Transform3D(Basis(Vector3.RIGHT, -0.72), Vector3(0, 0.1, 0.24)), 0.06, 0.035, 0.95, 6, dark)      # грива
+	hk.ellipsoid(Transform3D(Basis(Vector3.RIGHT, -0.4), Vector3(0, 0.72, -0.6)), Vector3(0.15, 0.16, 0.36), coat)  # голова
+	hk.ellipsoid(Transform3D(Basis.IDENTITY, Vector3(0, 0.6, -0.9)), Vector3(0.13, 0.11, 0.1), dark)              # храп
 	for sx: float in [-1.0, 1.0]:
-		hk.box(Transform3D(Basis.IDENTITY, Vector3(sx * 0.09, 0.98, -0.42)), Vector3(0.07, 0.18, 0.06), coat.darkened(0.1))   # уши
-		hk.box(Transform3D(Basis.IDENTITY, Vector3(sx * 0.155, 0.78, -0.58)), Vector3(0.02, 0.06, 0.06), Color(0.05, 0.04, 0.03))   # глаза
+		hk.cone(Transform3D(Basis(Vector3.FORWARD, sx * 0.15), Vector3(sx * 0.09, 0.86, -0.42)), 0.045, 0.19, 6, coat.darkened(0.1))   # уши
+		hk.ellipsoid(Transform3D(Basis.IDENTITY, Vector3(sx * 0.14, 0.78, -0.6)), Vector3(0.025, 0.035, 0.035), Color(0.05, 0.04, 0.03))  # глаза
 	_head.add_child(hk.instance("Вид"))
 	add_child(_head)
 	for leg in 4:
 		var pivot := Node3D.new()
 		pivot.name = "Нога%d" % leg
-		pivot.position = Vector3(0.24 if leg % 2 == 0 else -0.24, 1.0, -0.72 if leg < 2 else 0.78)
+		pivot.position = Vector3(0.22 if leg % 2 == 0 else -0.22, 1.0, -0.68 if leg < 2 else 0.78)
 		var lk := MeshKit.new()
-		lk.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.28, 0)), Vector3(0.18, 0.6, 0.22), coat)
-		lk.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.74, 0)), Vector3(0.12, 0.42, 0.13), coat.darkened(0.1))
-		lk.box(Transform3D(Basis.IDENTITY, Vector3(0, -0.96, 0.01)), Vector3(0.16, 0.1, 0.18), dark)                  # копыто
+		lk.cylinder(Transform3D(Basis.IDENTITY, Vector3(0, -0.58, 0)), 0.065, 0.11, 0.62, 8, coat)                   # бедро/предплечье
+		lk.ellipsoid(Transform3D(Basis.IDENTITY, Vector3(0, -0.58, 0)), Vector3(0.07, 0.07, 0.075), coat.darkened(0.05))   # колено
+		lk.cylinder(Transform3D(Basis.IDENTITY, Vector3(0, -0.9, 0.005)), 0.055, 0.06, 0.33, 8, coat.darkened(0.1))   # пясть
+		lk.cylinder(Transform3D(Basis.IDENTITY, Vector3(0, -1.0, 0.01)), 0.085, 0.07, 0.11, 8, dark)                  # копыто
 		pivot.add_child(lk.instance("Вид"))
 		add_child(pivot)
 		_legs.append(pivot)
