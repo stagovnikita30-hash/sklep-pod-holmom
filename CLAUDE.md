@@ -1,20 +1,40 @@
-# Приключение (рабочее название) — заметки для Claude Code
+# «Склеп под холмом» (переделка) — заметки для Claude Code
 
 3D экшен-приключение в жанре Зельды: бой мечом и щитом, магия на клавишах, мир, подземелья, диалоги.
-Godot 4.7.2, GDScript. Сдаём на Dungeon GameJam SU 2026: заморозка возможностей 1.12, джем 3–5.12, сдача 5.12 в 13:00.
+Godot 4.7.2, GDScript. Dungeon GameJam SU 2026: сдача 5.12 (время — 13:00 или 14:00, уточняется у капитана).
 Пользователь (капитан) — новичок, общение на русском.
 
 **Отчёты капитану** — коротко, простым языком, без технических слов (без имён файлов, функций, констант, если без них можно).
-В конце отчёта всегда: что капитану проверить самому и какой вопрос к нему (если есть).
+В конце каждого отчёта: что капитану проверить самому и один вопрос к нему.
 
-**В начале сессии прочитай docs/HANDOFF.md** (последний раздел первым). План этапов — docs/PLAN.md, исследование — docs/RESEARCH.md.
+**В начале сессии прочитай** (в этом порядке): `SESSION_LOG.md` (новая запись сверху), `ROADMAP.md`, `GAME_BIBLE.md`;
+темы по надобности — `STORY_AND_QUESTS.md`, `CHARACTER_PIPELINE.md`, `WORLD_GEN_PLAN.md`, `FOLIAGE_AND_AMBIENCE.md`,
+`COMBAT_AND_AI.md`, `DUNGEONS_AND_PUZZLES.md`, `docs/refs/REFS_NOTES.md`, `docs/VOICE_PIPELINE.md`.
+`docs/HANDOFF.md`, `docs/PLAN.md` — история джем-версии до переделки. Промты этапов капитана — `C:\Users\LENOVO\Desktop\промты\`.
+Заметки прошлого аккаунта Claude — `C:\Users\LENOVO\.claude\projects\C--UE\memory\` (главная — `adventure-rework-bible.md`).
 
 ## Где что лежит
 
-- Эта папка `C:\GD\adventure` — git worktree, ветка `adventure`. Сюда — вся новая игра.
-- `C:\GD\slovoplet` (ветка `main`, метка `turnbased-final`) — старая пошаговая игра, **запасной вариант на джем. Не трогать.**
-  Там же по расписанию дописывается её озвучка.
-- Старый код смотреть так: `git show turnbased-final:src/view/spell_fx.gd`. Что из старого оставлено — docs/HANDOFF.md.
+- Эта папка `C:\GD\adventure_rework` — git worktree, ветка `rework`. Вся работа — здесь.
+- **Не трогать:** `C:\GD\adventure` (ветка `adventure`, джем-версия), `C:\GD\slovoplet` (ветка `main`, другая игра;
+  в ней же общая папка `.git`), `C:\Work_Refs` (референсы Mini Ninjas и Ghost of a Tale — только смотреть: идеи, числа,
+  пропорции; ни один файл и ничего сделанного из них в проект не попадает, GAME_BIBLE §1).
+- Свои модели капитана: `C:\Users\LENOVO\Desktop\3 д модельки\` (.glb без скелета), входящие — `C:\Users\LENOVO\Desktop\model_inbox\`.
+  В игру — через `art/custom/<id>.glb` (список id — `art/custom/README.md`).
+- Старый код пошаговой игры: `git show turnbased-final:src/view/spell_fx.gd`.
+
+## Git и GitHub
+
+- Коммитить локально после каждого законченного куска. В конце сообщения: `Co-Authored-By: Claude <noreply@anthropic.com>`.
+- Открытый репозиторий github.com/stagovnikita30-hash/sklep-pod-holmom, удалённый адрес называется `github` (не `origin`).
+  Отправка — `git push github rework:main`, **только по команде капитана**. Ветки `main` и `adventure` не отправлять никогда.
+  Новый релиз — только по команде капитана.
+- Вход в GitHub хранится в git на этом компьютере; токен никогда не печатать.
+- Ключ озвучки `GEMINI_API_KEY` — только из переменной окружения, значение не выводить.
+- Если Dialogic после импорта опустошил `dtl_directory` в `project.godot` — вернуть: `git checkout -- project.godot`.
+- Python на Windows пишет CRLF и портит пути с обратной косой: файлы писать с `newline='\n'`, сложные скрипты — отдельным файлом,
+  не через heredoc.
+- Не ломать готовые системы: сюжет, озвучка, персонажи, мир, растительность, бой, подземелье «Инкубатор».
 
 ## Жанр, а не копия
 
@@ -40,6 +60,14 @@ Godot 4.7.2, GDScript. Сдаём на Dungeon GameJam SU 2026: заморозк
 ## Проверка
 
 - `tools\check.bat` — импорт и тесты (`tests/test_runner.gd`). Каждый тест заканчивается `return true`. Новый тест — строка в `TESTS`.
+  Гонять с ограничением времени: при ошибке разбора GDScript Godot не выходит.
+- `python -I -X utf8 tools/check_refs_clean.py` — в проекте нет копий референсов (вызывается и из `tools\build.bat`).
+- Один сценарий без кражи фокуса: `powershell -ExecutionPolicy Bypass -File tools\shot_quiet.ps1 -GameArgs "--scenario=res://tests/scenarios/X.json --out=C:/папка"`
+  (в `--out` — прямые косые). Провалы — в `trace.jsonl` папки; лог игры — `%APPDATA%\Adventure\logs\trace.log`.
+  Если прогон прерван — удалить оставшийся `override.cfg`. Известно падают `story` и `companion` (до переделки).
+- Тестовые сцены: `scenes/test/dungeon_lab.tscn`, `overworld_lab.tscn`, `combat_lab.tscn`, `character_lab.tscn`.
+- Сборка: `tools\build.bat`. .exe локально блокирует Smart App Control — сборку проверять подписанным Godot:
+  `C:\GD\_godot\Godot_v4.7.2-stable_win64_console.exe --main-pack build\Adventure_Team.pck`.
 - Godot: `C:\GD\_godot\Godot_v4.7.2-stable_win64_console.exe`.
 - Снимок: `Godot... --path . -- --arena --shot=C:/путь.png --shot-at=3`. Меню: без `--arena`. Кадры: `-- --fps`.
 - **Сценарии нажатий** — главная проверка механик: `tools\scenarios.bat` гоняет все `tests/scenarios/*.json` в окне
