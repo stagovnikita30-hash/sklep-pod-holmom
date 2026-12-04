@@ -22,6 +22,7 @@ const KEYS := {
 	"spell_5": [KEY_5],
 	"potion": [KEY_Q],
 	"feed": [KEY_G],          # покормить лошадь верхом (этап 5, WORLD_GEN_PLAN.md §7)
+	"throw": [KEY_V],         # метательный кинжал: держать — прицел с рикошетом, отпустить — бросок (COMBAT_AND_AI.md §6)
 }
 const MOUSE := {
 	"attack": MOUSE_BUTTON_LEFT,
@@ -37,6 +38,7 @@ const PAD_BUTTONS := {
 	"sprint": JOY_BUTTON_LEFT_STICK,
 	"jump": JOY_BUTTON_LEFT_SHOULDER,
 	"dash": JOY_BUTTON_RIGHT_STICK,
+	"throw": JOY_BUTTON_DPAD_UP,
 }
 const PAD_AXES := {
 	"move_forward": [JOY_AXIS_LEFT_Y, -1.0],

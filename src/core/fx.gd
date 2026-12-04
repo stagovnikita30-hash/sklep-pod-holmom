@@ -4,6 +4,8 @@ extends Node
 ## Тряску ведёт камера (CameraRig.add_trauma) — здесь только рассылка.
 
 signal trauma_added(amount: float)
+## Толчок камеры из точки (взрыв, сильный удар, парирование): CameraRig.impulse.
+signal impulse_added(pos: Vector3, strength: float, radius: float)
 
 const SLOW := 0.05
 var _stop_id := 0
@@ -174,6 +176,11 @@ void fragment() {
 }
 """
 	return _slash_sh
+
+
+## Толчок камеры от события в мире (сила падает к radius). Тряска — отдельно (shake).
+func impulse(pos: Vector3, strength: float, radius: float = 12.0) -> void:
+	impulse_added.emit(pos, strength * shake_strength, radius)
 
 
 func shake(amount: float) -> void:

@@ -13,6 +13,8 @@ extends RefCounted
 ##        "flag"        — флаг "flag" стал true
 ##        "combat"      — исход защиты или действие героя: "what": "parry" | "block" | "hit" | "cast_fire" …
 ##        "boss_phase"  — "name" босса и "phase"
+##        "boss_defeated" — босс побеждён: "kind" и/или "name" (как enemy_died, но только боссы; этап 7)
+##        "combat" от врагов (этап 7): "cast_broken" — сорван каст вампиризма, "boss_opened" — окно уязвимости босса
 ##        "signal"      — сигнал разговора [signal arg="…"]: "arg"
 ##   if — условие в формате разговоров: «{quest.bell} == 1 and {flag.shard}»
 ##   once (по умолчанию true) — один раз за игру (флаг story_<id> в Game, сохраняется);
@@ -20,7 +22,7 @@ extends RefCounted
 ## Действия: {"say": id | [id…]} — по очереди; {"say_one": [id…]} — одна случайная (без повтора подряд);
 ##   {"quest": [id, этап]} — только вперёд; {"flag": id | [id, bool]}; {"tip": id}; {"notice": текст}; {"talk": путь .dtl}.
 
-const EVENTS := ["area", "room", "enter_level", "enemy_died", "quest", "flag", "combat", "boss_phase", "signal"]
+const EVENTS := ["area", "room", "enter_level", "enemy_died", "boss_defeated", "quest", "flag", "combat", "boss_phase", "signal"]
 const ACTIONS := ["say", "say_one", "quest", "flag", "tip", "notice", "talk"]
 
 
@@ -38,7 +40,7 @@ static func matches(trig: Dictionary, ev: Dictionary) -> bool:
 			return str(trig.get("room", "")) == str(ev.get("room", ""))
 		"enter_level":
 			return true
-		"enemy_died":
+		"enemy_died", "boss_defeated":
 			if trig.has("kind") and str(trig["kind"]) != str(ev.get("kind", "")):
 				return false
 			if trig.has("name") and str(trig["name"]) != str(ev.get("name", "")):

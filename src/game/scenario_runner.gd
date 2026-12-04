@@ -7,6 +7,7 @@ extends Node
 ##   {"at": 2.1, "press": "roll"}                       — нажать и отпустить через кадр
 ##   {"at": 2.5, "look": [300, 0]}                      — мышь (пиксели)
 ##   {"at": 2.55, "wheel": 1}                           — колесо мыши (1 — вниз/вправо, -1 — вверх/влево)
+##   {"at": 2.56, "camera_yaw_to": [x, z]}              — повернуть камеру на точку (бросок кинжала по прицелу)
 ## Проверки expect: ключ — равенство, <ключ>_min/_max — границы, <ключ>_not — неравенство; x, y, z — координаты.
 ## Камера в сценарии не слушает настоящую мышь, курсор не захватывается; на время снимка игра на паузе.
 ##   {"at": 2.6, "teleport": [x, y, z], "yaw": 90}      — поставить героя
@@ -113,6 +114,9 @@ func _run(s: Dictionary) -> void:
 	if s.has("look") and arena.camera_rig != null:
 		var l: Array = s["look"]
 		arena.camera_rig.look(float(l[0]), float(l[1]))
+	if s.has("camera_yaw_to") and arena.camera_rig != null:     # повернуть камеру на точку [x, z] (прицел кинжала)
+		var cy: Array = s["camera_yaw_to"]
+		arena.camera_rig.yaw = PlayerRules.yaw_of(Vector3(float(cy[0]), 0.0, float(cy[1])) - p.global_position)
 	if s.has("wheel") and arena.camera_rig != null:
 		arena.camera_rig.wheel(int(s["wheel"]))
 	if s.has("teleport"):

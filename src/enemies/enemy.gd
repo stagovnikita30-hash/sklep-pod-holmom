@@ -71,6 +71,14 @@ var _chain_tele := -1.0     # замах удара в связке (короч�
 var _parried := 0           # парирований подряд (сбрасывается ошеломлением и временем)
 var _parried_at := -99.0
 var _clock := 0.0
+## Этап 7 (COMBAT_AND_AI.md §5): сменный мозг (data: "brain"), щит стража ("guard"), реакция на блок героя
+## ("block_react"), отброс при парировании (player.block.parry_push), распад после смерти (DeathFx).
+var brain: EnemyBrain
+var _reel_len := -1.0
+var _blocked := 0           # ударов подряд, отбитых щитом героя
+var guard_blocks := 0       # сколько ударов героя страж принял на щит
+var guard_breaks := 0       # сколько раз страж пошёл на пролом после блоков героя
+var death_fx := ""
 
 
 func setup(kind_: String, defs: Dictionary, tok: AttackTokens, title: String = "") -> Enemy:
@@ -113,7 +121,14 @@ func setup(kind_: String, defs: Dictionary, tok: AttackTokens, title: String = "
 	if d.has("attacks"):
 		roll_mood()
 		atk_id = str(d.get("first_attack", (d["attacks"] as Dictionary).keys()[0]))
+	if d.has("brain"):
+		brain = EnemyBrain.make(str(d["brain"]), self)
 	return self
+
+
+## Взгляд врага (кинжалы и отбитые стрелы решают по нему, «в спину» ли попали).
+func forward_dir() -> Vector3:
+	return _forward()
 
 
 ## Облик персонажа Словоплёта из data/looks.json (поле "look" у типа врага); пусто — своя модель "model".
@@ -247,6 +262,8 @@ func _engage(dt: float) -> void:
 		_flee_until = _clock + float(d.get("flee_sec", 2.5))
 	if _clock < _flee_until:
 		_run_away(dt)
+		return
+	if brain != null and brain.engage(dt):
 		return
 	_face_player(dt, 10.0)
 	if ranged:
@@ -576,12 +593,76 @@ func _attack(dt: float) -> void:
 					return
 				"block":
 					_knock = CombatRules.knockback(target.global_position, global_position, 2.0)
+					if d.has("block_react"):
+						_on_blocked()
+						return
 	if state_time >= float(atk.get("active", 0.14)):
 		_go(S.RECOVER)
 
 
+## Удар о щит героя (страж, приём референса: самурай отшатывается после удара в блок). После blocked_max блоков
+## подряд — следующий удар «пролом» (break_attack, красная вспышка: щит не держит, только перекат).
+func _on_blocked() -> void:
+	var br: Dictionary = d["block_react"]
+	_blocked += 1
+	var what := ArchetypeRules.guard_after_block(_blocked, int(br.get("blocked_max", 2)))
+	_knock = CombatRules.knockback(target.global_position, global_position, float(br.get("push", 3.2)))
+	_drop_token()
+	_go(S.HIT)
+	_reel_len = float(br.get("recoil_sec", 0.55))
+	view.restart("Hit_Chest", 0.04, 0.8)
+	Audio.play_at("hit_wall", global_position, -2.0, 0.75)
+	if what == "guard_break" and d.has("attacks"):
+		_blocked = 0
+		guard_breaks += 1
+		_pending = str(br.get("break_attack", "bash"))
+		_cooldown = 0.0
+		_cry("alert")
+	else:
+		_cooldown = minf(_cooldown, 0.3)
+
+
+## Щит стража (data "guard"): удар героя спереди в спокойных состояниях принят на щит — искры, отброс героя.
+## Не держит: удар со спины, тяжёлый удар, удар с прыжка, взрыв, оглушённый страж, удары из break_kinds.
+func _guards(hit: Dictionary) -> bool:
+	var g: Dictionary = d["guard"]
+	if not state in [S.IDLE, S.CHASE, S.CIRCLE]:       # после своего удара (RECOVER) страж открыт — наказывай
+		return false
+	var kind := str(hit.get("kind", ""))
+	if kind.begins_with("blast") or kind in (g.get("break_kinds", ["heavy", "air_slam", "counter"]) as Array):
+		return false
+	if bool(hit.get("from_behind", false)):
+		return false
+	var src := hit.get("source") as Node3D
+	var from: Vector3 = src.global_position if is_instance_valid(src) else hit.get("pos", global_position)
+	var to := from - global_position
+	to.y = 0.0
+	if to.length() < 0.05 or rad_to_deg(_forward().angle_to(to.normalized())) > float(g.get("front_deg", 70.0)):
+		return false
+	guard_blocks += 1
+	_face_player(1.0, 20.0)
+	Fx.spark(get_parent(), hit.get("pos", global_position + Vector3.UP), "block")
+	Audio.play_at("hit_wall", global_position, -1.0, randf_range(1.0, 1.15))
+	view.flash(Color(0.8, 0.85, 1.0), 0.1)
+	if src is Player:
+		var pl := src as Player
+		var push := CombatRules.knockback(global_position, pl.global_position, float(g.get("push_hero", 2.5)))
+		pl.velocity.x = push.x
+		pl.velocity.z = push.z
+		Fx.hitstop(0.05)
+	poise = maxf(0.0, poise - float(hit.get("poise", 1.0)) * float(g.get("poise_mul", 0.5)))
+	if poise <= 0.0:
+		_stun(float(d.get("stun_sec", 1.2)))      # щит пробит упорством
+	if get_parent() is Level:
+		(get_parent() as Level).tip("guard")
+	return true
+
+
 ## Герой парировал: мелкий враг ошеломлён сразу, крупному нужно несколько парирований подряд — до того он шатается.
 func _on_parried() -> void:
+	var push := float(target.ccfg.get("block", {}).get("parry_push", 0.0)) * float(d.get("knock_scale", 1.0)) if target != null else 0.0
+	if push > 0.0:
+		_knock = CombatRules.knockback(target.global_position, global_position, push)
 	_parried = CombatRules.parry_count(_parried, _clock - _parried_at, float(d.get("parry_memory", 9.0)))
 	_parried_at = _clock
 	if _parried >= int(d.get("parries", 1)):
@@ -608,6 +689,8 @@ func _recover(dt: float) -> void:
 # ---------------------------------------------------------------- лук
 
 func _draw(dt: float) -> void:
+	if brain != null and brain.draw(dt):
+		return
 	_slow(dt)
 	_face_player(dt, 8.0)
 	var sh: Dictionary = d.get("shoot", {})
@@ -671,6 +754,12 @@ func take_hit(hit: Dictionary) -> String:
 		# спит до начала боя: удар отскакивает, видно и слышно, что так нельзя
 		Fx.spark(get_parent(), hit.get("pos", global_position + Vector3.UP), "block")
 		Audio.play_at("hit_wall", global_position, -6.0, 0.7)
+		return "ignored"
+	if brain != null:
+		var br := brain.on_hit(hit)
+		if br != "":
+			return br
+	if d.has("guard") and _guards(hit):
 		return "ignored"
 	var src := hit.get("source") as Node3D
 	var counter := str(hit.get("kind", "")) == "counter"
@@ -766,6 +855,8 @@ func _reel(dt: float) -> void:
 	velocity.x = _knock.x
 	velocity.z = _knock.z
 	var len := _stun_len if state == S.STUNNED or _stun_len != 0.0 and bool(d.get("no_flinch", false)) else float(d.get("hit_stun", 0.3))
+	if _reel_len > 0.0 and state == S.HIT:
+		len = _reel_len
 	if state_time >= len:
 		_go(S.CHASE if alerted else S.IDLE)
 	# равновесие восстанавливается, если давно не били
@@ -804,6 +895,9 @@ func _die() -> void:
 	_go(S.DEAD)
 	_death_sound()
 	view.hold_end("Death01", 0.08, 1.3)
+	if brain != null:
+		brain.on_die()
+	_death_fx()
 	remove_from_group("lock_target")
 	remove_from_group("hurtable")
 	remove_from_group("enemy")
@@ -906,6 +1000,9 @@ func _thrown(_dt: float) -> void:
 func _go(s: S) -> void:
 	if s == S.RECOVER and state == S.ATTACK and _try_chain():
 		return
+	_reel_len = -1.0
+	if s in [S.STUNNED, S.DEAD]:
+		_blocked = 0
 	state = s
 	state_time = 0.0
 	if view != null and s != S.TELEGRAPH:
@@ -942,9 +1039,26 @@ var _bark_at := -99.0
 ## Звук смерти: свой синтез по классу врага (лёгкий / громила — DeathSoundRules, data/living_world.json) и поверх —
 ## записанный голос, если он есть. Неречевой «крик» тела (кости, камень, слизь) звучит вместе с синтезом, голосовая
 ## заглушка — нет. Нет файлов синтеза — как раньше, только крик.
+## Распад тела (COMBAT_AND_AI.md §4.1): вид — DeathFx.style_for; настройки — combat.json → death_fx. Узел врага живёт
+## прежние ~5,5 с (проверки и комнаты на это рассчитаны), скрывается только модель.
+func _death_fx() -> void:
+	var lvl := get_parent() as Level
+	if lvl == null or view == null:
+		return
+	var cfg: Dictionary = lvl.combat.get("death_fx", {})
+	if cfg.is_empty() or not bool(cfg.get("enabled", true)):
+		return
+	death_fx = DeathFx.style_for(kind, d)
+	if death_fx == "none":
+		return
+	DeathFx.play(lvl, view, global_position, _height, death_fx, cfg)
+
+
 func _death_sound() -> void:
 	var c := DeathSoundRules.cfg()
-	var ev := DeathSoundRules.event(DeathSoundRules.klass(kind, d, c), c)
+	var ev := DeathSoundRules.event(DeathSoundRules.voice_class(kind, d, c), c)
+	if SfxBank.variants(ev).is_empty():
+		ev = DeathSoundRules.event(DeathSoundRules.klass(kind, d, c), c)
 	if SfxBank.variants(ev).is_empty():
 		_cry("death")
 		return
@@ -1035,4 +1149,6 @@ func debug_state() -> Dictionary:
 	return {"name": str(name), "state": NAMES[state], "hp": hp, "poise": poise, "last": last_result, "ignored_hits": ignored_hits, "dormant": dormant,
 		"immune_hits": immune_hits, "weak_hits": weak_hits, "fleeing": _flee_pending or _clock < _flee_until,
 		"dist": snappedf(_player_dist(), 0.01) if target != null else -1.0,
-		"pos": [snappedf(global_position.x, 0.01), snappedf(global_position.y, 0.01), snappedf(global_position.z, 0.01)]}
+		"pos": [snappedf(global_position.x, 0.01), snappedf(global_position.y, 0.01), snappedf(global_position.z, 0.01)],
+		"guard_blocks": guard_blocks, "guard_breaks": guard_breaks, "death_fx": death_fx, "attack_id": atk_id,
+		"brain": brain.debug() if brain != null else {}}

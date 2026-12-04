@@ -30,7 +30,17 @@
         "lunge": 3.6,
         "next": "light2",
         "sound": "whoosh",
-        "slash": 0.0
+        "slash": 0.0,
+        "arc": {
+          "from": -80,
+          "to": 80,
+          "r0": 0.3,
+          "r1": 2.1,
+          "h": 1.05,
+          "h_to": 1.0,
+          "blade_r": 0.2,
+          "step_deg": 10
+        }
       },
       "light2": {
         "clip": "1H_Melee_Attack_Slice_Diagonal",
@@ -50,7 +60,17 @@
         "lunge": 3.6,
         "next": "light3",
         "sound": "whoosh",
-        "slash": -35.0
+        "slash": -35.0,
+        "arc": {
+          "from": 70,
+          "to": -65,
+          "r0": 0.3,
+          "r1": 2.1,
+          "h": 1.6,
+          "h_to": 0.65,
+          "blade_r": 0.2,
+          "step_deg": 10
+        }
       },
       "light3": {
         "clip": "1H_Melee_Attack_Chop",
@@ -70,7 +90,18 @@
         "lunge": 4.5,
         "next": "",
         "sound": "whoosh",
-        "slash": 80.0
+        "slash": 80.0,
+        "arc": {
+          "from": 18,
+          "to": -12,
+          "r0": 0.3,
+          "r1": 2.25,
+          "h": 2.3,
+          "h_to": 0.3,
+          "blade_r": 0.24,
+          "step_deg": 6
+        },
+        "impulse": 0.35
       },
       "heavy": {
         "clip": "2H_Melee_Attack_Spin",
@@ -90,7 +121,18 @@
         "lunge": 1.5,
         "next": "",
         "sound": "whoosh",
-        "slash": 0.0
+        "slash": 0.0,
+        "arc": {
+          "from": 180,
+          "to": -180,
+          "r0": 0.3,
+          "r1": 2.7,
+          "h": 1.0,
+          "h_to": 1.0,
+          "blade_r": 0.22,
+          "step_deg": 12
+        },
+        "impulse": 0.5
       },
       "counter": {
         "clip": "1H_Melee_Attack_Stab",
@@ -110,7 +152,18 @@
         "lunge": 3.5,
         "next": "",
         "sound": "whoosh",
-        "slash": 10.0
+        "slash": 10.0,
+        "arc": {
+          "from": 8,
+          "to": -8,
+          "r0": 0.3,
+          "r1": 2.4,
+          "h": 1.15,
+          "h_to": 1.1,
+          "blade_r": 0.3,
+          "step_deg": 4
+        },
+        "impulse": 0.6
       }
     },
     "block": {
@@ -128,7 +181,9 @@
       "parry_hitstop": 0.14,
       "parry_slowmo": 0.35,
       "parry_slowmo_sec": 0.55,
-      "parry_trauma": 0.5
+      "parry_trauma": 0.5,
+      "parry_push": 3.0,
+      "parry_impulse": 0.6
     },
     "grab": {
       "range": 1.9,
@@ -142,7 +197,47 @@
       "hold_from": 0.4,
       "throw_clip": "Throw",
       "throw_from": 0.45
-    }
+    },
+    "_stage7": "Этап 7 (COMBAT_AND_AI.md §3): arc — дуга клинка (градусы от взгляда, «+» влево; r0..r1 — от героя; h→h_to — высота в начале и конце дуги; проверка только в активные кадры, startup..startup+active, тележки и пропсы в замахе не задеваются); impulse — толчок камеры при попадании. air_slam — удар с прыжка (атака в воздухе выше min_height: зависание hang, пике dive_speed, круг radius). daggers — метательные кинжалы с рикошетом (V: тап — бросок в цель, держать — прицел с линией отскоков). soft_aim_range — мягкое наведение удара на цель мягкого захвата камеры. block.parry_push — отброс врага при парировании, parry_impulse — толчок камеры.",
+    "air_slam": {
+      "clip": "1H_Melee_Attack_Jump_Chop",
+      "clip_from": 0.1,
+      "clip_speed": 1.4,
+      "min_height": 0.7,
+      "hang": 0.12,
+      "hang_rise": 1.2,
+      "seek": 3.0,
+      "dive_speed": 20.0,
+      "recovery": 0.38,
+      "radius": 2.4,
+      "damage": 2,
+      "poise": 3,
+      "knockback": 6.0,
+      "trauma": 0.55,
+      "impulse": 0.8,
+      "hitstop": 0.09
+    },
+    "daggers": {
+      "max": 5,
+      "regen_sec": 3.0,
+      "aim_delay": 0.16,
+      "aim_speed_mul": 0.55,
+      "speed": 24.0,
+      "gravity": 2.0,
+      "keep": 0.85,
+      "max_bounces": 3,
+      "wall_max_up": 0.55,
+      "back_deg": 70.0,
+      "damage": 1,
+      "bonus_per_bounce": 0.5,
+      "poise": 1.0,
+      "knockback": 1.5,
+      "release": 0.12,
+      "recovery": 0.3,
+      "life": 3.0,
+      "aim_time": 0.9
+    },
+    "soft_aim_range": 4.5
   },
   "enemies": {
     "swordsman": {
@@ -1473,10 +1568,836 @@
       "intro_line": "Маленький человек пришёл к большому огру. Огр давно не ел!",
       "rage_line": "Огр злится! Огр раздавит!",
       "defeat_line": "Огр… больше… не голодный…"
+    },
+    "guard": {
+      "name": "Скелет-страж",
+      "model": "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb",
+      "height": 1.85,
+      "items": [
+        [
+          "handslot.r",
+          "res://assets/kaykit/skeletons/props/Skeleton_Blade.gltf"
+        ],
+        [
+          "handslot.l",
+          "res://assets/kaykit/skeletons/props/Skeleton_Shield_Large_A.gltf"
+        ]
+      ],
+      "hp": 8,
+      "poise": 5,
+      "small": false,
+      "poise_reset": 2.5,
+      "walk_speed": 2.0,
+      "run_speed": 3.8,
+      "notice": 13.0,
+      "lose": 24.0,
+      "circle_dist": 4.2,
+      "token": "melee",
+      "_comment": "Страж (COMBAT_AND_AI.md §5.1): щит спереди держит лёгкие удары (guard), третий удар серии, тяжёлый, удар с прыжка и кинжал в спину проходят; замах долгий (у референса самурай замахивается ~0,9 с против ~0,12 с у героя), после удара в блок героя отшатывается (block_react), после двух блоков подряд — пролом щитом (bash, красная вспышка: только перекат).",
+      "first_attack": "chop",
+      "max_repeat": 3,
+      "attacks": {
+        "chop": {
+          "type": "melee",
+          "range": 2.0,
+          "clip": "1H_Melee_Attack_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 0.8,
+          "telegraph": 0.85,
+          "active": 0.16,
+          "recovery": 0.95,
+          "damage": 1,
+          "knockback": 5.0,
+          "reach": 1.2,
+          "radius": 1.0,
+          "lunge": 3.2,
+          "cooldown": 0.9,
+          "growl_pitch": 1.0,
+          "use": {
+            "near": 1.0,
+            "mid": 0.3
+          },
+          "max_repeat": 3,
+          "chain": [
+            {
+              "to": "chop",
+              "p": 0.25
+            }
+          ]
+        },
+        "lunge": {
+          "type": "melee",
+          "range": 4.8,
+          "clip": "1H_Melee_Attack_Stab",
+          "clip_from": 0.0,
+          "clip_speed": 0.6,
+          "telegraph": 0.8,
+          "active": 0.14,
+          "recovery": 1.0,
+          "damage": 1,
+          "knockback": 5.5,
+          "reach": 1.4,
+          "radius": 1.0,
+          "lunge": 2.0,
+          "leap_speed": 8.0,
+          "leap_from": 0.5,
+          "cooldown": 1.0,
+          "growl_pitch": 1.0,
+          "use": {
+            "mid": 1.0
+          }
+        },
+        "bash": {
+          "type": "melee",
+          "range": 2.2,
+          "clip": "Block_Attack",
+          "clip_from": 0.0,
+          "clip_speed": 0.9,
+          "telegraph": 0.7,
+          "active": 0.16,
+          "recovery": 1.1,
+          "damage": 2,
+          "knockback": 8.0,
+          "reach": 1.1,
+          "radius": 1.0,
+          "lunge": 5.0,
+          "cooldown": 1.2,
+          "unblockable": true,
+          "growl_pitch": 0.8
+        }
+      },
+      "bands": {
+        "near": 2.6,
+        "mid": 5.5,
+        "far": 9.0
+      },
+      "guard": {
+        "front_deg": 70.0,
+        "break_kinds": [
+          "light3",
+          "heavy",
+          "air_slam",
+          "counter"
+        ],
+        "poise_mul": 0.5,
+        "push_hero": 2.8
+      },
+      "block_react": {
+        "recoil_sec": 0.6,
+        "push": 3.0,
+        "blocked_max": 2,
+        "break_attack": "bash"
+      },
+      "stun_sec": 1.6,
+      "hit_stun": 0.32,
+      "stagger_sec": 0.7,
+      "parries": 1,
+      "cries": {
+        "hurt": "cry_bones",
+        "death": "cry_bones",
+        "alert": "cry_growl"
+      },
+      "coins": 3, "crystals": 1
+    },
+    "crossbowman": {
+      "name": "Скелет-арбалетчик",
+      "model": "res://assets/kaykit/skeletons/characters/Skeleton_Rogue.glb",
+      "height": 1.65,
+      "items": [
+        [
+          "handslot.r",
+          "res://assets/kaykit/skeletons/props/Skeleton_Crossbow.gltf"
+        ]
+      ],
+      "hp": 3,
+      "poise": 2,
+      "small": false,
+      "poise_reset": 2.0,
+      "walk_speed": 2.2,
+      "run_speed": 3.9,
+      "notice": 20.0,
+      "lose": 28.0,
+      "token": "ranged",
+      "_comment": "Арбалетчик (§5.2): мозг marksman — держит 8–16 м, после выстрела перебегает в укрытие (точки cover_point уровня), красный луч прицела, за lock с до выстрела луч замирает и белеет; болт летит по дуге (gravity), целится с поправкой на падение.",
+      "brain": "marksman",
+      "marksman": {
+        "keep_min": 8.0,
+        "keep_max": 16.0,
+        "lock": 0.35,
+        "cover_timeout": 3.5,
+        "laser_len": 26.0
+      },
+      "shoot": {
+        "clip": "2H_Ranged_Aiming",
+        "hold_clip": "2H_Ranged_Aiming",
+        "release_clip": "2H_Ranged_Shoot",
+        "draw": 1.15,
+        "recovery": 0.7,
+        "cooldown": 2.2,
+        "arrow_speed": 24.0,
+        "damage": 1,
+        "knockback": 3.0,
+        "spread_deg": 0.0,
+        "sound": "shoot",
+        "bolt": {
+          "mesh": "quarrel",
+          "gravity": 6.0
+        }
+      },
+      "stun_sec": 1.4,
+      "hit_stun": 0.32,
+      "cries": {
+        "hurt": "cry_bones",
+        "death": "cry_bones",
+        "alert": "cry_bones"
+      },
+      "coins": 2, "crystals": 1
+    },
+    "warlock": {
+      "name": "Скелет-колдун",
+      "model": "res://assets/kaykit/skeletons/characters/Skeleton_Mage.glb",
+      "height": 2.0,
+      "items": [
+        [
+          "handslot.r",
+          "res://assets/kaykit/skeletons/props/Skeleton_Staff.gltf"
+        ]
+      ],
+      "hp": 6,
+      "poise": 2,
+      "small": false,
+      "poise_reset": 2.0,
+      "walk_speed": 2.0,
+      "run_speed": 3.4,
+      "notice": 16.0,
+      "lose": 26.0,
+      "token": "ranged",
+      "_comment": "Колдун (§5.3): мозг mage — телепорт при сближении, щит-пузырь (2 удара спереди; удар в спину, тяжёлый, с прыжка, взрыв ломают), круг рун под героем со взрывом через 1,1 с (щитом не закрыться — уйди), веер самонаводящихся сфер (отбиваются парированием). Умирая, схлопывается (death_fx mage).",
+      "brain": "mage",
+      "death_fx": "mage",
+      "death_sound": "mage",
+      "mage": {
+        "panic_dist": 3.5,
+        "zone_min": 3.0,
+        "zone_max": 12.0,
+        "orbs_max": 16.0,
+        "keep_min": 6.0,
+        "keep_max": 11.0,
+        "teleport_min": 7.0,
+        "teleport_max": 13.0,
+        "teleport_want": 10.0,
+        "teleport": {
+          "cast": 0.35,
+          "cooldown": 6.0,
+          "clip": "Spellcast_Raise",
+          "clip_speed": 1.4
+        },
+        "shield": {
+          "cast": 0.45,
+          "cooldown": 9.0,
+          "hits": 2,
+          "sec": 6.0,
+          "breakers": [
+            "light3",
+            "heavy",
+            "air_slam",
+            "counter"
+          ],
+          "clip": "Spellcast_Raise"
+        },
+        "zone": {
+          "cast": 0.6,
+          "delay": 1.1,
+          "radius": 2.6,
+          "cooldown": 5.5,
+          "clip": "Spellcast_Raise",
+          "blast": {
+            "radius": 2.6,
+            "inner": 1.2,
+            "damage": 2,
+            "player_damage": 2,
+            "poise": 3.0,
+            "knockback": 7.0,
+            "flavor": "arcane",
+            "unblockable": true,
+            "impulse": 0.7,
+            "trauma": 0.5,
+            "debris": 14,
+            "scorch_sec": 6.0,
+            "sound": "magic_force"
+          }
+        },
+        "orbs": {
+          "cast": 0.7,
+          "cooldown": 3.5,
+          "count": 3,
+          "spread_deg": 25.0,
+          "speed": 8.0,
+          "homing": 1.4,
+          "damage": 1,
+          "knockback": 2.5,
+          "clip": "Spellcast_Raise",
+          "bolt": {
+            "color": "#b070ff",
+            "size": 0.22
+          }
+        }
+      },
+      "shoot": {
+        "recovery": 0.6,
+        "cooldown": 1.4
+      },
+      "stun_sec": 1.5,
+      "hit_stun": 0.35,
+      "cries": {
+        "hurt": "cry_bones",
+        "death": "cry_bones",
+        "alert": "cry_bones"
+      },
+      "coins": 3, "crystals": 1
+    },
+    "headsman": {
+      "name": "Палач",
+      "model": "char:brute",
+      "height": 2.6,
+      "hp": 34,
+      "poise": 10,
+      "small": false,
+      "no_flinch": true,
+      "no_grab": true,
+      "knock_scale": 0.2,
+      "counter_stun": false,
+      "parries": 2,
+      "poise_reset": 3.0,
+      "walk_speed": 2.0,
+      "run_speed": 3.6,
+      "notice": 20.0,
+      "lose": 40.0,
+      "circle_dist": 3.5,
+      "token": "melee",
+      "stun_sec": 1.8,
+      "hit_stun": 0.4,
+      "stagger_sec": 0.8,
+      "cries": {
+        "hurt": "cry_bones",
+        "death": "cry_bones",
+        "alert": "cry_growl"
+      },
+      "bands": {
+        "near": 3.2,
+        "mid": 7.0,
+        "far": 9.0
+      },
+      "first_attack": "chop",
+      "chain_min": 0.62,
+      "chain_k": 0.8,
+      "attacks": {
+        "chop": {
+          "range": 2.6,
+          "clip": "2H_Melee_Attack_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 0.95,
+          "telegraph": 0.97,
+          "active": 0.16,
+          "recovery": 1.1,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 1.7,
+          "radius": 1.25,
+          "lunge": 3.4,
+          "cooldown": 0.8,
+          "growl_pitch": 0.8,
+          "use": {
+            "near": 1.0
+          },
+          "chain": [
+            {
+              "to": "sweep",
+              "p": 0.3
+            }
+          ],
+          "max_repeat": 2
+        },
+        "sweep": {
+          "range": 3.0,
+          "clip": "2H_Melee_Attack_Slice",
+          "clip_from": 0.0,
+          "clip_speed": 0.48,
+          "telegraph": 0.9,
+          "active": 0.2,
+          "recovery": 1.0,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 0.8,
+          "radius": 2.4,
+          "lunge": 1.5,
+          "cooldown": 0.8,
+          "unparryable": true,
+          "growl_pitch": 0.75,
+          "use": {
+            "near": 0.6
+          }
+        },
+        "charge": {
+          "range": 7.0,
+          "clip": "2H_Melee_Attack_Stab",
+          "clip_from": 0.0,
+          "clip_speed": 0.42,
+          "telegraph": 0.95,
+          "active": 0.16,
+          "recovery": 1.2,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 2.0,
+          "radius": 1.1,
+          "lunge": 3.0,
+          "leap_speed": 10.0,
+          "leap_from": 0.5,
+          "cooldown": 0.9,
+          "growl_pitch": 0.8,
+          "use": {
+            "mid": 1.0
+          }
+        },
+        "kick": {
+          "range": 2.2,
+          "clip": "Unarmed_Melee_Attack_Kick",
+          "clip_from": 0.0,
+          "clip_speed": 0.46,
+          "telegraph": 0.7,
+          "active": 0.14,
+          "recovery": 0.8,
+          "damage": 1,
+          "knockback": 10.0,
+          "reach": 1.2,
+          "radius": 1.1,
+          "lunge": 2.0,
+          "cooldown": 0.6,
+          "growl_pitch": 0.9,
+          "use": {
+            "near": 0.55
+          },
+          "chain": [
+            {
+              "to": "chop",
+              "p": 0.3
+            }
+          ]
+        },
+        "slam": {
+          "type": "slam",
+          "range": 9.0,
+          "clip": "2H_Melee_Attack_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 0.8,
+          "telegraph": 1.15,
+          "active": 0.2,
+          "recovery": 1.3,
+          "damage": 2,
+          "knockback": 6.0,
+          "reach": 1.8,
+          "radius": 1.3,
+          "lunge": 0.0,
+          "cooldown": 0.9,
+          "unblockable": true,
+          "wave_speed": 8.5,
+          "wave_range": 7.0,
+          "growl_pitch": 0.5,
+          "use": {
+            "near": 0.15,
+            "mid": 0.9,
+            "far": 0.5
+          },
+          "chain": [
+            {
+              "to": "slam",
+              "p": 0.45,
+              "phase": 2
+            }
+          ],
+          "phase": 2
+        }
+      },
+      "parry_memory": 8.0,
+      "coins": 12, "crystals": 4,
+      "boss": true,
+      "_comment": "Мини-босс (§5.4): тело char:brute, удары громилы + удар оземь во второй фазе; серия из 5 ударов без пауз (break_hits) или 2 парирования подряд — оглушение с уроном ×1,5.",
+      "phases": [
+        0.5
+      ],
+      "phase2_speed": 1.15,
+      "vuln_mul": 1.5,
+      "break_hits": {
+        "need": 5,
+        "window": 1.6,
+        "stun": 2.2
+      },
+      "taunt_clip": "Taunt_Longer",
+      "intro_line": "Плаха заждалась.",
+      "rage_line": "Хватит бегать!",
+      "defeat_line": "Топор… тяжёл…"
+    },
+    "vampire_lord": {
+      "name": "Упырь-воевода",
+      "boss": true,
+      "look": "vampire_lord",
+      "height": 2.9,
+      "hp": 70,
+      "poise": 14,
+      "small": false,
+      "no_flinch": true,
+      "no_grab": true,
+      "wind_proof": true,
+      "knock_scale": 0.15,
+      "counter_stun": false,
+      "parries": 2,
+      "parry_memory": 9.0,
+      "poise_reset": 5.0,
+      "walk_speed": 2.2,
+      "run_speed": 3.8,
+      "notice": 30.0,
+      "lose": 60.0,
+      "circle_dist": 3.4,
+      "token": "melee",
+      "_comment": "Босс (§5.4): три фазы (phases 0,66 и 0,33). Вход во 2-ю — каст вампиризма у алтаря (vampire: щит крови спереди, нить к герою, лечится 3/с, тянет 1 сердце в 1,25 с; сорвать — только кинжалом, отскочившим от стены в спину; сорван — оглушение 3,5 с, урон ×1,5). 3-я фаза — веер кровавых сфер и снова каст. Окна уязвимости: 2 парирования подряд, серия из 6 ударов (break_hits), сорванный каст.",
+      "stun_sec": 2.6,
+      "hit_stun": 0.4,
+      "stagger_sec": 0.9,
+      "phases": [
+        0.66,
+        0.33
+      ],
+      "phase2_speed": 1.15,
+      "phase3_speed": 1.3,
+      "phase_open": {
+        "2": [
+          "vampire"
+        ],
+        "3": [
+          "volley",
+          "vampire"
+        ]
+      },
+      "vuln_mul": 1.5,
+      "break_hits": {
+        "need": 6,
+        "window": 1.5,
+        "stun": 2.0
+      },
+      "bands": {
+        "near": 3.8,
+        "mid": 8.0,
+        "far": 14.0
+      },
+      "chain_min": 0.62,
+      "chain_k": 0.8,
+      "first_attack": "cleave",
+      "attacks": {
+        "cleave": {
+          "type": "melee",
+          "range": 3.2,
+          "clip": "2H_Melee_Attack_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 1.05,
+          "telegraph": 0.88,
+          "active": 0.16,
+          "recovery": 0.95,
+          "damage": 2,
+          "knockback": 7.0,
+          "reach": 2.1,
+          "radius": 1.45,
+          "lunge": 4.2,
+          "cooldown": 0.6,
+          "growl_pitch": 0.6,
+          "use": {
+            "near": 1.0
+          },
+          "max_repeat": 2,
+          "chain": [
+            {
+              "to": "sweep",
+              "p": 0.35
+            },
+            {
+              "to": "cleave",
+              "p": 0.2,
+              "phase": 2
+            }
+          ]
+        },
+        "sweep": {
+          "type": "melee",
+          "range": 3.4,
+          "clip": "2H_Melee_Attack_Slice",
+          "clip_from": 0.0,
+          "clip_speed": 0.5,
+          "telegraph": 0.85,
+          "active": 0.2,
+          "recovery": 0.9,
+          "damage": 2,
+          "knockback": 7.5,
+          "reach": 0.9,
+          "radius": 2.6,
+          "lunge": 2.0,
+          "cooldown": 0.6,
+          "unparryable": true,
+          "growl_pitch": 0.55,
+          "use": {
+            "near": 0.45
+          }
+        },
+        "lunge": {
+          "type": "melee",
+          "range": 7.0,
+          "clip": "2H_Melee_Attack_Stab",
+          "clip_from": 0.0,
+          "clip_speed": 0.45,
+          "telegraph": 0.9,
+          "active": 0.16,
+          "recovery": 1.0,
+          "damage": 2,
+          "knockback": 6.0,
+          "reach": 2.3,
+          "radius": 1.1,
+          "lunge": 3.0,
+          "leap_speed": 9.0,
+          "leap_from": 0.55,
+          "cooldown": 0.7,
+          "growl_pitch": 0.6,
+          "use": {
+            "near": 0.25,
+            "mid": 1.0
+          }
+        },
+        "leap": {
+          "type": "melee",
+          "range": 13.0,
+          "clip": "1H_Melee_Attack_Jump_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 0.66,
+          "telegraph": 1.15,
+          "active": 0.18,
+          "recovery": 1.2,
+          "damage": 3,
+          "knockback": 8.0,
+          "reach": 1.6,
+          "radius": 1.6,
+          "leap_speed": 14.0,
+          "leap_from": 0.35,
+          "hop": 1.4,
+          "cooldown": 0.9,
+          "growl_pitch": 0.5,
+          "use": {
+            "mid": 0.6,
+            "far": 1.4
+          }
+        },
+        "slam": {
+          "type": "slam",
+          "range": 9.0,
+          "clip": "2H_Melee_Attack_Chop",
+          "clip_from": 0.0,
+          "clip_speed": 0.8,
+          "telegraph": 1.15,
+          "active": 0.2,
+          "recovery": 1.3,
+          "damage": 2,
+          "knockback": 6.0,
+          "reach": 1.8,
+          "radius": 1.3,
+          "lunge": 0.0,
+          "cooldown": 0.9,
+          "unblockable": true,
+          "wave_speed": 8.5,
+          "wave_range": 8.0,
+          "growl_pitch": 0.5,
+          "use": {
+            "near": 0.15,
+            "mid": 0.9,
+            "far": 0.5
+          },
+          "phase": 2
+        },
+        "vampire": {
+          "type": "vampire",
+          "phase": 2,
+          "range": 99.0,
+          "clip": "Taunt_Longer",
+          "clip_from": 0.0,
+          "clip_speed": 1.0,
+          "hold_clip": "Taunt_Longer",
+          "telegraph": 0.9,
+          "active": 0.1,
+          "recovery": 0.8,
+          "cooldown": 1.5,
+          "unblockable": true,
+          "growl_pitch": 0.45,
+          "cast_sec": 5.0,
+          "heal_per_sec": 3.0,
+          "drain_tick": 1.25,
+          "drain": 1,
+          "drain_range": 10.0,
+          "need_sight": true,
+          "need_ricochet": true,
+          "min_bounces": 1,
+          "broken_stun": 3.5,
+          "turn_rate": 1.2,
+          "use": {
+            "far": 0.25
+          }
+        },
+        "volley": {
+          "type": "volley",
+          "phase": 3,
+          "range": 14.0,
+          "clip": "2H_Melee_Attack_Spin",
+          "clip_from": 0.0,
+          "clip_speed": 0.7,
+          "telegraph": 0.8,
+          "active": 0.2,
+          "recovery": 0.8,
+          "cooldown": 1.0,
+          "unparryable": false,
+          "growl_pitch": 0.5,
+          "count": 5,
+          "spread_deg": 50.0,
+          "speed": 9.0,
+          "homing": 0.9,
+          "damage": 1,
+          "knockback": 3.0,
+          "bolt": {
+            "color": "#ff2a3a",
+            "size": 0.24
+          },
+          "use": {
+            "mid": 0.7,
+            "far": 1.0
+          }
+        }
+      },
+      "cries": {
+        "hurt": "cry_groan",
+        "death": "cry_beast",
+        "alert": "cry_beast"
+      },
+      "coins": 30, "crystals": 8,
+      "taunt_clip": "Taunt_Longer",
+      "intro_line": "Тёплая кровь сама пришла к алтарю.",
+      "rage_line": "Твоё сердце бьётся для меня!",
+      "defeat_line": "Кровь… остыла…"
     }
   },
   "tokens": {
     "melee": 1,
     "ranged": 2
+  },
+  "death_fx": {
+    "_comment": "Распад побеждённых (COMBAT_AND_AI.md §4.1; приём референса: враг не остаётся трупом — после падения ~0,5–0,9 с вспышка и «пуф»). delay — от смерти до начала, dur — растворение; edge — цвет каймы, char — обугливание у края; dir 1 — тает сверху вниз, −1 — снизу вверх; motes — искры (цвет, число, жизнь, скорость, подъём); smoke/dust — дым и пыль; flash — вспышка света; ring — ударное кольцо и толчок камеры; implode — схлопнуться в точку (маги); sound — «пуф» (death_poof). Вид у типа — поле death_fx, иначе босс → boss, скелеты → ash, громилы → brute, остальные → light; none — без распада.",
+    "enabled": true,
+    "light": {
+      "delay": 0.55,
+      "dur": 0.9,
+      "edge": "#ffb050",
+      "char": "#1a0e08",
+      "edge_energy": 5.0,
+      "noise": 3.2,
+      "height_bias": 0.55,
+      "dir": 1.0,
+      "motes": "#ffd890",
+      "motes_n": 26,
+      "motes_life": 1.6,
+      "motes_speed": 2.2,
+      "motes_rise": 1.2,
+      "smoke": 0.6,
+      "flash": 0.8,
+      "sound": "death_poof",
+      "sound_db": -6.0
+    },
+    "brute": {
+      "delay": 0.9,
+      "dur": 1.4,
+      "edge": "#ff8a3a",
+      "char": "#1a0e08",
+      "edge_energy": 5.0,
+      "noise": 2.6,
+      "height_bias": 0.6,
+      "dir": 1.0,
+      "motes": "#ffc070",
+      "motes_n": 40,
+      "motes_life": 1.8,
+      "motes_speed": 2.6,
+      "motes_rise": 1.2,
+      "smoke": 1.0,
+      "dust": 2.4,
+      "flash": 1.0,
+      "ring": true,
+      "ring_r": 3.5,
+      "impulse": 0.5,
+      "sound": "death_poof",
+      "sound_db": -3.0,
+      "sound_pitch": 0.8
+    },
+    "ash": {
+      "delay": 0.6,
+      "dur": 1.1,
+      "edge": "#e0d6c4",
+      "char": "#3a3633",
+      "edge_energy": 1.6,
+      "noise": 3.6,
+      "height_bias": 0.6,
+      "dir": -1.0,
+      "motes": "#bfb8ad",
+      "motes_n": 30,
+      "motes_life": 1.4,
+      "motes_speed": 1.2,
+      "motes_rise": -0.6,
+      "smoke": 0.8,
+      "flash": 0.0,
+      "sound": "death_poof",
+      "sound_db": -8.0,
+      "sound_pitch": 0.85
+    },
+    "mage": {
+      "delay": 0.35,
+      "dur": 0.6,
+      "implode": true,
+      "edge": "#b070ff",
+      "motes": "#d0a0ff",
+      "motes_n": 34,
+      "motes_life": 1.2,
+      "motes_speed": 3.5,
+      "motes_rise": 0.5,
+      "flash": 1.4,
+      "ring": true,
+      "ring_r": 4.0,
+      "impulse": 0.4,
+      "sound": "death_poof",
+      "sound_db": -4.0,
+      "sound_pitch": 1.25
+    },
+    "boss": {
+      "delay": 1.6,
+      "dur": 2.6,
+      "edge": "#ff2a3a",
+      "char": "#200406",
+      "edge_energy": 7.0,
+      "noise": 2.4,
+      "height_bias": 0.4,
+      "dir": 1.0,
+      "motes": "#ff5060",
+      "motes_n": 80,
+      "motes_life": 2.4,
+      "motes_speed": 3.0,
+      "motes_rise": 2.0,
+      "smoke": 1.6,
+      "dust": 4.0,
+      "flash": 2.0,
+      "ring": true,
+      "ring_r": 9.0,
+      "impulse": 1.2,
+      "sound": "death_poof",
+      "sound_db": 0.0,
+      "sound_pitch": 0.7
+    }
   }
 }

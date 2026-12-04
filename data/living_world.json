@@ -46,9 +46,9 @@
   },
 
   "death_sounds": {
-    "_comment": "Звуки смерти — свои, синтез tools/gen_death_sfx.py. Класс врага: brute — если вид в brute_kinds, босс, hp ≥ brute_hp или рост ≥ brute_height; иначе light. Событие <prefix><класс> (death_hero, death_light, death_brute), у каждого 3 варианта. keep_voice — записанный голос («death» из озвучки) звучит поверх; material_cries — неречевые звуки тела (кости, камень, слизь), которые остаются вместе с синтезом.",
+    "_comment": "Звуки смерти — свои, синтез tools/gen_death_sfx.py. Класс врага: brute — если вид в brute_kinds, босс, hp ≥ brute_hp или рост ≥ brute_height; иначе light. Событие <prefix><класс> (death_hero, death_light, death_brute), у каждого 3 варианта. Голос можно задать виду полем death_sound (mage → death_mage); боссы — boss_class (death_boss, долгий рёв с нарастанием). «Пуф» распада (death_poof) играет DeathFx отдельно. keep_voice — записанный голос («death» из озвучки) звучит поверх; material_cries — неречевые звуки тела (кости, камень, слизь), которые остаются вместе с синтезом.",
     "prefix": "death_", "hero": "hero", "brute_hp": 15, "brute_height": 2.3,
-    "brute_kinds": ["lab_brute", "ow_brute"], "light_kinds": [],
+    "brute_kinds": ["lab_brute", "ow_brute", "headsman"], "light_kinds": [], "boss_class": "boss",
     "volume_db": 0.0, "hero_volume_db": 1.0, "keep_voice": true,
     "material_cries": ["cry_bones", "cry_stone", "cry_slime", "cry_poof"]
   },
@@ -56,7 +56,7 @@
   "models": {
     "_comment": "Подмена процедурных моделей своими .glb: положи файл res://art/custom/<id>.glb (импортируется редактором) или user://custom/<id>.glb (грузится на ходу, без импорта). Нет файла — строится процедурная модель. Ось +Z модели — вперёд для лошади и тележки (сами повернём), низ — y=0. scale — множитель к размеру файла.",
     "dir": "res://art/custom/", "user_dir": "user://custom/",
-    "ids": ["horse", "cart", "door_house", "door_cave_gate", "chain_link", "cave_vestibule"],
+    "ids": ["horse", "cart", "door_house", "door_cave_gate", "chain_link", "cave_vestibule", "throw_dagger", "powder_keg", "crate", "jug", "ricochet_stone", "blood_altar"],
     "scale": {}
   }
 }

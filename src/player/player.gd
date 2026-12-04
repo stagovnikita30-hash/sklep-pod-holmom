@@ -15,10 +15,11 @@ signal spell_denied(id: String)
 signal died
 signal combat_event(kind: String)
 
-enum State { MOVE, ROLL, AIR, ATTACK, CHARGE, BLOCK, PARRY, HURT, GRAB, THROW, DEAD, CAST, USE, SWIM, DASH, RIDE }
+enum State { MOVE, ROLL, AIR, ATTACK, CHARGE, BLOCK, PARRY, HURT, GRAB, THROW, DEAD, CAST, USE, SWIM, DASH, RIDE, SLAM, TOSS }
 const STATE_NAMES := {State.MOVE: "move", State.ROLL: "roll", State.AIR: "air", State.ATTACK: "attack",
 	State.CHARGE: "charge", State.BLOCK: "block", State.PARRY: "parry", State.HURT: "hurt", State.GRAB: "grab",
-	State.THROW: "throw", State.DEAD: "dead", State.CAST: "cast", State.USE: "use", State.SWIM: "swim", State.DASH: "dash", State.RIDE: "ride"}
+	State.THROW: "throw", State.DEAD: "dead", State.CAST: "cast", State.USE: "use", State.SWIM: "swim", State.DASH: "dash", State.RIDE: "ride",
+	State.SLAM: "slam", State.TOSS: "toss"}
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
 const LAYER_ACTORS := 4
@@ -90,6 +91,21 @@ var last_jump := ""         # ground / coyote / air — для сценарие�
 var step_count := 0         # сколько раз поднялся на ступеньку — для сценариев
 var last_land := ""         # run / stand / hard — для сценариев
 var _in_jump := false       # в воздухе после своего прыжка (а не сорвался с края)
+## Бой этапа 7 (COMBAT_AND_AI.md §3): дуга клинка, удар в падении, метательные кинжалы с рикошетом.
+var _arc_p := -1.0          # докуда клинок прошёл дугу в прошлом кадре (SwordArc)
+var arc_checks := 0         # сколько кусков дуги проверено (сценарии: удар идёт только на активных кадрах)
+var daggers := 0            # кинжалов в запасе (player → daggers в combat.json)
+var _dagger_t := 0.0
+var _throw_hold := 0.0
+var aiming := false         # держит бросок — видна линия полёта с отскоками
+var _aim_line: MeshInstance3D
+var aim_path: Array = []    # точки линии полёта (сценарии)
+var _toss_quick := true
+var _toss_done := false
+var throws := 0
+var ricochet_hits := 0      # попаданий кинжалом после отскока (сценарии, сюжет)
+var _slam_phase := ""       # hang / dive / land
+var slams := 0
 
 
 func _ready() -> void:
@@ -128,6 +144,7 @@ func _ready() -> void:
 	facing_yaw = rotation.y
 	add_to_group("player")
 	juice = BodyJuice.new(view, cfg.get("juice", {}))
+	daggers = int(ccfg.get("daggers", {}).get("max", 0))
 	refresh_stats()
 	Game.changed.connect(refresh_stats)
 
@@ -151,6 +168,7 @@ func _physics_process(dt: float) -> void:
 		return
 	_update_lock(dt)
 	_update_magic(dt)
+	_update_throw(dt)
 	_update_interact()
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	if talking:
@@ -193,7 +211,11 @@ func _physics_process(dt: float) -> void:
 			_swim(dt, input, wish)
 		State.DASH:
 			_dash(dt)
-	if state != State.SWIM and not (state == State.DASH and _dash_air):   # в воде и в рывке-в-воздухе тяжесть не тянет
+		State.SLAM:
+			_slam(dt)
+		State.TOSS:
+			_toss(dt)
+	if state != State.SWIM and not (state == State.DASH and _dash_air) and not (state == State.SLAM and _slam_phase != "land"):   # в воде, в рывке-в-воздухе и в ударе с неба тяжесть не тянет
 		velocity.y = maxf(velocity.y - float(cfg.get("gravity", 24.0)) * _apex_mul() * dt, -float(cfg.get("max_fall_speed", 40.0)))
 	if is_on_floor() and velocity.y < 0.0:
 		velocity.y = -0.5
@@ -308,11 +330,14 @@ func _steer(dt: float, input: Vector2, wish: Vector3, speed_mul: float, sprint: 
 	var horiz := Vector3(velocity.x, 0.0, velocity.z)
 	var target := Vector3.ZERO
 	if input.length() > 0.05:
-		target = wish.normalized() * PlayerRules.target_speed(input.length(), sprint, cfg) * speed_mul
+		target = wish.normalized() * PlayerRules.target_speed(input.length(), sprint and not aiming, cfg) * speed_mul \
+			* (float(ccfg.get("daggers", {}).get("aim_speed_mul", 0.55)) if aiming else 1.0)
 	horiz = PlayerRules.approach(horiz, target, dt, cfg, true)
 	velocity.x = horiz.x
 	velocity.z = horiz.z
-	if lock_target != null:
+	if aiming and camera_rig != null:
+		facing_yaw = PlayerRules.turn_toward(facing_yaw, camera_rig.yaw, float(cfg.get("turn_rate", 14.0)), dt)
+	elif lock_target != null:
 		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(lock_target.global_position - global_position), float(cfg.get("turn_rate", 14.0)), dt)
 	elif input.length() > 0.2 and wish.length() > 0.05:
 		# поворот — туда, куда жмёт игрок. НЕ туда, куда герой летит: толчок от удара врага не должен
@@ -389,6 +414,10 @@ func _air(dt: float, input: Vector2, wish: Vector3) -> void:
 			buffer.consume("jump", _now)
 			_start_jump("air")
 			return
+	if buffer.peek(_now) == "attack" and _can_slam():
+		buffer.consume("attack", _now)
+		_start_slam()
+		return
 	if buffer.peek(_now) == "dash" and bool(stat("air_dash", false)) and not _air_dash_used:
 		buffer.consume("dash", _now)
 		_start_dash(wish if input.length() > 0.2 else _forward(), true)
@@ -701,6 +730,7 @@ func _start_attack(id: String) -> void:
 	attack_id = id
 	_atk = atk
 	_atk_hit.clear()
+	_arc_p = -1.0
 	_slash_done = false
 	_set_state(State.ATTACK)
 	var spd := float(atk.get("clip_speed", 1.0))
@@ -762,16 +792,29 @@ func _attack(dt: float, input: Vector2, wish: Vector3) -> void:
 ## В замахе — довернуть к цели: захваченной, иначе к ближайшему врагу впереди (мягкое наведение).
 func _aim(dt: float) -> void:
 	var t := lock_target
+	if t == null and camera_rig != null and is_instance_valid(camera_rig.soft_target) \
+			and global_position.distance_to(camera_rig.soft_target.global_position) <= float(ccfg.get("soft_aim_range", 4.5)):
+		t = camera_rig.soft_target         # мягкий захват: удар наводится на врага в кадре
 	if t == null:
 		t = _nearest_hurtable(3.2, 100.0)
 	if t != null:
 		facing_yaw = PlayerRules.turn_toward(facing_yaw, PlayerRules.yaw_of(t.global_position - global_position), float(ccfg.get("attack_turn_rate", 18.0)), dt)
 
 
-## Проверка попаданий сферой перед героем; каждый противник получает удар один раз за взмах.
+## Проверка попаданий: дуга клинка (SwordArc — кусок дуги от прошлого кадра до этого, только на активных кадрах),
+## у ударов без дуги в данных — прежняя сфера перед героем. Каждый противник получает удар один раз за взмах.
 func _hit_check() -> void:
 	var center := global_position + _forward() * float(_atk.get("reach", 1.2)) + Vector3.UP * 1.0
 	var r := float(_atk.get("radius", 0.9))
+	var blades: Array = []
+	if SwordArc.has_arc(_atk):
+		var p1 := SwordArc.progress(state_time, _atk)
+		if p1 < 0.0:
+			return
+		var p0 := _arc_p if _arc_p >= 0.0 else 0.0
+		_arc_p = p1
+		blades = SwordArc.blades(_atk["arc"], p0, p1, global_position, facing_yaw)
+		arc_checks += 1
 	var first := _atk_hit.is_empty()
 	var landed := false
 	for n in get_tree().get_nodes_in_group("hurtable"):
@@ -779,14 +822,25 @@ func _hit_check() -> void:
 		if node == null or _atk_hit.has(node.get_instance_id()) or not node.has_method("hurtbox"):
 			continue
 		var hb: Dictionary = node.call("hurtbox")
-		if not CombatRules.sphere_hits_capsule(center, r, hb["base"], float(hb["height"]), float(hb["radius"])):
-			continue
+		var hit_at := center
+		if blades.is_empty():
+			if not CombatRules.sphere_hits_capsule(center, r, hb["base"], float(hb["height"]), float(hb["radius"])):
+				continue
+		else:
+			var got := false
+			for bl in blades:
+				if SwordArc.blade_hits_capsule(bl[0], bl[1], float(_atk["arc"].get("blade_r", 0.14)), hb["base"], float(hb["height"]), float(hb["radius"])):
+					got = true
+					hit_at = (bl[0] as Vector3).lerp(bl[1], 0.75)
+					break
+			if not got:
+				continue
 		if not Sight.reaches(global_position + Vector3.UP * 1.0, node, self):
 			continue
 		_atk_hit[node.get_instance_id()] = true
 		var res := str(node.call("take_hit", {
 			"source": self, "damage": int(_atk.get("damage", 1)), "poise": float(_atk.get("poise", 1)),
-			"knockback": float(_atk.get("knockback", 2.0)), "kind": attack_id, "pos": center,
+			"knockback": float(_atk.get("knockback", 2.0)), "kind": attack_id, "pos": hit_at,
 		}))
 		if res != "ignored":
 			landed = true
@@ -798,6 +852,8 @@ func _hit_check() -> void:
 		Fx.shake(float(_atk.get("trauma", 0.3)))
 		if camera_rig != null and attack_id in ["light3", "heavy", "counter"]:
 			camera_rig.fov_punch(5.0 if attack_id != "light3" else 3.0)
+		if float(_atk.get("impulse", 0.0)) > 0.0:
+			Fx.impulse(center, float(_atk.get("impulse", 0.0)), 8.0)
 
 
 func _charge(dt: float, input: Vector2, wish: Vector3) -> void:
@@ -806,6 +862,245 @@ func _charge(dt: float, input: Vector2, wish: Vector3) -> void:
 		_start_attack("heavy")
 	elif buffer.consume("roll", _now):
 		_start_roll(wish if input.length() > 0.2 else _forward())
+
+
+# ---------------------------------------------------------------- удар с неба (Mini Ninjas: jump SLAM)
+
+## Можно ли ударить с неба: в воздухе, выше min_height над землёй (низко — обычное приземление).
+func _can_slam() -> bool:
+	var sc: Dictionary = ccfg.get("air_slam", {})
+	if sc.is_empty() or state != State.AIR:
+		return false
+	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.1, global_position - Vector3.UP * float(sc.get("min_height", 0.7)), LAYER_WORLD, [get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+## Зависание на миг (как Хиро: ~0,12 с), потом отвесное падение, на земле — удар по кругу.
+func _start_slam() -> void:
+	var sc: Dictionary = ccfg.get("air_slam", {})
+	_set_state(State.SLAM)
+	_slam_phase = "hang"
+	attack_id = "air_slam"
+	_atk_hit.clear()
+	velocity = Vector3(velocity.x * 0.2, float(sc.get("hang_rise", 1.2)), velocity.z * 0.2)
+	view.play_from(str(sc.get("clip", "1H_Melee_Attack_Jump_Chop")), float(sc.get("clip_from", 0.0)), float(sc.get("clip_speed", 1.4)), 0.04)
+	juice.punch(-0.12)
+	Audio.play_at("whoosh", global_position, -3.0, 0.75)
+	Trace.line("player air_slam")
+	combat_event.emit("attack_air_slam")
+
+
+func _slam(dt: float) -> void:
+	var sc: Dictionary = ccfg.get("air_slam", {})
+	match _slam_phase:
+		"hang":
+			velocity.y = move_toward(velocity.y, 0.0, 14.0 * dt)
+			_aim(dt)
+			if state_time >= float(sc.get("hang", 0.12)):
+				_slam_phase = "dive"
+				var t := lock_target if lock_target != null else _nearest_hurtable(float(sc.get("seek", 3.0)), 120.0)
+				var h := Vector3.ZERO
+				if t != null:
+					h = t.global_position - global_position
+					h.y = 0.0
+					h = h.limit_length(float(sc.get("seek", 3.0))) * 2.5
+				velocity = Vector3(h.x, -float(sc.get("dive_speed", 20.0)), h.z)
+		"dive":
+			velocity.y = -float(sc.get("dive_speed", 20.0))
+			if is_on_floor() or state_time > 1.6:
+				_slam_land(sc)
+		"land":
+			velocity.x = move_toward(velocity.x, 0.0, 30.0 * dt)
+			velocity.z = move_toward(velocity.z, 0.0, 30.0 * dt)
+			if state_time >= float(sc.get("recovery", 0.38)):
+				attack_id = ""
+				_slam_phase = ""
+				_set_state(State.MOVE)
+
+
+func _slam_land(sc: Dictionary) -> void:
+	_slam_phase = "land"
+	state_time = 0.0
+	slams += 1
+	var r := float(sc.get("radius", 2.4))
+	var landed := false
+	for n in get_tree().get_nodes_in_group("hurtable"):
+		var node := n as Node3D
+		if node == null or not node.has_method("hurtbox"):
+			continue
+		var hb: Dictionary = node.call("hurtbox")
+		var base: Vector3 = hb["base"]
+		if Vector2(base.x - global_position.x, base.z - global_position.z).length() > r + float(hb["radius"]) or absf(base.y - global_position.y) > 1.6:
+			continue
+		if not Sight.reaches(global_position + Vector3.UP * 0.6, node, self):
+			continue
+		var res := str(node.call("take_hit", {"source": self, "damage": int(sc.get("damage", 2)), "poise": float(sc.get("poise", 3)),
+			"knockback": float(sc.get("knockback", 6.0)), "kind": "air_slam", "pos": base + Vector3.UP * 0.6}))
+		if res != "ignored":
+			landed = true
+			hits_landed += 1
+	Fx.dust_ring(get_parent(), global_position + Vector3.UP * 0.05, r)
+	Fx.shake(float(sc.get("trauma", 0.55)))
+	Fx.impulse(global_position, float(sc.get("impulse", 0.8)), 10.0)
+	SwingingChain.blast_at(get_tree(), global_position, r * 1.5, 2.0)
+	juice.punch(0.35)
+	Audio.play_at("crash", global_position, -2.0, 1.1)
+	if landed:
+		Fx.hitstop(float(sc.get("hitstop", 0.09)))
+	view.restart("Jump_Land", 0.04, 1.4)
+	Trace.line("player air_slam land hits=%s" % str(landed))
+	combat_event.emit("air_slam")
+
+
+# ---------------------------------------------------------------- метательные кинжалы и рикошет
+
+## Запас кинжалов пополняется сам; держит кнопку броска — видна линия полёта с отскоками от стен; отпустил — бросок.
+## Короткое нажатие — бросок сразу в цель (захват, мягкий захват или по взгляду камеры).
+func _update_throw(dt: float) -> void:
+	var dc: Dictionary = ccfg.get("daggers", {})
+	if dc.is_empty():
+		return
+	var mx := int(dc.get("max", 5))
+	if daggers < mx:
+		_dagger_t += dt
+		if _dagger_t >= float(dc.get("regen_sec", 3.0)):
+			_dagger_t = 0.0
+			daggers += 1
+	else:
+		_dagger_t = 0.0
+	var ok_state := state in [State.MOVE, State.AIR, State.BLOCK]
+	if talking or not ok_state and state != State.TOSS:
+		_throw_hold = 0.0
+		_aim_off()
+		return
+	if Input.is_action_pressed("throw"):
+		_throw_hold += dt
+		if _throw_hold >= float(dc.get("aim_delay", 0.16)) and ok_state:
+			aiming = true
+			_draw_aim(dc)
+		return
+	if _throw_hold > 0.0:
+		var was_aiming := aiming
+		_throw_hold = 0.0
+		_aim_off()
+		if ok_state:
+			if daggers > 0:
+				_start_toss(not was_aiming)
+			else:
+				Audio.play_at("refusal", global_position, -8.0)
+
+
+## Направление броска: прицел — по взгляду камеры (по земле); быстрый — в захват, в мягкую цель, иначе по камере.
+func _throw_dir(quick: bool) -> Vector3:
+	var from := hand_point()
+	var t: Node3D = null
+	if quick:
+		t = lock_target
+		if t == null and camera_rig != null and is_instance_valid(camera_rig.soft_target):
+			t = camera_rig.soft_target
+	if t != null:
+		var aim := (t.call("lock_point") as Vector3) if t.has_method("lock_point") else t.global_position + Vector3.UP
+		return (aim - from).normalized()
+	var y := camera_rig.yaw if camera_rig != null else facing_yaw
+	return Vector3(-sin(y), 0.02, -cos(y)).normalized()
+
+
+func hand_point() -> Vector3:
+	return global_position + Vector3.UP * 1.3 + _forward() * 0.35
+
+
+func _start_toss(quick: bool) -> void:
+	_toss_quick = quick
+	_toss_done = false
+	var d := _throw_dir(quick)
+	facing_yaw = PlayerRules.yaw_of(d)
+	_set_state(State.TOSS)
+	view.play_from("Throw", 0.35, 1.8, 0.04)
+
+
+func _toss(dt: float) -> void:
+	var dc: Dictionary = ccfg.get("daggers", {})
+	if is_on_floor():
+		velocity.x = move_toward(velocity.x, 0.0, 20.0 * dt)
+		velocity.z = move_toward(velocity.z, 0.0, 20.0 * dt)
+	if not _toss_done and state_time >= float(dc.get("release", 0.12)):
+		_toss_done = true
+		var dir := _throw_dir(_toss_quick)
+		var dg := Dagger.new()
+		get_parent().add_child(dg)
+		dg.launch(self, hand_point(), dir * float(dc.get("speed", 24.0)), dc)
+		daggers -= 1
+		throws += 1
+		Audio.play_at("whoosh", global_position, -6.0, 1.6)
+		Trace.line("player throw dagger dir %s" % str(dir))
+		combat_event.emit("dagger_throw")
+	if state_time >= float(dc.get("recovery", 0.3)):
+		_set_state(State.MOVE if is_on_floor() else State.AIR)
+
+
+## Линия полёта кинжала: тот же расчёт отскоков, что у самого кинжала (RicochetRules.trace).
+func _draw_aim(dc: Dictionary) -> void:
+	var from := hand_point()
+	var v := _throw_dir(false) * float(dc.get("speed", 24.0))
+	var space := get_world_3d().direct_space_state
+	var me := get_rid()
+	aim_path = RicochetRules.trace(from, v, dc, func(a: Vector3, b: Vector3) -> Dictionary:
+		var q := PhysicsRayQueryParameters3D.create(a, b, LAYER_WORLD | LAYER_ACTORS, [me])
+		var h := space.intersect_ray(q)
+		if h.is_empty():
+			return {}
+		return {"position": h["position"], "normal": h["normal"], "stop": not (h["collider"] is StaticBody3D or h["collider"] is CSGShape3D)},
+		float(dc.get("aim_time", 0.9)))
+	if _aim_line == null:
+		_aim_line = MeshInstance3D.new()
+		_aim_line.name = "ЛинияБроска"
+		_aim_line.top_level = true
+		_aim_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_aim_line.mesh = ImmediateMesh.new()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.vertex_color_use_as_albedo = true
+		m.no_depth_test = false
+		_aim_line.material_override = m
+		add_child(_aim_line)
+	_aim_line.global_transform = Transform3D.IDENTITY
+	_aim_line.visible = true
+	var im := _aim_line.mesh as ImmediateMesh
+	im.clear_surfaces()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	var seg_i := 0
+	for i in range(aim_path.size() - 1):
+		var a: Vector3 = aim_path[i]
+		var b: Vector3 = aim_path[i + 1]
+		var col := Color(1.0, 0.92, 0.6, 0.85) if i == 0 else Color(1.0, 0.55, 0.25, 0.85)   # после отскока — тёплый цвет
+		var dl := a.distance_to(b)
+		var k := 0.0
+		while k < dl:                                    # пунктир 0,35 / 0,2 м
+			var k2 := minf(dl, k + 0.35)
+			im.surface_set_color(col)
+			im.surface_add_vertex(a.lerp(b, k / dl))
+			im.surface_set_color(col)
+			im.surface_add_vertex(a.lerp(b, k2 / dl))
+			k += 0.55
+			seg_i += 1
+		if i > 0:                                        # крестик в точке отскока
+			for ax in [Vector3(0.18, 0, 0), Vector3(0, 0.18, 0), Vector3(0, 0, 0.18)]:
+				im.surface_set_color(Color(1.0, 0.4, 0.2, 1.0))
+				im.surface_add_vertex(a - ax)
+				im.surface_set_color(Color(1.0, 0.4, 0.2, 1.0))
+				im.surface_add_vertex(a + ax)
+	if seg_i == 0:
+		im.surface_add_vertex(from)
+		im.surface_add_vertex(from)
+	im.surface_end()
+
+
+func _aim_off() -> void:
+	aiming = false
+	if _aim_line != null:
+		_aim_line.visible = false
 
 
 # ---------------------------------------------------------------- щит и парирование
@@ -879,6 +1174,7 @@ func receive_hit(hit: Dictionary) -> String:
 				_counter_until = _now + 1.3
 			Fx.impact(float(blk.get("parry_hitstop", 0.12)), float(blk.get("parry_slowmo", 0.35)), float(blk.get("parry_slowmo_sec", 0.5)))
 			Fx.shake(float(blk.get("parry_trauma", 0.45)))
+			Fx.impulse(hit_pos, float(blk.get("parry_impulse", 0.0)), 8.0)
 			if camera_rig != null:
 				camera_rig.fov_punch(6.0)
 			view.flash(Color(0.6, 0.85, 1.0), 0.2)
@@ -954,6 +1250,8 @@ func respawn(pos: Vector3, yaw: float) -> void:
 	mana = max_mana
 	mana_changed.emit(mana, max_mana)
 	ward_left = 0
+	daggers = int(ccfg.get("daggers", {}).get("max", 0))
+	_aim_off()
 	buffer.clear()
 	_set_state(State.MOVE)
 	view.play("Idle", 0.0)
@@ -1395,6 +1693,22 @@ func _flee_check(dt: float, wish: Vector3, input: Vector2) -> void:
 
 
 ## Замедлить на sec секунд (чернила, ледяной заряд): скорость ×mul. Сильнее и дольше — побеждает.
+## Вытягивание здоровья (каст вампиризма, COMBAT_AND_AI.md §5.4): без оглушения и отброса — герой может бежать
+## и бросать кинжалы, но каждую тику теряет n. Щит и перекат не спасают — спасает только сорвать каст.
+func drain(n: int, by: Node3D = null) -> void:
+	if state == State.DEAD or n <= 0:
+		return
+	hp = maxi(0, hp - n)
+	hp_changed.emit(hp, max_hp)
+	view.flash(Color(0.9, 0.1, 0.2), 0.2)
+	Fx.spark(get_parent(), global_position + Vector3.UP * 1.2, "blood")
+	Audio.play_at("hit_water", global_position, -6.0, 0.6)
+	combat_event.emit("drained")
+	Trace.line("player drained %d by %s" % [n, str(by.name) if is_instance_valid(by) else "?"])
+	if hp <= 0:
+		_die()
+
+
 func slow(mul: float, sec: float) -> void:
 	if _now >= _slow_until or mul < _slow_mul:
 		_slow_mul = mul
@@ -1462,6 +1776,19 @@ func debug_state() -> Dictionary:
 		"air_jumps": _air_jumps_used,
 		"squash": juice.state()["squash"] if juice != null else 0.0,
 		"flip": juice.flipping() if juice != null else false,
+		"daggers": daggers,
+		"aiming": aiming,
+		"aim_bounces": maxi(0, aim_path.size() - 2),
+		"throws": throws,
+		"ricochet_hits": ricochet_hits,
+		"slams": slams,
+		"arc_checks": arc_checks,
+		"cam_dist": snappedf(camera_rig._dist, 0.01) if camera_rig != null else 0.0,
+		"cam_fov": snappedf(camera_rig.camera.fov, 0.1) if camera_rig != null and camera_rig.camera != null else 0.0,
+		"cam_threat": snappedf(float(camera_rig.last_want.get("threat", 0.0)), 0.01) if camera_rig != null else 0.0,
+		"cam_boss": camera_rig._boss_near if camera_rig != null else false,
+		"soft": str(camera_rig.last_want.get("soft", "")) if camera_rig != null else "",
+		"cam_kick": snappedf(camera_rig._kick.length(), 0.001) if camera_rig != null else 0.0,
 	}
 
 

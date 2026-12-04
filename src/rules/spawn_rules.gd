@@ -16,6 +16,25 @@ static func is_safe(p: Vector2, zones: Array) -> bool:
 	return in_zone(p, zones) == ""
 
 
+## Точка врага p внутри зоны безопасности → на край зоны (по лучу от центра) с запасом pad; вне зон — как есть.
+## Несколько зон — по очереди (до трёх проходов, если край одной попал в другую).
+static func push_out(p: Vector2, zones: Array, pad: float = 1.0) -> Vector2:
+	var q := p
+	for _pass in 3:
+		var moved := false
+		for z in zones:
+			var c: Vector2 = z["c"]
+			var r := float(z["r"])
+			var off := q - c
+			if off.length() < r:
+				var dir := off.normalized() if off.length() > 0.01 else Vector2(0, -1)
+				q = c + dir * (r + pad)
+				moved = true
+		if not moved:
+			break
+	return q
+
+
 ## Выбрать лагеря из мест-кандидатов ({c, site, score}): по весу места и очкам, не в зонах (с запасом радиуса
 ## отряда), не ближе camp_spacing друг к другу, не больше camp_count. Случайность — только своё зерно.
 static func pick_camps(cands: Array, zones: Array, cfg: Dictionary, seed_: int) -> Array:

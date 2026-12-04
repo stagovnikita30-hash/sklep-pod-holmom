@@ -1,0 +1,24 @@
+{
+ "_comment": "Этап 7 (COMBAT_AND_AI.md §8): обзор боевой арены — снимки сверху и с героя: двор с бочками и ящиками, мост через овраг, руины, круг Палача, арена босса с алтарём и камнями отскока. Враги выключены (lab_spawn_off) — только места.",
+ "level": "combat_lab",
+ "steps": [
+  {"at": 0.1, "set_flag": {"lab_spawn_off": true}},
+  {"at": 0.5, "expect_game": {"level": "combat_lab", "lab_kegs": 6, "lab_crates_min": 6, "lab_spawned": 0}},
+  {"at": 0.6, "camera": {"from": [0, 70, 62], "to": [0, 0, -4], "fov": 60}, "photo": {"hud": false}},
+  {"at": 1.4, "shot": "01_overview"},
+  {"at": 1.5, "camera": {"from": [-1, 6, 44], "to": [0, 1, 33], "fov": 60}},
+  {"at": 2.2, "shot": "02_yard"},
+  {"at": 2.3, "camera": {"from": [12, 8, 18], "to": [0, 0, 2], "fov": 60}},
+  {"at": 3.0, "shot": "03_bridge"},
+  {"at": 3.1, "camera": {"from": [6, 8, -6], "to": [-6, 2, -18], "fov": 60}},
+  {"at": 3.8, "shot": "04_ruins"},
+  {"at": 3.9, "camera": {"from": [0, 10, -32], "to": [0, 1, -50], "fov": 60}},
+  {"at": 4.6, "shot": "05_arena"},
+  {"at": 4.7, "camera": "hero", "photo": {"hud": true}},
+  {"at": 4.8, "teleport": [0, 3, -44], "yaw": 0},
+  {"at": 5.6, "shot": "06_hero_arena"},
+  {"at": 5.7, "teleport": [0, 3, 50], "yaw": 0},
+  {"at": 6.5, "shot": "07_hero_start"},
+  {"at": 6.6, "end": true}
+ ]
+}

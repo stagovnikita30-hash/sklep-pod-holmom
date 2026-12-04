@@ -8,6 +8,10 @@
 
 Звуки и варианты (Audio и SfxBank берут _v2, _v3 случайно):
   death_hero, death_light, death_brute — герой, лёгкий враг, громила (по 3 варианта)
+  death_mage (3) — колдун: вскрик, уходящий вверх, и стеклянный «звон» распада
+  death_boss (2) — босс: долгий рёв, нарастает 0,2–0,6 с (как длинная атака тяжёлых смертей у референса), гул и удар
+  death_poof (3) — «пуф» распада: мгновенный шумовой хлопок с шипящим хвостом ~2 с (без голоса — его даёт death_*)
+  Запуск только части: python tools/gen_death_sfx.py death_mage death_boss death_poof
   door_open, door_close (по 2), door_rattle
   chain_clink (3), chain_creak (2)
 """
@@ -233,6 +237,53 @@ def death_brute(rnd):
     return x
 
 
+def death_mage(rnd):
+    p = rnd.uniform(0.92, 1.1)
+    d = rnd.uniform(0.8, 0.95)
+    x = voice(d,
+              lambda t: (330 * p) * (1.0 + 0.9 * min(1.0, t / d) ** 1.5) * (1 + 0.05 * math.sin(t * 60)),   # уходит вверх
+              lambda t: vowel(A, E, min(1.0, t / d)),
+              lambda t: min(1.0, t / 0.02) * math.exp(-max(0.0, t - 0.25) * 3.5),
+              rough=0.2, jitter=0.025, breath=0.25, rnd=rnd)
+    shimmer = []
+    for k in range(5):                                      # стеклянный звон: негармоничные тона с разным спадом
+        f0 = rnd.uniform(1500, 2600)
+        mix(shimmer, metal(1.2, f0, [1, 1.33, 1.92, 2.71], [0.5, 0.35, 0.25, 0.15], 0.3, rnd), k * rnd.uniform(0.04, 0.09))
+    mix(x, shimmer, d * 0.55, 0.6)
+    whoosh = lowpass([rnd.uniform(-1, 1) * math.sin(math.pi * min(1.0, i / n(0.5))) for i in range(n(0.5))], 2600)
+    mix(x, whoosh, d * 0.5, 0.5)                            # схлопывание
+    return x
+
+
+def death_boss(rnd):
+    p = rnd.uniform(0.94, 1.06)
+    d = rnd.uniform(2.4, 2.7)
+    swell = rnd.uniform(0.35, 0.55)                          # громкость растёт ~0,2–0,6 с, потом долгий спад
+    x = voice(d,
+              lambda t: (92 * p) * (1.15 - 0.45 * min(1.0, t / d)) * (1 + 0.04 * math.sin(t * 23)),
+              lambda t: vowel(A, O, min(1.0, t / (d * 0.5))) if t < d * 0.5 else vowel(O, U, (t - d * 0.5) / (d * 0.5), q=(7, 9, 10)),
+              lambda t: min(1.0, t / swell) ** 1.5 * math.exp(-max(0.0, t - swell - 0.3) * 1.3),
+              rough=0.7, jitter=0.03, breath=0.08, sub=0.8, rnd=rnd)
+    x = [math.tanh(s * 2.0) for s in x]
+    rumble = lowpass([rnd.uniform(-1, 1) * min(1.0, i / n(0.4)) * math.exp(-(i / SR) * 0.9) for i in range(n(d))], 160)
+    mix(x, rumble, 0.0, 1.8)
+    mix(x, thud(1.3, 44, 24, 1.6, noise=1.0, rnd=rnd, lp=380), d * 0.7)                # рухнул
+    mix(x, metal(0.6, rnd.uniform(700, 900), [1, 1.52, 2.33, 3.4], [0.2, 0.15, 0.1, 0.06], 0.35, rnd), d * 0.71)   # доспех
+    return x
+
+
+def death_poof(rnd):
+    d = rnd.uniform(1.9, 2.3)
+    k = rnd.uniform(0.8, 1.2)
+    burst = [rnd.uniform(-1, 1) * math.exp(-(i / SR) * 18 * k) for i in range(n(0.25))]     # мгновенный хлопок
+    x = lowpass(burst, 1800)
+    hiss = [rnd.uniform(-1, 1) * min(1.0, (i / SR) / 0.03) * math.exp(-(i / SR) * 2.2) for i in range(n(d))]
+    hiss = [a - b for a, b in zip(hiss, lowpass(hiss, 2500))]                               # высокое шипение
+    mix(x, hiss, 0.01, 0.35)
+    mix(x, thud(0.35, 140, 70, 0.6, noise=0.5, rnd=rnd, lp=900), 0.0, 0.8)
+    return x
+
+
 # ---------------------------------------------------------------- двери
 
 WOOD = [(380, 9, 1.0), (920, 12, 0.7), (1750, 14, 0.45), (2900, 16, 0.25)]
@@ -296,11 +347,16 @@ def chain_creak(rnd):
 
 
 SETS = [("death_hero", death_hero, 3), ("death_light", death_light, 3), ("death_brute", death_brute, 3),
+        ("death_mage", death_mage, 3), ("death_boss", death_boss, 2), ("death_poof", death_poof, 3),
         ("door_open", door_open, 2), ("door_close", door_close, 2), ("door_rattle", door_rattle, 1),
         ("chain_clink", chain_clink, 3), ("chain_creak", chain_creak, 2)]
 
 if __name__ == "__main__":
+    import sys
+    only = set(sys.argv[1:])
     for name, fn, count in SETS:
+        if only and name not in only:
+            continue
         for v in range(count):
             rnd = random.Random("%s:%d" % (name, v))      # своё зерно на вариант: повторный запуск даёт те же файлы
             save(name if v == 0 else "%s_v%d" % (name, v + 1), fn(rnd))

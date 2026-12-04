@@ -172,6 +172,16 @@ func spawn_enemy(kind: String, title: String, pos: Vector3, yaw: float = 0.0) ->
 		(e as Boss).phase_changed.connect(func(ph: int) -> void:
 			if story != null:
 				story.event({"on": "boss_phase", "name": title, "phase": ph}))
+		# этап 7: победа над боссом, сорванный каст, окно уязвимости — для заданий и реплик (COMBAT_AND_AI.md §7)
+		e.died.connect(func(_x: Enemy) -> void:
+			if story != null:
+				story.event({"on": "boss_defeated", "kind": kind, "name": title}))
+		(e as Boss).cast_broken.connect(func() -> void:
+			if story != null:
+				story.event({"on": "combat", "what": "cast_broken"}))
+		(e as Boss).opened.connect(func(_s: float) -> void:
+			if story != null:
+				story.event({"on": "combat", "what": "boss_opened"}))
 	enemies.append(e)
 	return e
 
