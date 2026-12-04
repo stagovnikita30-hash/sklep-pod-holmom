@@ -1248,5 +1248,239 @@
   "Umbriel",
   "Say in a low, laconic voice of a tough sellsword with dry humor: ",
   "gemini-2.5-flash-preview-tts"
+ ],
+ "v_4cd5f74fbbbd.wav": [
+  "Рад тебя видеть. Рыцарь Ратибор при тебе? Береги его — и он тебя сбережёт.",
+  "Alnilam",
+  "Say in a deep, dignified, warm voice of a noble baron: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_ba042a8ea411.wav": [
+  "Так вот кого хвалит гильдия. Входи, не робей.",
+  "Alnilam",
+  "Say in a deep, dignified, warm voice of a noble baron: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_a2c9592823bf.wav": [
+  "Склеп под холмом гниёт уже десять лет. Мои рыцари ходили туда — назад не вернулся никто.",
+  "Alnilam",
+  "Say in a deep, dignified, warm voice of a noble baron: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_261c75fe2b8a.wav": [
+  "А ты возвращаешься, и не раз. Прими от замка полсотни монет на снаряжение.",
+  "Alnilam",
+  "Say in a deep, dignified, warm voice of a noble baron: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_aa816d589f9d.wav": [
+  "И ещё. Мой лучший рыцарь, Ратибор, пойдёт с тобой. Скажи капитану стражи — он отпустит.",
+  "Alnilam",
+  "Say in a deep, dignified, warm voice of a noble baron: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_b4ee22dcf889.wav": [
+  "Ворота открыты, а меня не предупредили? Ладно. Говори, с чем пришёл.",
+  "Alnilam",
+  "Say in a deep, dignified, warm voice of a noble baron: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_360bfbb1c1f3.wav": [
+  "Сядь, послушай старую. Я ещё девчонкой была, когда воевода с дружиной ушёл в склеп.",
+  "Sulafat",
+  "Say slowly and warmly, like a very old grandmother telling a story: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_3597c1221119.wav": [
+  "Добрый был, щедрый. Да польстился на Осколок зари — свет, что колокол наш будил.",
+  "Sulafat",
+  "Say slowly and warmly, like a very old grandmother telling a story: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_a91ac4021062.wav": [
+  "Взял его — и свет в нём погас. Теперь он кости да злоба. Ты уж его упокой, милок.",
+  "Sulafat",
+  "Say slowly and warmly, like a very old grandmother telling a story: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_7cbe20443723.wav": [
+  "Новенький? Это гильдия авантюристов. Берём заказы на тварей из подземелий и платим монетой.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_e81e4010a0a7.wav": [
+  "Кристаллы, что остаются от чудищ, неси сюда — обменяю на монеты, зелья, а то и на что получше.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_15b4f617bbaa.wav": [
+  "А, это ты. С чем пришёл?",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_cd6507150e7d.wav": [
+  "Вот что висит на доске.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_df6f271d1899.wav": [
+  "Гоблин-атаман засел в главном зале склепа. Таскает у торговцев всё, что блестит. Двадцать монет и три кристалла.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_331c437e6569.wav": [
+  "Ведьма спустилась в пещеры под склепом, в логово огра. Варит отраву из костей. Двадцать пять монет и четыре кристалла.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_39b7cf81b36a.wav": [
+  "Тёмный рыцарь бродит в пещерах под склепом. Наших двоих уже уложил. Тридцать монет и пять кристаллов.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_d1f15dcb838a.wav": [
+  "В боковом гроте пещер бесится бык. Рогами камень крошит. Тридцать монет и пять кристаллов.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_999f583efad1.wav": [
+  "Доска никуда не денется.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_75f1063a236b.wav": [
+  "Шнырь больше не шныряет. Держи награду.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_759a1675f0cb.wav": [
+  "Без Полыни в склепе станет почище. Твоя награда.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_5c7ea7ec38d0.wav": [
+  "Кривой Клык... Наши ребята отомщены. Спасибо.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_84b7679ba13e.wav": [
+  "Быка уложил? Крепкий ты. Заслужил.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_0a5277b38962.wav": [
+  "Камень жизни. Носи у сердца — станешь крепче.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_7a3b47a62e4f.wav": [
+  "Кристаллы не портятся.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_952d7332c253.wav": [
+  "Два заказа — и ни разу не ныл. Гильдия за тебя поручится.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_286f950155fb.wav": [
+  "Покажи грамоту привратнику Фролу у замка. Барону нужны такие, как ты.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_6206944df76b.wav": [
+  "Ярослав вернётся сюда, к гильдии. Захочешь снова — плати ему заново, такой уж он.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_26ac7cbd7c9c.wav": [
+  "Это учебное поле, путник. Двор, холмы со стрелками, мост, руины, Палач — и упырь у алтаря. Иди по тропе на север.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_f412a6982464.wav": [
+  "Страж держит щит спереди — лёгким ударом его не пробить. Зайди сбоку или проломи стойку тяжёлым.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_fea41b88ccf0.wav": [
+  "На мосту не стой столбом. Рывок сквозь удар — и ты уже за спиной.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_2672ace00d56.wav": [
+  "Колдун прыгает, как блоха. Не гоняйся — жди, пока он начнёт круг, и бей.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_9fd66fb84407.wav": [
+  "Палач медленный, но бьёт насмерть. Пять ударов подряд — и он откроется.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_3694ef699e69.wav": [
+  "Упырь пьёт кровь через щит. В лицо не пробить — брось кинжал в камень, пусть ударит в спину.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_069d4b4d9604.wav": [
+  "Вот так! Камень — твой второй бросок.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_38e938ec935e.wav": [
+  "Каст сорван! Бей, пока он шатается.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_56349e11d81c.wav": [
+  "Палач лёг. Дальше — алтарь.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_ffdf93deae92.wav": [
+  "Упырь повержен. Поле пройдено — можешь начать заново на F1.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_328e930c3fbb.wav": [
+  "Удачной охоты.",
+  "Kore",
+  "Say in the voice of a confident, brisk guild master woman with a wry smile: ",
+  "gemini-2.5-flash-preview-tts"
+ ],
+ "v_30b147d2eec2.wav": [
+  "К бою!",
+  "Sadaltager",
+  "Say in a steady, brave, solemn voice of a noble knight: ",
+  "gemini-2.5-flash-preview-tts"
  ]
 }
