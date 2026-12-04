@@ -87,7 +87,7 @@
   "journey": {"_comment": "Игровой режим «Дальние земли» (герой пришёл из деревни по дороге за лагерем, INTEGRATION_AND_PLAYTEST.md): зерно мира, вывеска и дорога назад за точкой прибытия (back_dist м), вывеска к пещере впереди, дым над пещерой-подземельем (caves.dungeon в living_world.json): back — м вглубь холма от входа, speed — скорость подъёма, size — размер клубов, color — цвет и прозрачность (тёмный: светлый тонет в дымке), drift — снос ветром, lift — тяга вверх (м/с²). Вывески ставятся на свободное место (не у стен, не в деревьях); к пещере — ближайшее место по cave_sign_dists, откуда виден дым (на smoke_seen_h м над его началом).",
     "seed": 7, "back_dist": 4.0, "home_sign": "Деревня у холма", "home_spawn": "far_road", "home_prompt": "Вернуться в деревню у холма",
     "cave_sign_dists": [6, 9, 12, 16, 20, 25, 30], "smoke_seen_h": 30.0, "cave_sign": "Стонущая пещера — иди на дым",
-    "smoke": {"back": 9.0, "amount": 70, "lifetime": 16.0, "speed_min": 2.6, "speed_max": 3.6, "size_min": 9.0, "size_max": 14.0, "color": [0.3, 0.28, 0.27, 0.8], "drift": 0.35, "lift": 0.15}},
+    "smoke": {"back": 9.0, "amount": 90, "lifetime": 16.0, "speed_min": 2.6, "speed_max": 3.6, "size_min": 9.0, "size_max": 14.0, "color": [0.2, 0.18, 0.17, 0.92], "drift": 0.35, "lift": 0.15}},
   "foliage": {
     "_comment": "Трава: числа — data/foliage.tres (FOLIAGE_AND_AMBIENCE.md §7). overrides — ручные круги без травы: {\"at\": [x, z], \"r\": 4} или {\"cave\": \"cave0\", \"r\": 8}.",
     "overrides": []
