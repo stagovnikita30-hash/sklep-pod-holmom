@@ -27,6 +27,7 @@ const TESTS := [
 	"test_model_overrides",
 	"test_camera_rules", "test_sword_arc", "test_ricochet_rules", "test_vampire_rules", "test_archetype_rules",
 	"test_spawn_push_out", "test_explosion_falloff", "test_death_fx_style", "test_death_voice_class", "test_combat_lab_data",
+	"test_dungeon_puzzles", "test_victim_rules", "test_cave_sdf", "test_cave_mesher", "test_dungeon_data",
 ]
 
 
@@ -1079,6 +1080,10 @@ func test_story_data() -> bool:
 	for lv in ["crypt", "caves"]:
 		var d := Content.load_json("res://data/%s.json" % lv)
 		rooms[lv] = "".join(PackedStringArray(d.get("map", [])))
+	var dg_rooms := PackedStringArray()             # подземелье «Инкубатор»: залы по id (data/dungeon.json)
+	for r in Content.load_json("res://data/dungeon.json").get("rooms", []):
+		dg_rooms.append("|%s|" % str(r["id"]))
+	rooms["dungeon"] = "".join(dg_rooms)
 	var errs := StoryRules.validate(trig.get("triggers", []), lines, voices.get("speakers", {}), quests, tips, rooms)
 	for e in errs:
 		ok(false, str(e))
@@ -2245,4 +2250,152 @@ func test_combat_lab_data() -> bool:
 			ok(SpawnRules.in_zone(p, zones) == "", "%s: %s стоит вне зоны безопасности" % [e["id"], mbr["kind"]])
 	for k in ["guard", "crossbowman", "warlock", "headsman", "vampire_lord"]:
 		ok(kinds.has(k), "в лаборатории есть %s" % k)
+	return true
+
+
+func _dungeon() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://data/dungeon.json"))
+
+
+## Подземелье (DUNGEONS_AND_PUZZLES.md §5): порядок огней, пустая стена, дешифровка — правила и решатели.
+func test_dungeon_puzzles() -> bool:
+	var order := ["eye", "sun", "key", "moon"]
+	var st := {"n": 0}
+	st = PuzzleRules.fire_step(st, "eye", order)
+	eq(st["result"], "progress", "первый верный — шаг вперёд")
+	st = PuzzleRules.fire_step(st, "moon", order)
+	eq(st["result"], "wrong", "неверный — сброс")
+	eq(st["n"], 0, "после ошибки — с начала")
+	for g in PuzzleRules.fire_solve(order):
+		st = PuzzleRules.fire_step(st, g, order)
+	eq(st["result"], "solved", "решатель проходит порядок")
+	eq(PuzzleRules.fire_step(st, "sun", order)["result"], "ignored", "после решения — не сбивается")
+	ok(PuzzleRules.fire_valid(order, ["sun", "moon", "eye", "key"]), "порядок — из знаков жаровен")
+	ok(not PuzzleRules.fire_valid(["eye", "eye"], ["eye", "sun"]), "повтор знака — ошибка данных")
+	ok(not PuzzleRules.fire_valid(["wave"], ["eye", "sun"]), "знака нет среди жаровен — ошибка данных")
+	var cfg := {"hollow_hits": 3, "draft_r": 6.0}
+	var w := PuzzleRules.wall_hit(false, 0, cfg)
+	ok(w["sound"] == "solid" and not w["crumble"], "сплошная кладка — сухой звук, не рушится")
+	w = PuzzleRules.wall_hit(true, 0, cfg)
+	ok(w["sound"] == "hollow" and not w["crumble"], "пустая — гулко, с одного удара не рушится")
+	w = PuzzleRules.wall_hit(true, 2, cfg)
+	ok(w["crumble"], "третий удар — обвал")
+	ok(PuzzleRules.wall_hit(true, 0, cfg, true)["crumble"], "взрыв рушит сразу")
+	ok(PuzzleRules.draft(0.5, cfg) > PuzzleRules.draft(4.0, cfg), "ближе к пустой стене — сквозняк сильнее")
+	eq(PuzzleRules.draft(9.0, cfg), 0.0, "далеко — пламя ровное")
+	var answer := [5, 3, 4]
+	eq(PuzzleRules.decode([5, 3, 4], answer, [true, true, false])["reason"], "unread", "знак не прочитан — дверь молчит")
+	eq(PuzzleRules.decode([5, 3, 0], answer, [true, true, true])["reason"], "wrong", "неверное кольцо")
+	ok(PuzzleRules.decode([5, 3, 4], answer, [true, true, true])["opens"], "всё верно и прочитано — открыто")
+	eq(PuzzleRules.decode([5, 0, 4], answer, [true, true, true])["resonant"], [true, false, true], "кольца отзываются по одному")
+	var dials := [2, 4, 0]
+	var turns := PuzzleRules.decode_solve(dials, answer, 6)
+	for k in 3:
+		for i in int(turns[k]):
+			dials[k] = PuzzleRules.dial_next(int(dials[k]), 6)
+	eq(dials, answer, "решатель доводит кольца до ответа")
+	eq(PuzzleRules.dial_next(5, 6), 0, "кольцо идёт по кругу")
+	return true
+
+
+## «Жертва» (DUNGEONS_AND_PUZZLES.md §6): порог выбора, утечка, грейс, итоги, коконы; данные босса.
+func test_victim_rules() -> bool:
+	var cfg := {"bleed_per_sec": 0.5, "choice_at": 0.1, "grace": 0.8}
+	eq(VictimRules.choice_floor(80, cfg), 8, "порог — 10 % от 80")
+	var d := VictimRules.apply_damage(10, 5, 80, cfg)
+	ok(d["hp"] == 8 and d["reached"], "урон не проходит ниже порога")
+	ok(not VictimRules.apply_damage(40, 5, 80, cfg)["reached"], "выше порога — бой идёт")
+	ok(absf(VictimRules.bleed(20.0, 2.0, 80, cfg, false) - 19.0) < 0.001, "утечка 0,5/с")
+	eq(VictimRules.bleed(8.2, 2.0, 80, cfg, false), 8.0, "утечка не ниже порога")
+	eq(VictimRules.bleed(20.0, 2.0, 80, cfg, true), 20.0, "во время выбора кровь не течёт")
+	ok(not VictimRules.kill_counts(0.3, cfg), "удар сразу после падения не решает за игрока")
+	ok(VictimRules.kill_counts(0.9, cfg), "после грейса удар — добить")
+	var ends := {"endings": {"kill": {"id": "ash"}, "spare": {"id": "dawn"}}, "quest_done_stage": 4}
+	var k := VictimRules.outcome("kill", ends)
+	ok(k["flag"] == "victim_killed" and k["ending"] == "ash" and k["quest_stage"] == 4, "добить — «Пепел»")
+	var sp := VictimRules.outcome("spare", ends)
+	ok(sp["flag"] == "victim_spared" and sp["ending"] == "dawn" and sp["signal"] == "dg_victim_spared", "пощадить — «Рассвет»")
+	eq(VictimRules.pods_fill(80.0, 80, cfg), 0.0, "в начале боя коконы пусты")
+	eq(VictimRules.pods_fill(8.0, 80, cfg), 1.0, "на пороге коконы полны")
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/combat.json"))
+	var v: Dictionary = data["enemies"]["victim"]
+	ok(v["attacks"]["vampire"]["need_ricochet"] == true, "каст срывает только рикошет в спину (правило этапа 7)")
+	ok(str(v.get("death_sound", "")) == "victim" and data["enemies"]["brood"].get("death_sound", "") == "brood", "свои звуки смерти")
+	ok(FileAccess.file_exists("res://audio/sfx/death_victim.wav") and FileAccess.file_exists("res://audio/sfx/death_brood.wav"), "звуки смерти сгенерированы")
+	var dg := _dungeon()
+	var e: Dictionary = dg["finale"]["endings"]
+	ok(e.has("kill") and e.has("spare") and e["kill"]["id"] != e["spare"]["id"], "две разные концовки")
+	return true
+
+
+## Форма пещеры: у каждой точки появления — воздух над полом, пол там, где он задан; камень за пределами плана.
+func test_cave_sdf() -> bool:
+	var dg := _dungeon()
+	var sdf := CaveSdf.new().setup(dg)
+	for id in dg["spawns"].keys():
+		var at := CaveSdf.v3(dg["spawns"][id]["at"])
+		ok(sdf.is_air(at + Vector3.UP * 1.0, 0.3), "%s: над точкой появления — воздух" % id)
+		var fy := sdf.floor_at(at.x, at.z, at.y + 1.0)
+		ok(not is_nan(fy) and absf(fy - at.y) < 0.6, "%s: пол на месте (%.2f против %.2f)" % [id, fy, at.y])
+	for r in dg["rooms"]:
+		ok(sdf.is_air(CaveSdf.v3(r["c"]) + Vector3.UP * 1.5), "зал %s — воздух в центре" % r["id"])
+	for t in dg["tunnels"]:
+		var pts: Array = t["pts"]
+		for i in pts.size() - 1:
+			for f in [0.25, 0.5, 0.75]:
+				var p := CaveSdf.v3(pts[i]).lerp(CaveSdf.v3(pts[i + 1]), f) + Vector3.UP * 1.2
+				ok(sdf.is_air(p), "галерея %s проходима (%.0f %%)" % [t["id"], f * 100.0])
+	ok(not sdf.is_air(Vector3(60.0, -2.4, 30.0)), "вне плана — камень")
+	var ex := CaveSdf.v3(dg["exits"]["up"]["at"])
+	ok(sdf.is_air(ex + Vector3.UP * 0.8), "у выхода наверх — воздух")
+	return true
+
+
+## Сетка пещеры: маленький зал строится в треугольники (ловит пустую сетку — ошибку копий упакованных массивов).
+func test_cave_mesher() -> bool:
+	var sdf := CaveSdf.new().setup({"seed": 3, "rooms": [{"id": "a", "c": [0, 0, 0], "r": [3.0, 3.0], "ceil": 3.0}],
+		"tunnels": [{"id": "t", "pts": [[0, 0, 2.5], [0, 0, 7.0]], "w": 2.4, "h": 2.6}]})
+	var m := CaveMesher.new(sdf, 0.8, 16.0)
+	var parts := m.build()
+	ok(parts.size() >= 1, "есть куски сетки")
+	ok(int(m.stats["tris"]) > 200, "треугольников достаточно (%d)" % int(m.stats["tris"]))
+	var faces := 0
+	for pt in parts:
+		faces += (pt["faces"] as PackedVector3Array).size()
+	eq(faces / 3, int(m.stats["tris"]), "грани для столкновений совпадают с сеткой")
+	return true
+
+
+## Данные подземелья: умный спавн (враги и триггеры — вне безопасных кругов, точки появления не будят отряды),
+## находки — знаки из общего круга, кольца двери не стоят на ответе с начала, задание и выход на месте.
+func test_dungeon_data() -> bool:
+	var dg := _dungeon()
+	var zones: Array = []
+	for z in dg["spawn_cfg"]["safe"]:
+		zones.append({"c": Vector2(z["c"][0], z["c"][1]), "r": float(z["r"]), "kind": str(z["kind"])})
+	ok(SpawnRules.in_zone(Vector2(dg["spawns"]["entrance"]["at"][0], dg["spawns"]["entrance"]["at"][2]), zones) == "entrance", "вход — в безопасном круге")
+	for e in dg["encounters"]:
+		var tr := Vector2(e["trigger"][0], e["trigger"][1])
+		ok(SpawnRules.in_zone(tr, zones) == "", "%s: триггер вне безопасных кругов" % e["id"])
+		for id in dg["spawns"].keys():
+			var sp := Vector2(dg["spawns"][id]["at"][0], dg["spawns"][id]["at"][2])
+			ok(sp.distance_to(tr) >= float(e["trigger_r"]), "%s: точка появления %s не будит отряд" % [e["id"], id])
+		for mbr in e["members"]:
+			var p := SpawnRules.push_out(Vector2(e["at"][0] + mbr["off"][0], e["at"][1] + mbr["off"][1]), zones, 1.0)
+			ok(SpawnRules.in_zone(p, zones) == "", "%s: %s — вне безопасных кругов" % [e["id"], mbr["name"]])
+	var pz: Dictionary = dg["puzzles"]
+	var fo: Dictionary = pz["fire_order"]
+	var glyphs: Array = []
+	for b in fo["braziers"]:
+		glyphs.append(str(b["glyph"]))
+	ok(PuzzleRules.fire_valid(fo["order"], glyphs), "порядок огней — из знаков жаровен")
+	var answer: Array = []
+	for key in ["fire_order", "hollow", "plaque"]:
+		var g := str(pz[key]["clue"]["glyph"])
+		ok(GlyphArt.ORDER.has(g), "находка %s — знак из круга" % key)
+		answer.append(GlyphArt.ORDER.find(g))
+	ok(not PuzzleRules.decode(pz["decode"]["start"], answer, [true, true, true])["opens"], "дверь не открыта с начала")
+	var q: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/quests.json"))
+	ok(str(q).contains("q_incubator"), "задание «Инкубатор» есть")
+	ok(str(dg["exits"]["up"]["spawn"]) == "cave_exit", "выход ведёт к пещере в мире")
 	return true

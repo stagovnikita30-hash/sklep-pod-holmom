@@ -239,6 +239,10 @@ func _make_level(id: String) -> Level:
 			return OverworldLab.new()       # верхний мир из генератора (этап 5, WORLD_GEN_PLAN.md)
 		"combat_lab":
 			return CombatLab.new()          # боевая арена этапа 7 (COMBAT_AND_AI.md §8)
+		"dungeon":
+			return DungeonLevel.new(false)  # подземелье «Инкубатор» (DUNGEONS_AND_PUZZLES.md)
+		"dungeon_lab":
+			return DungeonLevel.new(true)   # то же, тестовая сцена: всё с начала, F-клавиши
 	return TestArena.new()
 
 

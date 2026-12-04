@@ -66,7 +66,10 @@ static func build(cv: Dictionary, terrain: OverworldTerrain = null) -> Node3D:
 	gate.thickness = 0.12
 	gate.style = "cave_gate"
 	gate.swing = -1.0                                   # наружу: за воротами пока тьма и стена
-	gate.locked = not bool(c.get("open", false))
+	var to_dungeon := is_dungeon(cv)
+	gate.locked = not (bool(c.get("open", false)) or to_dungeon)
+	if to_dungeon:
+		body.add_child(_descent(w, h, floor_y))
 	gate.position = Vector3(0, floor_y, 0.2)
 	gate.setup("Ворота")
 	body.add_child(gate)
@@ -101,6 +104,43 @@ static func build(cv: Dictionary, terrain: OverworldTerrain = null) -> Node3D:
 	anchor.position = Vector3(0, floor_y, -0.5)
 	body.add_child(anchor)
 	return body
+
+
+## Эта пещера ведёт в подземелье «Инкубатор» (data/living_world.json → caves.dungeon — номер пещеры генератора).
+static func is_dungeon(cv: Dictionary) -> bool:
+	var k := int(cfg().get("dungeon", -1))
+	return k >= 0 and str(cv.get("id", "")) == "cave%d" % k
+
+
+## Спуск за открытыми воротами: зона у тьмы. Герой вошёл пешком — уровень уходит в подземелье ("dungeon", вход);
+## верхом — подсказка спешиться (в подземелье лошадь не пройдёт).
+static func _descent(w: float, h: float, fy: float) -> Area3D:
+	var a := Area3D.new()
+	a.name = "Спуск"
+	a.collision_layer = 0
+	a.collision_mask = Player.LAYER_PLAYER
+	a.monitorable = false
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(w - 0.6, h - 0.8, 0.6)
+	cs.shape = bs
+	cs.position = Vector3(0, fy + (h - 0.8) * 0.5, -0.05)
+	a.add_child(cs)
+	a.body_entered.connect(func(b: Node3D) -> void:
+		var p := b as Player
+		if p == null:
+			return
+		var lvl: Node = a
+		while lvl != null and not (lvl is Level):
+			lvl = lvl.get_parent()
+		if lvl == null:
+			return
+		if p.mount != null:
+			if (lvl as Level).hud != null:
+				(lvl as Level).hud.show_tip("Спешься — верхом в пещеру не пройти.")
+			return
+		(lvl as Level).go_to("dungeon", "entrance"))
+	return a
 
 
 ## Подножие обрыва бывает пологим: склон заходит внутрь сеней и засыпает пол у ворот. Тогда сени целиком отходят от

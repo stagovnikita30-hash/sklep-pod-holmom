@@ -49,6 +49,21 @@
     {"id": "lab_ricochet", "level": "combat_lab", "on": "combat", "what": "ricochet_hit", "once": false, "cooldown": 30, "do": [{"say": "lab.ricochet"}]},
     {"id": "lab_cast_broken", "level": "combat_lab", "on": "combat", "what": "cast_broken", "once": false, "cooldown": 10, "do": [{"say": "lab.cast_broken"}]},
     {"id": "lab_headsman_dead", "level": "combat_lab", "on": "boss_defeated", "kind": "headsman", "once": false, "cooldown": 5, "do": [{"say": "lab.headsman_dead"}]},
-    {"id": "lab_boss_dead", "level": "combat_lab", "on": "boss_defeated", "kind": "vampire_lord", "once": false, "cooldown": 5, "do": [{"quest": ["q_lab", 3]}, {"say": "lab.boss_dead"}]}
+    {"id": "lab_boss_dead", "level": "combat_lab", "on": "boss_defeated", "kind": "vampire_lord", "once": false, "cooldown": 5, "do": [{"quest": ["q_lab", 3]}, {"say": "lab.boss_dead"}]},
+    {"id": "dg_enter", "level": "dungeon", "on": "enter_level", "if": "{quest.q_incubator} == 0", "delay": 1.5, "do": [{"quest": ["q_incubator", 1]}, {"say": "narr.dg.enter"}]},
+    {"id": "dg_fire_room", "level": "dungeon", "on": "room", "room": "fire", "delay": 0.8, "do": [{"say": "narr.dg.fire"}]},
+    {"id": "dg_fire_fail", "level": "dungeon", "on": "flag", "flag": "dg_fire_fail_1", "delay": 0.9, "do": [{"say": "narr.dg.fire_fail"}]},
+    {"id": "dg_fire_fail2", "level": "dungeon", "on": "flag", "flag": "dg_fire_fail_2", "if": "not {flag.dg_fire_solved}", "delay": 0.9, "do": [{"say": "narr.dg.fire_fail2"}]},
+    {"id": "dg_fire_solved", "level": "dungeon", "on": "signal", "arg": "dg_fire_solved", "delay": 1.2, "do": [{"say": "narr.dg.fire_solved"}]},
+    {"id": "dg_drip_room", "level": "dungeon", "on": "room", "room": "drip", "delay": 1.0, "do": [{"say": "narr.dg.drip"}]},
+    {"id": "dg_plaque_hint", "level": "dungeon", "on": "room", "room": "drip", "if": "not {flag.dg_plaque_turned}", "delay": 30.0, "do": [{"say": "narr.dg.plaque_hint"}]},
+    {"id": "dg_wall_open", "level": "dungeon", "on": "signal", "arg": "dg_wall_open", "delay": 0.8, "do": [{"say": "narr.dg.wall"}]},
+    {"id": "dg_plaque_turned", "level": "dungeon", "on": "signal", "arg": "dg_plaque_turned", "delay": 0.5, "do": [{"say": "narr.dg.plaque"}]},
+    {"id": "dg_ante", "level": "dungeon", "on": "room", "room": "ante", "if": "{quest.q_incubator} <= 1", "delay": 0.6, "do": [{"quest": ["q_incubator", 2]}, {"say": "narr.dg.door"}]},
+    {"id": "dg_door_open", "level": "dungeon", "on": "signal", "arg": "dg_door_decoded", "delay": 1.0, "do": [{"say": "narr.dg.door_open"}]},
+    {"id": "dg_victim_wake", "level": "dungeon", "on": "combat", "what": "victim_wake", "delay": 0.6, "do": [{"say": "victim.dg.wake"}]},
+    {"id": "dg_victim_kneel", "level": "dungeon", "on": "combat", "what": "victim_kneel", "delay": 0.4, "do": [{"say": "narr.dg.choice"}]},
+    {"id": "dg_victim_killed", "level": "dungeon", "on": "signal", "arg": "dg_victim_killed", "delay": 0.4, "do": [{"say": "narr.dg.killed"}]},
+    {"id": "dg_victim_spared", "level": "dungeon", "on": "signal", "arg": "dg_victim_spared", "delay": 0.4, "do": [{"say": "narr.dg.spared"}]}
   ]
 }

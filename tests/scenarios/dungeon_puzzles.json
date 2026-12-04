@@ -1,0 +1,389 @@
+{
+ "_comment": "Подземелье «Инкубатор» (DUNGEONS_AND_PUZZLES.md §5): три головоломки и ключевая дверь — без «нажми кнопку». 1) Порядок огней: неверная жаровня — механизм лязгает, огни гаснут; верный порядок с фрески — плита уходит вверх, на фреске проступает знак, его читают (кольцо I). 2) Пустая стена: сплошная кладка звенит сухо, пустая — гулко и рушится с трёх ударов, за ней табличка (кольцо II). 3) Табличка на цепи: захват (Tab) и бросок кинжала раскручивают её, она встаёт знаком в зал (кольцо III). Дешифровка: кольца ставят на прочитанные знаки — дверь открывается, задание переходит на этап 3. Враги выключены.",
+ "level": "dungeon_lab",
+ "spawn": "",
+ "steps": [
+  {
+   "at": 0.2,
+   "set_flag": {
+    "dg_cmd_spawn_off": true
+   }
+  },
+  {
+   "at": 0.3,
+   "teleport": [
+    4.5,
+    -2.3,
+    -24.2
+   ],
+   "yaw": 180
+  },
+  {
+   "at": 0.8,
+   "press": "interact"
+  },
+  {
+   "at": 1.4,
+   "expect_game": {
+    "dg_fire_fails": 1,
+    "dg_fire_n": 0,
+    "dg_fire_door_open": false
+   }
+  },
+  {
+   "at": 1.45,
+   "expect_flag": {
+    "dg_fire_fail_1": true
+   }
+  },
+  {
+   "at": 2.2,
+   "expect_game": {
+    "dg_fire_fails": 1
+   }
+  },
+  {
+   "at": 2.7,
+   "teleport": [
+    4.5,
+    -2.3,
+    -29.8
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 3.1,
+   "press": "interact"
+  },
+  {
+   "at": 3.8,
+   "expect_game": {
+    "dg_fire_n": 1,
+    "dg_fire_solved": false
+   }
+  },
+  {
+   "at": 4.0,
+   "teleport": [
+    -4.5,
+    -2.3,
+    -24.2
+   ],
+   "yaw": 180
+  },
+  {
+   "at": 4.4,
+   "press": "interact"
+  },
+  {
+   "at": 5.1,
+   "expect_game": {
+    "dg_fire_n": 2,
+    "dg_fire_solved": false
+   }
+  },
+  {
+   "at": 5.3,
+   "teleport": [
+    -4.5,
+    -2.3,
+    -29.8
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 5.7,
+   "press": "interact"
+  },
+  {
+   "at": 6.4,
+   "expect_game": {
+    "dg_fire_n": 3,
+    "dg_fire_solved": false
+   }
+  },
+  {
+   "at": 6.6,
+   "teleport": [
+    4.5,
+    -2.3,
+    -24.2
+   ],
+   "yaw": 180
+  },
+  {
+   "at": 7.0,
+   "press": "interact"
+  },
+  {
+   "at": 8.2,
+   "expect_game": {
+    "dg_fire_solved": true
+   }
+  },
+  {
+   "at": 8.25,
+   "expect_flag": {
+    "dg_fire_solved": true
+   }
+  },
+  {
+   "at": 8.9,
+   "shot": "01_fire_solved"
+  },
+  {
+   "at": 9.1,
+   "teleport": [
+    -7.4,
+    -2.3,
+    -27.0
+   ],
+   "yaw": 90
+  },
+  {
+   "at": 9.5,
+   "press": "interact"
+  },
+  {
+   "at": 12.1,
+   "expect_flag": {
+    "dg_clue_1": true
+   }
+  },
+  {
+   "at": 12.15,
+   "expect_game": {
+    "dg_clues_read": 1
+   }
+  },
+  {
+   "at": 12.4,
+   "teleport": [
+    33.9,
+    -2.3,
+    -24.0
+   ],
+   "yaw": 270
+  },
+  {
+   "at": 12.8,
+   "press": "attack"
+  },
+  {
+   "at": 13.6,
+   "expect_game": {
+    "dg_solid_knocks_min": 1,
+    "dg_hollow_knocks": 0,
+    "dg_wall_broken": false
+   }
+  },
+  {
+   "at": 13.8,
+   "teleport": [
+    26.0,
+    -2.3,
+    -34.6
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 14.2,
+   "press": "attack"
+  },
+  {
+   "at": 15.0,
+   "press": "attack"
+  },
+  {
+   "at": 15.8,
+   "press": "attack"
+  },
+  {
+   "at": 17.0,
+   "expect_game": {
+    "dg_hollow_knocks_min": 2,
+    "dg_wall_broken": true
+   }
+  },
+  {
+   "at": 17.05,
+   "expect_flag": {
+    "dg_wall_open": true
+   }
+  },
+  {
+   "at": 17.4,
+   "shot": "02_wall_open"
+  },
+  {
+   "at": 17.6,
+   "teleport": [
+    26.0,
+    -2.3,
+    -36.5
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 18.0,
+   "press": "interact"
+  },
+  {
+   "at": 20.6,
+   "expect_flag": {
+    "dg_clue_2": true
+   }
+  },
+  {
+   "at": 20.8,
+   "teleport": [
+    31.0,
+    -2.3,
+    -31.5
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 21.2,
+   "press": "lock"
+  },
+  {
+   "at": 21.6,
+   "expect": {
+    "locked": true
+   }
+  },
+  {
+   "at": 21.7,
+   "press": "throw"
+  },
+  {
+   "at": 23.0,
+   "expect_game": {
+    "dg_plaque_hits_min": 1
+   }
+  },
+  {
+   "at": 23.1,
+   "shot": "03_plaque_spin"
+  },
+  {
+   "at": 31.8,
+   "expect_game": {
+    "dg_plaque_turned": true
+   }
+  },
+  {
+   "at": 32.0,
+   "press": "interact"
+  },
+  {
+   "at": 34.6,
+   "expect_flag": {
+    "dg_clue_3": true
+   }
+  },
+  {
+   "at": 34.65,
+   "expect_game": {
+    "dg_clues_read": 3
+   }
+  },
+  {
+   "at": 34.8,
+   "teleport": [
+    -1.5,
+    -2.3,
+    -52.2
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 35.2,
+   "press": "interact"
+  },
+  {
+   "at": 35.95,
+   "press": "interact"
+  },
+  {
+   "at": 36.7,
+   "press": "interact"
+  },
+  {
+   "at": 37.75,
+   "teleport": [
+    0.0,
+    -2.3,
+    -52.2
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 38.15,
+   "press": "interact"
+  },
+  {
+   "at": 38.9,
+   "press": "interact"
+  },
+  {
+   "at": 39.65,
+   "press": "interact"
+  },
+  {
+   "at": 40.4,
+   "press": "interact"
+  },
+  {
+   "at": 41.15,
+   "press": "interact"
+  },
+  {
+   "at": 42.2,
+   "teleport": [
+    1.5,
+    -2.3,
+    -52.2
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 42.6,
+   "press": "interact"
+  },
+  {
+   "at": 43.35,
+   "press": "interact"
+  },
+  {
+   "at": 44.1,
+   "press": "interact"
+  },
+  {
+   "at": 44.85,
+   "press": "interact"
+  },
+  {
+   "at": 47.5,
+   "expect_game": {
+    "dg_door_open": true,
+    "quest_q_incubator": 3
+   }
+  },
+  {
+   "at": 47.55,
+   "expect_flag": {
+    "dg_door_decoded": true
+   }
+  },
+  {
+   "at": 49.7,
+   "shot": "04_door_open"
+  },
+  {
+   "at": 49.9,
+   "end": true
+  }
+ ]
+}

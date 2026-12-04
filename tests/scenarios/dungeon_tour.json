@@ -1,0 +1,25 @@
+{
+ "_comment": "Подземелье «Инкубатор» (DUNGEONS_AND_PUZZLES.md §2–4): уровень строится, герой стоит у входа в зоне безопасности, огни горят, капель капает, цепи висят; снимки залов — картинка не «чёрная каша» (проверка яркости снимков — tools/check_shots.py). Обход по залам телепортом; враги у входа не появились.",
+ "level": "dungeon_lab",
+ "spawn": "",
+ "steps": [
+  {"at": 0.5, "expect_game": {"level": "dungeon", "dg_room": "entry", "dg_spawned": 0, "dg_fires_min": 20, "dg_fires_lit_min": 14, "dg_chains_min": 9, "dg_mesh_tris_min": 20000}},
+  {"at": 0.6, "expect": {"y_min": -0.5, "y_max": 0.6}},
+  {"at": 1.2, "shot": "01_entry"},
+  {"at": 1.3, "teleport": [0, -2.3, -20.5], "yaw": 0},
+  {"at": 2.4, "shot": "02_fire_hall"},
+  {"at": 2.5, "expect_game": {"dg_room": "fire"}},
+  {"at": 2.6, "set_flag": {"dg_cmd_spawn_off": true}},
+  {"at": 2.7, "teleport": [24.5, -2.3, -25.0], "yaw": 270},
+  {"at": 3.9, "shot": "03_drip_grotto"},
+  {"at": 4.0, "expect_game": {"dg_room": "drip"}},
+  {"at": 4.1, "teleport": [0, -2.3, -47.0], "yaw": 0},
+  {"at": 5.2, "shot": "04_ante_door"},
+  {"at": 5.3, "expect_game": {"dg_room": "ante", "dg_door_open": false}},
+  {"at": 5.4, "camera": {"from": [0, 4.5, -61.5], "to": [0, -2.0, -76.0], "fov": 70}},
+  {"at": 6.4, "shot": "05_incubator"},
+  {"at": 6.5, "camera": "hero"},
+  {"at": 7.0, "expect_game": {"dg_drops_min": 3, "dg_fight": "idle"}},
+  {"at": 7.1, "end": true}
+ ]
+}

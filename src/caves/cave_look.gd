@@ -1,0 +1,100 @@
+class_name CaveLook
+extends RefCounted
+## Материалы и картинка подземелий (DUNGEONS_AND_PUZZLES.md §3.3–3.4): свой процедурный камень (art/shaders/cave_rock),
+## шумовые карты для него (FastNoiseLite → бесшовная картинка, без чужих текстур), окружение пещеры: холодное
+## сине-серое заполнение (тени глубокие, но не чёрные), туман глубины, объёмный туман — если позволяет качество
+## (RenderRules), тёплые источники с мерцанием дают ореолы в тумане. Числа — data/dungeon.json → look.
+
+const SHADER := "res://art/shaders/cave_rock.gdshader"
+
+static var _cells: ImageTexture
+static var _fbm: ImageTexture
+static var _rock: ShaderMaterial
+static var _mason: ShaderMaterial
+
+
+static func _textures() -> void:
+	if _cells != null:
+		return
+	var n := FastNoiseLite.new()
+	n.seed = 3
+	n.noise_type = FastNoiseLite.TYPE_CELLULAR
+	n.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
+	n.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	n.frequency = 0.02
+	var img := n.get_seamless_image(256, 256, false, false, 0.1, true)
+	img.generate_mipmaps()
+	_cells = ImageTexture.create_from_image(img)
+	var f := FastNoiseLite.new()
+	f.seed = 9
+	f.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	f.fractal_type = FastNoiseLite.FRACTAL_FBM
+	f.fractal_octaves = 5
+	f.frequency = 0.012
+	var img2 := f.get_seamless_image(256, 256, false, false, 0.1, true)
+	img2.generate_mipmaps()
+	_fbm = ImageTexture.create_from_image(img2)
+
+
+static func rock(look: Dictionary = {}) -> ShaderMaterial:
+	if _rock == null:
+		_textures()
+		_rock = ShaderMaterial.new()
+		_rock.shader = load(SHADER)
+		_rock.set_shader_parameter("tex_cells", _cells)
+		_rock.set_shader_parameter("tex_fbm", _fbm)
+		for k in look.get("rock", {}).keys():
+			var v = look["rock"][k]
+			_rock.set_shader_parameter(k, Color(str(v)) if v is String else v)
+	return _rock
+
+
+static func masonry() -> ShaderMaterial:
+	if _mason == null:
+		_textures()
+		_mason = ShaderMaterial.new()
+		_mason.shader = load(SHADER)
+		_mason.set_shader_parameter("tex_cells", _cells)
+		_mason.set_shader_parameter("tex_fbm", _fbm)
+		_mason.set_shader_parameter("masonry", true)
+		_mason.set_shader_parameter("scale", 0.6)
+		_mason.set_shader_parameter("bump", 0.18)
+	return _mason
+
+
+## Узел с сеткой из набора камня (тот же камень, что у скалы).
+static func mason_instance(kit: MeshKit, name_: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = name_
+	mi.mesh = kit.commit()
+	mi.material_override = masonry()
+	return mi
+
+
+## Окружение пещеры: фон и заполнение — глубокий синий, туман глубины, объёмный туман с тёплым откликом.
+static func environment(look: Dictionary) -> Environment:
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(str(look.get("background", "#05070c")))
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(str(look.get("ambient", "#2a3450")))
+	e.ambient_light_energy = float(look.get("ambient_energy", 0.55))
+	e.tonemap_mode = Environment.TONE_MAPPER_AGX
+	e.tonemap_exposure = float(look.get("exposure", 1.15))
+	e.glow_enabled = true
+	e.glow_intensity = float(look.get("glow", 0.75))
+	e.glow_bloom = float(look.get("bloom", 0.06))
+	e.glow_hdr_threshold = 1.1
+	e.fog_enabled = true
+	e.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	e.fog_light_color = Color(str(look.get("fog_color", "#141a28")))
+	e.fog_density = float(look.get("fog_density", 0.028))
+	e.fog_sky_affect = 0.0
+	e.volumetric_fog_density = float(look.get("vfog_density", 0.018))
+	e.volumetric_fog_albedo = Color(str(look.get("vfog_albedo", "#8c96aa")))
+	e.volumetric_fog_emission = Color(str(look.get("vfog_emission", "#05070c")))
+	e.volumetric_fog_anisotropy = 0.45
+	e.volumetric_fog_length = float(look.get("vfog_length", 48.0))
+	e.volumetric_fog_ambient_inject = 0.25
+	e.adjustment_enabled = true
+	return e

@@ -1,0 +1,119 @@
+{
+ "_comment": "Умный спавн (DUNGEONS_AND_PUZZLES.md §4): у входа врагов нет; на месте прибытия в Галерею огней (безопасный круг) отряд спит; шаг вперёд в круг-триггер — пара стражей появляется в ~9 м дальше, не в безопасных кругах. В Капельном гроте то же: на точке прыжка тихо, шаг в зал — рубаки и стрелок на уступе. У камня отдыха новых врагов нет, ни один не стоит в безопасном круге.",
+ "level": "dungeon_lab",
+ "spawn": "",
+ "steps": [
+  {
+   "at": 0.3,
+   "expect_game": {
+    "dg_room": "entry",
+    "dg_spawned": 0,
+    "dg_spawned_in_safe": 0
+   }
+  },
+  {
+   "at": 0.4,
+   "teleport": [
+    0,
+    -2.3,
+    -20.5
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 1.5,
+   "expect_game": {
+    "dg_spawned": 0
+   }
+  },
+  {
+   "at": 1.6,
+   "hold": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 2.6,
+   "release": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 3.4,
+   "expect_game": {
+    "dg_spawned": 2,
+    "dg_spawned_in_safe": 0
+   }
+  },
+  {
+   "at": 4.0,
+   "shot": "01_fire_pair"
+  },
+  {
+   "at": 4.2,
+   "teleport": [
+    22.0,
+    -2.3,
+    -24.5
+   ],
+   "yaw": 270
+  },
+  {
+   "at": 5.2,
+   "expect_game": {
+    "dg_spawned": 2
+   }
+  },
+  {
+   "at": 5.3,
+   "hold": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 6.5,
+   "release": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 7.3,
+   "expect_game": {
+    "dg_spawned": 5,
+    "dg_spawned_in_safe": 0,
+    "dg_room": "drip"
+   }
+  },
+  {
+   "at": 7.8,
+   "shot": "02_drip_squad"
+  },
+  {
+   "at": 8.0,
+   "teleport": [
+    0,
+    -2.3,
+    -47.5
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 8.1,
+   "set_flag": {
+    "dg_cmd_wake_all": true
+   }
+  },
+  {
+   "at": 9.0,
+   "expect_game": {
+    "dg_spawned": 5,
+    "dg_spawned_in_safe": 0,
+    "dg_room": "ante"
+   }
+  },
+  {
+   "at": 9.5,
+   "end": true
+  }
+ ]
+}

@@ -154,9 +154,12 @@ func go_to(to: String, spawn: String) -> void:
 
 # ---------------------------------------------------------------- враги
 
-func spawn_enemy(kind: String, title: String, pos: Vector3, yaw: float = 0.0) -> Enemy:
+## inst — свой узел врага (подкласс Enemy/Boss, например VictimBoss подземелья); null — по полю boss в combat.json.
+func spawn_enemy(kind: String, title: String, pos: Vector3, yaw: float = 0.0, inst: Enemy = null) -> Enemy:
 	var defs: Dictionary = combat.get("enemies", {})
-	var e: Enemy = Boss.new() if bool(defs.get(kind, {}).get("boss", false)) else Enemy.new()
+	var e: Enemy = inst
+	if e == null:
+		e = Boss.new() if bool(defs.get(kind, {}).get("boss", false)) else Enemy.new()
 	e.position = pos
 	add_child(e)
 	e.setup(kind, defs, tokens, title)

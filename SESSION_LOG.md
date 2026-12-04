@@ -4,6 +4,58 @@
 
 ---
 
+## 04.12.2026 (ночь) — подземелье «Инкубатор»: пещера, живое окружение, головоломки, босс «Жертва» (этап 6, задание `8.txt`)
+
+Коммит в `rework` — только локально (на GitHub не отправлен: `git push github rework:main` — по команде капитана).
+Джем `C:\GD\adventure` не трогали.
+
+**Этап / Задача**
+- Этап 6 ROADMAP: первое подземелье по новому набору — атмосферная пещера, живое окружение, 3 связанные головоломки
+  на наблюдение, ключевая дверь «Дешифровка», финал с боссом и выбором, вход из верхнего мира. Документ —
+  `DUNGEONS_AND_PUZZLES.md`.
+
+**Референсы «за ширмой»**
+- Mini Ninjas: `levels\C07_BossChamber_Main`, `C15_FireCastle_BossChamber_Main`, `C07_Night_Castle_Main`
+  (`C07_Tower_Yard_C`), `C03_EarthCastle_Main_01` (`LowerStreets`), `levels\*\actors.json` — только числа и расстановка.
+  Шесть приёмов собраны с нуля (DUNGEONS_AND_PUZZLES.md §1.2, `docs/refs/REFS_NOTES.md`).
+- Ghost of a Tale: только `AudioReverbZone.jsonl` (время эха); строение пещер и материалы не брали.
+- `tools/check_refs_clean.py`: копий нет (старое предупреждение по имени `audio/sfx/land.wav`, файл свой).
+
+**Сделано**
+- Уровни `dungeon` и `dungeon_lab` (`src/game/main.gd`), сцена `scenes/test/dungeon_lab.tscn`, данные `data/dungeon.json`.
+- `src/caves/`: поле пещеры и своя сетка (`cave_sdf.gd`, `cave_mesher.gd`, ~30 тыс. треугольников, ~1,4 с),
+  тёсаный камень (`stone_kit.gd`), шейдер `art/shaders/cave_rock.gdshader`, свет и туман (`cave_look.gd`), огонь,
+  капель, столбы света, каменные двери, головоломки (`puzzle_rules.gd` + узлы), босс (`victim_rules.gd`,
+  `victim_boss.gd`), коконы, оковы, заставка концовки.
+- Бой: враги `victim` и `brood` в `data/combat.json`, облик `victim` в `data/looks.json`; `Level.spawn_enemy` принимает
+  готовый экземпляр врага (по умолчанию — как раньше).
+- Мир: `caves.dungeon` в `data/living_world.json` — ворота этой пещеры не заперты, за ними «Спуск» вниз
+  (`cave_vestibule.gd`); выход наверх ставит героя перед той же пещерой (`overworld_lab.gd`, точка `cave_exit`),
+  стартовые монеты лаборатории при возврате не повторяются.
+- Сюжет: задание `q_incubator`, 15 триггеров `dg_*`, 15 реплик (`narr.dg.*`, `victim.dg.wake`, не утверждены),
+  голос «Жертвы» — предложение; STORY_AND_QUESTS.md §6.2.
+- Звуки: `tools/gen_dungeon_sfx.py` → 17 событий (огонь, капли, камень, механизмы, знаки, цепи, коконы, смерти).
+- Свои модели: `cave_sconce`, `cave_brazier`, `cave_candles`, `stone_door`, `decode_door` (`art/custom/README.md`).
+- Исправлено по ходу: сетка пещеры была пустой (упакованный массив копировался при приведении типа); огонь включал
+  частицы до входа в дерево; табличка на цепи успокаивалась 15–20 с (теперь 3–5 с); отряд просыпался прямо на
+  точках прыжка F2/F3 (место прибытия — безопасный круг, триггер грота сдвинут).
+- Тесты: `test_dungeon_puzzles`, `test_victim_rules`, `test_cave_sdf`, `test_cave_mesher`, `test_dungeon_data`;
+  `test_story_data` знает залы подземелья. Сценарии: `dungeon_tour`, `dungeon_look`, `dungeon_puzzles`, `dungeon_spawn`,
+  `dungeon_boss_spare`, `dungeon_boss_kill`, `dungeon_overworld`.
+
+**Точки входа и настройки**
+- Лаборатория: `scenes/test/dungeon_lab.tscn` (F5 в редакторе на сцене) — F1 заново, F2–F5 залы, F6 пленник на 12 %,
+  F7 враги, F8 замедление, F9 решить головоломки.
+- Тесты: `tools\check.bat` → 3608 проверок, 0 упало. Сценарии: SCENARIOS_RESULT.
+
+**Известные ограничения / что дальше**
+- Реплики и голос «Жертвы» ждут капитана; озвучки подземелья нет (субтитры есть).
+- Облик «Жертвы» — KayKit Barbarian с бледной кожей и зелёным свечением; своей модели нет.
+- Эхо по залам — общие зоны звука, на слух не подбиралось. Объёмный туман — только на высоком качестве.
+- Старые склеп и пещеры акта I не пересобраны в новом наборе (следующий пункт этапа 6).
+
+---
+
 ## 04.12.2026 (поздний вечер) — публикация на GitHub: код, README, сборка, релиз v0.1.0
 
 Коммиты в `rework`: 0f77442 (README и 5 реплик озвучки), 7e157db (README, сторонние материалы) — отправлены на GitHub;

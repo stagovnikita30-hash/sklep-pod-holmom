@@ -63,14 +63,31 @@ func build_level(_spawn: String = "") -> Level:
 	regenerate(seed_value)
 	add_player(gen.spawn + Vector3.UP * 0.3, gen.spawn_yaw)
 	camera_rig.camera.far = float(data.get("fog", {}).get("camera_far", 4200.0))
-	Game.add_item("coin", int(data.get("lab", {}).get("start_coins", 400)))
+	if _spawn != "cave_exit":                # из подземелья — с тем, что было: стартовые монеты лаборатории не повторяются
+		Game.add_item("coin", int(data.get("lab", {}).get("start_coins", 400)))
 	if foliage_mode == "old":
 		grass = GrassStreamer.new().setup(terrain, player)
 		add_child(grass)
 	if foliage != null:
 		foliage.target = player
 	_build_panel()
+	if _spawn == "cave_exit":
+		_from_dungeon()
 	return self
+
+
+## Герой вышел из подземелья: перед аркой сеней той пещеры, что ведёт вниз, лицом наружу.
+func _from_dungeon() -> void:
+	for cv in gen.caves:
+		if not CaveVestibule.is_dungeon(cv):
+			continue
+		var p: Vector3 = cv["pos"]
+		var fc: Vector2 = cv["facing"]
+		var depth := float(CaveVestibule.cfg().get("depth", 7.0)) + float(CaveVestibule.cfg().get("max_shift", 3.5))
+		var stand := p + Vector3(fc.x, 0, fc.y) * (depth + 2.5)
+		_teleport(stand, stand + Vector3(fc.x, 0, fc.y) * 6.0)
+		Trace.line("overworld from dungeon at %s" % str(stand))
+		return
 
 
 ## Собрать мир заново по зерну (F1). Старый мир выбрасывается целиком — ручной сборки нет.

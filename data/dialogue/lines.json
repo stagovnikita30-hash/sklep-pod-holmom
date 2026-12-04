@@ -38,5 +38,20 @@
   "lab.ricochet": {"speaker": "Мастер Ирма", "text": "Вот так! Камень — твой второй бросок.", "emotion": "calm", "priority": "story"},
   "lab.cast_broken": {"speaker": "Мастер Ирма", "text": "Каст сорван! Бей, пока он шатается.", "emotion": "calm", "priority": "story"},
   "lab.headsman_dead": {"speaker": "Мастер Ирма", "text": "Палач лёг. Дальше — алтарь.", "emotion": "calm", "priority": "story"},
-  "lab.boss_dead": {"speaker": "Мастер Ирма", "text": "Упырь повержен. Поле пройдено — можешь начать заново на F1.", "emotion": "calm", "priority": "story"}
+  "lab.boss_dead": {"speaker": "Мастер Ирма", "text": "Упырь повержен. Поле пройдено — можешь начать заново на F1.", "emotion": "calm", "priority": "story"},
+  "narr.dg.enter": {"speaker": "Сказительница", "text": "Под горой было тепло — не по-пещерному. Снизу тянуло дымом жаровен и чем-то сладким, как от гнилых яблок. И кто-то стонал.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.fire": {"speaker": "Сказительница", "text": "Четыре жаровни, на каждой — знак. Механизм под плитой ждал огня — но, видно, не какого попало.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.fire_fail": {"speaker": "Сказительница", "text": "Огни разом погасли, в стене недовольно лязгнуло. Строители не любили, когда их порядок путают. Где-то же он записан.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.fire_fail2": {"speaker": "Сказительница", "text": "В нише у стены темно — краска там не видна, пока не зажжёшь свечи.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.fire_solved": {"speaker": "Сказительница", "text": "Плита ушла вверх. А на фреске, под знаками огней, проступил пятый — его раньше не было.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.drip": {"speaker": "Сказительница", "text": "В гроте капало со свода. И откуда-то тянуло сквозняком — пламя свечей клонилось, будто кто-то дышал из стены.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.plaque_hint": {"speaker": "Сказительница", "text": "Высоко в окне северной стены висела на цепи бронзовая табличка — повёрнутая к стене. Рукой не достать.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.wall": {"speaker": "Сказительница", "text": "Кладка осыпалась. За ней — ниша, а в нише табличка со знаком.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.plaque": {"speaker": "Сказительница", "text": "Табличка закрутилась на цепи и встала знаком в грот. Теперь его можно прочесть снизу.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.door": {"speaker": "Сказительница", "text": "Круглая дверь с тремя кольцами знаков. Строители оставили ключи по пещере — тому, кто будет смотреть внимательно.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.door_open": {"speaker": "Сказительница", "text": "Кольца вспыхнули разом, и дверь укатилась в стену. Снизу пахнуло тёплым и сладким.", "emotion": "calm", "priority": "story", "approved": false},
+  "victim.dg.wake": {"speaker": "Жертва", "text": "Не подходи… они пьют… пьют меня… отдай свою!", "emotion": "scared", "priority": "story", "approved": false},
+  "narr.dg.choice": {"speaker": "Сказительница", "text": "Он упал на колени. Цепи держали его — и держали коконы живыми. Добить — или разбить цепи.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.killed": {"speaker": "Сказительница", "text": "Удар оборвал и муку, и последнюю нить, что держала Инкубатор.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.spared": {"speaker": "Сказительница", "text": "Цепи лопнули, коконы обмякли. Пленник поднялся и пошёл к выходу, держась за стену.", "emotion": "calm", "priority": "story", "approved": false}
 }

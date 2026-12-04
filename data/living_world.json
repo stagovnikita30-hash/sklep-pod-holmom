@@ -15,7 +15,9 @@
   "caves": {
     "_comment": "Вход-сени в пещеру (стык с этапом подземелий): каменный портал выступает из подножия обрыва на depth м (пол — на выровненной площадке, рельеф не режем), ширина и высота проёма по клетке 4 м, ворота — в глубине у скалы. open — ворота открываются (за ними пока тупик-тьма); false — заперты и дребезжат. lamp — тусклый свет внутри (0 — выключен). max_shift — если подножие пологое и склон заходит в сени, они отходят от скалы наружу не дальше этого (м).",
     "depth": 7.0, "width": 4.0, "height": 4.4, "open": false,
-    "lamp": 1.4, "chains": 3, "max_shift": 3.5
+    "lamp": 1.4, "chains": 3, "max_shift": 3.5,
+    "dungeon": 0,
+    "_dungeon": "dungeon — номер пещеры (в порядке генератора), чьи ворота открыты и ведут вниз, в подземелье «Инкубатор» (data/dungeon.json); у остальных ворота заперты (open), как раньше. −1 — ни одна."
   },
 
   "chains": {
@@ -56,7 +58,7 @@
   "models": {
     "_comment": "Подмена процедурных моделей своими .glb: положи файл res://art/custom/<id>.glb (импортируется редактором) или user://custom/<id>.glb (грузится на ходу, без импорта). Нет файла — строится процедурная модель. Ось +Z модели — вперёд для лошади и тележки (сами повернём), низ — y=0. scale — множитель к размеру файла.",
     "dir": "res://art/custom/", "user_dir": "user://custom/",
-    "ids": ["horse", "cart", "door_house", "door_cave_gate", "chain_link", "cave_vestibule", "throw_dagger", "crossbow_bolt", "powder_keg", "crate", "jug", "ricochet_stone", "blood_altar"],
+    "ids": ["horse", "cart", "door_house", "door_cave_gate", "chain_link", "cave_vestibule", "throw_dagger", "crossbow_bolt", "powder_keg", "crate", "jug", "ricochet_stone", "blood_altar", "cave_sconce", "cave_brazier", "cave_candles", "stone_door", "decode_door"],
     "scale": {}
   }
 }

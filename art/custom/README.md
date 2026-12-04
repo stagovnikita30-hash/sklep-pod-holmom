@@ -19,6 +19,11 @@
 | `jug` | кувшин; так же, как ящик | `src/world/interact/shatter_prop.gd` |
 | `ricochet_stone` | камень отскока у алтаря (коллизия своя, плита) | `src/world/combat_lab.gd` |
 | `blood_altar` | алтарь арены босса | `src/world/combat_lab.gd` |
+| `cave_sconce` | держатель настенного факела в подземелье (пламя, свет и звук остаются свои) | `src/caves/cave_fire.gd` |
+| `cave_brazier` | жаровня на треноге (то же) | `src/caves/cave_fire.gd` |
+| `cave_candles` | свечи на выступе (то же) | `src/caves/cave_fire.gd` |
+| `stone_door` | плита каменной двери-подъёмника (столкновение и ход — свои) | `src/caves/stone_door.gd` |
+| `decode_door` | круглая дверь «Дешифровки» (кольца знаков и рукояти — свои) | `src/caves/stone_door.gd` |
 
 Правила для файла:
 - метры; низ модели — `y = 0`;

@@ -1,0 +1,80 @@
+{
+ "_comment": "Связь с верхним миром (DUNGEONS_AND_PUZZLES.md §7): герой у пещеры-подземелья (caves.dungeon в living_world.json), ворота не заперты: E — створка, дальше пешком в «Спуск» — уровень уходит в подземелье, точка «entrance» (зона безопасности, врагов нет). Подъём у входа (exits.up) возвращает в мир перед той же пещерой лицом наружу.",
+ "level": "overworld",
+ "spawn": "",
+ "steps": [
+  {
+   "at": 3.0,
+   "expect_game": {
+    "level": "overworld",
+    "item_coin": 400
+   }
+  },
+  {
+   "at": 3.1,
+   "set_flag": {
+    "lab_goto_cave": true
+   }
+  },
+  {
+   "at": 4.0,
+   "shot": "01_cave_mouth"
+  },
+  {
+   "at": 4.2,
+   "hold": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 6.2,
+   "press": "interact"
+  },
+  {
+   "at": 6.4,
+   "shot": "02_gate"
+  },
+  {
+   "at": 10.5,
+   "release": [
+    "move_forward"
+   ]
+  },
+  {
+   "at": 11.5,
+   "expect_game": {
+    "level": "dungeon",
+    "dg_room": "entry",
+    "dg_spawned": 0
+   }
+  },
+  {
+   "at": 11.6,
+   "shot": "03_dungeon_entry"
+  },
+  {
+   "at": 12.0,
+   "teleport": [
+    0,
+    1.7,
+    9.6
+   ],
+   "yaw": 180
+  },
+  {
+   "at": 15.0,
+   "expect_game": {
+    "level": "overworld",
+    "item_coin": 400
+   }
+  },
+  {
+   "at": 16.0,
+   "shot": "04_back_outside"
+  },
+  {
+   "at": 16.5,
+   "end": true
+  }
+ ]
+}
