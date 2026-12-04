@@ -54,6 +54,10 @@ var budget: LightBudget              # тени только у 2–4 ближа
 var props: DungeonProps              # реквизит (§10)
 var fills: Array = []                # холодные заполняющие огни залов
 var _rock_mat: Material
+var plates: DripPlates               # боковая галерея: «Капельная плита» (§5.5)
+var plates_door: StoneDoor
+var dark: DarkDoorPuzzle             # «Тёмная дверь» (§5.4)
+var dark_door: StoneDoor
 
 
 func _init(lab: bool = false) -> void:
@@ -86,6 +90,7 @@ func build_level(spawn: String = "") -> Level:
 	_build_finale()
 	_build_fills()
 	_build_dress()
+	_build_side_puzzles()
 	_build_budget()
 	var sp: Dictionary = data.get("spawns", {}).get(spawn, data.get("start", {}))
 	var at := CaveSdf.v3(sp.get("at", [0, 0, 0]))
@@ -646,6 +651,89 @@ func _build_dress() -> void:
 	props.commit()
 
 
+# ---------------------------------------------------------------- боковая галерея: «Капельная плита» и «Тёмная дверь»
+
+## Обе головоломки — по данным (puzzles.drip_plates, puzzles.dark_door); нет записи — нет и головоломки.
+func _build_side_puzzles() -> void:
+	var pz: Dictionary = data.get("puzzles", {})
+	var srng := RandomNumberGenerator.new()          # свой счётчик: остальной уровень (враги, реквизит) не сдвигается
+	srng.seed = int(data.get("seed", 11)) + 17
+	var dp: Dictionary = pz.get("drip_plates", {})
+	if not dp.is_empty():
+		_build_plates(dp)
+	var dd: Dictionary = pz.get("dark_door", {})
+	if not dd.is_empty():
+		_build_dark_door(dd, srng)
+
+
+func _side_door(title: String, cfg: Dictionary) -> StoneDoor:
+	var door := StoneDoor.new().setup(title, float(cfg.get("w", 2.4)), float(cfg.get("h", 2.5)), "lift", data.get("doors", {}))
+	door.hint = str(cfg.get("hint", ""))
+	door.position = _on_floor(CaveSdf.v3(cfg.get("at", [0, 0, 0])))
+	door.rotation.y = deg_to_rad(float(cfg.get("yaw", 0.0)))
+	add_child(door)
+	return door
+
+
+func _side_chest(cfg: Dictionary) -> void:
+	if cfg.is_empty():
+		return
+	var ch := Chest.new().setup(str(cfg.get("item", "mana")), str(cfg.get("id", "")), bool(cfg.get("gold", false)))
+	ch.position = _on_floor(CaveSdf.v3(cfg["at"]))
+	ch.rotation.y = deg_to_rad(float(cfg.get("yaw", 0.0)))
+	add_child(ch)
+
+
+func _build_plates(dp: Dictionary) -> void:
+	plates = DripPlates.new().setup(dp)
+	plates.position = _on_floor(CaveSdf.v3(dp["at"]))
+	plates.rotation.y = deg_to_rad(float(dp.get("yaw", 0.0)))
+	add_child(plates)
+	plates.build(func(p: Vector3) -> float: return _floor_y(p))
+	# капель — только над ловушками и чаще обычной: лужица на плите, круги, свой «кап»
+	var dcfg: Dictionary = data.get("drip", {}).duplicate()
+	dcfg.merge(dp.get("drip", {}), true)
+	var n := 0
+	for t in plates.traps:
+		n += 1
+		var p := plates.to_global(plates.cell_local(Vector2i(int(t[0]), int(t[1]))))
+		p.y = _floor_y(p) + 0.05
+		var d := CaveDrip.new().setup(_ceil_y(p) - p.y - 0.1, dcfg)
+		d.name = "Капель_плиты-%d" % n
+		d.position = p
+		add_child(d)
+		drips.append(d)
+	var wet: Array = []
+	for d in drips:
+		wet.append((d as Node3D).position)
+	CaveLook.set_drips(_rock_mat, wet, float(data.get("drip", {}).get("wet_r", 1.1)))
+	plates_door = _side_door("Заслонка_галереи", dp.get("door", {}))
+	var flag := str(dp.get("flag", "dg_plates_done"))
+	plates.solved.connect(func() -> void:
+		Game.set_flag(flag)
+		plates_door.open())
+	if Game.has_flag(flag):
+		plates.state = "solved"
+		plates_door.set_open_now(true)
+	_side_chest(dp.get("chest", {}))
+
+
+func _build_dark_door(dd: Dictionary, srng: RandomNumberGenerator) -> void:
+	dark_door = _side_door("Тёмная_дверь", dd.get("door", {}))
+	var cs: Array = []
+	var n := 0
+	for a in dd.get("candles", []):
+		n += 1
+		var f := _make_fire("candles", _on_floor(CaveSdf.v3(a)), true, false, "Свечи_у_плиты-%d" % n)
+		f.rotation.y = srng.randf() * TAU
+		cs.append(f)
+	dark = DarkDoorPuzzle.new().setup(dark_door, cs, float(dd.get("relight", 3.0)), str(dd.get("flag", "dg_dark_open")))
+	add_child(dark)
+	if Game.has_flag(dark.flag):
+		dark.open_now(true)
+	_side_chest(dd.get("chest", {}))
+
+
 func _build_budget() -> void:
 	budget = LightBudget.new().setup(data.get("fire", {}))
 	add_child(budget)
@@ -1089,6 +1177,10 @@ func solve_all() -> void:
 		Game.set_flag(str(fl))
 	if decode != null:
 		decode.solve_now()
+	if plates != null:
+		plates.force_solve()
+	if dark != null:
+		dark.open_now(true)
 
 
 ## Отладка: пленник в бою и почти на пороге выбора (12 %).
@@ -1209,6 +1301,18 @@ func debug_level_state() -> Dictionary:
 	if props != null:
 		st["dg_props"] = int(props.stats()["props"])
 	st["dg_fills"] = fills.size()
+	if plates != null:
+		var ps := plates.debug_state()
+		st["dg_plates_state"] = str(ps["state"])
+		st["dg_plates_where"] = str(ps["where"])
+		st["dg_plates_fails"] = int(ps["fails"])
+		st["dg_plates_door_open"] = plates_door != null and plates_door.is_open
+	if dark != null:
+		var ds := dark.debug_state()
+		st["dg_dark_open"] = bool(ds["open"])
+		st["dg_dark_lit"] = int(ds["lit"])
+		st["dg_dark_gusts"] = int(ds["gusts"])
+		st["dg_dark_door_open"] = dark_door != null and dark_door.is_open
 	if victim != null and is_instance_valid(victim):
 		st["dg_victim_hp"] = victim.hp
 		st["dg_victim_choosing"] = victim.choosing

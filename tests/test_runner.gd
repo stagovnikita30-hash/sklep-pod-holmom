@@ -29,7 +29,8 @@ const TESTS := [
 	"test_camera_rules", "test_sword_arc", "test_ricochet_rules", "test_vampire_rules", "test_archetype_rules",
 	"test_spawn_push_out", "test_explosion_falloff", "test_death_fx_style", "test_death_voice_class", "test_combat_lab_data",
 	"test_dungeon_puzzles", "test_victim_rules", "test_cave_sdf", "test_cave_mesher", "test_dungeon_data",
-	"test_light_budget_rules", "test_dungeon_props", "test_cave_pbr_look", "test_dress_rules",
+	"test_light_budget_rules", "test_dungeon_props", "test_cave_pbr_look", "test_dress_rules", "test_drip_plate_rules",
+	"test_dark_door_rules",
 ]
 
 
@@ -2535,7 +2536,7 @@ func test_cave_pbr_look() -> bool:
 	var dg := _dungeon()
 	var pb: Dictionary = dg["look"]["pbr"]
 	ok(CaveLook.pbr_ready([str(pb["a"]), str(pb["floor"])]), "текстуры пород и пола на месте")
-	ok(FileAccess.file_exists(CaveLook.tex_path(str(pb["b"]), "diff")), "порода B на месте")
+	ok(ResourceLoader.exists(CaveLook.tex_path(str(pb["b"]), "diff")), "порода B на месте")
 	var m := CaveLook.pbr(pb)
 	ok(m is ShaderMaterial, "материал строится")
 	if m is ShaderMaterial:
@@ -2662,3 +2663,132 @@ func _dress_routes(level: String) -> Array:
 					out.append(p)
 				prev = p
 	return out
+
+
+## «Капельная плита» (DUNGEONS_AND_PUZZLES.md §5.5): где герой, переходы, безопасный путь в данных; поле, заслонка и
+## сундук — в воздухе пещеры.
+func test_drip_plate_rules() -> bool:
+	var dg := _dungeon()
+	var dp: Dictionary = dg.get("puzzles", {}).get("drip_plates", {})
+	ok(not dp.is_empty(), "головоломка есть в данных")
+	var rows := int(dp["rows"])
+	var lanes := int(dp["lanes"])
+	var plate := float(dp["plate"])
+	var traps: Array = dp["traps"]
+	var path := DripPlateRules.safe_path(rows, lanes, traps)
+	ok(not path.is_empty(), "безопасный путь есть")
+	ok(DripPlateRules.lanes_blocked(rows, lanes, traps), "по прямой полосе не пройти — надо смотреть, куда капает")
+	ok(path.size() > rows, "путь петляет (длиннее прямого)")
+	# где герой
+	eq(str(DripPlateRules.locate(Vector2(0, -0.5), rows, lanes, plate, 1.8, 1.4)["where"]), "entry", "перед полем — вход")
+	eq(str(DripPlateRules.locate(Vector2(0, -2.0), rows, lanes, plate, 1.8, 1.4)["where"]), "out", "дальше входа — вне")
+	eq(str(DripPlateRules.locate(Vector2(0, rows * plate + 0.5), rows, lanes, plate, 1.8, 1.4)["where"]), "exit", "за полем — выход")
+	eq(str(DripPlateRules.locate(Vector2(2.0, 1.0), rows, lanes, plate, 1.8, 1.4)["where"]), "out", "сбоку — вне")
+	eq(DripPlateRules.locate(Vector2(-1.0, 0.1), rows, lanes, plate, 1.8, 1.4)["cell"], Vector2i(0, 0), "левая плита ряда 0")
+	eq(DripPlateRules.locate(Vector2(1.7, 0.1), rows, lanes, plate, 1.8, 1.4)["cell"], Vector2i(0, lanes - 1), "у стены — крайняя полоса")
+	# переходы
+	var safe := Vector2i(-1, -1)
+	for r in rows:
+		for l in lanes:
+			if safe.x < 0 and not DripPlateRules.is_trap(Vector2i(r, l), traps):
+				safe = Vector2i(r, l)
+	var trap := Vector2i(int(traps[0][0]), int(traps[0][1]))
+	eq(DripPlateRules.step("idle", "field", safe, traps)["state"], "idle", "в поле не со входа — попытка не идёт")
+	eq(DripPlateRules.step("idle", "exit", Vector2i(-1, -1), traps)["state"], "idle", "мимо поля решения нет")
+	eq(DripPlateRules.step("idle", "entry", Vector2i(-1, -1), traps), {"state": "ready", "event": "arm"}, "встал на вход — готов")
+	eq(DripPlateRules.step("ready", "field", safe, traps)["state"], "run", "пошёл по полю")
+	eq(DripPlateRules.step("run", "field", trap, traps), {"state": "fail", "event": "trap"}, "ловушка")
+	eq(DripPlateRules.step("fail", "field", safe, traps)["state"], "fail", "после ловушки поле не засчитывается")
+	eq(DripPlateRules.step("fail", "exit", Vector2i(-1, -1), traps)["state"], "fail", "после ловушки выход не засчитывается")
+	eq(DripPlateRules.step("fail", "entry", Vector2i(-1, -1), traps)["state"], "ready", "снова со входа")
+	eq(DripPlateRules.step("run", "exit", Vector2i(-1, -1), traps), {"state": "solved", "event": "solved"}, "дошёл чисто")
+	eq(DripPlateRules.step("solved", "field", trap, traps)["state"], "solved", "решённое поле больше не бьёт")
+	# пройти путь шагами по 0,1 м (как идёт герой: от центра плиты к центру соседней)
+	var pts: Array = [Vector2(0, -1.0)]
+	for c: Vector2i in path:
+		pts.append(Vector2((c.y + 0.5) * plate - lanes * plate * 0.5, (c.x + 0.5) * plate))
+	pts.append(Vector2(pts[pts.size() - 1].x, rows * plate + 0.7))
+	var st := "idle"
+	var where := ""
+	var cur := Vector2i(-2, -2)
+	var trapped := 0
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var k := int(ceil(a.distance_to(b) / 0.1))
+		for j in k + 1:
+			var loc := DripPlateRules.locate(a.lerp(b, float(j) / maxf(1.0, k)), rows, lanes, plate, 1.8, 1.4)
+			if str(loc["where"]) == where and loc["cell"] == cur:
+				continue
+			where = str(loc["where"])
+			cur = loc["cell"]
+			var r := DripPlateRules.step(st, where, cur, traps)
+			st = str(r["state"])
+			trapped += 1 if str(r["event"]) == "trap" else 0
+	eq(st, "solved", "безопасный путь шагами — решено")
+	eq(trapped, 0, "ни одной ловушки по пути")
+	# место в пещере: плиты, заслонка, сундук — в воздухе
+	var sdf := CaveSdf.new().setup(dg)
+	var o := CaveSdf.v3(dp["at"])
+	var yaw := deg_to_rad(float(dp["yaw"]))
+	var bs := Basis(Vector3.UP, yaw)
+	var bad := 0
+	for r in rows:
+		for l in lanes:
+			var lc := Vector3((l + 0.5) * plate - lanes * plate * 0.5, 0.0, (r + 0.5) * plate)
+			if not sdf.is_air(o + bs * lc + Vector3.UP * 0.6, 0.2):
+				bad += 1
+	eq(bad, 0, "все плиты в галерее")
+	for side: float in [-1.0, 1.0]:
+		var edge := o + bs * Vector3(side * (lanes * plate * 0.5 + 0.45), 0.0, rows * plate * 0.5) + Vector3.UP * 0.6
+		ok(not sdf.is_air(edge, 0.0), "сбоку от поля — стена (обойти плиты нельзя), сторона %d" % int(side))
+	ok(sdf.is_air(CaveSdf.v3(dp["door"]["at"]) + Vector3.UP * 1.2, 0.2), "заслонка в проходе")
+	ok(sdf.is_air(CaveSdf.v3(dp["chest"]["at"]) + Vector3.UP * 0.5, 0.2), "сундук в келье")
+	return true
+
+
+## «Тёмная дверь» (DUNGEONS_AND_PUZZLES.md §5.4): свечи вспыхивают сами; один порыв ветра гасит все только с верного
+## расстояния — решатель находит места, у двери и у входа не выходит.
+func test_dark_door_rules() -> bool:
+	ok(DarkDoorRules.is_dark([false, false, false]), "все погасли — темно")
+	ok(not DarkDoorRules.is_dark([false, true, false]), "горит одна — не темно")
+	var out := [-1.0, 0.0, 0.0]
+	eq(DarkDoorRules.tick(out, 1.0, 3.0), [], "за секунду не вспыхнули")
+	out[2] = -1.0
+	eq(DarkDoorRules.tick(out, 2.5, 3.0), [1], "через 3 с вспыхнула сама")
+	eq(float(out[1]), -1.0, "горит снова")
+	var dg := _dungeon()
+	var dd: Dictionary = dg.get("puzzles", {}).get("dark_door", {})
+	ok(not dd.is_empty(), "головоломка есть в данных")
+	var sp: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/spells.json"))
+	var wind: Dictionary = sp.get("spells", sp).get("wind", {})
+	var reach := float(wind.get("range", 6.5))
+	var half := float(wind.get("half_angle", 38.0))
+	var pts: Array = []
+	for a in dd["candles"]:
+		pts.append(Vector2(float(a[0]), float(a[2])))
+	var room: Dictionary = {}
+	for r in dg["rooms"]:
+		if str(r["id"]) == "side":
+			room = r
+	ok(not room.is_empty(), "келья в данных")
+	var c := Vector2(float(room["c"][0]), float(room["c"][2]))
+	var rr := Vector2(float(room["r"][0]) - 0.5, float(room["r"][1]) - 0.5)
+	var res := DarkDoorRules.solve(pts, reach, half, c, rr)
+	ok(bool(res["ok"]), "есть место, откуда один порыв гасит все свечи")
+	var frac := float(res["spots"]) / maxf(1.0, float(res["total"]))
+	ok(frac > 0.03 and frac < 0.4, "мест не много и не мало (%.0f %% кельи)" % (frac * 100.0))
+	var door := CaveSdf.v3(dd["door"]["at"])
+	var west := Vector2(-1, 0)
+	ok(DarkDoorRules.gust_hits(Vector2(door.x + 1.6, door.z), west, pts, reach, half).size() < pts.size(), "у двери — свечи шире конуса")
+	ok(DarkDoorRules.gust_hits(Vector2(-12.8, door.z), west, pts, reach, half).size() < pts.size(), "от входа — не достаёт")
+	# место сценария (dungeon_dark_door.json) и запас ±0,4 м
+	for dx: float in [-0.4, 0.0, 0.4]:
+		eq(DarkDoorRules.gust_hits(Vector2(-14.05 + dx, door.z), west, pts, reach, half).size(), pts.size(),
+			"с %.2f м на запад — все свечи" % (-14.05 + dx))
+	var sdf := CaveSdf.new().setup(dg)
+	for i in pts.size():
+		ok(sdf.is_air(Vector3(pts[i].x, -2.4 + 0.3, pts[i].y), 0.15), "свеча %d в воздухе" % i)
+	ok(sdf.is_air(door + Vector3(-0.3, 1.2, 0), 0.2), "проём двери в воздухе")
+	ok(sdf.is_air(CaveSdf.v3(dd["chest"]["at"]) + Vector3.UP * 0.5, 0.2), "сундук в нише")
+	return true

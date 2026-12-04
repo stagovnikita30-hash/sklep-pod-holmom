@@ -1,0 +1,31 @@
+{
+  "_comment": "«Тёмная дверь» (DUNGEONS_AND_PUZZLES.md §5.4): в Свечной келье у каменной плиты горят четыре свечи; руками не гасятся. Порыв ветра (клавиша 2) близко к двери гасит только ближние — они сами вспыхивают через 3 с, плита стоит. С верного расстояния (у входа в келью, лицом к двери) один порыв гасит все разом — плита уходит вверх, за ней ниша с сундуком. Враги выключены.",
+  "level": "dungeon_lab",
+  "spawn": "",
+  "steps": [
+    {"at": 0.2, "set_flag": {"dg_cmd_spawn_off": true}},
+    {"at": 0.25, "player": {"hp": 6, "mana": 10}},
+    {"at": 0.3, "teleport": [-16.0, -2.3, -38.6], "yaw": 90},
+    {"at": 0.4, "camera": {"from": [-13.4, -0.2, -37.0], "to": [-20.2, -1.8, -38.9], "fov": 64}},
+    {"at": 1.6, "shot": "01_candles_lit"},
+    {"at": 1.7, "camera": "hero"},
+    {"at": 1.8, "expect_game": {"dg_dark_lit": 4, "dg_dark_open": false, "dg_room": "side"}},
+    {"at": 2.0, "press": "spell_2"},
+    {"at": 2.7, "expect_game": {"dg_dark_open": false, "dg_dark_gusts_min": 1, "dg_dark_lit_min": 1, "dg_dark_lit_max": 3}},
+    {"at": 6.2, "expect_game": {"dg_dark_lit": 4, "dg_dark_open": false, "dg_dark_door_open": false}},
+    {"at": 6.4, "teleport": [-14.05, -2.3, -38.6], "yaw": 90},
+    {"at": 6.8, "press": "spell_2"},
+    {"at": 7.5, "expect_game": {"dg_dark_open": true, "dg_dark_lit": 0}},
+    {"at": 7.6, "expect_flag": {"dg_dark_open": true}},
+    {"at": 10.6, "expect_game": {"dg_dark_door_open": true}},
+    {"at": 10.7, "camera": {"from": [-17.0, -0.6, -37.4], "to": [-22.2, -1.9, -38.6], "fov": 60}},
+    {"at": 11.8, "shot": "02_vault_open"},
+    {"at": 11.9, "camera": "hero"},
+    {"at": 12.0, "teleport": [-21.3, -2.3, -38.6], "yaw": 90},
+    {"at": 12.4, "press": "interact"},
+    {"at": 13.2, "expect_flag": {"chest_dg_vault": true}},
+    {"at": 13.3, "expect_game": {"hp": 9}},
+    {"at": 16.5, "expect_game": {"dg_dark_open": true, "dg_dark_door_open": true, "dg_dark_lit": 4}},
+    {"at": 16.7, "end": true}
+  ]
+}
