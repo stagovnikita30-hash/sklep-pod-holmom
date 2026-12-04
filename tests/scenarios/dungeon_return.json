@@ -1,0 +1,164 @@
+{
+ "_comment": "Повторный вход после финала (DUNGEONS_AND_PUZZLES.md §6.4): головоломки решены командой, пленник пощажён, потом настоящий уровень dungeon собирается заново без сброса игры — пленника нет, бой не начинается, задание остаётся на этапе 4, коконы увядшие, ворота и двери открыты, головоломки решены.",
+ "level": "dungeon_lab",
+ "spawn": "boss",
+ "steps": [
+  {
+   "at": 0.2,
+   "set_flag": {
+    "dg_cmd_spawn_off": true,
+    "dg_cmd_solve_all": true
+   }
+  },
+  {
+   "at": 1.2,
+   "teleport": [
+    0,
+    -3.5,
+    -70.5
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 2.0,
+   "expect_game": {
+    "dg_fight": "fight",
+    "dg_gate_open": false
+   }
+  },
+  {
+   "at": 2.05,
+   "expect_game": {
+    "quest_q_incubator": 3
+   }
+  },
+  {
+   "at": 3.0,
+   "set_flag": {
+    "dg_cmd_victim_low": true
+   }
+  },
+  {
+   "at": 3.05,
+   "enemy": {
+    "name": "Жертва",
+    "freeze": true
+   }
+  },
+  {
+   "at": 3.1,
+   "player": {
+    "hp": 10
+   }
+  },
+  {
+   "at": 3.3,
+   "expect_game": {
+    "dg_victim_hp": 9,
+    "dg_victim_phase": 3,
+    "dg_victim_choosing": false
+   }
+  },
+  {
+   "at": 6.0,
+   "expect_game": {
+    "dg_victim_choosing": true,
+    "dg_fight": "choice",
+    "dg_victim_hp": 8,
+    "dg_victim_leaked_min": 0.9
+   }
+  },
+  {
+   "at": 6.1,
+   "set_flag": {
+    "dg_cmd_face_victim": true
+   }
+  },
+  {
+   "at": 7.0,
+   "press": "interact"
+  },
+  {
+   "at": 8.0,
+   "expect_game": {
+    "dg_victim_choice": "spare",
+    "dg_fight": "done",
+    "dg_ending": "dawn",
+    "quest_q_incubator": 4
+   }
+  },
+  {
+   "at": 8.05,
+   "expect_flag": {
+    "victim_spared": true,
+    "dg_ending_dawn": true
+   }
+  },
+  {
+   "at": 8.1,
+   "expect_flag": {
+    "victim_killed": false
+   }
+  },
+  {
+   "at": 8.2,
+   "expect_game": {
+    "dg_binds_broken": 4,
+    "dg_pods_withered_min": 1
+   }
+  },
+  {
+   "at": 8.5,
+   "set_flag": {
+    "dg_cmd_reenter": true
+   }
+  },
+  {
+   "at": 11.5,
+   "expect_game": {
+    "level": "dungeon",
+    "dg_fight": "done",
+    "dg_ending": "dawn",
+    "quest_q_incubator": 4,
+    "dg_gate_open": true,
+    "dg_fire_solved": true,
+    "dg_wall_broken": true,
+    "dg_plaque_turned": true,
+    "dg_door_open": true,
+    "dg_pods_withered": 8,
+    "dg_pods_burst": 0
+   }
+  },
+  {
+   "at": 11.55,
+   "expect_flag": {
+    "victim_spared": true,
+    "victim_killed": false
+   }
+  },
+  {
+   "at": 11.6,
+   "teleport": [
+    0,
+    -3.5,
+    -73.0
+   ],
+   "yaw": 0
+  },
+  {
+   "at": 13.0,
+   "expect_game": {
+    "dg_fight": "done",
+    "quest_q_incubator": 4
+   }
+  },
+  {
+   "at": 13.5,
+   "shot": "01_after_return"
+  },
+  {
+   "at": 14.0,
+   "end": true
+  }
+ ]
+}

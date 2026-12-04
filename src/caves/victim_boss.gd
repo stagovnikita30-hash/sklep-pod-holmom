@@ -17,6 +17,7 @@ var choice := ""
 var since_kneel := 0.0
 var anchor := Vector3.ZERO
 var leaked := 0.0
+var _hp_seen := 0                ## целое здоровье, выставленное в прошлом кадре (рост сверх него — лечение кастом)
 var _free_t := -1.0
 
 
@@ -24,6 +25,7 @@ func setup(kind_: String, defs: Dictionary, tok: AttackTokens, title: String = "
 	super.setup(kind_, defs, tok, title)
 	vcfg = d.get("victim", {})
 	hp_f = float(hp)
+	_hp_seen = hp
 	return self
 
 
@@ -38,6 +40,7 @@ func reset_fight() -> void:
 	since_kneel = 0.0
 	hp = max_hp
 	hp_f = float(max_hp)
+	_hp_seen = hp
 	frozen = false
 
 
@@ -62,13 +65,13 @@ func _physics_process(dt: float) -> void:
 		global_position = Vector3(anchor.x, global_position.y, anchor.z) + off.normalized() * lr
 	# утечка крови — только когда бой идёт
 	if awake and not dormant:
+		# каст вампиризма возвращает кровь: VampireCast прибавляет к целому hp — переносим прибавку в дробное
+		hp_f = VictimRules.healed(hp_f, hp, _hp_seen, max_hp)
 		var before := hp_f
 		hp_f = VictimRules.bleed(hp_f, dt, max_hp, vcfg, choosing)
-		# каст вампиризма возвращает кровь: hp растёт в Boss через VampireCast — подтягиваем дробное
-		if hp > int(ceil(hp_f)):
-			hp_f = float(hp)
 		leaked += before - hp_f
 		hp = clampi(int(ceil(hp_f)), 1, max_hp)
+		_hp_seen = hp
 		if hp <= VictimRules.choice_floor(max_hp, vcfg):
 			_kneel()
 

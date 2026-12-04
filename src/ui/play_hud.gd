@@ -205,6 +205,13 @@ func show_tip(text: String, urgent: bool = false) -> void:
 	_tip_t = maxf(6.0, text.length() * 0.075)
 
 
+## Убрать подсказку и очередь (развязка: старые советы про бой больше не к месту).
+func clear_tips() -> void:
+	_tip_queue.clear()
+	if _tip != null:
+		_tip.visible = false
+
+
 func _tip_tick(dt: float) -> void:
 	if _tip == null or not _tip.visible:
 		return

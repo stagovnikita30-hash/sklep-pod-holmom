@@ -29,6 +29,15 @@ static func bleed(hp_f: float, dt: float, max_hp: int, cfg: Dictionary, choosing
 	return maxf(fl, hp_f - float(cfg.get("bleed_per_sec", 0.6)) * dt)
 
 
+## Лечение со стороны (каст вампиризма прибавляет к целому hp): рост целого сверх выставленного в прошлом кадре
+## переносится в дробное здоровье. Сравнивать с ceil(hp_f) нельзя — на самом пороге (hp_f = 8,0, hp ещё 9) это
+## ложное «лечение», и кровь никогда не дотекает до выбора.
+static func healed(hp_f: float, hp: int, hp_seen: int, max_hp: int) -> float:
+	if hp > hp_seen:
+		return minf(float(max_hp), hp_f + float(hp - hp_seen))
+	return hp_f
+
+
 ## Засчитывать ли удар как «добить» (прошло grace с после падения на колени).
 static func kill_counts(since_kneel: float, cfg: Dictionary) -> bool:
 	return since_kneel >= float(cfg.get("grace", 0.8))

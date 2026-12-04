@@ -2308,6 +2308,16 @@ func test_victim_rules() -> bool:
 	ok(absf(VictimRules.bleed(20.0, 2.0, 80, cfg, false) - 19.0) < 0.001, "утечка 0,5/с")
 	eq(VictimRules.bleed(8.2, 2.0, 80, cfg, false), 8.0, "утечка не ниже порога")
 	eq(VictimRules.bleed(20.0, 2.0, 80, cfg, true), 20.0, "во время выбора кровь не течёт")
+	eq(VictimRules.healed(8.0, 9, 9, 80), 8.0, "на пороге без каста кровь не возвращается (регресс: пленник не падал на колени)")
+	eq(VictimRules.healed(8.4, 10, 9, 80), 9.4, "каст прибавил 1 — дробное здоровье растёт на 1")
+	eq(VictimRules.healed(79.5, 82, 80, 80), 80.0, "лечение не выше максимума")
+	var hf := 9.0
+	var seen := 9
+	for i in 300:                       # 5 с утечки без каста — доходит до порога
+		hf = VictimRules.healed(hf, seen, seen, 80)
+		hf = VictimRules.bleed(hf, 1.0 / 60.0, 80, cfg, false)
+		seen = ceili(hf)
+	eq(seen, 8, "кровь сама дотекает до порога 10 %")
 	ok(not VictimRules.kill_counts(0.3, cfg), "удар сразу после падения не решает за игрока")
 	ok(VictimRules.kill_counts(0.9, cfg), "после грейса удар — добить")
 	var ends := {"endings": {"kill": {"id": "ash"}, "spare": {"id": "dawn"}}, "quest_done_stage": 4}

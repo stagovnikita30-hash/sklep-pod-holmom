@@ -52,6 +52,6 @@
   "narr.dg.door_open": {"speaker": "Сказительница", "text": "Кольца вспыхнули разом, и дверь укатилась в стену. Снизу пахнуло тёплым и сладким.", "emotion": "calm", "priority": "story", "approved": false},
   "victim.dg.wake": {"speaker": "Жертва", "text": "Не подходи… они пьют… пьют меня… отдай свою!", "emotion": "scared", "priority": "story", "approved": false},
   "narr.dg.choice": {"speaker": "Сказительница", "text": "Он упал на колени. Цепи держали его — и держали коконы живыми. Добить — или разбить цепи.", "emotion": "calm", "priority": "story", "approved": false},
-  "narr.dg.killed": {"speaker": "Сказительница", "text": "Удар оборвал и муку, и последнюю нить, что держала Инкубатор.", "emotion": "calm", "priority": "story", "approved": false},
-  "narr.dg.spared": {"speaker": "Сказительница", "text": "Цепи лопнули, коконы обмякли. Пленник поднялся и пошёл к выходу, держась за стену.", "emotion": "calm", "priority": "story", "approved": false}
+  "narr.dg.killed": {"speaker": "Сказительница", "text": "Пленник затих. Цепи провисли, и под сводом стало тихо — впервые за много лет.", "emotion": "calm", "priority": "story", "approved": false},
+  "narr.dg.spared": {"speaker": "Сказительница", "text": "Пленник поднялся и пошёл к выходу, держась за стену. На пороге он оглянулся — и кивнул.", "emotion": "calm", "priority": "story", "approved": false}
 }

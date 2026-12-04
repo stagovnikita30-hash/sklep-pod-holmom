@@ -106,6 +106,21 @@ func burst() -> void:
 	Audio.play_at("pod_burst", global_position, 0.0, randf_range(0.9, 1.1))
 
 
+## Сразу в итоговом виде, без звука и вспышки (повторный вход после выбора): "burst" — пустая оболочка, "withered" — увядший.
+func settle(st: String) -> void:
+	state = st
+	feeding = false
+	fill = 0.0
+	_stream.emitting = false
+	_light.light_energy = 0.0
+	_mat.emission_energy_multiplier = 0.0
+	if st == "burst":
+		_shell.visible = false
+	else:
+		_shell.scale = Vector3(0.75, 0.6, 0.75)
+		_mat.albedo_color = Color(0.25, 0.22, 0.2, 0.9)
+
+
 func wither() -> void:
 	if state != "alive":
 		return

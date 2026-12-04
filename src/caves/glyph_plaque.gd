@@ -95,6 +95,19 @@ func _physics_process(dt: float) -> void:
 		turned.emit()
 
 
+## Отладка (F9): сразу развернуть знаком в зал.
+func force_turn() -> void:
+	if is_turned:
+		return
+	angle = PI
+	target = PI
+	spin = 0.0
+	is_turned = true
+	Game.set_flag("dg_plaque_turned")
+	remove_from_group("lock_target")
+	turned.emit()
+
+
 func hurtbox() -> Dictionary:
 	var c := _holder.global_position if _holder != null else global_position
 	return {"base": c + Vector3.DOWN * 0.45, "height": 0.9, "radius": 0.45}

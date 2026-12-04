@@ -1,0 +1,153 @@
+{
+ "_comment": "Правило этапа 7 в Инкубаторе (DUNGEONS_AND_PUZZLES.md §6.3): вторая фаза, пленник тянет кровь кастом вампиризма. Прямой бросок кинжала гасит щит крови — каст идёт дальше; бросок по прицелу в стелу отскока (плоская грань, повёрнута на 15°) — кинжал уходит пленнику в спину, каст сорван, пленник оглушён.",
+ "level": "dungeon_lab",
+ "spawn": "boss",
+ "steps": [
+  {
+   "at": 0.2,
+   "set_flag": {
+    "dg_cmd_spawn_off": true
+   }
+  },
+  {
+   "at": 0.4,
+   "teleport": [
+    -5.2,
+    -3.5,
+    -71.32
+   ],
+   "yaw": -48
+  },
+  {
+   "at": 0.6,
+   "set_flag": {
+    "dg_cmd_victim_phase2": true
+   }
+  },
+  {
+   "at": 0.8,
+   "enemy": {
+    "name": "Жертва",
+    "freeze": true,
+    "teleport": [
+     0,
+     -3.5,
+     -76
+    ],
+    "face_player": true
+   }
+  },
+  {
+   "at": 1.0,
+   "expect_enemy": {
+    "name": "Жертва",
+    "phase": 2
+   }
+  },
+  {
+   "at": 1.05,
+   "expect_game": {
+    "dg_fight": "fight",
+    "dg_victim_phase": 2
+   }
+  },
+  {
+   "at": 1.1,
+   "player": {
+    "hp": 10
+   }
+  },
+  {
+   "at": 1.2,
+   "enemy": {
+    "name": "Жертва",
+    "attack": "vampire",
+    "do": "attack",
+    "face_player": true
+   }
+  },
+  {
+   "at": 2.4,
+   "expect_enemy": {
+    "name": "Жертва",
+    "casting": true
+   }
+  },
+  {
+   "at": 2.5,
+   "press": "throw"
+  },
+  {
+   "at": 3.3,
+   "expect_enemy": {
+    "name": "Жертва",
+    "casting": true,
+    "shielded_hits_min": 1,
+    "casts_broken": 0
+   }
+  },
+  {
+   "at": 3.35,
+   "shot": "01_cast_shield"
+  },
+  {
+   "at": 3.7,
+   "hold": [
+    "throw"
+   ]
+  },
+  {
+   "at": 4.0,
+   "camera_yaw_to": [
+    0.23,
+    -81.68
+   ]
+  },
+  {
+   "at": 4.2,
+   "expect": {
+    "aiming": true,
+    "aim_bounces_min": 1
+   }
+  },
+  {
+   "at": 4.25,
+   "shot": "02_aim_stele"
+  },
+  {
+   "at": 4.3,
+   "release": [
+    "throw"
+   ]
+  },
+  {
+   "at": 5.6,
+   "expect_enemy": {
+    "name": "Жертва",
+    "casts_broken": 1,
+    "casting": false,
+    "state": "stunned"
+   }
+  },
+  {
+   "at": 5.62,
+   "expect": {
+    "ricochet_hits_min": 1
+   }
+  },
+  {
+   "at": 5.65,
+   "expect_game": {
+    "dg_victim_casts_broken": 1
+   }
+  },
+  {
+   "at": 5.7,
+   "shot": "03_cast_broken"
+  },
+  {
+   "at": 6.2,
+   "end": true
+  }
+ ]
+}

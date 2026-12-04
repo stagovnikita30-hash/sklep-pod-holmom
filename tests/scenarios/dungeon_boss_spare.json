@@ -1,5 +1,5 @@
 {
- "_comment": "Финал «Инкубатора» (DUNGEONS_AND_PUZZLES.md §6): пленник просыпается при подходе, ворота закрываются, задание — этап 3. Лабораторная команда опускает его к 12 % (третья фаза: вампиризм и призыв), кровь утекает сама; удар мечом доводит до порога 10 % — он встаёт на колени (выбор). E у цепей — цепи лопаются, коконы вянут, флаг victim_spared, концовка «Рассвет», задание — этап 4, ворота открываются.",
+ "_comment": "Финал «Инкубатора» (DUNGEONS_AND_PUZZLES.md §6): пленник просыпается при подходе, ворота закрываются, задание — этап 3. Лабораторная команда опускает его к 12 % и замораживает (без каста вампиризма, который возвращает кровь), кровь утекает сама, на пороге 10 % он встаёт на колени (выбор). E у цепей — цепи лопаются, коконы вянут, флаг victim_spared, концовка «Рассвет», задание — этап 4, ворота открываются.",
  "level": "dungeon_lab",
  "spawn": "boss",
  "steps": [
@@ -42,100 +42,94 @@
    }
   },
   {
+   "at": 3.05,
+   "enemy": {
+    "name": "Жертва",
+    "freeze": true
+   }
+  },
+  {
+   "at": 3.1,
+   "player": {
+    "hp": 10
+   }
+  },
+  {
    "at": 3.3,
    "expect_game": {
-    "dg_victim_hp_max": 9,
-    "dg_victim_phase": 3
+    "dg_victim_hp": 9,
+    "dg_victim_phase": 3,
+    "dg_victim_choosing": false
    }
   },
   {
-   "at": 5.3,
-   "expect_game": {
-    "dg_victim_leaked_min": 0.05
-   }
-  },
-  {
-   "at": 5.4,
-   "set_flag": {
-    "dg_cmd_face_victim": true
-   }
-  },
-  {
-   "at": 5.6,
-   "press": "attack"
-  },
-  {
-   "at": 6.6,
+   "at": 6.0,
    "expect_game": {
     "dg_victim_choosing": true,
     "dg_fight": "choice",
-    "dg_victim_hp": 8
+    "dg_victim_hp": 8,
+    "dg_victim_leaked_min": 0.9
    }
   },
   {
-   "at": 6.7,
+   "at": 6.1,
    "set_flag": {
     "dg_cmd_face_victim": true
    }
   },
   {
-   "at": 7.0,
+   "at": 6.4,
    "shot": "02_kneel"
   },
   {
-   "at": 7.6,
+   "at": 7.0,
    "press": "interact"
   },
   {
-   "at": 8.6,
+   "at": 8.0,
    "expect_game": {
     "dg_victim_choice": "spare",
     "dg_fight": "done",
-    "dg_ending": "dawn"
+    "dg_ending": "dawn",
+    "quest_q_incubator": 4
    }
   },
   {
-   "at": 8.65,
+   "at": 8.05,
    "expect_flag": {
     "victim_spared": true,
     "dg_ending_dawn": true
    }
   },
   {
-   "at": 8.7,
+   "at": 8.1,
    "expect_flag": {
     "victim_killed": false
    }
   },
   {
-   "at": 8.75,
-   "expect_game": {
-    "quest_q_incubator": 4
-   }
-  },
-  {
-   "at": 8.8,
+   "at": 8.2,
    "expect_game": {
     "dg_binds_broken": 4,
     "dg_pods_withered_min": 1
    }
   },
   {
-   "at": 10.0,
+   "at": 9.5,
    "shot": "03_after"
   },
   {
-   "at": 11.0,
+   "at": 10.5,
    "expect_game": {
     "dg_gate_open": true
    }
   },
   {
-   "at": 12.5,
+   "at": 12.0,
    "shot": "04_card"
   },
   {
-   "at": 13.0,
+   "at": 12.5,
    "end": true
   }
  ]

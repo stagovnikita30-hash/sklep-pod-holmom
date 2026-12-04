@@ -14,7 +14,8 @@ extends Level
 const DATA := "res://data/dungeon.json"
 ## Команды сценариев и отладки (флаги Game, как у CombatLab): флаг ставится — уровень выполняет и снимает.
 const COMMANDS := ["dg_cmd_solve_fire", "dg_cmd_solve_all", "dg_cmd_spawn_off", "dg_cmd_spawn_on", "dg_cmd_wake_all",
-	"dg_cmd_victim_low", "dg_cmd_slowmo", "dg_cmd_open_door", "dg_cmd_face_victim"]
+	"dg_cmd_victim_low", "dg_cmd_slowmo", "dg_cmd_open_door", "dg_cmd_face_victim",
+	"dg_cmd_reenter", "dg_cmd_victim_phase2"]
 
 var test_mode := false
 var data := {}
@@ -43,6 +44,7 @@ var binds: Array = []
 var center := Vector3.ZERO
 var fight := "idle"                 # idle | fight | choice | done
 var ending := ""
+var steles: Array = []              # стелы отскока в Инкубаторе (центры у пола)
 var room := ""
 var _crown_plate: Node3D
 var _panel: Label
@@ -595,6 +597,23 @@ func _build_finale() -> void:
 		StoneKit.column(kit, p, h, r, StoneKit.STONE.darkened(0.03), _rng)
 		_cyl_col(body, p, r * 1.02, h)
 		col_pos.append(p)
+	# стелы отскока: плоские грани, чуть повёрнутые от центра, — кинжал от них уходит пленнику в спину (§6.3)
+	var sc: Dictionary = f.get("steles", {})
+	for it in sc.get("items", []):
+		var ang := deg_to_rad(float(it[0]))
+		var p := _on_floor(center + Vector3(cos(ang), 0, sin(ang)) * float(sc.get("r", 6.0)))
+		var n := Vector2(-cos(ang), -sin(ang)).rotated(deg_to_rad(float(it[1])))
+		var xf := Transform3D(Basis(Vector3.UP, atan2(n.x, n.y)), p)
+		var w := float(sc.get("w", 2.0))
+		var h := float(sc.get("h", 2.3))
+		var t := float(sc.get("t", 0.5))
+		StoneKit.block(kit, xf * Transform3D(Basis(), Vector3(0, h * 0.5, 0)), Vector3(w, h, t), StoneKit.STONE.darkened(0.06), _rng)
+		StoneKit.block(kit, xf * Transform3D(Basis(), Vector3(0, 0.15, 0.05)), Vector3(w + 0.4, 0.3, t + 0.3), StoneKit.STONE.darkened(0.12), _rng)
+		_box_col(body, xf * Transform3D(Basis(), Vector3(0, h * 0.5, 0)), Vector3(w, h, t))
+		var rune := GlyphArt.plate(str(sc.get("glyph", "eye")), 0.34, Color(0.75, 1.0, 0.7), 0.35)
+		rune.transform = xf * Transform3D(Basis(), Vector3(0, h * 0.62, t * 0.5 + 0.02))
+		add_child(rune)
+		steles.append(p)
 	# коконы у стен
 	var pc: Dictionary = f.get("pods", {})
 	var src := center + Vector3.UP * 1.2
@@ -618,6 +637,15 @@ func _build_finale() -> void:
 	var key := lamp(center + Vector3.UP * float(kl.get("h", 5.0)), Color(str(kl.get("color", "#c8ffb0"))), float(kl.get("energy", 3.2)), float(kl.get("range", 14.0)), true)
 	key.name = "Ключевой_свет"
 	key.light_volumetric_fog_energy = 2.0
+	# выбор уже сделан (вернулись после концовки): пленника нет — убит или ушёл, коконы в итоговом виде, ворота открыты
+	var chose := "kill" if Game.has_flag("victim_killed") else ("spare" if Game.has_flag("victim_spared") else "")
+	if chose != "":
+		fight = "done"
+		ending = str((f.get("endings", {}) as Dictionary).get(chose, {}).get("id", chose))
+		for p: IncubatorPod in pods:
+			p.settle("burst" if chose == "kill" else "withered")
+		body.add_child(CaveLook.mason_instance(kit, "Вид"))
+		return
 	# пленник
 	var title := str(f.get("title", "Жертва"))
 	victim = spawn_enemy(str(f.get("kind", "victim")), title, center + Vector3.UP * 0.1, PI, VictimBoss.new()) as VictimBoss
@@ -758,6 +786,7 @@ func _on_chose(what: String) -> void:
 			p.burst()
 	if hud != null:
 		hud.show_boss(null, "")
+		hud.clear_tips()
 	if doors.has("inc_gate"):
 		(doors["inc_gate"] as StoneDoor).open()
 	Audio.music(str(data.get("music", "amb_cave_dark")))
@@ -948,6 +977,15 @@ func _commands() -> void:
 				victim_low()
 			"dg_cmd_face_victim":
 				face_victim()
+			"dg_cmd_victim_phase2":        # бой и вторая фаза (55 %): открыт каст вампиризма
+				if victim != null and fight == "idle":
+					_start_fight()
+				if victim != null:
+					victim.hp = int(victim.max_hp * 0.55)
+					victim.hp_f = float(victim.hp)
+					victim._check_phase()
+			"dg_cmd_reenter":              # настоящий уровень заново, без сброса игры: что решено — остаётся решённым
+				go_to("dungeon", "boss")
 			"dg_cmd_slowmo":
 				Engine.time_scale = 0.3 if Engine.time_scale > 0.5 else 1.0
 			"dg_cmd_open_door":
@@ -962,6 +1000,8 @@ func solve_all() -> void:
 	for hw: HollowWall in hollow_walls:
 		if hw.hollow:
 			hw.crumble()
+	if plaque != null:
+		plaque.force_turn()
 	for fl in clues.keys():
 		var c: ClueStone = clues[fl]
 		c.reveal()
