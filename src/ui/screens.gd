@@ -75,7 +75,7 @@ func _ready() -> void:
 	_buttons.add_theme_constant_override("separation", 14)
 	v.add_child(_buttons)
 
-	_footer = UiKit.label("Dungeon GameJam SU 2026  ·  музыка: William Hector — «Ashbringer» (CC-BY 4.0)", 13, Color(UiKit.DIM, 0.8))
+	_footer = UiKit.label("Dungeon GameJam SU 2026  ·  музыка: RandomMind, cynicmusic (CC0)", 13, Color(UiKit.DIM, 0.8))
 	_footer.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_footer.offset_top = -44
 	_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

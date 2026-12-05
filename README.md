@@ -5,6 +5,13 @@
 магия на клавишах, деревня и открытый мир вокруг холма, склеп и пещеры с головоломками и боссами.
 Мир, герои и сюжет — свои.
 
+Что внутри:
+
+- деревня с жителями, разговорами и заданиями, конь и овёс, Дальние земли вокруг холма;
+- подземелье «Инкубатор» с головоломками («Дешифровка» и другие) и босс «Жертва» с выбором на 10 % здоровья;
+- живая вода (реки, озеро, пруд, подземные лужи), мягкие тени, закатный туман и лучи солнца;
+- три режима качества картинки: «Производительность», «Среднее», «Высокое / Шейдерпак» (Настройки → «Качество картинки»).
+
 ## Скачать и играть (Windows)
 
 1. Откройте страницу [Releases](https://github.com/stagovnikita30-hash/sklep-pod-holmom/releases/latest)
@@ -53,6 +60,7 @@ Godot_v4.7.2-stable_win64.exe --main-pack Sklep_pod_holmom.pck
 
 - `--level=combat_lab` — сразу на боевую арену (все типы врагов, босс, кинжалы);
 - `--level=crypt`, `--level=world` — сразу в склеп или в мир;
+- `--level=overworld --spawn=village` — Дальние земли; `--level=dungeon_lab` — подземелье «Инкубатор»;
 - `--fps` — счётчик кадров.
 
 Проверки и сборка:
@@ -68,6 +76,7 @@ Godot_v4.7.2-stable_win64.exe --main-pack Sklep_pod_holmom.pck
 - [COMBAT_AND_AI.md](COMBAT_AND_AI.md) — бой, враги, ИИ;
 - [STORY_AND_QUESTS.md](STORY_AND_QUESTS.md) — сюжет и задания;
 - [WORLD_GEN_PLAN.md](WORLD_GEN_PLAN.md) — генерация мира;
+- [SHADERS_AND_POLISH.md](SHADERS_AND_POLISH.md) — вода, свет, туман, пресеты качества;
 - [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) — все сторонние материалы и лицензии.
 
 ## Сторонние материалы
@@ -75,13 +84,17 @@ Godot_v4.7.2-stable_win64.exe --main-pack Sklep_pod_holmom.pck
 Полный список — в [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md). Коротко:
 
 - движок [Godot Engine](https://godotengine.org) — MIT;
-- модели [KayKit](https://kaylousberg.com) (Kay Lousberg) — CC0;
+- персонажи и часть построек — свои модели команды (эскизы → изображения Gemini и ChatGPT → объём Hunyuan3D),
+  скелет и анимации [KayKit](https://kaylousberg.com) (Kay Lousberg) — CC0;
+- модели окружения [KayKit](https://kaylousberg.com) — CC0;
 - текстуры и небо [Poly Haven](https://polyhaven.com) — CC0;
 - анимации Universal Animation Library ([Quaternius](https://quaternius.com)) — CC0;
 - шрифт Alegreya (The Alegreya Project Authors) — SIL Open Font License 1.1;
 - аддон [Dialogic](https://github.com/dialogic-godot/dialogic) — MIT;
-- музыка главного меню «Ashbringer» — William Hector,
-  [opengameart.org](https://opengameart.org/content/ashbringer-epic-main-menu-theme), CC-BY 4.0;
+- музыка — RandomMind («The Old Tower Inn», «Exploration», «Battle», «The Bard's Tale», «Lament for a Warrior's Soul»)
+  и cynicmusic («Battle Theme A»), [opengameart.org](https://opengameart.org), CC0;
+- звуки цепей, дверей и смерти — rubberduck, Kenney, bart, w.forster, Badre-Eddine, thebardofblasphemy
+  ([opengameart.org](https://opengameart.org)), CC0;
 - озвучка персонажей записана заранее голосами Gemini TTS (сгенерирована ИИ); во время игры сеть не нужна.
 
 Часть звуков и эффектов — CC0, часть моделей персонажей сделана с помощью ИИ; откуда что взято — в

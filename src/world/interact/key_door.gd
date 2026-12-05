@@ -44,7 +44,7 @@ func interact(_p: Player) -> void:
 		return
 	Game.set_flag("door_" + id)
 	is_open = true
-	Audio.play_at("door_open", global_position, -2.0, 0.9)      # свой скрип петель (tools/gen_death_sfx.py)
+	Audio.play_at("door_open", global_position, -2.0, 0.9)      # скрип петель (CC0-запись, docs/THIRD_PARTY.md)
 	Game.toast.emit("Дверь отперта")
 	if _leaf != null:
 		create_tween().tween_property(_leaf, "rotation:y", deg_to_rad(-105.0), 0.8).set_trans(Tween.TRANS_SINE)

@@ -541,6 +541,9 @@ func _play_theme(name: String) -> void:
 	var ogg := s as AudioStreamOggVorbis
 	if ogg != null:
 		ogg.loop = true
+	var mp3 := s as AudioStreamMP3
+	if mp3 != null:
+		mp3.loop = true          # готовые треки (поля, босс) — тоже по кругу
 	_unload_music_except([name, _base_theme, "calm", "ambient"])
 	# перекрёстное затухание: старая тема уходит, новая нарастает
 	var fade := float(Content.audio_cfg.get("combat", {}).get("fade", FADE_SEC)) if _combat else FADE_SEC

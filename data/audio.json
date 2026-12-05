@@ -661,7 +661,7 @@
       "dist": "far"
     },
     "death_": {
-      "_comment": "Звуки смерти по классу (tools/gen_death_sfx.py, data/living_world.json → death_sounds): герой, лёгкий враг, громила.",
+      "_comment": "Звуки смерти по классу (CC0-записи, docs/THIRD_PARTY.md; data/living_world.json → death_sounds): герой, лёгкий враг, громила.",
       "pitch": [
         0.96,
         1.04

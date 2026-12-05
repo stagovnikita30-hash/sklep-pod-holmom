@@ -17,7 +17,8 @@
 - Из этой версии удалены: портреты, листы «со всех сторон», концепты, обложка меню, записанные голоса старых персонажей,
   свой ИИ (Ollama, Qwen).
 - Остаются: шрифт Alegreya (OFL), анимации UAL1 (CC0), звуки (CC0 и синтез), модели старых персонажей — временные заглушки, кровь (CC0).
-- **Риск:** музыка меню «Ashbringer» — CC-BY 4.0, а правила джема разрешают CC0, OFL и своё. Заменить или получить разрешение организаторов.
+- 05.12.2026: музыка меню «Ashbringer» (CC-BY 4.0) заменена на CC0 — риск снят. Синтезированные звуки цепей, дверей и
+  смерти, боевая тема и тема арены заменены готовыми CC0-записями (таблица ниже, «05.12.2026»).
 - **Озвучка (27.11.2026):** `audio/voice/v_*.wav` (жители, боссы) и новые выкрики врагов записаны заранее голосами
   Gemini TTS (gemini-2.5-flash/pro-preview-tts, gemini-3.8-flash(-lite)-tts; ключ команды, бесплатный уровень) инструментом
   `tools/gen_voices_adv.py`; во время игры облака нет. Выкрики гоблина, гнома, огра, быка, культиста, тёмного рыцаря,
@@ -97,7 +98,17 @@
 | Музыка деревни «Medieval: The Old Tower Inn» (`audio/music/village.wav`, файл `Loop_The_Old_Tower_Inn.wav`) | RandomMind, opengameart.org/content/medieval-the-old-tower-inn | **CC0** (проверено на странице 27.11.2026) |
 | Музыка полей и леса «Medieval: Exploration» (`audio/music/explore.mp3`, файл `Exploration_0.mp3`) | RandomMind, opengameart.org/content/medieval-exploration | **CC0** (проверено 27.11.2026) |
 | Музыка боя с боссом «Medieval: Battle» (`audio/music/boss_battle.mp3`, файл `battle_8.mp3`) | RandomMind, opengameart.org/content/medieval-battle | **CC0** (проверено 27.11.2026) |
-| Музыка главного меню «Ashbringer» (`audio/music/menu.wav`, перекодировано в 16 бит 32 кГц) | William Hector, opengameart.org/content/ashbringer-epic-main-menu-theme | CC-BY 4.0 (автор указан внизу главного меню) |
+| Музыка главного меню «Fantasy: Lament for a Warrior's Soul» (`audio/music/menu.ogg`, из `Lament_for_a_Warriors_Soul_REUPLOAD.mp3`) | RandomMind, opengameart.org/content/fantasy-lament-for-a-warriors-soul | **CC0** (проверено 05.12.2026) |
+| Боевая тема «Battle Theme A» (`audio/music/battle.ogg`, из `battleThemeA.mp3`) | cynicmusic, opengameart.org/content/battle-theme-a | **CC0** (проверено 05.12.2026) |
+| Тема арены «Medieval: The Bard's Tale» (`audio/music/calm.ogg`, из `The_Bards_Tale.mp3`) | RandomMind, opengameart.org/content/medieval-the-bards-tale | **CC0** (проверено 05.12.2026) |
+| Цепи: звон (`audio/sfx/chain_clink*.wav` ← `chain_01–03.ogg`), обрыв (`chain_break_v2` ← `metal_03.ogg`); смерть лёгких врагов (`death_light` ← `creature_die_01.ogg`), рык громил и босса (`death_brute_v3`, `death_boss*` ← `creature_roar_01–03.ogg`, босс — на 20 % ниже); дверь заперта (`door_rattle` ← `lock_01.ogg`) — пакет «80 CC0 RPG SFX» | rubberduck, opengameart.org/content/80-cc0-rpg-sfx | **CC0** (05.12.2026) |
+| Обрыв цепи (`audio/sfx/chain_break.wav` ← `metal_falling_02.ogg`) — «100 CC0 metal and wood SFX» | rubberduck, opengameart.org/content/100-cc0-metal-and-wood-sfx | **CC0** (05.12.2026) |
+| Скрип цепи (`audio/sfx/chain_creak*.wav` ← `winch - Marker #2/#3.wav`, первые 1,3 с) — «Chain winch sounds» | bart, opengameart.org/content/chain-winch-sounds | **CC0** (05.12.2026) |
+| Скрип двери (`audio/sfx/door_open.wav` ← `creaky_door_hinge.wav`, первые 2,2 с) — «Creaky Door Hinge Spooky» | w.forster, opengameart.org/content/creaky-door-hinge-spooky | **CC0** (05.12.2026) |
+| Дверь: открыть (`door_open_v2` ← `doorOpen_2.ogg`), закрыть (`door_close*` ← `doorClose_1/3.ogg`) — «50 RPG sound effects» | Kenney, opengameart.org/content/50-rpg-sound-effects | **CC0** (05.12.2026) |
+| Смерть героя, магов и по умолчанию (`audio/sfx/death_hero*`, `death_mage*`, `death.wav` ← `6, 3, 10, 9, 7, 1, 2.mp3`) — «Hurt / Death sound effect for character» | Badre-Eddine, opengameart.org/content/hurt-death-sound-effect-for-character | **CC0** (05.12.2026) |
+| Смерть «Жертвы» (`audio/sfx/death_victim*.wav` ← два куска `death pain grunts.wav`) — «grunts of male death and pain» | thebardofblasphemy, opengameart.org/content/grunts-male-death-and-pain | **CC0** (05.12.2026) |
+| Смерть лёгких врагов, громил, выводка (`death_light_v2/v3` ← `hurt_02/05.ogg`, `death_brute/_v2` ← `monster_01/02.ogg`, `death_brood*` ← `bug_01–03.ogg`) — «80 CC0 creature SFX» | rubberduck, opengameart.org/content/80-cc0-creature-sfx | **CC0** (05.12.2026) |
 | Обложка главного меню (`art/menu/keyart.jpg`) | ChatGPT (изображение по коллажу листов персонажей игры) | создано для проекта |
 
 ## Неречевые звуки голоса (`audio/sfx/cry_*`)
