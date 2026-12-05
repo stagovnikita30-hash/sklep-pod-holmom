@@ -35,6 +35,12 @@
 | `door_cave_gate.glb` / `door_cave_gate_r.glb` | «Деревянные ворота» (двойные) | `leaf … 1.75 3.7 0.16 half=left` / `half=right` |
 | `horse.glb` | «Лошадь» | `horse … 2.3 90` (морда к +Z, высота до ушей 2,3 м) |
 
+### Персонажи капитана (этап 9, 05.12.2026)
+
+Тела врагов, жителей, спутников и героя — не здесь, а в `art/characters/custom/c_*/` (на скелете KayKit, с клипами):
+список, роли, рост и оружие — `CHARACTER_PIPELINE.md` §13, подготовка — `python -I -X utf8 tools/rig_custom_chars.py`
+по `tools/custom_models.json`. Трава из спрайтов капитана — `art/foliage/` (`FOLIAGE_AND_AMBIENCE.md` §17).
+
 ### Мир капитана (этап 9, 05.12.2026)
 
 Готовит `python -I -X utf8 tools/prep_world_models.py [id,…]` по списку `tools/world_models.json` (Blender без окна,

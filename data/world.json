@@ -2616,6 +2616,10 @@
   }
  },
  "grass": {
+  "_comment": "Трава деревни: sprites — пучки из спрайта капитана art/foliage/foliage_grass.png (этап 9), sprite_density — пучков на м² в гуще, sprite_h — рост, м; false — прежние травинки (density — травинок на м²).",
+  "sprites": true,
+  "sprite_density": 5.0,
+  "sprite_h": 0.6,
   "density": 22,
   "base": "#2a3a14",
   "tip": "#6f8a38"

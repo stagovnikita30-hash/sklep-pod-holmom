@@ -962,6 +962,7 @@ func _build_environment() -> void:
 var _grass_holder: Node3D
 var _grass_blade: Mesh
 var _grass_mat: Material
+var _grass_density := 22.0         # пучков на м² в гуще (травинки — grass.density, спрайты — grass.sprite_density)
 var _grass_chunks := {}           # Vector2i → MultiMeshInstance3D (или null — пусто)
 const GRASS_NEAR := 44.0         # дальше трава всё равно растаяла (grass.gdshader: fade 28–42 м)
 const GRASS_BUDGET_US := 2500    # не больше ~2,5 мс травы за кадр (иначе рывки)
@@ -971,10 +972,21 @@ const GRASS_INSTANT := 30.0      # столько травы сажаем сра
 
 
 func _build_grass() -> void:
-	_grass_blade = _blade_mesh()
-	var m := ShaderMaterial.new()
-	m.shader = load("res://art/shaders/grass.gdshader")
 	var gc: Dictionary = data.get("grass", {})
+	var m := ShaderMaterial.new()
+	var spr := FoliageMeshes.sprite_path("grass") if bool(gc.get("sprites", true)) else ""
+	if spr != "":
+		# спрайт капитана (этап 9, FOLIAGE_AND_AMBIENCE.md §17): пучок-карточки вместо травинок, пучков реже
+		var tex := load(spr) as Texture2D
+		_grass_blade = FoliageMeshes.card_clump("grass", 0, float(tex.get_width()) / maxf(1.0, float(tex.get_height())), 1.0)
+		m.shader = load("res://art/shaders/grass_card.gdshader")
+		m.set_shader_parameter("sprite_tex", tex)
+		m.set_shader_parameter("card_h", float(gc.get("sprite_h", 0.6)))
+		_grass_density = float(gc.get("sprite_density", 5.0))
+	else:
+		_grass_blade = _blade_mesh()
+		m.shader = load("res://art/shaders/grass.gdshader")
+		_grass_density = float(gc.get("density", GRASS_DENSITY))
 	if gc.has("base"):
 		m.set_shader_parameter("base_color", Color(str(gc["base"])))
 	if gc.has("tip"):
@@ -1011,7 +1023,7 @@ func _process(dt: float) -> void:
 					continue
 				if _grass_all and mid.distance_to(hp) > GRASS_INSTANT:
 					continue               # при загрузке — только ближняя трава, дальняя дорастёт за пару секунд по кадрам
-				var mmi := _grass_chunk(key.x * GRASS_CHUNK, key.y * GRASS_CHUNK, _grass_blade, _grass_mat, 0.0, float(data.get("grass", {}).get("density", GRASS_DENSITY)))
+				var mmi := _grass_chunk(key.x * GRASS_CHUNK, key.y * GRASS_CHUNK, _grass_blade, _grass_mat, 0.0, _grass_density)
 				_grass_chunks[key] = mmi
 				if mmi != null:
 					_grass_holder.add_child(mmi)
