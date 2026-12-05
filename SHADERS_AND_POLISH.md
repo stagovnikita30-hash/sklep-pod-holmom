@@ -130,8 +130,8 @@ S-кривая контраста, `saturation`, `contrast`, `brightness` — м
 - **Быстро:** `--level=overworld --spawn=village` (Дальние земли), `--level=dungeon_lab` (подземелье).
 - **Кадры слоя:** `tools\shot_quiet.ps1 -GameArgs "--scenario=res://tests/scenarios/show_shaders_world.json --out=C:/папка"`
   (и `show_shaders_overworld`, `show_shaders_dungeon`). Кадры до/после этапа: `C:\GD\shots\10_before`, `10_after2`.
-- **Пресеты:** `show_quality_world`, `show_quality_dungeon` — река, площадь, зал огня и лужи на каждом пресете
-  (`C:\GD\shots\10_quality`). Тени ламп и фото-камень подземелий ставятся при постройке уровня: после смены пресета
+- **Пресеты:** `show_quality_world`, `show_quality_dungeon` — река, площадь и зал огня на каждом пресете, лужи — на
+  «Высоком» и одна на «Производительности» (`C:\GD\shots\10_quality`, `10_quality2`). Тени ламп и фото-камень подземелий ставятся при постройке уровня: после смены пресета
   они меняются со следующего входа на уровень.
 - **Тесты:** `tools\check.bat`; шейдеры — `godot --headless --path . --script res://tools/compile_shaders.gd`
   (в выводе не должно быть `SHADER ERROR`); чистота — `python -I -X utf8 tools/check_refs_clean.py`.
