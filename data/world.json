@@ -1004,7 +1004,7 @@
    "id": "Мальчишка Петька",
    "name": "Мальчишка Петька",
    "dialogue": "res://dialogue/boy.dtl",
-   "model": "char:c_hero",
+   "model": "char:c_bard",
    "height": 1.2,
    "at": [
     -4.0,

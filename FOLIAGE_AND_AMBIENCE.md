@@ -526,7 +526,7 @@ powershell -File tools\shot_quiet.ps1 -GameArgs "--scenario=res://tests/scenario
 - **Замер** (сценарий `foliage`, окно 1600×900, «высокое»): пучков 61 тыс. → 47 тыс., кадр в среднем 8,7 → 9,5 мс
   (худший — снимки и смена мест, как и раньше). Проверка сценарием `foliage` проходит (пучки, след, дым, вкл/выкл).
 - Снимки «до/после»: `C:\GD\shots\9_before\foliage`, `C:\GD\shots\9_grass3\foliage`.
-- **Деревня (акт I)** — своя простая трава кусками вокруг героя (`World._build_grass`): тот же спрайт `foliage_grass`
+- **Деревня (акт I) и тренировочная арена** — своя простая трава (`World._build_grass`, `TestArena._build_grass`): тот же спрайт `foliage_grass`
   карточками (`art/shaders/grass_card.gdshader`: ветер и таяние вдали — как у прежних травинок, цвет — палитра
   деревни). Настройки — `data/world.json` → `grass`: `sprites` (false — прежние травинки), `sprite_density` 5 пучков
   на м², `sprite_h` 0,6 м. Снимки — `C:\GD\shots\9_village\show_town`.

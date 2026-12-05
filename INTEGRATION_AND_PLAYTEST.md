@@ -120,26 +120,34 @@ goblin, ranged_death, combat_lab_boss, boss, foliage` проходят (`compani
   `c_hero`; враги — скелеты `c_skeleton`, `c_skel_archer`, `c_skel_viking`, громила `c_brute`, арбалетчик `c_archer`,
   колдун `c_dark_mage`; облики Словоплёта (гоблин, гном, огр, голем, тёмный рыцарь, ведьма, ледяной маг, гриб…) и
   боссы (Палач `c_barbarian`, Вампир `c_dark_knight`, «Жертва» `c_old_man`, архиепископы) — `data/looks.json`;
-  26 жителей деревни — `data/world.json` → `npcs`; спутники Ярослав и Ратибор — `data/companions.json`.
+  26 жителей деревни — `data/world.json` → `npcs` (после `tools/gen_town.py` — снова `tools/swap_to_custom.py`: генератор
+  пишет жителям KayKit); спутники Ярослав и Ратибор — `data/companions.json`.
   Все анимируются клипами KayKit на своём скелете; запасных процедурных тел не понадобилось. Свечение боссов —
   кайма вторым проходом (`art/shaders/char_glow.gdshader`).
 - **Мир** — 33 модели капитана в Дальних землях и деревне (дома, таверна, церковь, конюшня, башня, замок, мельница,
   руины, три вида мостов, деревья, куст, камень, вывески, предметы), ещё 17 подготовлены без места;
   список и размеры — `art/custom/README.md`. Без файла модели — прежняя процедурная постройка.
-- **Трава** — спрайты капитана: Дальние земли (5 видов) и деревня (луговой) — `FOLIAGE_AND_AMBIENCE.md` §17.
+- **Трава** — спрайты капитана: Дальние земли (5 видов), деревня и тренировочная арена (луговой) —
+  `FOLIAGE_AND_AMBIENCE.md` §17.
 - **Пропорции** — `tools/custom_lineup.gd` → `C:\GD\shots\9_lineup.png`: герой 1,74 м, дверь дома 1,4 × 2,4 м,
   лошадь 2,3 м до ушей; враги 1,35–3,7 м (самый крупный — вождь огров), дома 8–22 м.
 
 ### 7.3. Проверки этапа 9
 
-- `tools\check.bat` — 3789 / 0; `tools/check_custom_clips.gd` → `CLIPS OK` (все тела и клипы);
+- `tools\check.bat` — 3946 / 0 (новый `test_custom_bodies`: у всех 33 тел .glb, скелет KayKit, клипы и оружие в
+  своих руках); `tools/check_custom_clips.gd` → `CLIPS OK` (все тела и клипы);
   `python -I -X utf8 tools/check_refs_clean.py` — копий нет; в коде и данных игры нет путей к папкам Рабочего стола
   (они только в инструментах `tools/custom_models.json`, `tools/world_models.json` — в сборку не входят).
-- Сценарии на новых моделях — прошли (окно за краем экрана, 0 SCRIPT/SHADER ERROR): `move, combat_lab_enemies,
-  show_bestiary, dungeon_boss_kill, dungeon_boss_cast, dungeon_boss_spare (выбор на 10 %), dungeon_puzzles,
-  dungeon_dark_door, dungeon_return, boss, boss_intro, combat_lab_boss, brawl, folk, golem, goblin, ranged_death,
-  crypt, talk, magic, foliage, home, show_town, overworld, journey, dungeon_overworld, living_world`. `companion` падает,
-  как и до переделки. Снимки — `C:\GD\shots\9_mid`, `9_integ`, `9_world`, `9_grass3`, `9_village`.
+- Сценарии на последней версии (05.12, после всех замен; окно за краем экрана, 0 SCRIPT/SHADER ERROR): прошли
+  `move, folk, golem, goblin, ranged_death, combat, combat_lab_core, combat_lab_boss, show_combat, boss, lock,
+  dungeon_spawn, living_dungeon, castle, guild, swim, night, lab_character, talk` (`C:\GD\shots\9_final`, `9_final2`),
+  перед тем — `dungeon_boss_cast, dungeon_boss_spare (выбор на 10 %), dungeon_puzzles, dungeon_dark_door,
+  dungeon_return, boss_intro, crypt, show_bestiary, magic` (`9_integ`), 9 сценариев замера кадров (`9_after`),
+  `foliage`, `home`, `show_town` (`9_grass3`, `9_village`), `overworld, journey, dungeon_overworld, living_world`
+  (`9_world`, помощник). Падают, как и до переделки: `companion` (одна проверка спутника) и `story` (текст
+  рассказчика старого сюжета).
+- Бот без окна на последней версии: `full` (вся игра, 586 с), `caves`, `trial_brute` (оценка S), `trial_warlord` (A) —
+  прошли, смертей 0, застреваний 0; урон и время — как в прогоне этапа 6б (`build/autoplay/9_*`).
 - Запасной путь: модели мира убраны по одной и пачкой — процедурные постройки встают на место (`9_world/fallback*`).
 
 ### 7.4. Кадры до/после этапа 9 (05.12)
@@ -160,7 +168,8 @@ goblin, ranged_death, combat_lab_boss, boss, foliage` проходят (`compani
 | dungeon_boss_kill (босс) | 126 → 126 | 6,9 → 6,9 | 49 → 29 | 519 → 449 | 760 → 815 | 7,1 → 7,5 |
 
 Средний кадр везде 6,7–9,7 мс (больше 100 кадров/с, запас к 60 — вдвое). Худшие кадры 100–146 мс в открытом мире
-(`world`, `foliage`, `journey`) — в моменты переходов между уровнями, телепортов сценария и пересборки мира, как и до
+(`world`, `foliage`, `journey`, `living_world`) — каждый совпал по времени с шагом сценария: переход между уровнями
+(E у вывески, спуск, склеп), телепорт лаборатории, смена густоты травы, снимок; в ходьбе и бою провалов нет — как и до
 этапа; в бою и пещерах худшие кадры стали ниже (новые тела предзагружаются, клипы общие). Видеопамять +50…250 МБ
 (текстуры домов 2048), загрузка +0,4…1,6 с.
 

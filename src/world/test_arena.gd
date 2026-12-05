@@ -159,9 +159,19 @@ func _noise_tex(freq: float, size: int, normal_map: bool) -> NoiseTexture2D:
 # ---------------------------------------------------------------- трава
 
 func _build_grass() -> void:
-	var blade := _blade_mesh()
+	var blade: Mesh = _blade_mesh()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://art/shaders/grass.gdshader")
+	var density := GRASS_DENSITY
+	var spr := FoliageMeshes.sprite_path("grass")
+	if spr != "":
+		# спрайт капитана (этап 9) — как трава деревни (World._build_grass, grass_card.gdshader)
+		var tex := load(spr) as Texture2D
+		blade = FoliageMeshes.card_clump("grass", 0, float(tex.get_width()) / maxf(1.0, float(tex.get_height())), 1.0)
+		mat.shader = load("res://art/shaders/grass_card.gdshader")
+		mat.set_shader_parameter("sprite_tex", tex)
+		mat.set_shader_parameter("card_h", 0.6)
+		density = 5.0
 	var holder := Node3D.new()
 	holder.name = "Grass"
 	add_child(holder)
@@ -175,7 +185,7 @@ func _build_grass() -> void:
 			var center := Vector2(x0 + GRASS_CHUNK * 0.5, z0 + GRASS_CHUNK * 0.5)
 			if center.length() > GRASS_RADIUS + GRASS_CHUNK * 0.7:
 				continue
-			var mmi := _grass_chunk(x0, z0, blade, mat, GRASS_RADIUS)
+			var mmi := _grass_chunk(x0, z0, blade, mat, GRASS_RADIUS, density)
 			if mmi != null:
 				holder.add_child(mmi)
 				total += mmi.multimesh.instance_count

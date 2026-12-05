@@ -34,7 +34,7 @@ NPC_BODY = {"Староста": "c_old_man", "Травница": "c_hood", "Ст
 	"Рыцарь Ратибор": "c_knight", "Барон Всеволод": "c_king", "Капитан стражи": "c_knight", "Горожанка": "c_witch2",
 	"Торговец": "c_bear_hat", "Подмастерье": "c_dwarf", "Лесоруб": "c_warrior", "Привратник Фрол": "c_knight",
 	"Привратник Савва": "c_dwarf", "Возчик Тимофей": "c_bear_hat", "Пекарь Степан": "c_cook", "Алёнка": "c_ranger",
-	"Рыбак Ефим": "c_old_man", "Бабка Матрёна": "c_hood", "Менестрель Лука": "c_bard", "Мальчишка Петька": "c_hero",
+	"Рыбак Ефим": "c_old_man", "Бабка Матрёна": "c_hood", "Менестрель Лука": "c_bard", "Мальчишка Петька": "c_bard",
 	"Жрица Агафья": "c_white_mage", "Подручный Митяй": "c_dwarf_helm"}
 KEEP_FX = ("rim", "rim_color", "emission", "emission_energy", "alpha")
 DARKEN = {"headsman", "vampire_lord", "victim"}   # затемнение — часть облика босса

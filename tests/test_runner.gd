@@ -18,7 +18,7 @@ const TESTS := [
 	"test_dtl", "test_dialogue_files", "test_trials", "test_world_traps", "test_world_bounds", "test_contract_rooms", "test_save_roundtrip",
 	"test_render_rules", "test_bodies",
 	"test_story_rules", "test_quest_rules", "test_story_data", "test_story_director",
-	"test_char_rig", "test_char_bodies_proportions", "test_progression", "test_heir", "test_jump_dash_data", "test_npc_cart_collision",
+	"test_char_rig", "test_custom_bodies", "test_char_bodies_proportions", "test_progression", "test_heir", "test_jump_dash_data", "test_npc_cart_collision",
 	"test_worldgen_seed", "test_worldgen_relief", "test_worldgen_roads", "test_worldgen_landmarks", "test_worldgen_houses",
 	"test_worldgen_bridges", "test_horse_rules",
 	"test_foliage_data", "test_foliage_rules", "test_foliage_meshes", "test_foliage_trample", "test_foliage_masks",
@@ -1159,6 +1159,36 @@ func test_story_director() -> bool:
 # ---------------------------------------------------------------- тела своего конвейера (CHARACTER_PIPELINE.md)
 
 ## Тело «char:hero»: скелет с осями KayKit и своими длинами, клипы KayKit перенесены и двигают кости, кожа следует.
+## Тела капитана (этап 9, CHARACTER_PIPELINE.md §13): у каждого c_* есть .glb, скелет KayKit, клипы и оружие в своих
+## руках (CharRig._attach_items молча пропускает предмет, если источника, кости или узла нет — проверяем здесь).
+func test_custom_bodies() -> bool:
+	var n := 0
+	for id in CharRig.profiles().keys():
+		if not str(id).begins_with("c_"):
+			continue
+		n += 1
+		var pr := CharRig.profile(id)
+		ok(ResourceLoader.exists(str(pr.get("glb", ""))), "%s: .glb есть" % id)
+		var body := CharRig.instantiate(id)
+		ok(body != null, "%s: тело собирается" % id)
+		if body == null:
+			continue
+		var sk := ActorView._find_skeleton(body)
+		ok(sk != null and sk.find_bone("hips") >= 0 and sk.find_bone("handslot.r") >= 0, "%s: скелет KayKit" % id)
+		var ap := body.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		ok(ap != null and ap.has_animation("Idle") and ap.has_animation("Walking_A"), "%s: клипы Idle и Walking_A" % id)
+		for it in pr.get("items", []):
+			var d: Dictionary = it
+			var want := str(d.get("node", ""))
+			if want == "":
+				want = str(d.get("src", "")).get_file().get_basename()
+			var att := sk.get_node_or_null(str(d.get("slot", "handslot.r")).replace(".", "_")) if sk != null else null
+			ok(att != null and att.get_node_or_null(NodePath(want)) != null, "%s: «%s» в %s" % [id, want, d.get("slot", "handslot.r")])
+		body.free()
+	ok(n >= 33, "тел капитана не меньше 33 (%d)" % n)
+	return true
+
+
 func test_char_rig() -> bool:
 	var ref := CharRig.ref_rest()
 	ok(ref.has("hips") and ref.has("upperarm.l"), "скелет-образец KayKit читается")
