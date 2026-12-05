@@ -6,7 +6,7 @@
 
 ## 05.12.2026 (день) — задание 9 (полный), часть А: модели и трава капитана вместо старых
 
-Коммиты в `rework`: 1e7b5ad, 238c3b6, 157ca4e, 2dfa1b9, 89781c9, 76c3f92 и коммит этой записи — только локально, на GitHub
+Коммиты в `rework`: 1e7b5ad, 238c3b6, 157ca4e, 2dfa1b9, 89781c9, 76c3f92, c1bb5f5 (код), 2b11023 и коммит этой правки (журнал) — только локально, на GitHub
 не отправлено, релиз не обновлялся, сборка `build\Adventure_Team.exe` (джем, 05:12) не пересобиралась. Джем
 `C:\GD\adventure` не трогали. Подробно — `INTEGRATION_AND_PLAYTEST.md` §7, `CHARACTER_PIPELINE.md` §13,
 `FOLIAGE_AND_AMBIENCE.md` §17, `art/custom/README.md`.
