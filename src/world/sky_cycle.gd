@@ -147,8 +147,9 @@ func update(dt: float) -> void:
 	w = KINDS[Game.weather_force] if Game.weather_force != "" else blend_now(Game.day, hour)
 	_cloud_t += dt * (0.6 + float(w["wind"]) * 0.5)
 	# солнце: восход в 6, закат в 20, через юг; ночью светит луна (с другой стороны неба)
-	var th := (hour - 6.0) / 14.0 * PI
-	var to_sun := Vector3(cos(th), sin(th) * 0.86, sin(th) * 0.5 + 0.12).normalized()
+	# шейдерный слой: солнце не выше look.sun_peak градусов — длинные тени и глубина (data/render.json → places.village)
+	var lk: Dictionary = world.look
+	var to_sun := RenderRules.flatten_sun(RenderRules.sun_arc(hour), float(lk.get("sun_peak", 0.0)))
 	var elev := to_sun.y
 	var day_k := smoothstep(-0.08, 0.18, elev)
 	var sunset_k := clampf(1.0 - absf(elev - 0.05) / 0.22, 0.0, 1.0) * smoothstep(-0.2, 0.0, elev)
@@ -191,8 +192,13 @@ func update(dt: float) -> void:
 	env.fog_light_color = fog_c
 	env.fog_density = float(fg.get("density", 0.0022)) * float(w["fog"]) * lerpf(1.6, 1.0, day_k)
 	env.fog_sun_scatter = float(fg.get("sun_scatter", 0.18)) * day_k * light_k
-	env.volumetric_fog_density = float(fg.get("volumetric", 0.0018)) * float(w["fog"])
-	env.tonemap_exposure = float(base.get("exposure", 0.7)) * lerpf(1.35, 1.0, day_k)
+	env.volumetric_fog_density = float(fg.get("volumetric", 0.0018)) * float(w["fog"]) * float(lk.get("vfog_k", 1.0))
+	# объёмный туман: днём почти белый, на заре и на закате — тёплый (свет солнца в нём — лучи между домами и деревьями)
+	if lk.has("vfog_albedo"):
+		env.volumetric_fog_albedo = Color(str(lk["vfog_albedo"])).lerp(Color(str(lk.get("vfog_warm", lk["vfog_albedo"]))), sunset_k)
+	if lk.has("anisotropy"):
+		env.volumetric_fog_anisotropy = float(lk["anisotropy"])
+	env.tonemap_exposure = float(base.get("exposure", 0.7)) * lerpf(1.35, 1.0, day_k) * float(lk.get("exposure_k", 1.0))
 	# дождь, мокрая земля, ветер
 	var rain := float(w["rain"])
 	wet = move_toward(wet, 1.0 if rain > 0.2 else 0.0, dt / (40.0 if rain > 0.2 else 120.0))
@@ -214,6 +220,7 @@ func update(dt: float) -> void:
 		ground_mat.set_shader_parameter("wetness", wet)
 	if water_mat != null:
 		water_mat.set_shader_parameter("wind", wind)
+		water_mat.set_shader_parameter("sun_k", day_k * light_k)       # каустика на дне — только днём
 	# фонари: зажигаются в сумерках
 	var lamp_k := 1.0 - smoothstep(0.02, 0.2, elev)
 	for l in lamps:

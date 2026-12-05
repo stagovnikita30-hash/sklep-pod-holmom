@@ -47,18 +47,34 @@ func use_environment(e: Environment) -> void:
 func apply_prefs() -> void:
 	if env == null:
 		return
-	var f := RenderRules.flags(str(Prefs.get_value("quality")))
+	var q := str(Prefs.get_value("quality"))
+	var f := RenderRules.flags(q)
 	env.ssao_enabled = bool(f["ssao"])
 	env.sdfgi_enabled = bool(f["gi"]) and wants_sdfgi()
 	env.ssil_enabled = bool(f["gi"]) and not wants_sdfgi()     # отражённый свет факелов от стен и пола
 	env.ssil_intensity = 1.2
 	env.volumetric_fog_enabled = bool(f["volumetric_fog"])
-	env.adjustment_brightness = float(Prefs.get_value("brightness"))
-	env.adjustment_contrast = float(Prefs.get_value("contrast"))
-	env.adjustment_saturation = float(Prefs.get_value("saturation")) * 1.02
 	var sun := get_node_or_null("Sun") as DirectionalLight3D
 	if sun != null:
 		sun.shadow_enabled = bool(f["sun_shadow"])
+	# шейдерный слой (SHADERS_AND_POLISH.md): ACES, свечение, цветокоррекция, тени, дымка — по месту и качеству
+	RenderStyle.apply_quality(q, get_viewport() if is_inside_tree() else null)
+	look = RenderStyle.apply(env, sun, look_place(), q, sun_is_static(), {
+		"brightness": Prefs.get_value("brightness"), "contrast": Prefs.get_value("contrast"),
+		"saturation": float(Prefs.get_value("saturation")) * 1.02})
+
+
+## Вид шейдерного слоя: data/render.json → places (деревня, Дальние земли, подземелье, склеп…).
+var look: Dictionary = {}
+
+
+func look_place() -> String:
+	return str({"world": "village", "dungeon": "cave", "lab": "char_lab"}.get(id, id))
+
+
+## Солнце уровня стоит на месте (угол и цвет — из вида места); у деревни его ведёт SkyCycle по часам.
+func sun_is_static() -> bool:
+	return true
 
 
 func wants_sdfgi() -> bool:

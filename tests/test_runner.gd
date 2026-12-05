@@ -16,7 +16,7 @@ const TESTS := [
 	"test_kaykit_view", "test_impact",
 	"test_spell_rules", "test_spell_data", "test_game_state", "test_yard", "test_crypt_rules", "test_boss_rules",
 	"test_dtl", "test_dialogue_files", "test_trials", "test_world_traps", "test_world_bounds", "test_contract_rooms", "test_save_roundtrip",
-	"test_render_rules", "test_bodies",
+	"test_render_rules", "test_render_look", "test_water_presets", "test_bodies",
 	"test_story_rules", "test_quest_rules", "test_story_data", "test_story_director",
 	"test_char_rig", "test_custom_bodies", "test_char_bodies_proportions", "test_progression", "test_heir", "test_jump_dash_data", "test_npc_cart_collision",
 	"test_worldgen_seed", "test_worldgen_relief", "test_worldgen_roads", "test_worldgen_landmarks", "test_worldgen_houses",
@@ -985,9 +985,92 @@ func test_render_rules() -> bool:
 		ok(not lo[k], "low: %s выключено" % k)
 	eq([mid["ssao"], mid["sun_shadow"], mid["gi"], mid["volumetric_fog"], mid["lamp_shadow"]], [true, true, false, false, false], "medium: только SSAO и тень солнца")
 	ok(mid["photo_stone"], "medium: фото-камень подземелий есть")
+	eq([mid["glow"], mid["water_fx"], mid["ssr"], mid["outdoor_vfog"], mid["soft_shadows"]], [true, true, false, false, false],
+		"medium: свечение и живая вода есть, отражений экрана, тумана снаружи и полутени нет")
 	for k in hi.keys():
 		ok(hi[k], "high: %s включено" % k)
 	eq(RenderRules.flags("что-то"), hi, "неизвестный уровень — как high")
+	return true
+
+
+## Шейдерный слой: data/render.json полон (качества, места, вода), виды мест сливаются с базой, кривые цвета
+## монотонны, солнце деревни не выше заданного угла (SHADERS_AND_POLISH.md).
+func test_render_look() -> bool:
+	var d := Content.load_json(RenderRules.DATA)
+	for q in RenderRules.LEVELS:
+		var qn := RenderRules.quality_numbers(q, d)
+		for k in ["shadow_filter", "pos_shadow_filter", "dir_shadow", "pos_shadow", "vfog", "ssao", "ssr_rough", "sun_far_k", "water"]:
+			ok(qn.has(k), "качество %s: есть %s" % [q, k])
+	ok(int(RenderRules.quality_numbers("low", d)["shadow_filter"]) < int(RenderRules.quality_numbers("high", d)["shadow_filter"]), "low: фильтр теней проще, чем high")
+	eq(float(RenderRules.quality_numbers("low", d)["water"]), 0.0, "low: простая вода")
+	eq(RenderRules.quality_numbers("что-то", d), RenderRules.quality_numbers("high", d), "неизвестное качество — как high")
+	var base := RenderRules.look("нет-такого-места", d)
+	eq(str(base["tonemap"]), "aces", "база: ACES")
+	ok(not base.has("_comment"), "в виде нет комментария")
+	for place in ["village", "arena", "overworld", "cave", "crypt", "caves", "home", "combat_lab", "char_lab"]:
+		ok((d["places"] as Dictionary).has(place), "есть вид места %s" % place)
+		var lk := RenderRules.look(place, d)
+		ok(lk.has("glow") and lk.has("grade") and lk.has("sun"), "%s: свечение, цвет и тени — из базы или своего" % place)
+		ok(float((lk["glow"] as Dictionary)["threshold"]) >= 0.8, "%s: порог свечения не ниже 0,8 — светится только яркое" % place)
+		ok(float(lk.get("white", 0.0)) > 1.0, "%s: точка белого выше 1 — небо не выгорает" % place)
+	var ow := RenderRules.look("overworld", d)
+	eq(float(ow["sun"]["pitch"]), -24.0, "Дальние земли: солнце под острым углом −24°")
+	eq(float(ow["sun"]["blur"]), 1.4, "Дальние земли: своё размытие теней")
+	eq(float(ow["glow"]["intensity"]), float(d["base"]["glow"]["intensity"]), "Дальние земли: свечение из базы")
+	eq(str(ow["fog"]["mode"]), "depth", "Дальние земли: дымка по глубине")
+	ok(float(ow["fog"]["depth"][2]) < 1.0, "Дальние земли: дымка зажата — дальние горы видны")
+	var cave := RenderRules.look("cave", d)
+	eq(float(cave["glow"]["intensity"]), 0.7, "подземелье: своё свечение")
+	eq(float(cave["glow"]["strength"]), float(d["base"]["glow"]["strength"]), "подземелье: прочее свечение — из базы")
+	# кривые цвета: концы и монотонность каждого канала у каждого места
+	eq(RenderRules.grade_channel(0.5, 0, {}), 0.5, "пустые кривые — без изменений")
+	for place in (d["places"] as Dictionary).keys():
+		if str(place) == "_comment":
+			continue
+		var gr: Dictionary = RenderRules.look(str(place), d)["grade"]
+		for ch in 3:
+			var prev := -1.0
+			for i in 33:
+				var v := RenderRules.grade_channel(i / 32.0, ch, gr)
+				ok(v >= prev - 0.0001, "%s, канал %d: кривая не убывает" % [place, ch])
+				prev = v
+			ok(RenderRules.grade_channel(0.0, ch, gr) < 0.05, "%s, канал %d: чёрное остаётся тёмным" % [place, ch])
+			ok(RenderRules.grade_channel(1.0, ch, gr) > 0.9, "%s, канал %d: белое остаётся светлым" % [place, ch])
+	# солнце деревни: не выше пика, азимут тот же, ночь не трогаем
+	var peak := float(d["places"]["village"]["sun_peak"])
+	var hi_el := 0.0
+	for i in 141:
+		var to_sun := RenderRules.sun_arc(6.0 + i * 0.1)
+		var f := RenderRules.flatten_sun(to_sun, peak)
+		hi_el = maxf(hi_el, rad_to_deg(asin(f.y)))
+		if to_sun.y > 0.05:
+			ok(absf(Vector2(f.x, f.z).angle_to(Vector2(to_sun.x, to_sun.z))) < 0.001, "солнце деревни: азимут прежний")
+	ok(absf(hi_el - peak) < 0.6, "солнце деревни: пик %.1f° ≈ %.1f°" % [hi_el, peak])
+	var night := Vector3(0.3, -0.4, 0.5).normalized()
+	ok(RenderRules.flatten_sun(night, peak).is_equal_approx(night), "под горизонтом солнце не трогаем")
+	return true
+
+
+## Вода: каждый пресет задаёт цвета, глубину, волны, пену, блики и френель; материал берёт числа пресета.
+func test_water_presets() -> bool:
+	var w: Dictionary = Content.load_json(RenderRules.DATA)["water"]
+	for p in ["river", "lake", "pond", "cave"]:
+		ok(w.has(p), "есть пресет воды %s" % p)
+		var pr: Dictionary = w[p]
+		for k in ["shallow", "deep", "depth_fade", "absorb", "wave", "wave_len", "ripple", "refract", "fresnel", "edge", "foam", "glint"]:
+			ok(pr.has(k), "%s: есть %s" % [p, k])
+		var fr: Array = pr["fresnel"]
+		ok(float(fr[0]) < float(fr[1]) and float(fr[1]) <= 1.0, "%s: отражение в упор меньше, чем по касательной" % p)
+		ok(float(pr["glint"]["max"]) <= 8.0, "%s: потолок бликов — свечение не расплывается" % p)
+	ok(float(w["cave"]["wave"]) < float(w["river"]["wave"]) * 0.25, "подземные лужи почти неподвижны")
+	ok(float(w["cave"]["caustics"]) == 0.0, "под землёй нет солнечной сетки на дне")
+	var m := WaterLook.material("lake")
+	eq(str(m.get_meta("water_preset")), "lake", "материал помнит пресет")
+	ok(absf(float(m.get_shader_parameter("wave_len")) - float(w["lake"]["wave_len"])) < 0.001, "длина волны — из пресета")
+	ok((m.get_shader_parameter("fresnel") as Vector3).is_equal_approx(Vector3(float(w["lake"]["fresnel"][0]), float(w["lake"]["fresnel"][1]), float(w["lake"]["fresnel"][2]))), "френель — из пресета")
+	ok(m.get_shader_parameter("ripple_a") != null and m.get_shader_parameter("ripple_b") != null, "у воды две ряби")
+	var unknown := WaterLook.material("нет-такого")
+	ok(absf(float(unknown.get_shader_parameter("wave_len")) - float(w["river"]["wave_len"])) < 0.001, "неизвестный пресет — как река")
 	return true
 
 

@@ -1,0 +1,20 @@
+{
+  "_comment": "Шейдерный слой (SHADERS_AND_POLISH.md), Дальние земли в игровом режиме: город, дальний вид, мост через реку, озеро, берег с травой, дым над пещерой. Только снимки.",
+  "level": "overworld",
+  "spawn": "village",
+  "steps": [
+    {"at": 0.1, "photo": {"hud": false}},
+    {"at": 3.0, "shot": "01_город"},
+    {"at": 3.1, "set_flag": {"lab_far_view": true}},
+    {"at": 4.6, "shot": "02_даль"},
+    {"at": 4.7, "set_flag": {"lab_look_bridge": true}},
+    {"at": 6.2, "shot": "03_мост_река"},
+    {"at": 6.3, "set_flag": {"lab_look_lake": true}},
+    {"at": 7.8, "shot": "04_озеро"},
+    {"at": 7.9, "set_flag": {"lab_foliage_shore": true}},
+    {"at": 9.4, "shot": "05_берег_трава"},
+    {"at": 9.5, "set_flag": {"journey_goto_cave_sign": true}},
+    {"at": 11.0, "shot": "06_дым_пещера"},
+    {"at": 11.1, "end": true}
+  ]
+}

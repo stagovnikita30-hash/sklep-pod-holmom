@@ -132,11 +132,7 @@ func _build_water() -> void:
 	plane.size = Vector2(TerrainGen.POND_R * 2.6, TerrainGen.POND_R * 2.6)
 	mi.mesh = plane
 	mi.position = Vector3(TerrainGen.POND.x, TerrainGen.WATER_Y, TerrainGen.POND.y)
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://art/shaders/water.gdshader")
-	mat.set_shader_parameter("ripple_a", _noise_tex(0.05, 256, true))
-	mat.set_shader_parameter("ripple_b", _noise_tex(0.09, 256, true))
-	mi.material_override = mat
+	mi.material_override = WaterLook.material("pond")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 

@@ -72,11 +72,7 @@ func xz(a) -> Vector3:
 # ---------------------------------------------------------------- вода и мост
 
 func _build_water() -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://art/shaders/water.gdshader")
-	mat.set_shader_parameter("ripple_a", _noise_tex(0.05, 256, true))
-	mat.set_shader_parameter("ripple_b", _noise_tex(0.09, 256, true))
-	mat.set_shader_parameter("rough", float(data.get("terrain", {}).get("water_rough", 0.3)))
+	var mat := WaterLook.material("river")      # живая вода: data/render.json → water.river (SHADERS_AND_POLISH.md)
 	if sky_cycle != null:
 		sky_cycle.water_mat = mat
 	var mi := MeshInstance3D.new()
@@ -128,29 +124,57 @@ func _build_bridge() -> void:
 	body.collision_layer = Player.LAYER_WORLD
 	body.collision_mask = 0
 	add_child(body)
-	_slab(body, Vector3(x, top - 0.15, zc), Vector3(w, 0.3, half * 2.0), 0.0, wood)
+	# своя модель моста капитана (art/custom, как мосты Дальних земель): вид — она, изогнутая по настилу и сходам;
+	# столкновения — прежние ящики. Нет модели — прежний вид из досок.
+	var model_id := str(b.get("model", ModelFit.cfg().get("bridges", {}).get("timber", "")))
+	var model := model_id != "" and ModelOverrides.has(model_id)
+	var ramp_len := 3.2
+	var grounds := {}
+	_slab(body, Vector3(x, top - 0.15, zc), Vector3(w, 0.3, half * 2.0), 0.0, wood, true, not model)
 	for s in [-1.0, 1.0]:
-		var ramp_len := 3.2
 		var end_z: float = zc + s * half
 		var ground: float = ground_y(x, end_z + s * ramp_len)
+		grounds[s] = ground
 		var ang: float = atan2(top - ground, ramp_len)
-		_slab(body, Vector3(x, (top + ground) * 0.5 - 0.15, end_z + s * ramp_len * 0.5), Vector3(w, 0.3, ramp_len / cos(ang) + 0.1), s * ang, wood)
-		for side in [-1.0, 1.0]:
+		_slab(body, Vector3(x, (top + ground) * 0.5 - 0.15, end_z + s * ramp_len * 0.5), Vector3(w, 0.3, ramp_len / cos(ang) + 0.1), s * ang, wood, true, not model)
+	for side in [-1.0, 1.0]:
+		if not model:
 			_slab(body, Vector3(x + side * (w * 0.5 - 0.08), top + 0.45, zc), Vector3(0.12, 0.12, half * 2.0), 0.0, wood, false)
-			for i in 6:
-				var pz: float = zc - half + i * (half * 2.0 / 5.0)
-				_slab(body, Vector3(x + side * (w * 0.5 - 0.08), top + 0.2, pz), Vector3(0.16, 0.6, 0.16), 0.0, wood)
+		for i in 6:
+			var pz: float = zc - half + i * (half * 2.0 / 5.0)
+			_slab(body, Vector3(x + side * (w * 0.5 - 0.08), top + 0.2, pz), Vector3(0.16, 0.6, 0.16), 0.0, wood, true, not model)
+	if model:
+		# верх настила по длине: сход — от земли к настилу, настил ровный, сход — к земле (отсчёты равномерны)
+		var span := half * 2.0
+		var s0 := -ramp_len / span
+		var s1 := 1.0 + ramp_len / span
+		var n := maxi(12, int(ceil((s1 - s0) * span / 0.8)))
+		var ss := PackedFloat32Array()
+		var cs := PackedVector3Array()
+		for k in n + 1:
+			var sv := lerpf(s0, s1, float(k) / n)
+			var y := top
+			if sv < 0.0:
+				y = lerpf(top, float(grounds[-1.0]), sv / s0)
+			elif sv > 1.0:
+				y = lerpf(top, float(grounds[1.0]), (sv - 1.0) / (s1 - 1.0))
+			ss.append(sv)
+			cs.append(Vector3(0.0, y - top, sv * span - half))
+		var mi := BridgeKit._bent_model(model_id, "timber", cs, ss, Vector3(-1.0, 0.0, 0.0), w, span)
+		mi.position = Vector3(x, top, zc)
+		body.add_child(mi)
 
 
-func _slab(body: StaticBody3D, pos: Vector3, size: Vector3, pitch: float, mat: Material, solid: bool = true) -> void:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.position = pos
-	mi.rotation.x = pitch
-	body.add_child(mi)
+func _slab(body: StaticBody3D, pos: Vector3, size: Vector3, pitch: float, mat: Material, solid: bool = true, show: bool = true) -> void:
+	if show:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = pos
+		mi.rotation.x = pitch
+		body.add_child(mi)
 	if solid:
 		var c := CollisionShape3D.new()
 		var bs := BoxShape3D.new()
@@ -943,14 +967,12 @@ var sky_cycle: SkyCycle
 func _build_environment() -> void:
 	super._build_environment()
 	var sk: Dictionary = data.get("sky", {})
-	env.ssr_enabled = true
-	env.ssr_max_steps = 48
 	var fg: Dictionary = sk.get("fog", {})
 	env.fog_aerial_perspective = float(fg.get("aerial", 0.25))
 	env.fog_sky_affect = float(fg.get("sky_affect", 0.0))          # горизонт неба тоже в дымке — горы с ним сливаются
 	env.fog_height = float(fg.get("height", 0.0))                  # низкий туман в низинах (у реки, в лесу)
 	env.fog_height_density = float(fg.get("height_density", 0.0))
-	env.adjustment_saturation = float(sk.get("saturation", 1.1))
+	# отражения экрана, насыщенность и цветокоррекция — шейдерный слой (data/render.json → places.village)
 	var sun := get_node_or_null("Sun") as DirectionalLight3D
 	sky_cycle = SkyCycle.new()
 	sky_cycle.name = "SkyCycle"
@@ -1071,4 +1093,9 @@ func _tree(pos: Vector3, _trunk_mat: Material, _leaf_mat: Material) -> Node3D:
 ## Глобальный свет SDFGI на улице заливал тени светом неба — тени героя и жителей почти пропадали (отзыв 27.11:
 ## «чтобы тени на персонажей хорошо ложились»). На улице — отражённый свет экрана (SSIL), тени чёткие; и дешевле.
 func wants_sdfgi() -> bool:
+	return false
+
+
+## Солнце деревни ведёт SkyCycle по часам — шейдерный слой не ставит ему угол.
+func sun_is_static() -> bool:
 	return false

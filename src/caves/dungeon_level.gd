@@ -79,6 +79,7 @@ func build_level(spawn: String = "") -> Level:
 	_build_masonry()
 	_build_fires()
 	_build_drips()
+	_build_pools()
 	_build_shafts()
 	_build_chains()
 	_build_doors()
@@ -324,6 +325,66 @@ func _build_drips() -> void:
 	for d in drips:
 		wet.append((d as Node3D).position)
 	CaveLook.set_drips(_rock_mat, wet, float(cfg.get("wet_r", 1.1)))
+
+
+## Подземные лужи (SHADERS_AND_POLISH.md §3): тёмная вода с бликами факелов и отражением свода, край рваный и мягкий.
+## Только вид: без столкновений и плавания (water_at не трогаем), вне плит головоломок. Данные — data/dungeon.json → pools.
+func _build_pools() -> void:
+	var cfg: Array = data.get("pools", [])
+	if cfg.is_empty():
+		return
+	var mat := WaterLook.material("cave")
+	var n := 0
+	for pl in cfg:
+		n += 1
+		var c := CaveSdf.v3(pl["at"])
+		var r := float(pl.get("r", 2.0))
+		# уровень воды — средний пол под лужей плюс h: где пол выше, воды нет (берег сам рвётся)
+		var sum := 0.0
+		var cnt := 0
+		for k in 9:
+			var a := TAU * k / 9.0
+			for rr in [0.0, r * 0.5, r * 0.9]:
+				sum += _floor_y(c + Vector3(cos(a) * rr, 0.5, sin(a) * rr))
+				cnt += 1
+		var y := sum / cnt + float(pl.get("h", 0.035))
+		var kit := MeshKit.new()
+		var seg := 28
+		var rim: Array = []
+		var mid: Array = []
+		for i in seg:
+			var a := TAU * i / seg
+			var wob := 0.78 + 0.22 * sin(a * 3.0 + n * 1.7) * cos(a * 2.0 - n)       # рваный край, у каждой лужи свой
+			rim.append(Vector3(cos(a), 0.0, sin(a)) * r * wob)
+			mid.append(Vector3(cos(a), 0.0, sin(a)) * r * wob * 0.6)
+		var solid := Color(1, 1, 1, 1)
+		var clear := Color(1, 1, 1, 0)
+		for i in seg:
+			var j := (i + 1) % seg
+			kit.tri(Vector3.ZERO, mid[j], mid[i], solid)
+			# кольцо к краю: прозрачность вершин тает к нулю (шейдер умножает ALPHA на цвет вершины)
+			_pool_quad(kit, mid[i], mid[j], rim[j], rim[i], solid, clear)
+		var mi := MeshInstance3D.new()
+		mi.name = "Лужа-%d" % n
+		mi.mesh = kit.commit()
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(c.x, y, c.z)
+		add_child(mi)
+
+
+## Четырёхугольник кольца лужи с разной прозрачностью вершин внутри (a, b) и на краю (c, d), лицом вверх.
+static func _pool_quad(kit: MeshKit, a: Vector3, b: Vector3, c: Vector3, d: Vector3, inner: Color, outer: Color) -> void:
+	var up := Vector3.UP
+	for t in [[a, c, b, inner, outer, inner], [a, d, c, inner, outer, outer]]:
+		var n := ((t[1] as Vector3) - (t[0] as Vector3)).cross((t[2] as Vector3) - (t[0] as Vector3))
+		if n.dot(up) < 0.0:
+			kit.verts.append_array([t[0], t[1], t[2]])
+			kit.cols.append_array([t[3], t[4], t[5]])
+		else:
+			kit.verts.append_array([t[0], t[2], t[1]])
+			kit.cols.append_array([t[3], t[5], t[4]])
+		kit.norms.append_array([up, up, up])
 
 
 func _build_shafts() -> void:

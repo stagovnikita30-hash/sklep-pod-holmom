@@ -31,6 +31,7 @@ extends Node
 ##   у врага "attack": "slam" — каким ударом бить по "do": "attack" (босс)
 ##   {"at": 0.1, "photo": {"hud": false, "scale": 1.5}} — фоторежим: без интерфейса, картинка чётче
 ##   {"at": 0.1, "time": 21.0, "weather": "storm"} — час суток и погода (иначе в сценариях полдень и ясно)
+##   {"at": 0.1, "quality": "low"} — качество картинки на этот прогон (настройки игрока не сохраняются)
 ## Журнал состояния героя — <out>/trace.jsonl (каждые 0,1 с и на шагах). В конце «SCENARIO PASS/FAIL» и код выхода.
 
 signal finished(passed: bool)
@@ -143,6 +144,10 @@ func _run(s: Dictionary) -> void:
 		Game.clock = float(s["time"])                    # час суток для снимков: 6 — рассвет, 21 — ночь
 	if s.has("weather"):
 		Game.weather_force = str(s["weather"])           # clear, cloudy, windy, rain, storm
+	if s.has("quality"):
+		# качество картинки на время прогона (low, medium, high): Prefs.v без записи в prefs.cfg игрока
+		Prefs.v["quality"] = str(s["quality"])
+		Prefs.apply()
 	if s.has("photo"):
 		# фоторежим: без интерфейса (окно разговора остаётся), картинка считается крупнее и сжимается — чётче
 		var ph: Dictionary = s["photo"]

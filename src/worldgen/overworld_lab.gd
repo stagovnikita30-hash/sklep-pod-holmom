@@ -465,7 +465,9 @@ func wants_sdfgi() -> bool:
 func apply_prefs() -> void:
 	super.apply_prefs()
 	if env != null:
-		env.volumetric_fog_enabled = false     # дальний план — своя дымка (горизонт) + глубинный туман
+		# объёмный туман и лучи солнца — только на «Шейдерпаке» (data/render.json → places.overworld.vfog);
+		# дальний план — своя дымка (горизонт) и «зажатый» туман глубины
+		env.volumetric_fog_enabled = bool(RenderRules.flags(str(Prefs.get_value("quality")))["outdoor_vfog"])
 		env.sdfgi_enabled = false
 		env.ssil_enabled = false
 
@@ -542,10 +544,7 @@ func _build_terrain() -> void:
 
 ## Гладь реки и озера: квадраты сетки, где хоть один угол — вода, на высоте water_y (берег прячет лишнее).
 func _build_water() -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://art/shaders/water.gdshader")
-	mat.set_shader_parameter("ripple_a", _noise_tex(0.05, 256, true))
-	mat.set_shader_parameter("ripple_b", _noise_tex(0.09, 256, true))
+	var mat := WaterLook.material("lake")       # реки и озёра: data/render.json → water.lake (SHADERS_AND_POLISH.md)
 	var cells := int(data.get("chunk", 64))
 	var y := terrain.water_y
 	var iz0 := 0
@@ -722,7 +721,8 @@ func _build_panel() -> void:
 const COMMANDS := ["lab_goto_horse", "lab_goto_next", "lab_regen", "lab_road_run", "lab_foliage_meadow", "lab_foliage_shore",
 	"lab_foliage_forest", "lab_foliage_off", "lab_foliage_on", "lab_horse_meadow", "lab_cart", "lab_wind_storm",
 	"lab_density_half", "lab_density_full", "lab_clear_here", "lab_spawn_on", "lab_spawn_off", "lab_goto_camp", "lab_goto_door",
-	"lab_open_door", "lab_goto_cave", "lab_walk_chain", "lab_shoot_chain", "lab_far_view", "journey_goto_home", "journey_goto_cave_sign"]
+	"lab_open_door", "lab_goto_cave", "lab_walk_chain", "lab_shoot_chain", "lab_far_view", "journey_goto_home", "journey_goto_cave_sign",
+	"lab_look_bridge", "lab_look_lake"]
 
 
 func _commands() -> void:
@@ -781,6 +781,10 @@ func _commands() -> void:
 					SwingingChain.projectile_pass(get_tree(), mid + Vector3(-3, 0, 0.1), mid + Vector3(3, 0, 0.1), Vector3(24, 0, 0))
 			"lab_far_view":
 				_far_view()
+			"lab_look_bridge":
+				_look_bridge()
+			"lab_look_lake":
+				_look_lake()
 			"journey_goto_home":                    # к вывеске «Деревня у холма», лицом к ней
 				if _home_exit != Vector3.INF:
 					var to := Vector3(gen.spawn.x - _home_exit.x, 0, gen.spawn.z - _home_exit.z)
@@ -1111,6 +1115,61 @@ func _goto_camp() -> void:
 
 ## С возвышенности — на дальние луга (снимок дальних пятен травы): перебор мест через 40 м и 8 направлений; лучшее —
 ## где в секторе 50–150 м больше всего высокой травы и откуда смотреть сверху. Направление — по нему, камера чуть вниз.
+## Вид на мост через реку с берега (снимки воды: блики, пена у опор, отражения — SHADERS_AND_POLISH.md).
+func _look_bridge() -> void:
+	for br in gen.bridges:
+		if str(br["over"]) != "river":
+			continue
+		var a: Vector3 = br["a"]
+		var b: Vector3 = br["b"]
+		var mid := (a + b) * 0.5
+		var along := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+		var side := Vector3(-along.z, 0, along.x)
+		for s in [1.0, -1.0]:
+			var stand: Vector3 = a - along * 3.0 + side * float(s) * 11.0      # берег у начала моста, сбоку от него
+			if terrain.water_at(stand.x, stand.z) < terrain.height(stand.x, stand.z):
+				_teleport(stand, mid)
+				Trace.line("lab look bridge at %s" % str(stand))
+				return
+	Trace.line("lab look bridge: моста через реку нет")
+
+
+## Вид на озеро с берега: ближайшая к городу точка суши у воды, лицом к воде.
+func _look_lake() -> void:
+	var best := Vector3.INF
+	var best_d := INF
+	var x := -gen.play
+	while x <= gen.play:
+		var z := -gen.play
+		while z <= gen.play:
+			var h := terrain.height(x, z)
+			if terrain.water_at(x, z) > h + 1.0:
+				for k in 8:
+					var a := TAU * k / 8.0
+					var q := Vector3(x + cos(a) * 14.0, 0, z + sin(a) * 14.0)
+					var hq := terrain.height(q.x, q.z)
+					if terrain.water_at(q.x, q.z) < hq and terrain.slope(q.x, q.z) < 0.4 and not terrain.is_busy(q.x, q.z):
+						var d := Vector2(q.x - gen.spawn.x, q.z - gen.spawn.z).length()
+						if d < best_d:
+							best_d = d
+							best = q
+							best.y = hq
+			z += 12.0
+		x += 12.0
+	if best == Vector3.INF:
+		Trace.line("lab look lake: воды нет")
+		return
+	var look := best
+	for k in 8:
+		var a := TAU * k / 8.0
+		var q := best + Vector3(cos(a), 0, sin(a)) * 14.0
+		if terrain.water_at(q.x, q.z) > terrain.height(q.x, q.z) + 0.5:
+			look = q
+			break
+	_teleport(best, look)
+	Trace.line("lab look lake at %s" % str(best))
+
+
 func _far_view() -> void:
 	var f := _field()
 	if f == null:

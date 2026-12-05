@@ -1,0 +1,78 @@
+{
+  "_comment": "Шейдерный слой (SHADERS_AND_POLISH.md, GAME_BIBLE.md §9). Читают RenderRules (чистые правила) и RenderStyle (применяет к Environment и солнцу на каждом уровне при каждом изменении настроек). quality — числа по уровню качества (что включено — RenderRules.flags). base — общий вид, places — правки по месту поверх base (уровень говорит своё место: Level.look_place()). water — пресеты воды (WaterLook). Цвета — #rrggbb, углы — градусы, расстояния — метры.",
+  "quality": {
+    "_comment": "Глобальные настройки отрисовки по качеству (RenderingServer): shadow_filter — мягкость фильтра теней 0 жёсткие … 5 ультра; dir_shadow — карта теней солнца, пикс.; pos_shadow — атлас теней ламп; vfog — сетка объёмного тумана [ширина, глубина]; ssao — 0 очень низко … 4 ультра; ssr_rough — качество размытых отражений 0 выкл … 3 высоко; sun_far_k — доля дальности теней солнца; water — 0 простая вода (без искажения дна и бликов дна), 1 полная.",
+    "low": {"shadow_filter": 1, "pos_shadow_filter": 1, "dir_shadow": 2048, "pos_shadow": 2048, "vfog": [48, 48], "ssao": 1, "ssr_rough": 0, "glow_bicubic": false, "sun_far_k": 0.7, "water": 0.0},
+    "medium": {"shadow_filter": 2, "pos_shadow_filter": 2, "dir_shadow": 4096, "pos_shadow": 4096, "vfog": [64, 64], "ssao": 2, "ssr_rough": 1, "glow_bicubic": false, "sun_far_k": 1.0, "water": 1.0},
+    "high": {"shadow_filter": 4, "pos_shadow_filter": 3, "dir_shadow": 4096, "pos_shadow": 4096, "vfog": [96, 96], "ssao": 3, "ssr_rough": 1, "glow_bicubic": true, "sun_far_k": 1.0, "water": 1.0}
+  },
+  "base": {
+    "_comment": "tonemap — aces/agx/filmic; exposure_k — множитель к выдержке уровня (SkyCycle и уровни ставят свою, слой её подправляет под ACES); white — точка белого ACES (выше — мягче светлое, небо не выбеливается). glow: Screen-смешение, порог threshold (что ярче — светится: огонь, магия, искры, блики), levels — вклад уровней размытия 1–7. grade: цветокоррекция кривыми по каналам (lift — подъём теней, gamma — середина, gain — света; [r, g, b]), s_curve — мягкая S-кривая контраста, saturation/contrast/brightness — поверх ползунков игрока. sun: тени солнца (blur — мягкость, angular — угловой размер солнца, мягкие тени с полутенью на «Шейдерпаке»; bias/normal_bias — против полос на склонах; splits — каскады; max_distance; fade_start; pancake). ssr — отражения экрана (вода, мокрый камень) на «Шейдерпаке».",
+    "tonemap": "aces",
+    "exposure_k": 1.0,
+    "white": 6.0,
+    "glow": {"intensity": 0.55, "strength": 1.0, "bloom": 0.0, "threshold": 1.0, "scale": 1.6, "cap": 8.0, "mix": 0.05, "levels": [0.0, 0.35, 0.85, 0.6, 0.25, 0.0, 0.0]},
+    "grade": {"lift": [0.0, 0.0, 0.0], "gamma": [1.0, 1.0, 1.0], "gain": [1.0, 1.0, 1.0], "s_curve": 0.0, "saturation": 1.0, "contrast": 1.0, "brightness": 1.0},
+    "sun": {"blur": 1.2, "angular": 0.6, "bias": 0.03, "normal_bias": 1.2, "max_distance": 100.0, "splits": [0.06, 0.18, 0.42], "fade_start": 0.82, "pancake": 20.0},
+    "ssr": {"steps": 48, "fade_in": 0.15, "fade_out": 2.0, "depth_tolerance": 0.4},
+    "vfog_sky_affect": 0.0
+  },
+  "places": {
+    "_comment": "village — деревня (SkyCycle: солнце по часам; sun_peak — наибольшая высота солнца днём, градусы; vfog_warm — цвет объёмного тумана на закате, vfog_k — множитель его плотности; anisotropy — как сильно туман светится против солнца). overworld — Дальние земли (солнце стоит: pitch/yaw/energy/color; fog — дымка: depth — «зажатая» по дальности [начало, конец, наибольшая доля, кривая] — дальние силуэты никогда не тонут целиком; vfog — объёмный туман на «Шейдерпаке»). cave — подземелье «Инкубатор», crypt/caves — склеп и пещеры акта I, home — дом, arena — тренировка, combat_lab/char_lab — лаборатории.",
+    "village": {
+      "exposure_k": 1.0,
+      "sun_peak": 40.0,
+      "grade": {"lift": [0.012, 0.008, 0.0], "gamma": [1.03, 1.0, 0.97], "gain": [1.02, 1.0, 0.97], "s_curve": 0.18, "saturation": 1.1},
+      "vfog_k": 1.0, "vfog_warm": "#ffb27a", "vfog_albedo": "#fff4e6", "anisotropy": 0.7
+    },
+    "arena": {
+      "exposure_k": 1.0,
+      "grade": {"lift": [0.012, 0.008, 0.0], "gamma": [1.03, 1.0, 0.97], "gain": [1.02, 1.0, 0.97], "s_curve": 0.18, "saturation": 1.05},
+      "sun": {"pitch": -30.0, "yaw": 38.0}
+    },
+    "overworld": {
+      "exposure_k": 1.0,
+      "grade": {"lift": [0.014, 0.008, 0.0], "gamma": [1.04, 1.0, 0.96], "gain": [1.03, 1.0, 0.96], "s_curve": 0.2, "saturation": 1.06},
+      "sun": {"pitch": -24.0, "yaw": 40.0, "energy": 1.55, "color": "#ffe2bc", "blur": 1.4, "normal_bias": 1.6, "bias": 0.04, "max_distance": 140.0, "splits": [0.05, 0.15, 0.38], "fog_energy": 1.6},
+      "fog": {"mode": "depth", "depth": [40.0, 2400.0, 0.82, 1.35], "sun_scatter": 0.22, "sky_affect": 0.0},
+      "vfog": {"density": 0.0035, "albedo": "#ffe9d2", "anisotropy": 0.72, "length": 110.0, "ambient_inject": 0.15}
+    },
+    "cave": {
+      "exposure_k": 1.0,
+      "glow": {"intensity": 0.7, "threshold": 0.9, "levels": [0.0, 0.4, 0.9, 0.7, 0.35, 0.1, 0.0]},
+      "grade": {"lift": [0.0, 0.004, 0.018], "gamma": [1.04, 1.0, 0.97], "gain": [1.05, 1.0, 0.94], "s_curve": 0.15, "saturation": 1.0}
+    },
+    "crypt": {
+      "exposure_k": 1.0,
+      "glow": {"intensity": 0.65, "threshold": 0.9},
+      "grade": {"lift": [0.0, 0.004, 0.016], "gamma": [1.03, 1.0, 0.98], "gain": [1.04, 1.0, 0.95], "s_curve": 0.12}
+    },
+    "caves": {
+      "exposure_k": 1.0,
+      "glow": {"intensity": 0.65, "threshold": 0.9},
+      "grade": {"lift": [0.0, 0.006, 0.012], "gamma": [1.02, 1.0, 0.99], "gain": [1.03, 1.0, 0.97], "s_curve": 0.12}
+    },
+    "home": {
+      "exposure_k": 1.0,
+      "glow": {"intensity": 0.45},
+      "grade": {"lift": [0.01, 0.006, 0.0], "gamma": [1.03, 1.0, 0.97], "gain": [1.03, 1.0, 0.96], "s_curve": 0.1}
+    },
+    "combat_lab": {
+      "exposure_k": 1.0,
+      "grade": {"lift": [0.012, 0.008, 0.0], "gamma": [1.03, 1.0, 0.97], "gain": [1.02, 1.0, 0.97], "s_curve": 0.15},
+      "sun": {"pitch": -28.0, "yaw": 150.0}
+    },
+    "char_lab": {
+      "exposure_k": 1.0,
+      "glow": {"intensity": 0.3},
+      "sun": {"pitch": -42.0, "yaw": 32.0}
+    }
+  },
+  "water": {
+    "_comment": "Пресеты воды (WaterLook → art/shaders/water.gdshader). shallow/deep — цвет толщи у берега и в глубине; depth_fade — с какой глубины цвет глубины, м; absorb — затухание дна по каналам на метр пути (красное гаснет первым — бирюза); clarity — сколько дна видно; rough — размытость отражения неба; wave — высота волн, м; wave_len — длина волн, м; flow — снос ряби по течению [x, z], м/с; ripple — сила мелкой ряби; ripple_scale — размер ряби, м; refract — искажение дна; caustics — блики-сетка на дне; foam — пена у берега и опор (width — полоса, м; amount; color); glint — блики солнца и огня (sharp — узость, max — потолок яркости, чтобы свечение не «мылило»); fresnel — доля отражения [в упор, по касательной, крутизна]; edge — мягкий край у берега, м.",
+    "river": {"shallow": "#3fa7a0", "deep": "#0f4a5c", "depth_fade": 1.1, "absorb": [0.9, 0.35, 0.22], "clarity": 0.9, "rough": 0.05, "wave": 0.035, "wave_len": 6.0, "flow": [0.35, 0.0], "ripple": 0.55, "ripple_scale": 9.0, "refract": 0.03, "caustics": 0.55, "foam": {"width": 0.3, "amount": 0.75, "color": "#eef4f2"}, "glint": {"amount": 1.0, "sharp": 900.0, "max": 6.0}, "fresnel": [0.03, 0.75, 4.0], "edge": 0.06},
+    "lake": {"shallow": "#46a9a6", "deep": "#0b3550", "depth_fade": 2.6, "absorb": [0.6, 0.22, 0.14], "clarity": 0.85, "rough": 0.04, "wave": 0.05, "wave_len": 9.0, "flow": [0.04, 0.02], "ripple": 0.5, "ripple_scale": 11.0, "refract": 0.035, "caustics": 0.45, "foam": {"width": 0.35, "amount": 0.6, "color": "#eef4f2"}, "glint": {"amount": 1.0, "sharp": 1100.0, "max": 6.0}, "fresnel": [0.03, 0.8, 4.0], "edge": 0.08},
+    "pond": {"shallow": "#4aa9a0", "deep": "#123f52", "depth_fade": 1.6, "absorb": [0.7, 0.28, 0.18], "clarity": 0.85, "rough": 0.05, "wave": 0.03, "wave_len": 5.0, "flow": [0.02, 0.01], "ripple": 0.45, "ripple_scale": 7.0, "refract": 0.03, "caustics": 0.5, "foam": {"width": 0.3, "amount": 0.6, "color": "#eef4f2"}, "glint": {"amount": 1.0, "sharp": 900.0, "max": 6.0}, "fresnel": [0.03, 0.75, 4.0], "edge": 0.06},
+    "cave": {"shallow": "#1d3a3c", "deep": "#061418", "depth_fade": 0.6, "absorb": [1.4, 0.7, 0.5], "clarity": 0.75, "rough": 0.03, "wave": 0.004, "wave_len": 2.0, "flow": [0.0, 0.0], "ripple": 0.25, "ripple_scale": 3.0, "refract": 0.02, "caustics": 0.0, "foam": {"width": 0.05, "amount": 0.0, "color": "#c8d2d0"}, "glint": {"amount": 1.4, "sharp": 700.0, "max": 5.0}, "fresnel": [0.04, 0.9, 3.5], "edge": 0.025}
+  }
+}

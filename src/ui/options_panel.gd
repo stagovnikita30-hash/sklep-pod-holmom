@@ -7,6 +7,8 @@ extends PanelContainer
 signal closed
 
 var _rows := {}   # ключ → элемент управления
+var _fps_label: Label
+var _fps_t := 0.0
 
 
 func _ready() -> void:
@@ -26,7 +28,12 @@ func _ready() -> void:
 	var img := _page(tabs, "Изображение")
 	_check(img, "fullscreen", "Во весь экран")
 	_check(img, "vsync", "Вертикальная синхронизация (без разрывов кадра)")
-	_choice(img, "quality", "Качество", [["low", "Низкое — тени и дымка выключены"], ["medium", "Среднее — без объёмной дымки"], ["high", "Высокое — всё включено"]])
+	# шейдерный слой (SHADERS_AND_POLISH.md): что включает каждый уровень — RenderRules.flags, числа — data/render.json
+	_choice(img, "quality", "Качество", [["low", "Производительность — без теней, свечения и дымки, простая вода"],
+		["medium", "Среднее — тени, свечение, живая вода; без объёмного тумана"],
+		["high", "Высокое / Шейдерпак — мягкие тени, объёмный туман и лучи, отражения в воде"]])
+	_fps_label = UiKit.label("", 18, UiKit.DIM)
+	img.add_child(_fps_label)
 	_slider(img, "render_scale", "Чёткость картинки", 0.5, 1.0, 0.05, true)
 	_choice(img, "max_fps", "Кадров в секунду", [[0, "Без ограничения"], [30, "30"], [60, "60"], [120, "120"]])
 	_slider(img, "brightness", "Яркость", 0.6, 1.6, 0.05, true)
@@ -166,6 +173,17 @@ func open_panel() -> void:
 	visible = true
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.15)
+
+
+## Кадры в секунду рядом с выбором качества: сразу видно, во что обходится уровень (картинка за окном живая).
+func _process(dt: float) -> void:
+	if not visible or _fps_label == null:
+		return
+	_fps_t -= dt
+	if _fps_t > 0.0:
+		return
+	_fps_t = 0.5
+	_fps_label.text = "Сейчас кадров в секунду: %d (кадр %.1f мс)" % [Engine.get_frames_per_second(), 1000.0 / maxf(1.0, Engine.get_frames_per_second())]
 
 
 func close_panel() -> void:
