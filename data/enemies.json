@@ -68,7 +68,6 @@
         "react_0"
       ]
     },
-    "mesh": "res://art/models/goblin.glb",
     "mesh_h": 0.68,
     "mesh_yaw": 0.0,
     "walk_amp": 0.6,
@@ -146,7 +145,6 @@
         "react_0"
       ]
     },
-    "mesh": "res://art/models/ogre.glb",
     "mesh_h": 1.4,
     "mesh_yaw": 0.0,
     "walk_amp": 0.3,
@@ -192,7 +190,6 @@
       "mute": true,
       "cry": "bones"
     },
-    "mesh": "res://art/models/skeleton_archer.glb",
     "mesh_h": 1.0,
     "mesh_yaw": 0.0,
     "walk_amp": 0.6,
@@ -275,7 +272,6 @@
         "react_0"
       ]
     },
-    "mesh": "res://art/models/cultist.glb",
     "mesh_h": 1.05,
     "mesh_yaw": 0.0,
     "school": "fire",
@@ -336,7 +332,6 @@
     "traits": [
       "trail"
     ],
-    "mesh": "res://art/models/ink_blot.glb",
     "mesh_h": 0.55
   },
   "echo": {
@@ -403,7 +398,6 @@
     },
     "weapon": "magic",
     "walk_amp": 0.18,
-    "mesh": "res://art/models/echo.glb",
     "mesh_h": 1.25,
     "mesh_yaw": 0.0
   },
@@ -473,7 +467,6 @@
       ]
     },
     "weapon": "axe",
-    "mesh": "res://art/models/gnome.glb",
     "mesh_h": 0.75,
     "mesh_yaw": 0.0
   },
@@ -547,7 +540,6 @@
       ]
     },
     "weapon": "fists",
-    "mesh": "res://art/models/bull.glb",
     "mesh_h": 1.25,
     "mesh_yaw": 0.0
   },
@@ -594,7 +586,6 @@
       "cry": "slime"
     },
     "weapon": "claws",
-    "mesh": "res://art/models/lava_slug.glb",
     "mesh_h": 0.45,
     "mesh_yaw": 0.0
   },
@@ -669,7 +660,6 @@
     },
     "weapon": "staff",
     "walk_amp": 0.18,
-    "mesh": "res://art/models/mushroom.glb",
     "mesh_h": 0.8,
     "mesh_yaw": 0.0
   },
@@ -742,7 +732,6 @@
         "react_0"
       ]
     },
-    "mesh": "res://art/models/dark_knight.glb",
     "mesh_h": 1.3,
     "mesh_yaw": 0.0,
     "walk_amp": 0.45,
@@ -825,7 +814,6 @@
       "tag": "smooth velvet baritone, arrogant aristocrat, polite contempt",
       "gemini_model": "gemini-3.1-flash-tts-preview"
     },
-    "mesh": "res://art/models/archbishop_mind.glb",
     "mesh_h": 1.2,
     "mesh_yaw": 0.0,
     "walk_amp": 0.18,
@@ -902,7 +890,6 @@
       "tag": "giggling mad jester, high voice, whisper suddenly breaking into shouts",
       "gemini_model": "gemini-3.1-flash-tts-preview"
     },
-    "mesh": "res://art/models/archbishop_hand.glb",
     "mesh_h": 1.2,
     "mesh_yaw": 0.0,
     "walk_amp": 0.18,
@@ -984,7 +971,6 @@
         "react_0"
       ]
     },
-    "mesh": "res://art/models/ice_mage.glb",
     "mesh_h": 1.0,
     "mesh_yaw": 0.0,
     "walk_amp": 0.18,
@@ -1059,7 +1045,6 @@
         "react_0"
       ]
     },
-    "mesh": "res://art/models/witch.glb",
     "mesh_h": 1.0,
     "mesh_yaw": 0.0,
     "walk_amp": 0.18,
@@ -1107,7 +1092,6 @@
       "mute": true,
       "cry": "bones"
     },
-    "mesh": "res://art/models/skeleton_mage.glb",
     "mesh_h": 1.05,
     "mesh_yaw": 0.0,
     "walk_amp": 0.18,

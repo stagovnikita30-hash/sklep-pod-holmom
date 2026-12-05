@@ -92,3 +92,24 @@
 - Склеп и пещеры акта I не пересобраны в новом наборе камня (этап 6).
 - Бот `full.json` идёт по старому миру; нового пути не знает.
 - Аудит памяти и производительности стыков (эффекты, частицы, переходы) в этом проходе не делался.
+
+---
+
+## 7. Этап 9 (полный): модели капитана вместо старых
+
+### 7.1. Что удалено (05.12, после проверки замены)
+
+Замена проверена: тесты, сценарии `move, combat_lab_enemies, show_bestiary, dungeon_boss_kill, brawl, folk, golem,
+goblin, ranged_death, combat_lab_boss, boss, foliage` проходят (`companion` падал и до переделки), все тела врагов,
+жителей, спутников и героя с клипами — `tools/check_custom_clips.gd` → `CLIPS OK`.
+
+| Удалено | Почему | Чем заменено |
+|---|---|---|
+| `art/models/*` (36 моделей, 132 МБ: altushka, archbishop_hand, archbishop_mind, beast, bookshelf, brazier, bull, chandelier, cloud, crate, cultist, dark_knight, echo, font, gnome, goblin, golem, ice_mage, imp, ink_blot, knight, lava_slug, mushroom, ogre, oil_barrel, skeleton, skeleton_archer, skeleton_mage, slime, totem, wall_ice, wall_stone, wall_thorns, wardrobe, witch, wyrm) | старый вид (Hunyuan3D-2 по листам, лицензия Tencent с ограничениями по странам); в игре не используются с этапа 9 | тела капитана `char:c_*` (CHARACTER_PIPELINE.md §13); предметы — `art/custom/*` и процедурные |
+| `art/models/student.glb` → `tests/fixtures/student.glb` | не удалён: образец для теста запекания клипов UAL (`test_actor_view_anim`, `tools/clip_probe.gd`); `tests/*` в сборку не входит | — |
+| `data/enemies.json` → поля `mesh` | ссылались на `art/models` (данные пошаговой игры, 3D их не читает) | — |
+| KayKit `Skeleton_Minion`, `Skeleton_Rogue`, `Skeleton_Mage`, `Rogue_Hooded` (.glb + текстуры) | были видимыми врагами; ни на что не ссылаются | `c_skeleton`, `c_skel_archer`, `c_dark_mage` |
+
+Оставлено: KayKit `Knight.glb` и `Skeleton_Warrior.glb` (клипы и эталонный скелет), `Barbarian/Rogue/Mage.glb`
+(оружие в руках берётся из их узлов), UAL (клипы старого конвейера), болванки `art/characters/{hero,grunt,brute}`
+(в игре не видны — только в лаборатории персонажей и тестах конвейера скелета).

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://csuvxenb5gkqe"
-path="res://.godot/imported/wyrm.glb-f55c53aa7f9962f29585af5e3351ad16.scn"
+uid="uid://0au7xyesixhu"
+path="res://.godot/imported/student.glb-dc08502002b2caedad585b54128f6e59.scn"
 
 [deps]
 
-source_file="res://art/models/wyrm.glb"
-dest_files=["res://.godot/imported/wyrm.glb-f55c53aa7f9962f29585af5e3351ad16.scn"]
+source_file="res://tests/fixtures/student.glb"
+dest_files=["res://.godot/imported/student.glb-dc08502002b2caedad585b54128f6e59.scn"]
 
 [params]
 

@@ -366,7 +366,7 @@ func test_player_data() -> bool:
 func test_actor_view_anim() -> bool:
 	var v := ActorView.new()
 	add_child(v)
-	ok(v.setup("res://art/models/student.glb", 1.75), "модель героя загружена")
+	ok(v.setup("res://tests/fixtures/student.glb", 1.75), "модель героя загружена")
 	ok(v.skeleton != null and v.player != null, "есть скелет и проигрыватель")
 	if v.player == null:
 		v.queue_free()

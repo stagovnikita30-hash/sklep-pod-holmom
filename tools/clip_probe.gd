@@ -5,7 +5,7 @@ extends SceneTree
 
 func _init() -> void:
 	var lib := AnimLib.get_lib()
-	var scene := load("res://art/models/student.glb") as PackedScene
+	var scene := load("res://tests/fixtures/student.glb") as PackedScene
 	var inst := scene.instantiate()
 	var skel := ActorView._find_skeleton(inst)
 	var binding := lib.bind(skel)

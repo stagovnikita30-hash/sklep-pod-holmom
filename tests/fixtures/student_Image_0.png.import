@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cv6iqtkbb3dr8"
-path="res://.godot/imported/ogre_Image_0.png-6b9b71d7b9389606bb960f8d083a12fa.ctex"
+uid="uid://dux74unbqnb6h"
+path="res://.godot/imported/student_Image_0.png-5a3d0bfe71d224889bf32639583df61d.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "ed80eef8d46c7ced137b8fdc2e804745"
+"md5": "6f21216c4573fbf86bf6e41ba858a905"
 }
 
 [deps]
 
-source_file="res://art/models/ogre_Image_0.png"
-dest_files=["res://.godot/imported/ogre_Image_0.png-6b9b71d7b9389606bb960f8d083a12fa.ctex"]
+source_file="res://tests/fixtures/student_Image_0.png"
+dest_files=["res://.godot/imported/student_Image_0.png-5a3d0bfe71d224889bf32639583df61d.ctex"]
 
 [params]
 
