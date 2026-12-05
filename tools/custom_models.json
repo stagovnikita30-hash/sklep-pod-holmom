@@ -7,6 +7,9 @@
 			"h": 1.74,
 			"tex": 2048,
 			"role": "герой (меч и щит)",
+			"opt": {
+				"legs": "straight"
+			},
 			"items": [
 				{
 					"src": "res://art/characters/custom/items/item_ice_sword.glb",

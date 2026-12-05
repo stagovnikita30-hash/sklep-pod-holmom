@@ -134,6 +134,8 @@ func _ready() -> void:
 	view.name = "View"
 	add_child(view)
 	view.setup(str(cfg.get("model", "")), float(cfg.get("model_height", 1.75)), float(cfg.get("model_yaw_deg", 0.0)))
+	# у героя-мультяшки ноги короче образца: полная поправка шага (×1,5) даёт мельтешение — потолок из данных
+	view.stride_mul = minf(view.stride_mul, float(cfg.get("stride_mul_max", 9.0)))
 	if view.scene_mode:
 		view.show_items(cfg.get("items", []))
 		view.set_proportions(ActorView.body_scales(str(cfg.get("body", "")), cfg.get("proportions", {})))

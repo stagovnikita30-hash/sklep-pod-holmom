@@ -256,6 +256,16 @@ def find_joints(V, H):
 		sole = V[(V[:, 2] < 0.03 * H) & ((V[:, 0] > 0) if side > 0 else (V[:, 0] < 0))]
 		tip_y = float(np.percentile(sole[:, 1], 3)) if len(sole) else ank.y - 0.05 * H
 		J["toes." + sfx] = Vector((ank.x, ank.y + 0.6 * (tip_y - ank.y), 0.015 * H))
+	if OPT.get("legs") == "straight":
+		# ноги прямые и одинаковые: полы куртки и плащ сбивают срезы (герой: колено уходило наружу, ноги — «иксом»)
+		xs = [abs(J[k + s].x) for k in ("upperleg.", "foot.") for s in ("l", "r")]
+		lx = float(OPT["leg_x"]) * H if "leg_x" in OPT else sum(xs) / len(xs)
+		ys = {k: 0.5 * (J[k + "l"].y + J[k + "r"].y) for k in ("lowerleg.", "foot.", "toes.")}
+		for side, sfx in ((1.0, "l"), (-1.0, "r")):
+			for k in ("upperleg.", "lowerleg.", "foot.", "toes."):
+				p = J[k + sfx]
+				J[k + sfx] = Vector((side * lx, J["hips"].y if k == "upperleg." else ys[k], p.z))
+		log("legs straight x", round(lx, 4))
 	# руки
 	for side, sfx in ((1.0, "l"), (-1.0, "r")):
 		th = trunk_half(z_sh)
