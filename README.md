@@ -36,21 +36,18 @@
 
 ## 2. Запуск
 
-1. Скачайте архив `Sklep_pod_holmom_windows.zip` — со страницы игры на itch.io или из раздела
-   [Releases](https://github.com/stagovnikita30-hash/sklep-pod-holmom/releases/latest).
-2. Распакуйте в любую папку и запустите `Sklep_pod_holmom.exe`. Установка не нужна.
-3. Программа не подписана, поэтому Windows может показать «Windows защитила ваш компьютер» —
-   нажмите «Подробнее» → «Выполнить в любом случае».
+Игра — со страницы на [itch.io](https://stagovnikita12.itch.io/sklep-pod-holmom) или из раздела
+[Releases](https://github.com/stagovnikita30-hash/sklep-pod-holmom/releases/latest). Есть два архива с одной и той же игрой:
 
-Если включено «Интеллектуальное управление приложениями» (Smart App Control) и запуск запрещён: скачайте со страницы релиза
-архив `Sklep_pod_holmom_pck.zip` и официальную подписанную программу
-[Godot 4.7.2](https://godotengine.org/download/archive/4.7.2-stable/), затем:
+- **`Sklep_pod_holmom_windows_signed.zip` (рекомендуем, в Releases).** Распакуйте целиком и запустите `Sklep_pod_holmom.exe`.
+  Это официальная подписанная программа движка Godot 4.7.2 (издатель Prehensile Tales B.V.) — она сама открывает игру из файла
+  `Sklep_pod_holmom.pck` рядом с ней, поэтому Windows не ругается на «неизвестного издателя» и запуск не запрещает даже
+  «Интеллектуальное управление приложениями» (Smart App Control).
+- **`Sklep_pod_holmom_windows.zip`** — игра одним файлом `.exe` без подписи. Windows может показать
+  «Windows защитила ваш компьютер» — нажмите «Подробнее» → «Выполнить в любом случае». Если запуск запрещён совсем
+  (Smart App Control) — берите архив с подписью.
 
-```
-Godot_v4.7.2-stable_win64.exe --main-pack Sklep_pod_holmom.pck
-```
-
-Нужна видеокарта с поддержкой Vulkan. Если игра идёт медленно — Настройки → «Качество картинки» → «Производительность».
+Установка не нужна. Нужна 64-битная Windows 10/11 и видеокарта с поддержкой Vulkan. Если игра идёт медленно — Настройки → «Качество картинки» → «Производительность».
 
 ## 3. Управление и механики
 
