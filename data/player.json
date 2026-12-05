@@ -1,7 +1,7 @@
 {
   "_comment": "Герой: модель, скорости (м/с), перекат, камера, захват цели. Времена — в секундах, углы — в градусах. Числа стартовые, тюнятся в игре. anim_speeds — с какой скоростью ног (м/с) клип выглядит без скольжения при скорости воспроизведения 1 (с ногами телосложения slim — на 15 % длиннее шаг).",
-  "model": "char:hero",
-  "_model_old": "res://assets/kaykit/adventurers/characters/Knight.glb (model_height 2.15, body slim, head 0.85) — прежнее тело, вернуть заменой model",
+  "model": "char:c_hero",
+  "_model_old": "res://assets/kaykit/adventurers/characters/Knight.glb (model_height 2.15, body slim, head 0.85) — прежнее тело; до этапа 9 — char:hero (болванка своего конвейера)",
   "items": ["1H_Sword", "Badge_Shield"],
   "body": "slim",
   "proportions": {"head": 0.85},

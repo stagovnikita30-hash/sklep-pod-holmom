@@ -600,7 +600,7 @@ func _build_dummies() -> void:
 		var dummy := TrainingDummy.new()
 		dummy.position = _ground(float(d[0]), float(d[1]))
 		add_child(dummy)
-		dummy.setup("res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb", 1.75, "Манекен-%d" % i)
+		dummy.setup("char:c_skeleton", 1.75, "Манекен-%d" % i)
 		dummy.rotation.y = PI
 
 

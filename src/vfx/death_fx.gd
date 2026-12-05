@@ -30,7 +30,8 @@ static func style_for(kind: String, def: Dictionary) -> String:
 		return str(def["death_fx"])
 	if bool(def.get("boss", false)):
 		return "boss"
-	if str(def.get("model", "")).find("Skeleton") >= 0 or str(def.get("look", "")).begins_with("skeleton"):
+	# скелеты: модели KayKit «Skeleton_*» и тела капитана «char:c_skel*» / «char:c_skeleton»
+	if str(def.get("model", "")).to_lower().find("skel") >= 0 or str(def.get("look", "")).begins_with("skeleton"):
 		return "ash"
 	if DeathSoundRules.klass(kind, def, DeathSoundRules.cfg()) == "brute":
 		return "brute"

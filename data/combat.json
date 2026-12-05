@@ -242,18 +242,8 @@
   "enemies": {
     "swordsman": {
       "name": "Скелет-рубака",
-      "model": "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb",
+      "model": "char:c_skeleton",
       "height": 1.75,
-      "items": [
-        [
-          "handslot.r",
-          "res://assets/kaykit/skeletons/props/Skeleton_Blade.gltf"
-        ],
-        [
-          "handslot.l",
-          "res://assets/kaykit/skeletons/props/Skeleton_Shield_Small_A.gltf"
-        ]
-      ],
       "hp": 6,
       "poise": 3,
       "small": false,
@@ -290,14 +280,8 @@
     },
     "archer": {
       "name": "Скелет-стрелок",
-      "model": "res://assets/kaykit/skeletons/characters/Skeleton_Rogue.glb",
+      "model": "char:c_skel_archer",
       "height": 1.65,
-      "items": [
-        [
-          "handslot.r",
-          "res://assets/kaykit/skeletons/props/Skeleton_Crossbow.gltf"
-        ]
-      ],
       "hp": 3,
       "poise": 2,
       "small": false,
@@ -332,14 +316,8 @@
     },
     "minion": {
       "name": "Костяшка",
-      "model": "res://assets/kaykit/skeletons/characters/Skeleton_Minion.glb",
+      "model": "char:c_skeleton",
       "height": 1.35,
-      "items": [
-        [
-          "handslot.r",
-          "res://assets/kaykit/skeletons/props/Skeleton_Blade.gltf"
-        ]
-      ],
       "hp": 2,
       "poise": 2,
       "small": true,
@@ -377,14 +355,8 @@
     },
     "brute": {
       "name": "Громила",
-      "model": "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb",
+      "model": "char:c_brute",
       "height": 2.5,
-      "items": [
-        [
-          "handslot.r",
-          "res://assets/kaykit/skeletons/props/Skeleton_Axe.gltf"
-        ]
-      ],
       "hp": 30,
       "poise": 10,
       "small": false,
@@ -516,14 +488,8 @@
     "warlord": {
       "name": "Костяной воевода",
       "boss": true,
-      "model": "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb",
+      "model": "char:c_skel_viking",
       "height": 3.2,
-      "items": [
-        [
-          "handslot.r",
-          "res://assets/kaykit/skeletons/props/Skeleton_Axe.gltf"
-        ]
-      ],
       "hp": 60,
       "poise": 14,
       "small": false,
@@ -1571,18 +1537,8 @@
     },
     "guard": {
       "name": "Скелет-страж",
-      "model": "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb",
+      "model": "char:c_skel_viking",
       "height": 1.85,
-      "items": [
-        [
-          "handslot.r",
-          "res://assets/kaykit/skeletons/props/Skeleton_Blade.gltf"
-        ],
-        [
-          "handslot.l",
-          "res://assets/kaykit/skeletons/props/Skeleton_Shield_Large_A.gltf"
-        ]
-      ],
       "hp": 8,
       "poise": 5,
       "small": false,
@@ -1701,14 +1657,8 @@
     },
     "crossbowman": {
       "name": "Скелет-арбалетчик",
-      "model": "res://assets/kaykit/skeletons/characters/Skeleton_Rogue.glb",
+      "model": "char:c_archer",
       "height": 1.65,
-      "items": [
-        [
-          "handslot.r",
-          "res://assets/kaykit/skeletons/props/Skeleton_Crossbow.gltf"
-        ]
-      ],
       "hp": 3,
       "poise": 2,
       "small": false,
@@ -1755,14 +1705,8 @@
     },
     "warlock": {
       "name": "Скелет-колдун",
-      "model": "res://assets/kaykit/skeletons/characters/Skeleton_Mage.glb",
+      "model": "char:c_dark_mage",
       "height": 2.0,
-      "items": [
-        [
-          "handslot.r",
-          "res://assets/kaykit/skeletons/props/Skeleton_Staff.gltf"
-        ]
-      ],
       "hp": 6,
       "poise": 2,
       "small": false,
@@ -2500,14 +2444,8 @@
     },
     "brood": {
       "name": "Выводок",
-      "model": "res://assets/kaykit/skeletons/characters/Skeleton_Minion.glb",
+      "model": "char:c_skeleton",
       "height": 1.35,
-      "items": [
-        [
-          "handslot.r",
-          "res://assets/kaykit/skeletons/props/Skeleton_Blade.gltf"
-        ]
-      ],
       "hp": 2,
       "poise": 2,
       "small": true,

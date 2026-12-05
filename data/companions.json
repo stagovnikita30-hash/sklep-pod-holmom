@@ -1,7 +1,7 @@
 {
   "_comment": "Спутники героя (отзыв 27.11: «нанять охранника или вступить в отряд», «ходили с тобой в подземелье, с озвучкой»). Идут за героем по всем уровням, пока стоит флаг with_<id>; бьют врагов, что заметили героя (damage, rest — пауза между ударами); враги их не трогают. npc — житель, который ждёт в городе, пока спутника не позвали. barks — короткие реплики по поводам (join — позвали, town — вернулись в город, dungeon — спуск в подземелье, fight — начало боя, kill — враг пал, low — герою худо), голос — tools/gen_voices_adv.py.",
   "yaroslav": {
-    "name": "Наёмник Ярослав", "npc": "Наёмник Ярослав", "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb", "look": "mercenary",
+    "name": "Наёмник Ярослав", "npc": "Наёмник Ярослав", "model": "char:c_barbarian", "look": "",
     "height": 2.0, "items": ["2H_Axe"], "attack": "2H_Melee_Attack_Chop", "damage": 1, "rest": 1.5, "side": 1,
     "barks": {
       "join": ["Тридцать монет — и мой топор твой. Пошли.", "По рукам. Веди, а я прикрою спину."],
@@ -13,7 +13,7 @@
     }
   },
   "ratibor": {
-    "name": "Рыцарь Ратибор", "npc": "Рыцарь Ратибор", "model": "res://assets/kaykit/adventurers/characters/Knight.glb", "look": "",
+    "name": "Рыцарь Ратибор", "npc": "Рыцарь Ратибор", "model": "char:c_knight", "look": "",
     "height": 2.1, "items": ["1H_Sword", "Round_Shield"], "attack": "1H_Melee_Attack_Slice_Diagonal", "damage": 1, "rest": 1.3, "side": -1,
     "barks": {
       "join": ["Барон велел — я с тобой. Мой меч к твоим услугам.", "За барона и за город. Веди."],

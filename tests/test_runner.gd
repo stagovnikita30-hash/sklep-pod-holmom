@@ -247,6 +247,13 @@ func test_element_rules() -> bool:
 	return true
 
 
+## Модель есть: путь .glb или тело капитана «char:<id>» (этап 9: профиль и его .glb).
+func _model_exists(path: String) -> bool:
+	if path.begins_with("char:"):
+		path = str(CharRig.profile(path.trim_prefix("char:")).get("glb", ""))
+	return path != "" and ResourceLoader.exists(path)
+
+
 ## Каждый тип врага: модель есть, все клипы из его данных находятся в модели (иначе удар молча не играется).
 func test_enemy_kinds() -> bool:
 	var defs: Dictionary = Content.load_json("res://data/combat.json").get("enemies", {})
@@ -255,7 +262,7 @@ func test_enemy_kinds() -> bool:
 		var d: Dictionary = defs[kind]
 		var look := Enemy.look_of(d)
 		var path := str(look.get("base", d.get("model", "")))
-		ok(ResourceLoader.exists(path), "%s: модель %s" % [kind, path])
+		ok(_model_exists(path), "%s: модель %s" % [kind, path])
 		if not views.has(path):
 			var v := ActorView.new()
 			add_child(v)
@@ -480,7 +487,7 @@ func test_combat_data() -> bool:
 		var d: Dictionary = c["enemies"][e]
 		if bool(d.get("boss", false)) or d.has("attacks"):
 			continue          # враги с несколькими ударами (босс, громила) — test_boss_rules
-		ok(ResourceLoader.exists(str(Enemy.look_of(d).get("base", d.get("model", "")))), "модель врага %s есть" % e)
+		ok(_model_exists(str(Enemy.look_of(d).get("base", d.get("model", "")))), "модель врага %s есть" % e)
 		var ev := ActorView.new()
 		add_child(ev)
 		ok(ev.setup(str(Enemy.look_of(d).get("base", d.get("model", ""))), float(d.get("height", 1.7)), 180.0), "модель врага %s загружается" % e)
@@ -682,7 +689,7 @@ func test_boss_rules() -> bool:
 	for kind in defs:
 		var d: Dictionary = defs[kind]
 		var mp := str(Enemy.look_of(d).get("base", d.get("model", "")))
-		ok(ResourceLoader.exists(mp), kind + ": модель на месте")
+		ok(_model_exists(mp), kind + ": модель на месте")
 		var v := ActorView.new()
 		add_child(v)
 		v.setup(mp, float(d["height"]), 180.0)

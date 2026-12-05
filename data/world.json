@@ -309,8 +309,7 @@
   {
    "id": "Староста",
    "name": "Староста",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_old_man",
    "height": 1.95,
    "at": [
     -9.2,
@@ -318,7 +317,6 @@
    ],
    "yaw": -90,
    "dialogue": "res://dialogue/elder.dtl",
-   "look": "elder",
    "home": [
     -11.0,
     -10.0
@@ -327,8 +325,7 @@
   {
    "id": "Травница",
    "name": "Травница",
-   "model": "res://assets/kaykit/adventurers/characters/Rogue_Hooded.glb",
-   "items": [],
+   "model": "char:c_hood",
    "height": 1.85,
    "at": [
     -11.5,
@@ -344,10 +341,7 @@
   {
    "id": "Стражник",
    "name": "Стражник",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [
-    "1H_Axe"
-   ],
+   "model": "char:c_warrior",
    "height": 2.05,
    "at": [
     3.2,
@@ -359,8 +353,7 @@
   {
    "id": "Торговка",
    "name": "Торговка",
-   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
-   "items": [],
+   "model": "char:c_anime",
    "height": 1.85,
    "at": [
     11.0,
@@ -377,10 +370,7 @@
    "id": "Мастер Ирма",
    "name": "Мастер Ирма",
    "dialogue": "res://dialogue/guild.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
-   "items": [
-    "2H_Crossbow"
-   ],
+   "model": "char:c_ranger",
    "height": 1.95,
    "at": [
     -10.4,
@@ -397,8 +387,7 @@
    "id": "Гном-кузнец",
    "name": "Гном-кузнец",
    "dialogue": "res://dialogue/smith_gnome.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_dwarf_helm",
    "height": 1.35,
    "at": [
     -13.5,
@@ -406,7 +395,6 @@
    ],
    "yaw": -90,
    "gen": "town",
-   "look": "gnome",
    "work": "1H_Melee_Attack_Chop",
    "work_every": 1.7,
    "home": [
@@ -418,8 +406,7 @@
    "id": "Мельник",
    "name": "Мельник",
    "dialogue": "res://dialogue/miller.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_cook",
    "height": 1.95,
    "at": [
     -33,
@@ -462,8 +449,7 @@
    "id": "Наёмник Ярослав",
    "name": "Наёмник Ярослав",
    "dialogue": "res://dialogue/mercenary.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_barbarian",
    "height": 2.0,
    "at": [
     -8.8,
@@ -471,18 +457,13 @@
    ],
    "yaw": -90,
    "gen": "town",
-   "look": "mercenary",
    "companion": "yaroslav"
   },
   {
    "id": "Рыцарь Ратибор",
    "name": "Рыцарь Ратибор",
    "dialogue": "res://dialogue/knight.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Knight.glb",
-   "items": [
-    "1H_Sword",
-    "Round_Shield"
-   ],
+   "model": "char:c_knight",
    "height": 2.1,
    "at": [
     56.5,
@@ -496,8 +477,7 @@
    "id": "Барон Всеволод",
    "name": "Барон Всеволод",
    "dialogue": "res://dialogue/baron.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_king",
    "height": 2.05,
    "at": [
     54.0,
@@ -505,7 +485,6 @@
    ],
    "yaw": 90,
    "gen": "town",
-   "look": "baron",
    "home": [
     60.0,
     42.0
@@ -515,11 +494,7 @@
    "id": "Капитан стражи",
    "name": "Капитан стражи",
    "dialogue": "res://dialogue/captain.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Knight.glb",
-   "items": [
-    "1H_Sword",
-    "Round_Shield"
-   ],
+   "model": "char:c_knight",
    "height": 1.95,
    "at": [
     58,
@@ -532,8 +507,7 @@
    "id": "Горожанка",
    "name": "Горожанка",
    "dialogue": "res://dialogue/citizen.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
-   "items": [],
+   "model": "char:c_witch2",
    "height": 1.95,
    "at": [
     -3,
@@ -592,8 +566,7 @@
    "id": "Торговец",
    "name": "Торговец",
    "dialogue": "res://dialogue/trader.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_bear_hat",
    "height": 1.95,
    "at": [
     3,
@@ -601,7 +574,6 @@
    ],
    "yaw": 180,
    "gen": "town",
-   "look": "trader",
    "routine": [
     {
      "at": [
@@ -645,8 +617,7 @@
    "id": "Подмастерье",
    "name": "Подмастерье",
    "dialogue": "res://dialogue/apprentice.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_dwarf",
    "height": 1.7,
    "at": [
     12,
@@ -654,7 +625,6 @@
    ],
    "yaw": -90,
    "gen": "town",
-   "look": "apprentice",
    "routine": [
     {
      "at": [
@@ -690,10 +660,7 @@
    "id": "Лесоруб",
    "name": "Лесоруб",
    "dialogue": "res://dialogue/woodcutter.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [
-    "1H_Axe"
-   ],
+   "model": "char:c_warrior",
    "height": 1.95,
    "at": [
     -58,
@@ -744,11 +711,7 @@
    "id": "Привратник Фрол",
    "name": "Привратник Фрол",
    "dialogue": "res://dialogue/gate_frol.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Knight.glb",
-   "items": [
-    "1H_Sword",
-    "Round_Shield"
-   ],
+   "model": "char:c_knight",
    "height": 1.95,
    "at": [
     41.4,
@@ -761,10 +724,7 @@
    "id": "Привратник Савва",
    "name": "Привратник Савва",
    "dialogue": "res://dialogue/gate_savva.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Knight.glb",
-   "items": [
-    "1H_Sword"
-   ],
+   "model": "char:c_dwarf",
    "height": 1.95,
    "at": [
     41.6,
@@ -777,8 +737,7 @@
    "id": "Возчик Тимофей",
    "name": "Возчик Тимофей",
    "dialogue": "res://dialogue/carter.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_bear_hat",
    "height": 1.95,
    "at": [
     2.0,
@@ -830,8 +789,7 @@
    "id": "Пекарь Степан",
    "name": "Пекарь Степан",
    "dialogue": "res://dialogue/baker.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_cook",
    "height": 1.95,
    "at": [
     13.2,
@@ -839,7 +797,6 @@
    ],
    "yaw": -90,
    "gen": "town",
-   "look": "baker",
    "work": "Interact",
    "work_every": 3.2,
    "routine": [
@@ -877,8 +834,7 @@
    "id": "Алёнка",
    "name": "Алёнка",
    "dialogue": "res://dialogue/girl.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Rogue.glb",
-   "items": [],
+   "model": "char:c_ranger",
    "height": 1.25,
    "at": [
     -3.4,
@@ -886,7 +842,6 @@
    ],
    "yaw": 180,
    "gen": "town",
-   "look": "girl",
    "routine": [
     {
      "at": [
@@ -930,8 +885,7 @@
    "id": "Рыбак Ефим",
    "name": "Рыбак Ефим",
    "dialogue": "res://dialogue/fisher.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_old_man",
    "height": 1.9,
    "at": [
     -5.0,
@@ -939,7 +893,6 @@
    ],
    "yaw": 0,
    "gen": "town",
-   "look": "fisher",
    "anim": "Sit_Floor_Idle",
    "routine": [
     {
@@ -969,8 +922,7 @@
    "id": "Бабка Матрёна",
    "name": "Бабка Матрёна",
    "dialogue": "res://dialogue/granny.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Rogue_Hooded.glb",
-   "items": [],
+   "model": "char:c_hood",
    "height": 1.65,
    "at": [
     -6.2,
@@ -978,7 +930,6 @@
    ],
    "yaw": 180,
    "gen": "town",
-   "look": "granny",
    "anim": "Sit_Floor_Idle",
    "routine": [
     {
@@ -1008,8 +959,7 @@
    "id": "Менестрель Лука",
    "name": "Менестрель Лука",
    "dialogue": "res://dialogue/minstrel.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_bard",
    "height": 1.9,
    "at": [
     12.6,
@@ -1017,7 +967,6 @@
    ],
    "yaw": -90,
    "gen": "town",
-   "look": "minstrel",
    "work": "Cheer",
    "work_every": 4.5,
    "routine": [
@@ -1055,8 +1004,7 @@
    "id": "Мальчишка Петька",
    "name": "Мальчишка Петька",
    "dialogue": "res://dialogue/boy.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_hero",
    "height": 1.2,
    "at": [
     -4.0,
@@ -1064,7 +1012,6 @@
    ],
    "yaw": 90,
    "gen": "town",
-   "look": "boy",
    "routine": [
     {
      "at": [
@@ -1116,8 +1063,7 @@
    "id": "Жрица Агафья",
    "name": "Жрица Агафья",
    "dialogue": "res://dialogue/priestess.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Mage.glb",
-   "items": [],
+   "model": "char:c_white_mage",
    "height": 1.95,
    "at": [
     0.0,
@@ -1125,7 +1071,6 @@
    ],
    "yaw": 0,
    "gen": "town",
-   "look": "priestess",
    "routine": [
     {
      "at": [
@@ -1162,8 +1107,7 @@
    "id": "Подручный Митяй",
    "name": "Подручный Митяй",
    "dialogue": "res://dialogue/logger.dtl",
-   "model": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
-   "items": [],
+   "model": "char:c_dwarf_helm",
    "height": 1.95,
    "at": [
     -58.0,

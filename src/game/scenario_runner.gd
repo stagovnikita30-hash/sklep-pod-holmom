@@ -97,6 +97,7 @@ func _physics_process(dt: float) -> void:
 	if _t >= _next_log:
 		_next_log = _t + 0.1
 		var row := {"t": snappedf(_t, 0.01), "fps": Engine.get_frames_per_second()}.merged(arena.player.debug_state())
+		row.merge(_perf_row())
 		if arena.has_method("debug_level_state"):
 			row.merge(arena.call("debug_level_state"))
 		_write(row)
@@ -359,6 +360,7 @@ func _shot(nm: String) -> void:
 	var path := out_dir.path_join(nm + ".png")
 	img.save_png(path)
 	tree.paused = was
+	_skip_frames = 3    # кадры с сохранением снимка в замер не идут
 	print("снимок: ", path)
 
 
@@ -373,6 +375,40 @@ func _finish() -> void:
 		_log.close()
 	print("SCENARIO %s %s (%d проверок не прошло)" % ["PASS" if passed else "FAIL", name_, _fails.size()])
 	finished.emit(passed)
+
+
+## Замер кадров (INTEGRATION_AND_PLAYTEST §7): среднее и худшее время кадра с прошлой строки (мс), вызовы отрисовки,
+## видеопамять (МБ); в первой строке — время от запуска движка до игры (мс).
+var _frame_sum := 0.0
+var _frame_n := 0
+var _frame_max := 0.0
+var _load_logged := false
+var _skip_frames := 0
+
+
+func _process(dt: float) -> void:
+	if _skip_frames > 0:
+		_skip_frames = maxi(0, _skip_frames - 1)
+		return
+	_frame_sum += dt
+	_frame_n += 1
+	_frame_max = maxf(_frame_max, dt)
+
+
+func _perf_row() -> Dictionary:
+	var row := {
+		"ms": snappedf(1000.0 * _frame_sum / maxi(1, _frame_n), 0.01),
+		"ms_max": snappedf(1000.0 * _frame_max, 0.01),
+		"draw": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		"vram_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
+	}
+	if not _load_logged:
+		_load_logged = true
+		row["load_ms"] = Time.get_ticks_msec()
+	_frame_sum = 0.0
+	_frame_n = 0
+	_frame_max = 0.0
+	return row
 
 
 func _write(d: Dictionary) -> void:

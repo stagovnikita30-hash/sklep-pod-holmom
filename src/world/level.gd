@@ -28,6 +28,8 @@ func build_level(_spawn: String = "") -> Level:
 func init_combat() -> void:
 	combat = Content.load_json("res://data/combat.json")
 	tokens = AttackTokens.new(combat.get("tokens", {}))
+	# этап 9: тела врагов, что появляются посреди боя (выводок, разбойники мира, голем, спутники), — на загрузке уровня
+	CharRig.prewarm()
 
 
 # ---------------------------------------------------------------- картинка

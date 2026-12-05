@@ -37,3 +37,4 @@ __pycache__/
 
 # резервные копии Blender
 *.blend1
+.import_lock/

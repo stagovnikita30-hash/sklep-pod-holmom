@@ -22,6 +22,7 @@ const BONES := ["root", "hips", "spine", "chest", "head",
 static var _profiles := {}
 static var _ref := {}        # путь скелета-образца → {name: {"parent", "rest": Transform3D}}
 static var _libs := {}       # id → AnimationLibrary (клипы перенесены один раз на тело)
+static var _scenes := {}     # id → PackedScene тел из profiles.json → _keep_loaded (враги, что появляются посреди боя)
 
 
 static func profiles() -> Dictionary:
@@ -121,14 +122,23 @@ static func instantiate(id: String) -> Node3D:
 	if pr.is_empty() or not ResourceLoader.exists(path):
 		push_error("Нет тела «%s» (%s) — собрать: tools/build_characters.ps1" % [id, path])
 		return null
-	var model := (load(path) as PackedScene).instantiate() as Node3D
+	var ps: PackedScene = _scenes.get(id, null)
+	if ps == null:
+		ps = load(path) as PackedScene
+		if id in profiles().get("_keep_loaded", []):
+			_scenes[id] = ps
+	var model := ps.instantiate() as Node3D
 	model.name = "Body_" + id
 	var sk := _find(model, "Skeleton3D") as Skeleton3D
 	if sk == null:
 		return model
 	var ref := ref_rest()
-	var j := joints(pr.get("skeleton", {}), ref)
-	apply_rest(sk, j)
+	var j: Dictionary
+	if str(pr.get("rig", "")) == "apose":
+		j = apply_rest_apose(sk, ref)
+	else:
+		j = joints(pr.get("skeleton", {}), ref)
+		apply_rest(sk, j)
 	_attach_items(sk, pr.get("items", []))
 	var ap := AnimationPlayer.new()
 	ap.name = "AnimationPlayer"
@@ -161,6 +171,96 @@ static func apply_rest(sk: Skeleton3D, j: Dictionary) -> void:
 		m.skin = skin
 
 
+## Звенья рук и ног: при переходе из позы модели (A-поза) в позу покоя KayKit (T-поза) они поворачиваются вокруг
+## своего сустава; корпус и голова остаются как есть.
+const LIMB_ROOTS := ["upperarm.l", "upperarm.r", "upperleg.l", "upperleg.r"]
+const CHAIN_CHILD := {"upperarm.l": "lowerarm.l", "lowerarm.l": "wrist.l", "wrist.l": "hand.l", "hand.l": "handslot.l",
+	"upperarm.r": "lowerarm.r", "lowerarm.r": "wrist.r", "wrist.r": "hand.r", "hand.r": "handslot.r",
+	"upperleg.l": "lowerleg.l", "lowerleg.l": "foot.l", "foot.l": "toes.l",
+	"upperleg.r": "lowerleg.r", "lowerleg.r": "foot.r", "foot.r": "toes.r"}
+
+
+## Модель капитана со скелетом в своей позе (руки вниз; tools/blender/rig_custom_char.py). Покой скелета — поза KayKit
+## (оси костей образца, свои длины звеньев, руки и ноги повёрнуты в направлениях образца); кожа привязана так, что
+## в покое руки поднимаются в T-позу, а клипы KayKit (повороты — абсолютные) играют на ней как на образце.
+## Поворот звена R: от направления в модели к направлению образца, накопительно по цепочке (без лишнего скручивания).
+## Возвращает суставы в формате joints() (для переноса клипов: высота таза).
+static func apply_rest_apose(sk: Skeleton3D, ref: Dictionary) -> Dictionary:
+	var pos_a := {}
+	for i in sk.get_bone_count():
+		pos_a[sk.get_bone_name(i)] = sk.get_bone_global_rest(i).origin
+	var gk := {}      # глобальные оси образца
+	for b in BONES:
+		if not ref.has(b):
+			continue
+		var par := str(ref[b]["parent"])
+		var lb: Basis = (ref[b]["rest"] as Transform3D).basis
+		gk[b] = (gk[par] as Basis) * lb if gk.has(par) else lb
+	var pos_t := {}
+	var rot := {}     # Basis: поворот из позы модели в позу образца
+	for b in BONES:
+		if not pos_a.has(b) or not ref.has(b):
+			continue
+		var par := str(ref[b]["parent"])
+		var prot: Basis = rot.get(par, Basis.IDENTITY)
+		var in_limb := CHAIN_CHILD.values().has(b)
+		if in_limb and pos_t.has(par):
+			var len_a := ((pos_a[b] as Vector3) - (pos_a[par] as Vector3)).length()
+			var dir_t: Vector3 = (gk[par] as Basis) * (ref[b]["rest"] as Transform3D).origin.normalized()
+			pos_t[b] = (pos_t[par] as Vector3) + dir_t * len_a
+		else:
+			pos_t[b] = pos_a[b]
+		var r := prot if (in_limb or b in LIMB_ROOTS) else Basis.IDENTITY
+		var ch := str(CHAIN_CHILD.get(b, ""))
+		if ch != "" and pos_a.has(ch) and ref.has(ch):
+			var dir_a: Vector3 = r * ((pos_a[ch] as Vector3) - (pos_a[b] as Vector3)).normalized()
+			var dir_t2: Vector3 = (gk[b] as Basis) * (ref[ch]["rest"] as Transform3D).origin.normalized()
+			r = _swing(dir_a, dir_t2) * r
+		rot[b] = r
+	var out := {}
+	for i in sk.get_bone_count():
+		var nm := sk.get_bone_name(i)
+		if not gk.has(nm):
+			continue
+		var par := str(ref[nm]["parent"])
+		var g := Transform3D(gk[nm], pos_t[nm])
+		var local := g
+		if par != "" and gk.has(par):
+			local = Transform3D(gk[par], pos_t[par]).affine_inverse() * g
+		sk.set_bone_rest(i, local)
+		out[nm] = {"parent": par, "local": local, "global": g}
+	sk.reset_bone_poses()
+	for mi in sk.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.skin == null:
+			continue
+		var skin := m.skin.duplicate() as Skin
+		for b in skin.get_bind_count():
+			var bn := str(skin.get_bind_name(b))
+			if bn == "" and skin.get_bind_bone(b) >= 0:
+				bn = sk.get_bone_name(skin.get_bind_bone(b))
+			if not gk.has(bn) or not pos_a.has(bn):
+				continue
+			var ga := Transform3D((rot.get(bn, Basis.IDENTITY) as Basis).inverse() * (gk[bn] as Basis), pos_a[bn])
+			skin.set_bind_pose(b, ga.affine_inverse())
+		m.skin = skin
+	return out
+
+
+## Кратчайший поворот, переводящий направление a в b.
+static func _swing(a: Vector3, b: Vector3) -> Basis:
+	var an := a.normalized()
+	var bn := b.normalized()
+	var c := an.cross(bn)
+	var d := clampf(an.dot(bn), -1.0, 1.0)
+	if c.length() < 1e-6:
+		if d > 0.0:
+			return Basis.IDENTITY
+		var ax := an.cross(Vector3.UP if absf(an.y) < 0.9 else Vector3.RIGHT).normalized()
+		return Basis(ax, PI)
+	return Basis(c.normalized(), acos(d))
+
+
 ## Клипы образцов (KayKit) на наше тело. Поворотные дорожки — как есть (оси костей совпадают);
 ## позиции: таз — движение относительно покоя × (наш таз / таз образца); остальные постоянные позиции и масштабы
 ## убираются (у кости остаётся наша поза покоя); дорожки костей, которых у нас нет (IK), — тоже.
@@ -171,7 +271,40 @@ static func library(id: String, sk: Skeleton3D, sk_path: NodePath, pr: Dictionar
 	var hips_ref: Vector3 = (ref.get("hips", {}).get("rest", Transform3D()) as Transform3D).origin
 	var hips_ours: Vector3 = (j.get("hips", {}).get("local", Transform3D()) as Transform3D).origin
 	var k := hips_ours.y / maxf(0.001, hips_ref.y)
-	for src_path in pr.get("anim_sources", []):
+	var tpl := _template(sk, sk_path, pr.get("anim_sources", []))
+	var hips_path := NodePath(str(sk_path) + ":hips")
+	for short in tpl.keys():
+		var a: Animation = tpl[short]
+		var t := a.find_track(hips_path, Animation.TYPE_POSITION_3D)
+		if t >= 0:
+			# своя копия только у клипов с движением таза: остальные дорожки одинаковы у всех тел
+			a = a.duplicate(false) as Animation
+			for kk in a.track_get_key_count(t):
+				var v: Vector3 = a.track_get_key_value(t, kk)
+				a.track_set_key_value(t, kk, hips_ours + (v - hips_ref) * k)
+		out.add_animation(short, a)
+	_libs[id] = out
+	return out
+
+
+static var _templates := {}   # путь скелета + кости + источники → {имя клипа: Animation}
+
+
+## Клипы образцов, приведённые к нашим костям один раз на всех: дорожки чужих костей, масштабы и постоянные позиции
+## убраны, пути — к нашему скелету; таз — значения образца (каждое тело пересчитывает их в library()).
+## Раньше это делалось для каждого тела заново: ~0,3 с на первое появление каждого вида врага.
+static func _template(sk: Skeleton3D, sk_path: NodePath, sources: Array) -> Dictionary:
+	var bones := PackedStringArray()
+	for i in sk.get_bone_count():
+		bones.append(sk.get_bone_name(i))
+	var key := str(sk_path) + "|" + ",".join(bones) + "|" + ",".join(PackedStringArray(sources))
+	if _templates.has(key):
+		return _templates[key]
+	var have := {}
+	for nm in bones:
+		have[nm] = true
+	var out := {}
+	for src_path in sources:
 		if not ResourceLoader.exists(str(src_path)):
 			continue
 		var inst := (load(str(src_path)) as PackedScene).instantiate()
@@ -181,27 +314,36 @@ static func library(id: String, sk: Skeleton3D, sk_path: NodePath, pr: Dictionar
 			continue
 		for an in ap.get_animation_list():
 			var short := str(an).get_slice("/", str(an).get_slice_count("/") - 1)
-			if out.has_animation(short):
+			if out.has(short):
 				continue
 			var a := ap.get_animation(an).duplicate(true) as Animation
 			for t in range(a.get_track_count() - 1, -1, -1):
 				var bone := str(a.track_get_path(t).get_concatenated_subnames())
 				var typ := a.track_get_type(t)
-				if bone == "" or sk.find_bone(bone) < 0 or typ == Animation.TYPE_SCALE_3D:
+				if bone == "" or not have.has(bone) or typ == Animation.TYPE_SCALE_3D:
 					a.remove_track(t)
 					continue
-				if typ == Animation.TYPE_POSITION_3D:
-					if bone != "hips":
-						a.remove_track(t)
-						continue
-					for kk in a.track_get_key_count(t):
-						var v: Vector3 = a.track_get_key_value(t, kk)
-						a.track_set_key_value(t, kk, hips_ours + (v - hips_ref) * k)
+				if typ == Animation.TYPE_POSITION_3D and bone != "hips":
+					a.remove_track(t)
+					continue
 				a.track_set_path(t, NodePath(str(sk_path) + ":" + bone))
-			out.add_animation(short, a)
+			out[short] = a
 		inst.free()
-	_libs[id] = out
+	_templates[key] = out
 	return out
+
+
+## Заранее подготовить тела (клипы и ресурсы) — до боя, на загрузке уровня: первое появление вида врага без заминки.
+## Без списка — тела из profiles.json → _keep_loaded (они же остаются в памяти между уровнями).
+static func prewarm(ids: Array = []) -> void:
+	if ids.is_empty():
+		ids = profiles().get("_keep_loaded", [])
+	for id in ids:
+		if _libs.has(str(id)):
+			continue
+		var m := instantiate(str(id))
+		if m != null:
+			m.free()
 
 
 ## Мечи, щиты, топоры из CC0-моделей KayKit — в слоты рук. src — .glb/.gltf; node — имя узла внутри (пусто — весь файл).
@@ -226,6 +368,10 @@ static func _attach_items(sk: Skeleton3D, items: Array) -> void:
 			inst.free()
 		node.name = want if want != "" else src.get_file().get_basename()
 		node.transform = Transform3D.IDENTITY
+		var rr: Array = d.get("rot", [0, 0, 0])
+		node.rotation_degrees = Vector3(float(rr[0]), float(rr[1]), float(rr[2]))
+		var pp: Array = d.get("pos", [0, 0, 0])
+		node.position = Vector3(float(pp[0]), float(pp[1]), float(pp[2]))
 		node.scale = Vector3.ONE * float(d.get("scale", 1.0))
 		var att: BoneAttachment3D = sk.get_node_or_null(bone.replace(".", "_")) as BoneAttachment3D
 		if att == null:

@@ -1,0 +1,392 @@
+{
+	"_comment": "Модели капитана (Desktop\\3 д модельки) → роль в игре (этап 9). chars — персонажи: скелет KayKit Rig_Medium в своей позе (tools/blender/rig_custom_char.py) → art/characters/custom/<id>.glb → профиль data/characters/profiles.json (rig: apose). h — рост в метрах (в игре рост задаёт место использования; здесь — рост файла). tex — наибольшая сторона текстур. opt — поправки разметки суставов. props — предметы и постройки (tools/blender/prep_custom_model.py prop) → art/custom/<id>.glb.",
+	"src_dir": "C:/Users/LENOVO/Desktop/3 д модельки",
+	"chars": {
+		"c_hero": {
+			"src": "Искатель приключений",
+			"h": 1.74,
+			"tex": 2048,
+			"role": "герой (меч и щит)",
+			"items": [
+				{
+					"src": "res://art/characters/custom/items/item_ice_sword.glb",
+					"slot": "handslot.r",
+					"scale": 0.55
+				},
+				{
+					"src": "res://art/characters/custom/items/item_wood_shield.glb",
+					"slot": "handslot.l",
+					"scale": 0.36
+				}
+			]
+		},
+		"c_ranger": {
+			"src": "Рыжая следопытка",
+			"h": 1.75,
+			"tex": 2048,
+			"role": "Мастер Ирма (арбалет), девочка Алёнка (1,2 м)"
+		},
+		"c_hood": {
+			"src": "Зелёный капюшон",
+			"h": 1.7,
+			"tex": 2048,
+			"role": "Травница, Бабка Матрёна"
+		},
+		"c_cook": {
+			"src": "Повар",
+			"h": 1.8,
+			"tex": 2048,
+			"role": "Пекарь Степан, Мельник"
+		},
+		"c_king": {
+			"src": "Король",
+			"h": 1.95,
+			"tex": 2048,
+			"role": "Барон Всеволод",
+			"items": [
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+					"slot": "handslot.r",
+					"scale": 0.36,
+					"node": "1H_Axe"
+				}
+			]
+		},
+		"c_bard": {
+			"src": "Дворф-бард",
+			"h": 1.5,
+			"tex": 2048,
+			"role": "Менестрель Лука"
+		},
+		"c_white_mage": {
+			"src": "Белый волшебник",
+			"h": 1.8,
+			"tex": 2048,
+			"role": "Жрица Агафья"
+		},
+		"c_old_man": {
+			"src": "Бородатый старик",
+			"h": 1.8,
+			"tex": 2048,
+			"role": "Староста, Рыбак Ефим; босс «Жертва» (узник, 2,4 м)"
+		},
+		"c_anime": {
+			"src": "Аниме-девушка (другой стиль)",
+			"h": 1.75,
+			"tex": 2048,
+			"tris": 30000,
+			"role": "Торговка",
+			"opt": {
+				"neck": 0.84,
+				"crotch": 0.46
+			}
+		},
+		"c_warrior": {
+			"src": "Бородатый воин",
+			"h": 1.9,
+			"tex": 2048,
+			"role": "Стражник, Лесоруб",
+			"items": [
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+					"slot": "handslot.r",
+					"scale": 0.36,
+					"node": "1H_Axe"
+				}
+			]
+		},
+		"c_bear_hat": {
+			"src": "Бородач в медвежьей шапке",
+			"h": 1.85,
+			"tex": 2048,
+			"role": "Торговец, Возчик Тимофей"
+		},
+		"c_dwarf_helm": {
+			"src": "Дворф в медвежьем шлеме",
+			"h": 1.4,
+			"tex": 2048,
+			"role": "Гном-кузнец, Подручный Митяй"
+		},
+		"c_dwarf": {
+			"src": "Дворф-воин",
+			"h": 1.6,
+			"tex": 2048,
+			"role": "Подмастерье, Привратник Савва"
+		},
+		"c_knight": {
+			"src": "Рыцарь",
+			"h": 1.95,
+			"tex": 2048,
+			"role": "Рыцарь Ратибор (спутник), Капитан стражи, Привратник Фрол",
+			"items": [
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Knight.glb",
+					"slot": "handslot.r",
+					"scale": 0.32,
+					"node": "1H_Sword"
+				},
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Knight.glb",
+					"slot": "handslot.l",
+					"scale": 0.34,
+					"node": "Round_Shield"
+				}
+			]
+		},
+		"c_barbarian": {
+			"src": "Варвар в медвежьей шкуре",
+			"h": 2.0,
+			"tex": 2048,
+			"role": "Наёмник Ярослав (спутник); враг Палач (2,6 м)",
+			"items": [
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+					"slot": "handslot.r",
+					"scale": 0.36,
+					"node": "2H_Axe"
+				}
+			]
+		},
+		"c_viking_dwarf": {
+			"src": "Викинг-дворф",
+			"h": 1.6,
+			"tex": 2048,
+			"role": "враг Бык-мужик (рогатый шлем, 2,8 м)"
+		},
+		"c_goblin": {
+			"src": "Гоблин",
+			"h": 1.25,
+			"tex": 2048,
+			"role": "враг Гоблин-воришка",
+			"items": [
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Rogue.glb",
+					"node": "Knife",
+					"slot": "handslot.r",
+					"scale": 0.36
+				}
+			]
+		},
+		"c_gnome": {
+			"src": "Гном",
+			"h": 1.3,
+			"tex": 2048,
+			"role": "враг Гном-бородач",
+			"items": [
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+					"slot": "handslot.r",
+					"scale": 0.36,
+					"node": "1H_Axe"
+				}
+			]
+		},
+		"c_mushroom": {
+			"src": "Грибной человечек",
+			"h": 1.45,
+			"tex": 2048,
+			"role": "враг Грибной шаман"
+		},
+		"c_ogre": {
+			"src": "Огр",
+			"h": 3.0,
+			"tex": 2048,
+			"role": "враг Огр (тяжёлый)",
+			"items": [
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+					"node": "2H_Axe",
+					"slot": "handslot.r",
+					"scale": 0.36
+				}
+			]
+		},
+		"c_orc_king": {
+			"src": "Король орков",
+			"h": 3.5,
+			"tex": 2048,
+			"role": "босс Огр-вожак",
+			"items": [
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Barbarian.glb",
+					"slot": "handslot.r",
+					"scale": 0.36,
+					"node": "2H_Axe"
+				}
+			]
+		},
+		"c_golem": {
+			"src": "Каменный голем",
+			"h": 3.0,
+			"tex": 2048,
+			"role": "союзник-голем"
+		},
+		"c_brute": {
+			"src": "Здоровяк-воин",
+			"h": 2.4,
+			"tex": 2048,
+			"role": "враг Громила (склеп, лагеря Дальних земель)",
+			"items": [
+				{
+					"src": "res://assets/kaykit/skeletons/props/Skeleton_Axe.gltf",
+					"slot": "handslot.r",
+					"scale": 0.34
+				}
+			]
+		},
+		"c_skeleton": {
+			"src": "Скелет",
+			"h": 1.75,
+			"tex": 2048,
+			"role": "враги Скелет-рубака, Костяшка, Выводок",
+			"items": [
+				{
+					"src": "res://assets/kaykit/skeletons/props/Skeleton_Blade.gltf",
+					"slot": "handslot.r",
+					"scale": 0.34
+				},
+				{
+					"src": "res://assets/kaykit/skeletons/props/Skeleton_Shield_Small_A.gltf",
+					"slot": "handslot.l",
+					"scale": 0.34
+				}
+			],
+			"anim": "skeleton"
+		},
+		"c_skel_archer": {
+			"src": "Скелет-лучник",
+			"h": 1.65,
+			"tex": 2048,
+			"role": "враг Скелет-стрелок",
+			"items": [
+				{
+					"src": "res://assets/kaykit/skeletons/props/Skeleton_Crossbow.gltf",
+					"slot": "handslot.r",
+					"scale": 0.34
+				}
+			],
+			"anim": "skeleton"
+		},
+		"c_skel_viking": {
+			"src": "Скелет-викинг",
+			"h": 1.85,
+			"tex": 2048,
+			"role": "враг Скелет-страж; босс Костяной воевода (3,2 м)",
+			"items": [
+				{
+					"src": "res://assets/kaykit/skeletons/props/Skeleton_Axe.gltf",
+					"slot": "handslot.r",
+					"scale": 0.34
+				},
+				{
+					"src": "res://assets/kaykit/skeletons/props/Skeleton_Shield_Large_A.gltf",
+					"slot": "handslot.l",
+					"scale": 0.34
+				}
+			],
+			"anim": "skeleton"
+		},
+		"c_archer": {
+			"src": "Лучник",
+			"h": 1.7,
+			"tex": 2048,
+			"role": "враг Скелет-арбалетчик",
+			"items": [
+				{
+					"src": "res://assets/kaykit/skeletons/props/Skeleton_Crossbow.gltf",
+					"slot": "handslot.r",
+					"scale": 0.34
+				}
+			]
+		},
+		"c_assassin": {
+			"src": "Ассасин",
+			"h": 1.8,
+			"tex": 2048,
+			"role": "враги Культист, Разбойник (лагеря)",
+			"items": [
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Rogue.glb",
+					"slot": "handslot.r",
+					"scale": 0.36,
+					"node": "Knife"
+				},
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Rogue.glb",
+					"slot": "handslot.l",
+					"scale": 0.36,
+					"node": "Knife_Offhand"
+				}
+			]
+		},
+		"c_dark_mage": {
+			"src": "Тёмный маг",
+			"h": 1.9,
+			"tex": 2048,
+			"role": "враги Скелет-колдун, Скелет-маг",
+			"items": [
+				{
+					"src": "res://assets/kaykit/skeletons/props/Skeleton_Staff.gltf",
+					"slot": "handslot.r",
+					"scale": 0.34
+				}
+			]
+		},
+		"c_ice_mage": {
+			"src": "Ледяная волшебница",
+			"h": 1.9,
+			"tex": 2048,
+			"role": "враг Ледяная чародейка",
+			"items": [
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Mage.glb",
+					"slot": "handslot.r",
+					"scale": 0.36,
+					"node": "1H_Wand"
+				}
+			],
+			"opt": {
+				"neck": 0.48
+			}
+		},
+		"c_witch": {
+			"src": "Фиолетовый волшебник",
+			"h": 1.9,
+			"tex": 2048,
+			"role": "враг Чёрная ведьма",
+			"items": [
+				{
+					"src": "res://assets/kaykit/adventurers/characters/Mage.glb",
+					"slot": "handslot.r",
+					"scale": 0.36,
+					"node": "2H_Staff"
+				}
+			],
+			"opt": {
+				"neck": 0.45
+			}
+		},
+		"c_witch2": {
+			"src": "Фиолетовый волшебник 2",
+			"h": 1.75,
+			"tex": 2048,
+			"role": "Горожанка (вариант первого)",
+			"opt": {
+				"neck": 0.5
+			}
+		},
+		"c_dark_knight": {
+			"src": "Тёмный рыцарь",
+			"h": 2.3,
+			"tex": 2048,
+			"role": "враг Тёмный рыцарь; босс Упырь-воевода (2,9 м)",
+			"items": [
+				{
+					"src": "res://art/characters/custom/items/item_dark_sword.glb",
+					"slot": "handslot.r",
+					"scale": 0.5
+				}
+			]
+		}
+	}
+}

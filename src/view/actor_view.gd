@@ -33,6 +33,12 @@ var height := 1.75
 var scene_mode := false    # готовая модель с собственным AnimationPlayer
 var char_rig := false      # тело своего конвейера («char:<id>»): пропорции уже в меше, масштаб костей не нужен
 var native_height := 1.0   # высота модели в её единицах (до масштаба)
+## Шаг ног: у моделей капитана ноги короче, чем у тел, под которые подбирались скорости клипов ходьбы и бега.
+## Клип ходьбы/бега ускоряется в (доля таза образца / своя доля таза) раз, чтобы ступни не скользили (0,75–1,6).
+const REF_HIPS_FRAC := 0.287       # таз героя прежнего тела: 0,5 м при росте 1,74 м
+const STRIDE_CLIPS := ["Walking_A", "Walking_B", "Walking_C", "Walking_Backwards", "Running_A", "Running_B", "Running_C",
+	"Running_Strafe_Left", "Running_Strafe_Right", "Walking_D_Skeletons", "Walk", "Jog_Fwd", "Sprint"]
+var stride_mul := 1.0
 
 
 ## path — модель, h — высота в метрах, yaw_deg — разворот, чтобы она смотрела на -Z (вперёд в Godot).
@@ -63,6 +69,10 @@ func setup(path: String, h: float, yaw_deg: float = 0.0) -> bool:
 	for mi in _meshes(model):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_rim_all(model)
+	if char_rig and skeleton != null and skeleton.find_bone("hips") >= 0:
+		var hips_y := skeleton.get_bone_global_rest(skeleton.find_bone("hips")).origin.y - box.position.y
+		var frac := hips_y / maxf(0.001, box.size.y)
+		stride_mul = clampf(REF_HIPS_FRAC / maxf(0.05, frac), 0.75, 1.6)
 	if scene_mode:
 		player = embedded
 		_prepare_scene_clips()
@@ -129,6 +139,8 @@ func set_proportions(scales: Dictionary) -> void:
 
 ## Показать только нужные предметы в руках (остальные скрыть) — у рыцаря в модели сразу несколько щитов и мечей.
 func show_items(names: Array) -> void:
+	if char_rig:
+		return   # у тел капитана в руках только то, что задано в профиле (data/characters/profiles.json → items)
 	for mi in _meshes(model):
 		var p := (mi as Node).get_parent()
 		if p is BoneAttachment3D and str(p.name).begins_with("handslot"):
@@ -166,7 +178,10 @@ func apply_look(lk: Dictionary) -> void:
 		set_proportions(body_scales(str(lk.get("body", "")), lk.get("proportions", {})))
 	var rc: Dictionary = lk.get("recolor", {})
 	if not rc.is_empty():
-		_recolor(rc)
+		if char_rig:
+			_glow(rc)
+		else:
+			_recolor(rc)
 	for a in lk.get("attach", []):
 		_attach(a)
 	var fl := float(lk.get("float", 0.0))
@@ -184,6 +199,38 @@ func _process(dt: float) -> void:
 	if _bob > 0.0 and model != null:
 		_bob_t += dt
 		model.position.y += sin(_bob_t * 2.2) * _bob * dt * 2.2
+
+
+## Тела капитана не перекрашиваются (свои текстуры): из перекраски берутся только кайма и свечение (второй проход),
+## затемнение (val_mul) и прозрачность призрака (alpha). Материалы — копии на этот экземпляр: одно тело носят
+## разные персонажи (тёмный рыцарь и упырь-воевода).
+func _glow(rc: Dictionary) -> void:
+	var g: ShaderMaterial = null
+	if float(rc.get("rim", 0.0)) > 0.0 or float(rc.get("emission_energy", 0.0)) > 0.0:
+		g = ShaderMaterial.new()
+		g.shader = load("res://art/shaders/char_glow.gdshader") as Shader
+		g.set_shader_parameter("rim", float(rc.get("rim", 0.0)))
+		g.set_shader_parameter("rim_color", Color(str(rc.get("rim_color", "#a0c8ff"))))
+		g.set_shader_parameter("emission", Color(str(rc.get("emission", "#000000"))))
+		g.set_shader_parameter("emission_energy", float(rc.get("emission_energy", 0.0)))
+	var val := float(rc.get("val_mul", 1.0))
+	var alpha := float(rc.get("alpha", 1.0))
+	for mi_n in _meshes(model):
+		var mi := mi_n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(i) as BaseMaterial3D
+			if m == null:
+				continue
+			var d := m.duplicate() as BaseMaterial3D
+			if val < 0.999 or alpha < 0.999:
+				d.albedo_color = Color(d.albedo_color.r * val, d.albedo_color.g * val, d.albedo_color.b * val, d.albedo_color.a * alpha)
+			if alpha < 0.999:
+				d.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+			if g != null:
+				d.next_pass = g
+			mi.set_surface_override_material(i, d)
 
 
 func _recolor(rc: Dictionary) -> void:
@@ -423,6 +470,8 @@ func play(clip: String, blend: float = 0.15, speed: float = 1.0) -> void:
 	var nm := resolve(clip)
 	if nm == "":
 		return
+	if stride_mul != 1.0 and nm in STRIDE_CLIPS:
+		speed *= stride_mul
 	if nm == current and player.is_playing():
 		player.speed_scale = speed
 		return

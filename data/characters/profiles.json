@@ -1,6 +1,8 @@
 {
   "_comment": "Профили тел своего конвейера (CHARACTER_PIPELINE.md). Один профиль → болванка в Blender (tools/blender/gen_blockout.py) → .glb → в игре CharRig ставит кости с осями скелета KayKit Rig_Medium и длинами отсюда, поэтому все клипы KayKit (бой, прыжок, уклон) работают на новом теле без правок. Длины — в метрах. skeleton: hips_y — высота кости таза над полом; spine, chest, neck — длины звеньев позвоночника (таз→спина→грудь→голова); shoulder [x, y] — плечевой сустав от кости груди (вбок, вверх); upperarm, forearm, hand — плечо, предплечье, запястье→кисть; hip [x, y] — тазобедренный сустав от кости таза; thigh, shin — бедро, голень; foot — множитель стопы. shape — радиусы и размеры меша; outfit — одежда и цвета. Тяжёлые архетипы широкие намеренно (GAME_BIBLE §3.1).",
   "_ref_skeleton": "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb",
+  "_keep_loaded": ["c_hero", "c_skeleton", "c_assassin", "c_brute", "c_golem", "c_barbarian", "c_knight"],
+  "_keep_loaded_comment": "Этап 9: тела, что держатся в памяти и готовятся на загрузке уровня (CharRig.prewarm) — они появляются посреди боя: выводок и помощники боссов, разбойники и громилы мира, голем, спутники, герой. Первое появление тела без этого — заминка ~0,2 с (чтение модели и перенос клипов).",
   "hero": {
     "name": "Наследник (герой)",
     "glb": "res://art/characters/hero/hero.glb",
@@ -80,5 +82,345 @@
       "skirt": [0.14, 0.46, 0.4], "sleeve": "none", "hair_style": "helm", "scarf_on": false, "eye_size": 0.05,
       "pauldrons": "#7a7a82"
     }
+  },
+  "c_hero": {
+    "name": "Искатель приключений",
+    "role": "герой (меч и щит)",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_hero/c_hero.glb",
+    "height": 1.74,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://art/characters/custom/items/item_ice_sword.glb", "slot": "handslot.r", "scale": 0.957},
+      {"src": "res://art/characters/custom/items/item_wood_shield.glb", "slot": "handslot.l", "scale": 0.626}
+    ]
+  },
+  "c_ranger": {
+    "name": "Рыжая следопытка",
+    "role": "Мастер Ирма (арбалет), девочка Алёнка (1,2 м)",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_ranger/c_ranger.glb",
+    "height": 1.75,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_hood": {
+    "name": "Зелёный капюшон",
+    "role": "Травница, Бабка Матрёна",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_hood/c_hood.glb",
+    "height": 1.7,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_cook": {
+    "name": "Повар",
+    "role": "Пекарь Степан, Мельник",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_cook/c_cook.glb",
+    "height": 1.8,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_king": {
+    "name": "Король",
+    "role": "Барон Всеволод",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_king/c_king.glb",
+    "height": 1.95,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/adventurers/characters/Barbarian.glb", "slot": "handslot.r", "scale": 0.702, "node": "1H_Axe"}
+    ]
+  },
+  "c_bard": {
+    "name": "Дворф-бард",
+    "role": "Менестрель Лука",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_bard/c_bard.glb",
+    "height": 1.5,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_white_mage": {
+    "name": "Белый волшебник",
+    "role": "Жрица Агафья",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_white_mage/c_white_mage.glb",
+    "height": 1.8,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_old_man": {
+    "name": "Бородатый старик",
+    "role": "Староста, Рыбак Ефим; босс «Жертва» (узник, 2,4 м)",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_old_man/c_old_man.glb",
+    "height": 1.8,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_anime": {
+    "name": "Аниме-девушка (другой стиль)",
+    "role": "Торговка",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_anime/c_anime.glb",
+    "height": 1.75,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_warrior": {
+    "name": "Бородатый воин",
+    "role": "Стражник, Лесоруб",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_warrior/c_warrior.glb",
+    "height": 1.9,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/adventurers/characters/Barbarian.glb", "slot": "handslot.r", "scale": 0.684, "node": "1H_Axe"}
+    ]
+  },
+  "c_bear_hat": {
+    "name": "Бородач в медвежьей шапке",
+    "role": "Торговец, Возчик Тимофей",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_bear_hat/c_bear_hat.glb",
+    "height": 1.85,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_dwarf_helm": {
+    "name": "Дворф в медвежьем шлеме",
+    "role": "Гном-кузнец, Подручный Митяй",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_dwarf_helm/c_dwarf_helm.glb",
+    "height": 1.4,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_dwarf": {
+    "name": "Дворф-воин",
+    "role": "Подмастерье, Привратник Савва",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_dwarf/c_dwarf.glb",
+    "height": 1.6,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_knight": {
+    "name": "Рыцарь",
+    "role": "Рыцарь Ратибор (спутник), Капитан стражи, Привратник Фрол",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_knight/c_knight.glb",
+    "height": 1.95,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/adventurers/characters/Knight.glb", "slot": "handslot.r", "scale": 0.624, "node": "1H_Sword"},
+      {"src": "res://assets/kaykit/adventurers/characters/Knight.glb", "slot": "handslot.l", "scale": 0.663, "node": "Round_Shield"}
+    ]
+  },
+  "c_barbarian": {
+    "name": "Варвар в медвежьей шкуре",
+    "role": "Наёмник Ярослав (спутник); враг Палач (2,6 м)",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_barbarian/c_barbarian.glb",
+    "height": 2.0,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/adventurers/characters/Barbarian.glb", "slot": "handslot.r", "scale": 0.72, "node": "2H_Axe"}
+    ]
+  },
+  "c_viking_dwarf": {
+    "name": "Викинг-дворф",
+    "role": "враг Бык-мужик (рогатый шлем, 2,8 м)",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_viking_dwarf/c_viking_dwarf.glb",
+    "height": 1.6,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_goblin": {
+    "name": "Гоблин",
+    "role": "враг Гоблин-воришка",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_goblin/c_goblin.glb",
+    "height": 1.25,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/adventurers/characters/Rogue.glb", "node": "Knife", "slot": "handslot.r", "scale": 0.45}
+    ]
+  },
+  "c_gnome": {
+    "name": "Гном",
+    "role": "враг Гном-бородач",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_gnome/c_gnome.glb",
+    "height": 1.3,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/adventurers/characters/Barbarian.glb", "slot": "handslot.r", "scale": 0.468, "node": "1H_Axe"}
+    ]
+  },
+  "c_mushroom": {
+    "name": "Грибной человечек",
+    "role": "враг Грибной шаман",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_mushroom/c_mushroom.glb",
+    "height": 1.45,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_ogre": {
+    "name": "Огр",
+    "role": "враг Огр (тяжёлый)",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_ogre/c_ogre.glb",
+    "height": 3.0,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/adventurers/characters/Barbarian.glb", "node": "2H_Axe", "slot": "handslot.r", "scale": 1.08}
+    ]
+  },
+  "c_orc_king": {
+    "name": "Король орков",
+    "role": "босс Огр-вожак",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_orc_king/c_orc_king.glb",
+    "height": 3.5,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/adventurers/characters/Barbarian.glb", "slot": "handslot.r", "scale": 1.26, "node": "2H_Axe"}
+    ]
+  },
+  "c_golem": {
+    "name": "Каменный голем",
+    "role": "союзник-голем",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_golem/c_golem.glb",
+    "height": 3.0,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_brute": {
+    "name": "Здоровяк-воин",
+    "role": "враг Громила (склеп, лагеря Дальних земель)",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_brute/c_brute.glb",
+    "height": 2.4,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/skeletons/props/Skeleton_Axe.gltf", "slot": "handslot.r", "scale": 0.816}
+    ]
+  },
+  "c_skeleton": {
+    "name": "Скелет",
+    "role": "враги Скелет-рубака, Костяшка, Выводок",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_skeleton/c_skeleton.glb",
+    "height": 1.75,
+    "anim_sources": ["res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb", "res://assets/kaykit/adventurers/characters/Knight.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/skeletons/props/Skeleton_Blade.gltf", "slot": "handslot.r", "scale": 0.595},
+      {"src": "res://assets/kaykit/skeletons/props/Skeleton_Shield_Small_A.gltf", "slot": "handslot.l", "scale": 0.595}
+    ]
+  },
+  "c_skel_archer": {
+    "name": "Скелет-лучник",
+    "role": "враг Скелет-стрелок",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_skel_archer/c_skel_archer.glb",
+    "height": 1.65,
+    "anim_sources": ["res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb", "res://assets/kaykit/adventurers/characters/Knight.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/skeletons/props/Skeleton_Crossbow.gltf", "slot": "handslot.r", "scale": 0.561}
+    ]
+  },
+  "c_skel_viking": {
+    "name": "Скелет-викинг",
+    "role": "враг Скелет-страж; босс Костяной воевода (3,2 м)",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_skel_viking/c_skel_viking.glb",
+    "height": 1.85,
+    "anim_sources": ["res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb", "res://assets/kaykit/adventurers/characters/Knight.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/skeletons/props/Skeleton_Axe.gltf", "slot": "handslot.r", "scale": 0.629},
+      {"src": "res://assets/kaykit/skeletons/props/Skeleton_Shield_Large_A.gltf", "slot": "handslot.l", "scale": 0.629}
+    ]
+  },
+  "c_archer": {
+    "name": "Лучник",
+    "role": "враг Скелет-арбалетчик",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_archer/c_archer.glb",
+    "height": 1.7,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/skeletons/props/Skeleton_Crossbow.gltf", "slot": "handslot.r", "scale": 0.578}
+    ]
+  },
+  "c_assassin": {
+    "name": "Ассасин",
+    "role": "враги Культист, Разбойник (лагеря)",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_assassin/c_assassin.glb",
+    "height": 1.8,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/adventurers/characters/Rogue.glb", "slot": "handslot.r", "scale": 0.648, "node": "Knife"},
+      {"src": "res://assets/kaykit/adventurers/characters/Rogue.glb", "slot": "handslot.l", "scale": 0.648, "node": "Knife_Offhand"}
+    ]
+  },
+  "c_dark_mage": {
+    "name": "Тёмный маг",
+    "role": "враги Скелет-колдун, Скелет-маг",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_dark_mage/c_dark_mage.glb",
+    "height": 1.9,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/skeletons/props/Skeleton_Staff.gltf", "slot": "handslot.r", "scale": 0.646}
+    ]
+  },
+  "c_ice_mage": {
+    "name": "Ледяная волшебница",
+    "role": "враг Ледяная чародейка",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_ice_mage/c_ice_mage.glb",
+    "height": 1.9,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/adventurers/characters/Mage.glb", "slot": "handslot.r", "scale": 0.684, "node": "1H_Wand"}
+    ]
+  },
+  "c_witch": {
+    "name": "Фиолетовый волшебник",
+    "role": "враг Чёрная ведьма",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_witch/c_witch.glb",
+    "height": 1.9,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://assets/kaykit/adventurers/characters/Mage.glb", "slot": "handslot.r", "scale": 0.684, "node": "2H_Staff"}
+    ]
+  },
+  "c_witch2": {
+    "name": "Фиолетовый волшебник 2",
+    "role": "Горожанка (вариант первого)",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_witch2/c_witch2.glb",
+    "height": 1.75,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": []
+  },
+  "c_dark_knight": {
+    "name": "Тёмный рыцарь",
+    "role": "враг Тёмный рыцарь; босс Упырь-воевода (2,9 м)",
+    "rig": "apose",
+    "glb": "res://art/characters/custom/c_dark_knight/c_dark_knight.glb",
+    "height": 2.3,
+    "anim_sources": ["res://assets/kaykit/adventurers/characters/Knight.glb", "res://assets/kaykit/skeletons/characters/Skeleton_Warrior.glb"],
+    "items": [
+      {"src": "res://art/characters/custom/items/item_dark_sword.glb", "slot": "handslot.r", "scale": 1.15}
+    ]
   }
 }
