@@ -114,8 +114,8 @@
 - **Мох** — на уступах и верхних гранях (`moss`, `moss_amount`).
 - **Тёсаный камень** (`StoneKit`) — тот же шейдер с текстурой `rock_surface` и цветом блоков из вершин (`pbr_mason`).
 
-Числа — `look.pbr` и `look.pbr_mason` в `data/dungeon.json`, `data/crypt.json`, `data/caves.json`. Нет файлов
-текстур — уровень берёт прежний процедурный камень (`cave_rock.gdshader`, шумы `FastNoiseLite`, числа `look.rock`);
+Числа — `look.pbr` и `look.pbr_mason` в `data/dungeon.json`, `data/crypt.json`, `data/caves.json`. На качестве
+графики «низкое» (`RenderRules.photo_stone`) и если нет файлов текстур — уровень берёт прежний процедурный камень (`cave_rock.gdshader`, шумы `FastNoiseLite`, числа `look.rock`);
 тест `test_cave_pbr_look` проверяет оба пути.
 
 ### 3.4 Картинка (`src/caves/cave_look.gd`)
