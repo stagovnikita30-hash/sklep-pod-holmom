@@ -1761,7 +1761,9 @@ func test_foliage_meadow() -> bool:
 	var grass_h: Array = []
 	for ln in FoliageField.LAYERS:
 		var L: Dictionary = a["layers"][ln]
-		blades += int(L["count"]) * float(per[ln])
+		# спрайты капитана (этап 9): в одной карточке много травинок, пучков меньше в sprite_density раз
+		var dens := float(s.sprite_density.get(ln, 1.0)) if s.sprites else 1.0
+		blades += int(L["count"]) * float(per[ln]) / maxf(0.05, dens)
 		var top := FoliageMeshes.clump(ln, 0).get_aabb().end.y
 		var buf: PackedFloat32Array = L["buf"]
 		for i in int(L["count"]):

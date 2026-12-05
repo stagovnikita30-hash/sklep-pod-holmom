@@ -14,6 +14,51 @@ extends RefCounted
 static var _cache := {}
 
 
+## Спрайты капитана (этап 9): art/foliage/foliage_<вид>.png — пучок из скрещённых карточек с этой текстурой
+## (FOLIAGE_AND_AMBIENCE.md §17). Нет файла — пучок травинок, как раньше.
+const SPRITE_DIR := "res://art/foliage/"
+
+
+static func sprite_path(kind: String) -> String:
+	var p := SPRITE_DIR + "foliage_" + kind + ".png"
+	return p if ResourceLoader.exists(p) else ""
+
+
+## Пучок-карточки: lod 0 — 3 плоскости через 60°, lod 1 — 2 крест-накрест; высота 1, ширина — по пропорции спрайта
+## (aspect = ширина/высота) × width_mul. По 3 сегмента в высоту, чтобы ветер и приминание гнули плавно.
+## UV.x — поперёк (0..1), UV.y — доля высоты (0 корень, 1 верх), UV2.x — случайное плоскости, UV2.y = 0.
+static func card_clump(kind: String, lod: int, aspect: float, width_mul: float = 1.0) -> ArrayMesh:
+	var key := "card_%s_%d_%.3f_%.2f" % [kind, lod, aspect, width_mul]
+	if _cache.has(key):
+		return _cache[key]
+	var b := _Builder.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(kind) + 31
+	var n := 3 if lod == 0 else 2
+	var w := aspect * width_mul
+	var segs := 3 if lod == 0 else 2
+	var a0 := rng.randf() * PI
+	for i in n:
+		var a := a0 + PI * i / n
+		var side := Vector3(cos(a), 0.0, sin(a))
+		var nrm := side.cross(Vector3.UP).normalized()
+		var rnd := rng.randf()
+		var base := b.v.size()
+		for r in segs + 1:
+			var t := float(r) / segs
+			for c in 2:
+				var x := (float(c) - 0.5) * w
+				var p := side * x + Vector3.UP * t
+				b._add(p, (nrm + Vector3.UP * 0.6).normalized(), Vector2(float(c), t), Vector2(rnd, 0.0))
+		for r in segs:
+			var i0 := base + r * 2
+			b._quad(i0, i0 + 1, i0 + 3, i0 + 2)
+	var m := b.commit()
+	m.custom_aabb = AABB(Vector3(-w, -0.2, -w), Vector3(2.0 * w, 1.5, 2.0 * w))
+	_cache[key] = m
+	return m
+
+
 static func clump(kind: String, lod: int, variant: int = 0) -> ArrayMesh:
 	var key := "%s_%d_%d" % [kind, lod, variant]
 	if _cache.has(key):

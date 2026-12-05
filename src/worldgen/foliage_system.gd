@@ -73,8 +73,17 @@ func setup(f: FoliageField, s: FoliageSettings, g: WorldGen = null, d: Dictionar
 	trample = FoliageTrample.new().setup(s)
 	_gust_tex = _make_gust_noise()
 	for ln in FoliageField.LAYERS:
-		_meshes[ln] = [FoliageMeshes.clump(ln, 0), FoliageMeshes.clump(ln, 1)]
-		_mats[ln] = _grass_material(ln)
+		var spr := FoliageMeshes.sprite_path(ln) if s.sprites else ""
+		if spr != "":
+			# спрайт капитана: пучок-карточки с его текстурой (FOLIAGE_AND_AMBIENCE.md §17)
+			var tex := load(spr) as Texture2D
+			var asp := float(tex.get_width()) / maxf(1.0, float(tex.get_height()))
+			var wm := float(s.sprite_width.get(ln, 1.0))
+			_meshes[ln] = [FoliageMeshes.card_clump(ln, 0, asp, wm), FoliageMeshes.card_clump(ln, 1, asp, wm)]
+			_mats[ln] = _card_material(ln, tex)
+		else:
+			_meshes[ln] = [FoliageMeshes.clump(ln, 0), FoliageMeshes.clump(ln, 1)]
+			_mats[ln] = _grass_material(ln)
 	tree_material = _tree_material(false)
 	bush_material = _tree_material(true)
 	_apply_materials()
@@ -99,6 +108,26 @@ func _grass_material(ln: String) -> ShaderMaterial:
 		"flower":
 			m.set_shader_parameter("petal_mode", 1.0)
 			m.set_shader_parameter("stiffness", 1.15)
+		"tall":
+			m.set_shader_parameter("stiffness", 0.85)
+	return m
+
+
+## Материал пучка-карточек: шейдер foliage_card (вершины как у травинок), текстура — спрайт капитана.
+func _card_material(ln: String, tex: Texture2D) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://art/shaders/foliage_card.gdshader")
+	m.set_shader_parameter("sprite_tex", tex)
+	m.set_shader_parameter("alpha_cut", settings.sprite_alpha_cut)
+	match ln:
+		"reed":
+			m.set_shader_parameter("stiffness", 1.7)
+		"fern":
+			m.set_shader_parameter("stiffness", 1.35)
+		"flower":
+			m.set_shader_parameter("stiffness", 1.15)
+			m.set_shader_parameter("tint_amount", 0.1)
+			m.set_shader_parameter("pale_dim", 1.0)       # лепестки — своего цвета
 		"tall":
 			m.set_shader_parameter("stiffness", 0.85)
 	return m
@@ -153,6 +182,7 @@ func _apply_materials() -> void:
 		m.set_shader_parameter("color_tip", tip)
 		m.set_shader_parameter("color_tip_dry", s.color_tip_dry)
 		m.set_shader_parameter("color_tip_lush", s.color_tip_lush)
+		m.set_shader_parameter("palette_mix", s.sprite_palette)
 		m.set_shader_parameter("translucency", s.translucency)
 		m.set_shader_parameter("translucency_tint", s.translucency_tint)
 		m.set_shader_parameter("max_bend", deg_to_rad(s.max_bend_deg))

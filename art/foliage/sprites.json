@@ -1,0 +1,62 @@
+{
+ "foliage_fern": {
+  "w": 512,
+  "h": 482,
+  "aspect": 1.0622,
+  "src_crop": [
+   5,
+   0,
+   995,
+   937
+  ],
+  "cover": 0.519
+ },
+ "foliage_flower": {
+  "w": 190,
+  "h": 512,
+  "aspect": 0.3711,
+  "src_crop": [
+   316,
+   0,
+   364,
+   983
+  ],
+  "cover": 0.123
+ },
+ "foliage_grass": {
+  "w": 216,
+  "h": 512,
+  "aspect": 0.4219,
+  "src_crop": [
+   315,
+   0,
+   415,
+   983
+  ],
+  "cover": 0.263
+ },
+ "foliage_reed": {
+  "w": 512,
+  "h": 492,
+  "aspect": 1.0407,
+  "src_crop": [
+   0,
+   0,
+   1024,
+   985
+  ],
+  "cover": 0.155
+ },
+ "foliage_tall": {
+  "w": 460,
+  "h": 512,
+  "aspect": 0.8984,
+  "src_crop": [
+   0,
+   0,
+   847,
+   943
+  ],
+  "cover": 0.17
+ }
+}

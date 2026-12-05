@@ -464,7 +464,9 @@ func scatter_chunk(key: Vector2i, chunk: float) -> Dictionary:
 		"fern": s.fern_per_m2}
 	for ln in LAYERS:
 		var arr: Array = []
-		var nt := int(area * float(tries[ln]) * dm) if any else 0
+		# спрайты капитана: в одной карточке много травинок — пучков реже (FoliageSettings.sprite_density)
+		var sm := float(s.sprite_density.get(ln, 1.0)) if (s.sprites and FoliageMeshes.sprite_path(ln) != "") else 1.0
+		var nt := int(area * float(tries[ln]) * dm * sm) if any else 0
 		for _n in nt:
 			var x := x0 + rng.randf() * chunk
 			var z := z0 + rng.randf() * chunk

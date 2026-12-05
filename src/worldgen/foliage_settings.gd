@@ -55,6 +55,23 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var settle_mow := 0.4:
 	set(v): settle_mow = v; emit_changed()
 
+@export_group("Трава: спрайты капитана")
+## Пучки-карточки со спрайтами art/foliage/foliage_<вид>.png (этап 9, FOLIAGE_AND_AMBIENCE.md §17). Выкл — травинки кодом.
+@export var sprites := true:
+	set(v): sprites = v; emit_changed()
+## Порог отсечения прозрачности спрайта (0,5 — граница листа; меньше — толще листья вдали).
+@export_range(0.05, 0.95, 0.01) var sprite_alpha_cut := 0.5:
+	set(v): sprite_alpha_cut = v; emit_changed()
+## Ширина карточки к пропорции спрайта, по видам (1 — как в картинке).
+@export var sprite_width := {"grass": 1.0, "tall": 0.9, "reed": 0.8, "flower": 0.9, "fern": 1.0}:
+	set(v): sprite_width = v; emit_changed()
+## Множитель густоты слоёв при спрайтах (в одном спрайте — много травинок, пучков нужно меньше).
+@export var sprite_density := {"grass": 0.8, "tall": 0.6, "reed": 0.6, "flower": 0.8, "fern": 0.55}:
+	set(v): sprite_density = v; emit_changed()
+## Доля цвета палитры луга в зелени спрайта (0 — цвет спрайта как есть, 1 — только палитра с рисунком спрайта).
+@export_range(0.0, 1.0, 0.05) var sprite_palette := 0.6:
+	set(v): sprite_palette = v; emit_changed()
+
 @export_group("Трава: цвет")
 ## Цвет у самой земли (тёмный), основной и кончиков; сухие и сочные пятна по шуму.
 @export var color_root := Color(0.10, 0.17, 0.06):
