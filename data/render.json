@@ -38,17 +38,17 @@
       "vfog": {"density": 0.002, "albedo": "#ffe9d2", "anisotropy": 0.55, "length": 110.0, "ambient_inject": 0.15}
     },
     "cave": {
-      "exposure_k": 1.0,
+      "exposure_k": 1.2,
       "glow": {"intensity": 0.7, "threshold": 0.9, "levels": [0.0, 0.4, 0.9, 0.7, 0.35, 0.1, 0.0]},
       "grade": {"lift": [0.0, 0.004, 0.018], "gamma": [1.04, 1.0, 0.97], "gain": [1.05, 1.0, 0.94], "s_curve": 0.15, "saturation": 1.0}
     },
     "crypt": {
-      "exposure_k": 1.0,
+      "exposure_k": 1.2,
       "glow": {"intensity": 0.65, "threshold": 0.9},
       "grade": {"lift": [0.0, 0.004, 0.016], "gamma": [1.03, 1.0, 0.98], "gain": [1.04, 1.0, 0.95], "s_curve": 0.12}
     },
     "caves": {
-      "exposure_k": 1.0,
+      "exposure_k": 1.2,
       "glow": {"intensity": 0.65, "threshold": 0.9},
       "grade": {"lift": [0.0, 0.006, 0.012], "gamma": [1.02, 1.0, 0.99], "gain": [1.03, 1.0, 0.97], "s_curve": 0.12}
     },
@@ -73,6 +73,6 @@
     "river": {"shallow": "#2b8088", "deep": "#0c3a50", "depth_fade": 1.0, "absorb": [1.3, 0.6, 0.42], "clarity": 0.75, "rough": 0.05, "wave": 0.035, "wave_len": 6.0, "flow": [0.35, 0.0], "ripple": 0.32, "ripple_scale": 13.0, "refract": 0.03, "caustics": 0.55, "foam": {"width": 0.3, "amount": 0.75, "color": "#eef4f2"}, "glint": {"amount": 1.0, "sharp": 900.0, "max": 6.0}, "fresnel": [0.03, 0.65, 5.0], "edge": 0.06},
     "lake": {"shallow": "#2f8288", "deep": "#0b3550", "depth_fade": 2.2, "absorb": [0.9, 0.35, 0.22], "clarity": 0.8, "rough": 0.04, "wave": 0.05, "wave_len": 9.0, "flow": [0.04, 0.02], "ripple": 0.3, "ripple_scale": 15.0, "refract": 0.035, "caustics": 0.45, "foam": {"width": 0.35, "amount": 0.6, "color": "#eef4f2"}, "glint": {"amount": 1.0, "sharp": 1100.0, "max": 6.0}, "fresnel": [0.03, 0.65, 5.0], "edge": 0.08},
     "pond": {"shallow": "#348a86", "deep": "#103a4c", "depth_fade": 1.4, "absorb": [1.0, 0.42, 0.28], "clarity": 0.85, "rough": 0.05, "wave": 0.03, "wave_len": 5.0, "flow": [0.02, 0.01], "ripple": 0.3, "ripple_scale": 10.0, "refract": 0.03, "caustics": 0.5, "foam": {"width": 0.3, "amount": 0.6, "color": "#eef4f2"}, "glint": {"amount": 1.0, "sharp": 900.0, "max": 6.0}, "fresnel": [0.03, 0.75, 4.0], "edge": 0.06},
-    "cave": {"shallow": "#28484a", "deep": "#0a1c20", "depth_fade": 0.6, "absorb": [1.4, 0.7, 0.5], "clarity": 0.75, "rough": 0.03, "wave": 0.004, "wave_len": 2.0, "flow": [0.0, 0.0], "ripple": 0.25, "ripple_scale": 3.0, "refract": 0.02, "caustics": 0.0, "foam": {"width": 0.05, "amount": 0.0, "color": "#c8d2d0"}, "glint": {"amount": 1.4, "sharp": 700.0, "max": 5.0}, "fresnel": [0.04, 0.9, 3.5], "edge": 0.025}
+    "cave": {"shallow": "#2a4a4c", "deep": "#08181c", "depth_fade": 0.25, "absorb": [3.0, 1.8, 1.3], "clarity": 0.55, "rough": 0.03, "wave": 0.004, "wave_len": 2.0, "flow": [0.0, 0.0], "ripple": 0.25, "ripple_scale": 3.0, "refract": 0.02, "caustics": 0.0, "foam": {"width": 0.05, "amount": 0.0, "color": "#c8d2d0"}, "glint": {"amount": 1.4, "sharp": 700.0, "max": 5.0}, "fresnel": [0.04, 0.9, 3.5], "edge": 0.025}
   }
 }

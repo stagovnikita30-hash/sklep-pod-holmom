@@ -61,11 +61,12 @@
 | `src/world/level.gd` | вызов слоя; вид места по уровню (`look_place`), стоит ли солнце (`sun_is_static`) |
 | `src/world/sky_cycle.gd` | деревня: солнце по часам не выше 40°, тёплый объёмный туман на закате, вода знает яркость дня |
 | `src/world/world.gd` | вода реки по пресету; мост деревни — модель капитана, изогнутая по настилу (столкновения прежние) |
-| `src/caves/dungeon_level.gd`, `data/dungeon.json` → `pools` | три подземные лужи «Инкубатора» (мягкий край, отражения факелов) |
+| `src/caves/dungeon_level.gd`, `data/dungeon.json` → `pools` | три подземные лужи «Инкубатора» — тёмная стоячая вода на 10–12 см над полом, мягкий край; в полумраке видна слабо, почти как мокрый пол (ярче — `data/render.json → water.cave`, выше — `pools.h`) |
 | `src/worldgen/overworld_lab.gd`, `src/world/test_arena.gd` | вода озёр, рек и пруда по пресетам; объёмный туман снаружи — на «Высоком» |
 | `src/ui/options_panel.gd` | подписи пресетов и строка «Сейчас кадров в секунду» под ними |
 | `src/game/scenario_runner.gd` | шаг `{"quality": "low"}` — качество на прогон, настройки игрока не сохраняются |
 | `tests/scenarios/show_shaders_world.json`, `show_shaders_overworld.json`, `show_shaders_dungeon.json` | кадры слоя |
+| `tests/scenarios/show_quality_world.json`, `show_quality_dungeon.json` | один вид на трёх пресетах, переключение на лету |
 | `tests/test_runner.gd` | `test_render_rules`, `test_render_look`, `test_water_presets` |
 | `tools/compile_shaders.gd` | все `.gdshader` собираются без ошибок (без окна) |
 
@@ -84,6 +85,10 @@
 | Отражения экрана (SSR) | нет | нет | да |
 | SDFGI / SSIL | нет | нет | да |
 | Дальность теней солнца | ×0,7 | ×1 | ×1 |
+
+**Во что обходится** (машина капитана, RTX 4060 ноутбук, 1600×900): деревня — «Высокое» 91 к/с, «Производительность»
+117 (до этапа — 97); путь в Дальние земли — 112 / 129 (до — 119); «Инкубатор» и бой — без изменений (~100–125).
+На лету над рекой: 96 / 78 / 63–66 к/с на трёх пресетах. Таблица — `INTEGRATION_AND_PLAYTEST.md` §8.2.
 
 Флаги — `RenderRules.flags`, числа — `data/render.json → quality`. Строка кадров в окне настроек обновляется дважды
 в секунду — переключил пресет и сразу видно, во что он обходится.
@@ -125,6 +130,9 @@ S-кривая контраста, `saturation`, `contrast`, `brightness` — м
 - **Быстро:** `--level=overworld --spawn=village` (Дальние земли), `--level=dungeon_lab` (подземелье).
 - **Кадры слоя:** `tools\shot_quiet.ps1 -GameArgs "--scenario=res://tests/scenarios/show_shaders_world.json --out=C:/папка"`
   (и `show_shaders_overworld`, `show_shaders_dungeon`). Кадры до/после этапа: `C:\GD\shots\10_before`, `10_after2`.
+- **Пресеты:** `show_quality_world`, `show_quality_dungeon` — река, площадь, зал огня и лужи на каждом пресете
+  (`C:\GD\shots\10_quality`). Тени ламп и фото-камень подземелий ставятся при постройке уровня: после смены пресета
+  они меняются со следующего входа на уровень.
 - **Тесты:** `tools\check.bat`; шейдеры — `godot --headless --path . --script res://tools/compile_shaders.gd`
   (в выводе не должно быть `SHADER ERROR`); чистота — `python -I -X utf8 tools/check_refs_clean.py`.
 
