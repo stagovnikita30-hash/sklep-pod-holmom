@@ -5,6 +5,9 @@
 #         толщина вдоль Z, лицо (кольцо-ручка) остаётся к +Z игры; half — половина двойных ворот (разрез по середине X)
 #   horse <вход> <выход> <высота> [поворот_град] — лошадь: поворот вокруг вертикали (чтобы морда смотрела к +Z игры),
 #         низ y=0, центр по X/Z, общая высота в метрах
+#   prop  <вход> <выход> [ключ=значение …] — постройки, мосты, деревья, предметы мира (этап 9): размер в метрах, низ y=0,
+#         центр по следу, упрощение до бюджета треугольников, уменьшение текстур, металличность 0 у не-металла.
+#         Ключи и порядок — tools/blender/prep_prop.py; список моделей — tools/world_models.json (tools/prep_world_models.py).
 # Оси Blender: Z вверх, −Y «вперёд» glTF (+Z glTF = −Y Blender). Экспорт glTF сам переводит Z-up → Y-up.
 import bpy, bmesh, sys, math
 from mathutils import Vector, Matrix
@@ -64,6 +67,16 @@ def export(path):
 o = load(argv[1])
 report(o, "in")
 if mode == "info":
+	o.data.calc_loop_triangles()
+	imgs = [(im.name, im.size[0], im.size[1]) for im in bpy.data.images if im.size[0] > 0]
+	log("info tris", len(o.data.loop_triangles), "imgs", imgs)
+	sys.exit(0)
+
+if mode == "prop":
+	import os
+	sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+	import prep_prop
+	prep_prop.run(o, argv, log, bounds, apply, report, export)
 	sys.exit(0)
 
 if mode == "leaf":

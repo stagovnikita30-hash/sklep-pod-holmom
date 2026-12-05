@@ -58,15 +58,72 @@ static func build(br: Dictionary, t: OverworldTerrain, cfg: Dictionary) -> Stati
 		cs.append(Vector3(p.x, y, p.z) - mid)
 	var kit := MeshKit.new()
 	_deck_collision(body, cs, side, w)
+	var mid_id := str(ModelFit.cfg().get("bridges", {}).get(kind, ""))
+	var model := mid_id != "" and ModelOverrides.has(mid_id)      # своя модель (этап 9): вид — она, столкновения — свои
+	var vkit := MeshKit.new() if model and kind != "timber" else kit
 	match kind:
 		"stone":
-			_stone(kit, body, cs, ss, side, w, rail_h, t, mid, span)
+			_stone(vkit, body, cs, ss, side, w, rail_h, t, mid, span)
 		"timber":
-			_timber(kit, body, cs, ss, side, w, rail_h, t, mid, span)
+			_timber(kit, body, cs, ss, side, w, rail_h, t, mid, span, not model)
 		_:
-			_rope(kit, body, cs, ss, side, w, rail_h, t, mid, span)
-	body.add_child(kit.instance("Вид"))
+			_rope(vkit, body, cs, ss, side, w, rail_h, t, mid, span)
+	if not kit.is_empty():
+		body.add_child(kit.instance("Вид"))
+	if model:
+		body.add_child(_bent_model(mid_id, kind, cs, ss, side, w, span))
 	return body
+
+
+## Своя модель моста, изогнутая по настилу: в файле длина вдоль X, верх настила — y = 0 (tools/blender/prep_prop.py deck=1).
+## Длина растягивается на мост (каменный и бревенчатый — от берега до берега с заходом, кусками по tile м; подвесной —
+## между столбами), каждая вершина поднимается на высоту настила в своём месте — модель ложится ровно на столкновения.
+static func _bent_model(id: String, kind: String, cs: PackedVector3Array, ss: PackedFloat32Array, side: Vector3, w: float, span: float) -> MeshInstance3D:
+	var src := ModelFit.mesh(id)
+	var ab := src.get_aabb()
+	var s_a := ss[0]
+	var s_b := ss[ss.size() - 1]
+	if kind == "rope":
+		s_a = 0.0
+		s_b = 1.0
+	var tile := float(ModelFit.cfg().get("tile", {}).get(id, 0.0))
+	var tiles := 1 if tile <= 0.0 else maxi(1, int(round((s_b - s_a) * span / tile)))
+	var kz := w / float(ModelFit.cfg().get("bridge_width", 4.0))
+	var out := ArrayMesh.new()
+	for ti in tiles:
+		for si in src.get_surface_count():
+			var arrs := src.surface_get_arrays(si)
+			var v: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
+			var nr: PackedVector3Array = arrs[Mesh.ARRAY_NORMAL] if arrs[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+			for i in v.size():
+				var p := v[i]
+				var u := (p.x - ab.position.x) / ab.size.x
+				var s := lerpf(s_a, s_b, (ti + u) / tiles)
+				var c := _deck_at(cs, ss, s)
+				v[i] = c + Vector3.UP * p.y + side * (p.z * kz)
+				if not nr.is_empty():
+					var tg := (_deck_at(cs, ss, s + 0.01) - _deck_at(cs, ss, s - 0.01)).normalized()
+					var up := side.cross(tg).normalized()
+					var n := nr[i]
+					nr[i] = (tg * n.x + up * n.y + side * n.z).normalized()
+			arrs[Mesh.ARRAY_VERTEX] = v
+			if not nr.is_empty():
+				arrs[Mesh.ARRAY_NORMAL] = nr
+			arrs[Mesh.ARRAY_TANGENT] = null
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs)
+			out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(si))
+	var mi := MeshInstance3D.new()
+	mi.name = "Модель_" + id
+	mi.mesh = out
+	return mi
+
+
+## Верх настила по отсчёту s (отсчёты ss равномерны): между соседними точками — по прямой, за краями — крайняя.
+static func _deck_at(cs: PackedVector3Array, ss: PackedFloat32Array, s: float) -> Vector3:
+	var n := cs.size() - 1
+	var f := clampf((s - ss[0]) / (ss[n] - ss[0]) * n, 0.0, float(n))
+	var i := mini(int(f), n - 1)
+	return cs[i].lerp(cs[i + 1], f - i)
 
 
 ## Сплошной верх настила для столкновений: лента из треугольников по отсчётам.
@@ -210,9 +267,9 @@ static func _stone(kit: MeshKit, body: StaticBody3D, cs: PackedVector3Array, ss:
 # ---------------------------------------------------------------- бревенчатый
 
 static func _timber(kit: MeshKit, body: StaticBody3D, cs: PackedVector3Array, ss: PackedFloat32Array, side: Vector3, w: float, rail_h: float,
-		t: OverworldTerrain, mid: Vector3, span: float) -> void:
+		t: OverworldTerrain, mid: Vector3, span: float, deck_vis: bool = true) -> void:
 	var hw := w * 0.5
-	for k in cs.size() - 1:
+	for k in (cs.size() - 1 if deck_vis else 0):      # настил и продольные балки (со своей моделью — она)
 		_beam(kit, body, cs[k] - Vector3.UP * 0.25, cs[k + 1] - Vector3.UP * 0.25, side, w, 0.25, WOOD.darkened(0.06 * float(k % 2)), false)
 		for sd: float in [-1.0, 1.0]:                           # продольные балки под настилом
 			var o := side * sd * (hw - 0.3) - Vector3.UP * 0.65

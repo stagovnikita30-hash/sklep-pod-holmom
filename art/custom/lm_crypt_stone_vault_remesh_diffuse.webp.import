@@ -1,0 +1,44 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://44hwcu33r2nu"
+path.s3tc="res://.godot/imported/lm_crypt_stone_vault_remesh_diffuse.webp-a2412e69f23c960d29f22b8622404e23.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "3995c989e817748495b75a2cfabe49a9"
+}
+
+[deps]
+
+source_file="res://art/custom/lm_crypt_stone_vault_remesh_diffuse.webp"
+dest_files=["res://.godot/imported/lm_crypt_stone_vault_remesh_diffuse.webp-a2412e69f23c960d29f22b8622404e23.s3tc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

@@ -41,8 +41,8 @@
     "dungeon_safe_r": 6.0,
     "site_weights": {"ruin": 1.0, "bridge": 0.9, "cave": 0.8, "forest": 0.6, "road": 0.4},
     "kinds": {
-      "light": {"id": "ow_grunt", "base": "swordsman", "body": "grunt", "title": "Разбойник"},
-      "brute": {"id": "ow_brute", "base": "brute", "body": "brute", "title": "Громила"}
+      "light": {"id": "ow_grunt", "base": "swordsman", "body": "c_assassin", "title": "Разбойник"},
+      "brute": {"id": "ow_brute", "base": "brute", "body": "c_brute", "title": "Громила"}
     },
     "trample_radius": 0.55
   },
@@ -58,7 +58,70 @@
   "models": {
     "_comment": "Подмена процедурных моделей своими .glb: положи файл res://art/custom/<id>.glb (импортируется редактором) или user://custom/<id>.glb (грузится на ходу, без импорта). Нет файла — строится процедурная модель. Ось +Z модели — вперёд для лошади и тележки (сами повернём), низ — y=0. scale — множитель к размеру файла.",
     "dir": "res://art/custom/", "user_dir": "user://custom/",
-    "ids": ["horse", "cart", "door_house", "door_cave_gate", "door_cave_gate_r", "chain_link", "cave_vestibule", "throw_dagger", "crossbow_bolt", "powder_keg", "crate", "jug", "ricochet_stone", "blood_altar", "cave_sconce", "cave_brazier", "cave_candles", "stone_door", "decode_door"],
-    "scale": {}
+    "ids": ["horse", "cart", "door_house", "door_cave_gate", "door_cave_gate_r", "chain_link", "cave_vestibule", "throw_dagger", "crossbow_bolt", "powder_keg", "crate", "jug", "ricochet_stone", "blood_altar", "cave_sconce", "cave_brazier", "cave_candles", "stone_door", "decode_door",
+      "house_medieval", "house_stone", "house_stone_small", "house_timber", "house_tile", "house_thatch", "house_thatch_tall", "house_tavern", "house_church", "house_stable",
+      "lm_tower", "lm_castle", "lm_windmill", "lm_ruin", "lm_crypt", "lm_wall", "bridge_stone", "bridge_rope", "bridge_deck",
+      "tree_oak", "tree_twisted", "tree_beech", "tree_round", "tree_birch", "tree_birch2", "tree_spruce", "bush", "rock", "flowers",
+      "prop_signpost", "prop_sign_small", "prop_oat_chest", "prop_barrel", "prop_crate", "prop_chest", "prop_coins_mixed", "prop_coin_pile", "prop_coins",
+      "prop_gem_heart", "prop_gem_pink", "prop_gem_blue", "prop_campfire", "prop_bell", "prop_lever", "prop_lamppost", "prop_lantern_chain",
+      "prop_handcart", "prop_logcart", "prop_sawhorse", "prop_altar"],
+    "scale": {},
+    "world": {
+      "_comment": "Свои модели верхнего мира (этап 9, art/custom/README.md; готовит tools/prep_world_models.py). houses — какой файл у дома по виду/стилю/крыше/этажам (первое подходящее правило). fit — след стен файла [ширина X, глубина Z] м: игра растягивает модель под след дома из генератора (высота — среднее двух растяжений). sink — на сколько опустить модель (у конюшни свой каменный цоколь 1,34 м — пол стойл вровень с полом). chimney — верх трубы в координатах файла [X, Y, Z] м, оттуда идёт дым (FoliageAmbience); нет записи — дома без трубы (house_stone_small, house_tile, церковь, конюшня) не дымят. eave — доля высоты модели до карниза (коробка стен; выше — призма крыши). porch — сени перед дверью дома со своей моделью: дверь на петлях спереди, нарисованная дверь модели — внутренняя дверь сеней; depth — глубина (модель сдвигается назад на столько), into — на сколько стенки сеней заходят в модель. trees — файлы породы (вариант — по месту дерева), bush_variants — масштаб куста трёх видов. bridges — файл по виду моста; tile — длина куска настила, м (мост длиннее — несколько кусков). vis_* — дальность видимости (с плавным угасанием) домов, ориентиров и предметов.",
+      "houses": [
+        {"kind": "church", "id": "house_church"},
+        {"kind": "stable", "id": "house_stable"},
+        {"kind": "tavern", "id": "house_tavern"},
+        {"kind": "smithy", "id": "house_stone_small"},
+        {"kind": "house", "style": "timber", "roof": "thatch", "floors": 2, "id": "house_thatch_tall"},
+        {"kind": "house", "style": "timber", "roof": "thatch", "id": "house_thatch"},
+        {"kind": "house", "style": "timber", "roof": "slate", "id": "house_medieval"},
+        {"kind": "house", "style": "timber", "roof": "tile", "floors": 2, "id": "house_medieval"},
+        {"kind": "house", "style": "timber", "roof": "tile", "id": "house_timber"},
+        {"kind": "house", "style": "stone", "roof": "tile", "id": "house_tile"},
+        {"kind": "house", "style": "stone", "roof": "slate", "id": "house_stone"},
+        {"kind": "house", "style": "stone", "roof": "thatch", "id": "house_stone_small"},
+        {"kind": "house", "id": "house_timber"}
+      ],
+      "fit": {"house_medieval": [10, 8], "house_stone": [10, 8], "house_stone_small": [8, 6], "house_timber": [10, 8], "house_tile": [10, 8],
+        "house_thatch": [10, 8], "house_thatch_tall": [12, 8], "house_tavern": [12, 8], "house_church": [16, 9], "house_stable": [12, 7]},
+      "sink": {"house_stable": 1.34},
+      "chimney": {"house_medieval": [-2.6, 13.05, -0.71], "house_stone": [-3.84, 12.4, -0.24], "house_timber": [-2.58, 13.71, -1.68],
+        "house_thatch": [4.51, 9.84, 0.47], "house_thatch_tall": [-3.28, 13.87, -0.16], "house_tavern": [2.98, 14.24, -1.36]},
+      "eave": {"house_medieval": 0.5, "house_stone": 0.45, "house_stone_small": 0.45, "house_timber": 0.4, "house_tile": 0.45, "house_thatch": 0.35,
+        "house_thatch_tall": 0.5, "house_tavern": 0.55, "house_church": 0.3},
+      "porch": {"depth": 1.5, "into": 0.7, "width": 2.2, "height": 2.95},
+      "porch_look": {"house_church": ["stone", "slate"], "house_stone": ["stone", "slate"], "house_stone_small": ["stone", "slate"],
+        "house_medieval": ["plaster", "slate"], "house_tile": ["stone", "tile"], "house_timber": ["plaster", "tile"], "house_tavern": ["plaster", "tile"],
+        "house_thatch": ["plaster", "thatch"], "house_thatch_tall": ["plaster", "thatch"]},
+      "church_tower_min_h": 11.0,
+      "landmarks": {"watchtower": "lm_tower", "keep": "lm_castle", "windmill": "lm_windmill", "ruin": "lm_ruin", "great_tree": "tree_twisted"},
+      "great_tree_h": 21.0,
+      "castle_cell": 2.5, "ruin_cell": 1.3,
+      "trees": {"oak": ["tree_oak", "tree_oak", "tree_twisted"], "beech": ["tree_beech", "tree_beech", "tree_round"], "birch": ["tree_birch", "tree_birch2"], "spruce": ["tree_spruce"]},
+      "bush": "bush", "bush_variants": [[1.0, 1.0, 1.0], [0.8, 1.35, 0.8], [1.15, 0.85, 1.15]],
+      "rock": "rock",
+      "bridges": {"stone": "bridge_stone", "rope": "bridge_rope", "timber": "bridge_deck"},
+      "tile": {"bridge_stone": 13.3, "bridge_deck": 7.5}, "bridge_width": 4.0,
+      "signpost": "prop_signpost", "oat_bin": "prop_oat_chest",
+      "vis_house": 1500.0, "vis_landmark": 0.0, "vis_prop": 120.0, "vis_fade": 30.0
+    },
+    "village": {
+      "_comment": "Старая деревня (уровень world, data/world.json → props): модель KayKit → своя модель капитана. Своя вписывается в габарит прежней (наибольший равномерный масштаб, при котором не выходит за её коробку) — место, столкновение и проходы прежние. Нет файла — прежняя модель. trees — деревья леса вокруг (MultiMesh, высота — как у прежних). campfire — костёр лагеря вместо брёвен (огонь и свет — свои). signpost — вывески у входов.",
+      "swap": {
+        "hex/building_home_A_blue.gltf": "house_stone", "hex/building_home_A_green.gltf": "house_timber", "hex/building_home_A_red.gltf": "house_tile",
+        "hex/building_home_A_yellow.gltf": "house_thatch", "hex/building_home_B_blue.gltf": "house_medieval", "hex/building_home_B_green.gltf": "house_thatch_tall",
+        "hex/building_home_B_yellow.gltf": "house_stone_small", "hex/building_tavern_red.gltf": "house_tavern", "hex/building_tavern_yellow.gltf": "house_tavern",
+        "hex/building_church_blue.gltf": "house_church", "hex/building_windmill_yellow.gltf": "lm_windmill", "hex/building_tower_A_red.gltf": "lm_tower",
+        "hex/building_tower_B_yellow.gltf": "lm_tower", "hex/building_castle_blue.gltf": "lm_castle", "hex/building_blacksmith_blue.gltf": "house_stone_small",
+        "hex/building_blacksmith_red.gltf": "house_stone_small", "hex/building_barracks_red.gltf": "house_stone",
+        "hex/barrel.gltf": "prop_barrel", "hex/crate_A_big.gltf": "prop_crate", "hex/crate_B_big.gltf": "prop_crate", "hex/crate_open.gltf": "prop_crate",
+        "hex/crate_long_A.gltf": "prop_oat_chest", "hex/wheelbarrow.gltf": "prop_handcart", "hex/rock_single_C.gltf": "rock",
+        "hex/trees_A_large.gltf": "tree_beech", "hex/trees_B_large.gltf": "tree_oak", "halloween/post_lantern.gltf": "prop_lamppost"
+      },
+      "small": ["prop_barrel", "prop_crate", "prop_oat_chest", "prop_handcart", "rock", "prop_lamppost"],
+      "trees": {"hex/tree_single_A.gltf": "tree_oak", "hex/tree_single_B.gltf": "tree_spruce", "hex/trees_A_medium.gltf": "tree_beech"},
+      "campfire": "prop_campfire", "signpost": "prop_signpost"
+    }
   }
 }

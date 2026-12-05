@@ -12,12 +12,19 @@ func setup(c: Dictionary) -> OatBin:
 	reach = 2.2
 	use_time = 0.4
 	prompt = "Купить меру овса — %d монет" % int(cfg.get("feed_price", 45))
-	var kit := MeshKit.new()
-	kit.cube(Vector3(0, 0.45, 0), Vector3(1.3, 0.9, 0.8), Color(0.42, 0.30, 0.18))
-	kit.cube(Vector3(0, 0.93, 0), Vector3(1.4, 0.08, 0.9), Color(0.30, 0.21, 0.13))
-	kit.cube(Vector3(0, 0.92, 0), Vector3(1.1, 0.06, 0.6), Color(0.80, 0.70, 0.42))
-	kit.cube(Vector3(-0.9, 0.3, 0.1), Vector3(0.5, 0.6, 0.5), Color(0.62, 0.50, 0.30))       # мешок
-	add_child(kit.instance("Вид"))
+	var oid := str(ModelFit.cfg().get("oat_bin", ""))
+	if oid != "" and ModelOverrides.has(oid):         # своя модель ларя с мешком (этап 9)
+		var inst := ModelOverrides.instance(oid)
+		add_child(inst)
+		BuildingKit.set_vis(inst, float(ModelFit.cfg().get("vis_prop", 120.0)))
+		BuildingKit.no_shadow(inst)
+	else:
+		var kit := MeshKit.new()
+		kit.cube(Vector3(0, 0.45, 0), Vector3(1.3, 0.9, 0.8), Color(0.42, 0.30, 0.18))
+		kit.cube(Vector3(0, 0.93, 0), Vector3(1.4, 0.08, 0.9), Color(0.30, 0.21, 0.13))
+		kit.cube(Vector3(0, 0.92, 0), Vector3(1.1, 0.06, 0.6), Color(0.80, 0.70, 0.42))
+		kit.cube(Vector3(-0.9, 0.3, 0.1), Vector3(0.5, 0.6, 0.5), Color(0.62, 0.50, 0.30))       # мешок
+		add_child(kit.instance("Вид"))
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = Vector3(1.4, 0.95, 0.9)

@@ -272,6 +272,9 @@ func _sign(text: String, at: Vector3, yaw: float) -> Node3D:
 	body.collision_mask = 0
 	body.position = at
 	body.rotation.y = yaw
+	var sid := str(ModelFit.cfg().get("signpost", ""))
+	if sid != "" and ModelOverrides.has(sid):         # своя модель вывески (этап 9): столбы — простые коробки, надпись — на доске
+		return _model_sign(body, sid, text)
 	for sx: float in [-1.25, 1.25]:
 		var post := MeshInstance3D.new()
 		var pm := BoxMesh.new()
@@ -303,6 +306,42 @@ func _sign(text: String, at: Vector3, yaw: float) -> Node3D:
 		lb.outline_modulate = Color(0.12, 0.07, 0.03)
 		lb.double_sided = false
 		lb.position = Vector3(0, 2.35, s * 0.12)
+		lb.rotation.y = 0.0 if s > 0.0 else PI
+		body.add_child(lb)
+	return body
+
+
+## Вывеска из своей модели: доска — по меркам модели (средняя полоса по ширине, выше 1,6 м), надпись с обеих сторон.
+func _model_sign(body: StaticBody3D, sid: String, text: String) -> StaticBody3D:
+	return _model_sign_static(body, sid, text)
+
+
+static func _model_sign_static(body: StaticBody3D, sid: String, text: String) -> StaticBody3D:
+	var inst := ModelOverrides.instance(sid)
+	body.add_child(inst)
+	BuildingKit.set_vis(inst, float(ModelFit.cfg().get("vis_prop", 120.0)))
+	var full := ModelFit.aabb(sid)
+	var board := ModelFit.aabb(sid, full.size.y * 0.55, INF, full.size.x * 0.3)
+	for sx: float in [-1.0, 1.0]:
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(0.2, full.size.y, 0.2)
+		cs.shape = bs
+		cs.position = Vector3(sx * (full.size.x * 0.5 - 0.25), full.size.y * 0.5, 0)
+		body.add_child(cs)
+	for s: float in [1.0, -1.0]:
+		var lb := Label3D.new()
+		lb.text = text
+		lb.font_size = 64
+		lb.pixel_size = 0.0062 if text.length() <= 18 else 0.0046
+		lb.outline_size = 10
+		lb.modulate = Color(1.0, 0.93, 0.75)
+		lb.outline_modulate = Color(0.12, 0.07, 0.03)
+		lb.double_sided = false
+		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART             # длинная надпись — в две строки по ширине доски
+		lb.width = (full.size.x - 0.6) / lb.pixel_size
+		var zf := full.end.z if s > 0.0 else full.position.z         # перед столбами (в стороны надпись не выходит)
+		lb.position = Vector3(0, board.get_center().y, zf + s * 0.03)
 		lb.rotation.y = 0.0 if s > 0.0 else PI
 		body.add_child(lb)
 	return body

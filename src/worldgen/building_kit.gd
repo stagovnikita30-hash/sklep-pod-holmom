@@ -50,6 +50,13 @@ static func build_house(spec: Dictionary, t: OverworldTerrain, hcfg: Dictionary)
 	var kit := MeshKit.new()
 	var plinth_h := floor_y - float(st["base_y"])
 	_plinth(kit, root, w, d, plinth_h)
+	var mid := house_model(spec)
+	if mid != "":                                      # своя модель капитана (art/custom, этап 9)
+		_model_house(kit, root, spec, mid, w, d, rng)
+		if steps > 0:
+			_steps(kit, root, d, floor_y - t.height(dp.x, dp.y), steps)
+		root.add_child(kit.instance("Вид"))
+		return root
 	match str(spec["kind"]):
 		"church":
 			_church(kit, root, w, d, rng)
@@ -68,6 +75,138 @@ static func build_house(spec: Dictionary, t: OverworldTerrain, hcfg: Dictionary)
 	var mi := kit.instance("Вид")
 	root.add_child(mi)
 	return root
+
+
+# ---------------------------------------------------------------- свои модели (этап 9)
+
+## Файл своей модели для дома spec или "" (нет файла — процедурный дом). Правила — models.world.houses: первый
+## подходящий по виду, стилю, крыше и этажам; id может быть списком — тогда выбор по зерну дома.
+static func house_model(spec: Dictionary) -> String:
+	for r in ModelFit.cfg().get("houses", []):
+		var rule: Dictionary = r
+		if str(rule.get("kind", "")) != str(spec.get("kind", "")):
+			continue
+		if rule.has("style") and str(rule["style"]) != str(spec.get("style", "")):
+			continue
+		if rule.has("roof") and str(rule["roof"]) != str(spec.get("roof", "")):
+			continue
+		if rule.has("floors") and int(rule["floors"]) != int(spec.get("floors", 1)):
+			continue
+		var id := str(rule["id"])
+		return id if ModelOverrides.has(id) else ""
+	return ""
+
+
+## Дальность видимости с плавным угасанием (models.world.vis_*): 0 — видно всегда.
+static func set_vis(gi: Node, vis: float) -> void:
+	if vis <= 0.0:
+		return
+	var fade := float(ModelFit.cfg().get("vis_fade", 30.0))
+	for n in _geoms(gi):
+		var g := n as GeometryInstance3D
+		g.visibility_range_end = vis
+		g.visibility_range_end_margin = fade
+		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+
+
+## Без теней (мелкие предметы).
+static func no_shadow(n: Node) -> void:
+	for g in _geoms(n):
+		(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func _geoms(n: Node) -> Array:
+	var out: Array = []
+	if n is GeometryInstance3D:
+		out.append(n)
+	for c in n.get_children():
+		out.append_array(_geoms(c))
+	return out
+
+
+## Дом из своей модели: модель растянута под след w × d (без сеней), столкновения — коробка стен до карниза и призма
+## крыши; спереди — сени с дверью на петлях (нарисованная дверь модели — внутренняя дверь сеней).
+static func _model_house(kit: MeshKit, body: StaticBody3D, spec: Dictionary, mid: String, w: float, d: float, rng: RandomNumberGenerator) -> void:
+	var mc := ModelFit.cfg()
+	var kind := str(spec["kind"])
+	var fit: Array = mc.get("fit", {}).get(mid, [w, d])
+	var porch := doors_on() and kind != "stable"
+	var pc: Dictionary = mc.get("porch", {})
+	var nd := float(pc.get("depth", 1.5)) if porch else 0.0
+	var md := d - nd                                    # глубина самой модели; сени — спереди в пределах участка
+	var sx := w / float(fit[0])
+	var sz := md / float(fit[1])
+	var sy := (sx + sz) * 0.5
+	var box := ModelFit.aabb(mid)
+	var hgt := box.size.y * sy
+	var sink := float(mc.get("sink", {}).get(mid, 0.0)) * sy
+	var inst := ModelOverrides.instance(mid)
+	inst.scale = inst.scale * Vector3(sx, sy, sz)
+	inst.position = Vector3(0, -sink, -nd * 0.5)
+	set_vis(inst, float(mc.get("vis_house", 1500.0)))
+	body.add_child(inst)
+	var ch: Array = mc.get("chimney", {}).get(mid, [])
+	if ch.size() == 3:                                  # верх трубы модели — для дыма (FoliageAmbience)
+		body.set_meta("chimney", inst.position + Vector3(float(ch[0]), float(ch[1]), float(ch[2])) * inst.scale + Vector3(0, 0.15, 0))
+	var zc := -nd * 0.5
+	if kind == "stable":
+		_stable(MeshKit.new(), body, w, d, rng, false)     # только столкновения: стены, столбы, крыша (лошадь — внутри)
+		return
+	var eave := (hgt - sink) * float(mc.get("eave", {}).get(mid, 0.45))
+	_col_box(body, Vector3(0, eave * 0.5, zc), Vector3(w, eave, md))
+	_col_roof(body, w + 0.4, md + 0.4, maxf(hgt - sink - eave, 0.5), eave, zc)
+	if kind == "church":                                # колокольня: столбики выше нефа
+		for a in ModelFit.columns(mid, 2.0, float(mc.get("church_tower_min_h", 11.0))):
+			var ab: AABB = a
+			_col_box(body, Vector3(ab.get_center().x * sx, ab.get_center().y * sy - sink, ab.get_center().z * sz + zc),
+				Vector3(ab.size.x * sx, ab.size.y * sy, ab.size.z * sz))
+	if kind == "tavern":
+		_sign(body, Vector3(w * 0.5 - 1.6, FH + 0.4, d * 0.5 - nd + 0.5), "Таверна «Сытый гусь»")
+	if kind == "smithy":
+		kit.cube(Vector3(-w * 0.5 - 0.9, 0.45, d * 0.2), Vector3(0.8, 0.9, 0.5), Color(0.2, 0.2, 0.22))   # наковальня у стены
+	if porch:
+		var look: Array = mc.get("porch_look", {}).get(mid, ["wood", "tile"])
+		_porch(kit, body, d, nd, float(pc.get("into", 0.7)), float(pc.get("width", 2.2)), float(pc.get("height", 2.95)),
+			"iron" if kind == "church" else "plank", rng, str(look[0]), str(look[1]))
+
+
+## Сени перед домом своей модели: две стенки, перемычка, двускатная крыша; внутри — тёмные стенки, потолок, дощатый
+## пол. Спереди — наличник и дверь на петлях; сзади — стена модели с её нарисованной дверью (дальше не пройти).
+static func _porch(kit: MeshKit, body: StaticBody3D, d: float, nd: float, into: float, pw: float, ph: float, door_style: String,
+		rng: RandomNumberGenerator, wall_look: String = "wood", roof: String = "tile") -> void:
+	var nw := DOOR_W + 0.06
+	var zf := d * 0.5
+	var depth := nd + into
+	var zc := zf - depth * 0.5
+	var wall := WOOD.darkened(0.05 + rng.randf() * 0.1)
+	match wall_look:                                # под стены модели: камень, белёная штукатурка с балками, дерево
+		"stone":
+			wall = STONE[2].lightened(0.1)
+		"plaster":
+			wall = PLASTER[0]
+			for sx: float in [-1.0, 1.0]:
+				kit.cube(Vector3(sx * (pw * 0.5 - 0.1), ph * 0.5, zf - 0.08), Vector3(0.22, ph, 0.2), BEAM)
+	var side_w := (pw - nw) * 0.5
+	for sx: float in [-1.0, 1.0]:
+		var c := Vector3(sx * (nw * 0.5 + side_w * 0.5), ph * 0.5, zc)
+		kit.cube(c, Vector3(side_w, ph, depth), wall)
+		_col_box(body, c, Vector3(side_w, ph, depth))
+	var top := Vector3(0, (DOOR_H + ph) * 0.5, zc)
+	kit.cube(top, Vector3(nw, ph - DOOR_H, depth), wall)
+	_col_box(body, top, Vector3(nw, ph - DOOR_H, depth))
+	var rc: Array = ROOF.get(roof, ROOF["tile"])
+	kit.gable_roof(Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, ph, zc)), depth, pw, pw * 0.5 * tan(deg_to_rad(40.0)), 0.25,
+		rc[rng.randi() % rc.size()], wall)
+	var inner := Color(0.12, 0.085, 0.06)
+	for sx: float in [-1.0, 1.0]:
+		kit.cube(Vector3(sx * (nw * 0.5 - 0.02), DOOR_H * 0.5, zf - nd * 0.5), Vector3(0.04, DOOR_H, nd), inner)
+	kit.cube(Vector3(0, DOOR_H - 0.02, zf - nd * 0.5), Vector3(nw, 0.04, nd), inner.darkened(0.2))
+	for k in 4:                                  # пол сеней — доски
+		var px := -nw * 0.5 + nw * (k + 0.5) / 4.0
+		kit.cube(Vector3(px, 0.02, zf - depth * 0.5), Vector3(nw / 4.0 - 0.015, 0.04, depth), WOOD.darkened(0.1 + 0.04 * (k % 2)))
+	kit.cube(Vector3(0, 0.05, zf - 0.06), Vector3(nw + 0.2, 0.1, 0.16), PLINTH.lightened(0.08))         # порог
+	_door_frame(kit, zf)
+	_add_door(body, zf, door_style, false)
 
 
 # ---------------------------------------------------------------- части
@@ -311,7 +450,7 @@ static func _church(kit: MeshKit, body: StaticBody3D, w: float, d: float, _rng: 
 
 
 ## Конюшня: навес на столбах с задней стеной и сеном, загон спереди (лошадь — отдельный узел).
-static func _stable(kit: MeshKit, body: StaticBody3D, w: float, d: float, rng: RandomNumberGenerator) -> void:
+static func _stable(kit: MeshKit, body: StaticBody3D, w: float, d: float, rng: RandomNumberGenerator, with_sign: bool = true) -> void:
 	var h := 3.4
 	kit.cube(Vector3(0, h * 0.5, -d * 0.5 + 0.15), Vector3(w, h, 0.3), WOOD)                      # задняя стена
 	_col_box(body, Vector3(0, h * 0.5, -d * 0.5 + 0.15), Vector3(w, h, 0.3))
@@ -330,7 +469,8 @@ static func _stable(kit: MeshKit, body: StaticBody3D, w: float, d: float, rng: R
 	var rh := d * 0.5 * tan(deg_to_rad(40.0))
 	kit.gable_roof(Transform3D(Basis.IDENTITY, Vector3(0, h, 0)), w, d, rh, 0.6, ROOF["thatch"][rng.randi() % 2], WOOD)
 	_col_roof(body, w + 1.2, d + 1.2, rh, h)
-	_sign(body, Vector3(0, h + 0.3, d * 0.5 + 0.7), "Конюшня")
+	if with_sign:
+		_sign(body, Vector3(0, h + 0.3, d * 0.5 + 0.7), "Конюшня")
 
 
 ## Вывеска: доска и надпись.
@@ -368,6 +508,10 @@ static func build_landmark(lm: Dictionary, t: OverworldTerrain) -> Node3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(lm["id"]))
 	var kit := MeshKit.new()
+	var lid := str(ModelFit.cfg().get("landmarks", {}).get(str(lm["kind"]), ""))
+	if lid != "" and ModelOverrides.has(lid):
+		_model_landmark(kit, body, lm, lid)
+		lm = {"kind": "", "name": lm.get("name", "")}
 	match str(lm["kind"]):
 		"watchtower":
 			_watchtower(kit, body)
@@ -390,6 +534,62 @@ static func build_landmark(lm: Dictionary, t: OverworldTerrain) -> Node3D:
 	lb.outline_size = 12
 	body.add_child(lb)
 	return body
+
+
+## Ориентир из своей модели: модель в узле, простые столкновения по меркам модели (ModelFit), запертая дверь у
+## нарисованной двери (башня, мельница), цоколь в склон. Ворота замка смотрят на пандус, как у процедурного.
+static func _model_landmark(kit: MeshKit, body: StaticBody3D, lm: Dictionary, lid: String) -> void:
+	var mc := ModelFit.cfg()
+	var inst := ModelOverrides.instance(lid)
+	var box := ModelFit.aabb(lid)
+	var kind := str(lm["kind"])
+	var locked := bool(ModelOverrides.cfg().get("doors", {}).get("landmark_doors_locked", true))
+	var rot := Basis.IDENTITY
+	var k := 1.0
+	match kind:
+		"watchtower":
+			var foot := ModelFit.aabb(lid, 0.5, box.size.y * 0.5)
+			kit.cube(Vector3(foot.get_center().x, -1.0, foot.get_center().z), Vector3(foot.size.x + 0.5, 2.0, foot.size.z + 0.5), PLINTH)      # цоколь в склон
+			_col_box(body, Vector3(foot.get_center().x, box.size.y * 0.45 - 0.5, foot.get_center().z), Vector3(foot.size.x, box.size.y * 0.9 + 1.0, foot.size.z))
+			if doors_on():
+				_add_door(body, ModelFit.aabb(lid, 0.3, 2.0, 0.7).end.z, "iron", locked)
+		"windmill":
+			var foot := ModelFit.aabb(lid, 0.3, 1.8)               # ниже концов крыльев: только башня
+			kit.cube(Vector3(foot.get_center().x, -1.0, foot.get_center().z), Vector3(foot.size.x + 0.4, 2.0, foot.size.z + 0.4), PLINTH)
+			_col_cyl(body, Vector3(foot.get_center().x, box.size.y * 0.3, foot.get_center().z), maxf(foot.size.x, foot.size.z) * 0.48, box.size.y * 0.6)
+			if doors_on():
+				_add_door(body, ModelFit.aabb(lid, 0.3, 2.0, 0.7).end.z, "plank", locked)
+		"keep":
+			var gate_dir := Vector2(0, 1)
+			if lm.has("plateau"):
+				var pl: Dictionary = lm["plateau"]
+				var ra: Vector2 = pl["ramp_a"]
+				var lp: Vector3 = lm["pos"]
+				gate_dir = (ra - Vector2(lp.x, lp.z)).normalized().rotated(float(lm.get("yaw", 0.0)))
+			rot = Basis(Vector3.UP, atan2(gate_dir.x, gate_dir.y))          # перёд модели (+z) — к пандусу
+			_col_columns(body, lid, float(mc.get("castle_cell", 2.5)), 1.5, rot, 1.0)
+		"ruin":
+			_col_columns(body, lid, float(mc.get("ruin_cell", 1.3)), 0.8, rot, 1.0)
+		"great_tree":
+			k = float(mc.get("great_tree_h", 21.0)) / maxf(box.size.y, 0.1)
+			var trunk := ModelFit.aabb(lid, 0.6, 2.5)
+			_col_cyl(body, Vector3(trunk.get_center().x * k, 4.0, trunk.get_center().z * k), minf(trunk.size.x, trunk.size.z) * 0.4 * k, 9.0)
+	inst.scale = inst.scale * k
+	inst.basis = rot.scaled(inst.scale)
+	set_vis(inst, float(mc.get("vis_landmark", 0.0)))
+	body.add_child(inst)
+
+
+## Столкновения «столбиками» по меркам модели (ModelFit.columns), повёрнутыми как модель.
+static func _col_columns(body: Node3D, id: String, cell: float, min_h: float, rot: Basis, k: float) -> void:
+	for a in ModelFit.columns(id, cell, min_h):
+		var ab: AABB = a
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = ab.size * k
+		cs.shape = bs
+		cs.transform = Transform3D(rot, rot * (ab.get_center() * k))
+		body.add_child(cs)
 
 
 static func _watchtower(kit: MeshKit, body: StaticBody3D) -> void:
@@ -620,7 +820,7 @@ static func _col_cyl(body: Node3D, center: Vector3, r: float, h: float) -> void:
 
 
 ## Призма двускатной крыши — выпуклая форма (герой не провалится между скатами, если залезет).
-static func _col_roof(body: Node3D, w: float, d: float, h: float, y0: float) -> void:
+static func _col_roof(body: Node3D, w: float, d: float, h: float, y0: float, z0: float = 0.0) -> void:
 	var cs := CollisionShape3D.new()
 	var sh := ConvexPolygonShape3D.new()
 	var hw := w * 0.5
@@ -628,4 +828,5 @@ static func _col_roof(body: Node3D, w: float, d: float, h: float, y0: float) -> 
 	sh.points = PackedVector3Array([Vector3(-hw, y0, -hd), Vector3(hw, y0, -hd), Vector3(hw, y0, hd), Vector3(-hw, y0, hd),
 		Vector3(-hw, y0 + h, 0), Vector3(hw, y0 + h, 0)])
 	cs.shape = sh
+	cs.position.z = z0
 	body.add_child(cs)

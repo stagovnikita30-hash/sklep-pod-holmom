@@ -247,8 +247,9 @@ func _prop(holder: Node, d: Dictionary) -> Node3D:
 		push_error("Нет модели: " + path)
 		return null
 	var m := (load(path) as PackedScene).instantiate() as Node3D
+	m = _swap_model(m, str(d["model"]))             # своя модель капитана вместо KayKit (этап 9)
 	var sc := float(d.get("scale", 1.0))
-	m.scale = Vector3.ONE * sc
+	m.scale = m.scale * sc
 	var pos := xz(d["at"]) + Vector3.UP * float(d.get("dy", 0.0))     # dy — утопить в землю (поля) или приподнять
 	var yaw := deg_to_rad(float(d.get("yaw", 0)))
 	if not bool(d.get("solid", true)):
@@ -271,6 +272,33 @@ func _prop(holder: Node, d: Dictionary) -> Node3D:
 	b.add_child(c)
 	holder.add_child(b)
 	return b
+
+
+## Своя модель вместо KayKit (data/living_world.json → models.village.swap): вписана в габарит прежней равномерным
+## масштабом, низ и середина следа — как у прежней. Внутри узла-обёртки: снаружи масштаб и коробка считаются как раньше.
+func _swap_model(m: Node3D, model: String) -> Node3D:
+	var vc: Dictionary = ModelOverrides.cfg().get("models", {}).get("village", {})
+	var id := str(vc.get("swap", {}).get(model, ""))
+	if id == "" or not ModelOverrides.has(id):
+		return m
+	var old := _bounds(m)
+	var box := ModelFit.aabb(id)
+	if old.size.y <= 0.0 or box.size.y <= 0.0:
+		return m
+	var k := minf(old.size.y / box.size.y, minf(old.size.x / maxf(box.size.x, 0.01), old.size.z / maxf(box.size.z, 0.01)))
+	var inst := ModelOverrides.instance(id)
+	inst.scale = inst.scale * k
+	var oc := old.get_center()
+	var bc := box.get_center()
+	inst.position = Vector3(oc.x - bc.x * k, old.position.y - box.position.y * k, oc.z - bc.z * k)
+	var wrap := Node3D.new()
+	wrap.name = m.name
+	wrap.add_child(inst)
+	m.free()
+	if id in vc.get("small", []):
+		BuildingKit.no_shadow(inst)
+		BuildingKit.set_vis(inst, float(ModelFit.cfg().get("vis_prop", 120.0)))
+	return wrap
 
 
 static func _bounds(n: Node3D) -> AABB:
@@ -305,6 +333,10 @@ func _build_signs(list: Array) -> void:
 		body.position = xz(d["at"])
 		body.rotation.y = deg_to_rad(float(d.get("yaw", 0)))
 		add_child(body)
+		var sid := str(ModelOverrides.cfg().get("models", {}).get("village", {}).get("signpost", ""))
+		if sid != "" and ModelOverrides.has(sid):     # своя модель вывески (этап 9) — как в Дальних землях
+			OverworldLab._model_sign_static(body, sid, str(d["text"]))
+			continue
 		for sx in [-1.25, 1.25]:                  # два столба по краям — надпись не закрывают
 			_slab_y(body, Vector3(sx, 1.4, 0), Vector3(0.14, 2.8, 0.14), wood, true)
 		_slab_y(body, Vector3(0, 2.35, 0), Vector3(2.9, 0.8, 0.1), wood, false)
@@ -549,7 +581,13 @@ func _build_camp() -> void:
 	var fire := xz(c["fire"])
 	var logs := StandardMaterial3D.new()
 	logs.albedo_color = Color(0.3, 0.2, 0.12)
-	for i in 4:
+	var fid := str(ModelOverrides.cfg().get("models", {}).get("village", {}).get("campfire", ""))
+	if fid != "" and ModelOverrides.has(fid):        # свой костёр (этап 9): камни и брёвна — модель, огонь и свет — свои
+		var cf := ModelOverrides.instance(fid)
+		cf.position = fire
+		holder.add_child(cf)
+		BuildingKit.no_shadow(cf)
+	for i in (0 if fid != "" and ModelOverrides.has(fid) else 4):
 		var lg := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
 		cyl.top_radius = 0.1
@@ -786,9 +824,25 @@ func _build_trees() -> void:
 		c.position = pos + Vector3.UP * 1.65
 		body.add_child(c)
 		placed += 1
+	var tswap: Dictionary = ModelOverrides.cfg().get("models", {}).get("village", {}).get("trees", {})
 	for ki in kinds.size():
 		var scene := load(KAYKIT + str(kinds[ki])) as PackedScene
 		var root := scene.instantiate() as Node3D
+		var tid := str(tswap.get(str(kinds[ki]), ""))
+		var tmesh: Mesh = ModelFit.mesh(tid) if tid != "" else null
+		if tmesh != null:                            # своё дерево капитана (этап 9): высота — как у прежнего
+			var k := _bounds(root).size.y / maxf(tmesh.get_aabb().size.y, 0.1)
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = tmesh
+			mm.instance_count = per_kind[ki].size()
+			for i in per_kind[ki].size():
+				mm.set_instance_transform(i, (per_kind[ki][i] as Transform3D) * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * k), Vector3.ZERO))
+			var tmi := MultiMeshInstance3D.new()
+			tmi.multimesh = mm
+			body.add_child(tmi)
+			root.free()
+			continue
 		for mi in root.find_children("*", "MeshInstance3D", true, false):
 			var m := mi as MeshInstance3D
 			var local := Transform3D.IDENTITY

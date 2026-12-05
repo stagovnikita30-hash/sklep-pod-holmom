@@ -176,16 +176,25 @@ static func build_bushes(bushes: Array, mat: Material, vis: float) -> Node3D:
 		var xfs: Array = groups[key]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = bush_mesh(int(parts[2]))
+		var v := int(parts[2])
+		var model: Mesh = ModelFit.mesh(str(ModelFit.cfg().get("bush", "bush")))   # свой куст (этап 9)
+		var vs := Vector3.ONE
+		if model != null:
+			var bv: Array = ModelFit.cfg().get("bush_variants", [])
+			if v < bv.size():
+				vs = Vector3(float(bv[v][0]), float(bv[v][1]), float(bv[v][2]))
+		mm.mesh = model if model != null else bush_mesh(v)
 		mm.instance_count = xfs.size()
 		for i in xfs.size():
 			var xf: Transform3D = xfs[i]
 			xf.origin -= origin
+			xf.basis = xf.basis.scaled_local(vs)
 			mm.set_instance_transform(i, xf)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "куст_%s" % key.replace(",", "_")
 		mmi.multimesh = mm
-		mmi.material_override = mat
+		if model == null:
+			mmi.material_override = mat
 		mmi.position = origin
 		mmi.visibility_range_end = vis
 		mmi.visibility_range_end_margin = 20.0
@@ -246,10 +255,17 @@ static func build_trees(trees: Array, cfg: Dictionary, live_mat: Material = null
 		var sm := ShaderMaterial.new()
 		sm.shader = load("res://art/shaders/foliage_sway.gdshader")
 		mat = sm
-	var groups := {}          # "rx,rz,kind" → Array[Transform3D]
+	var groups := {}          # "rx,rz,kind" → Array[Transform3D]; порода со своей моделью — "kind#id"
+	var tm: Dictionary = ModelFit.cfg().get("trees", {})
 	for tr in trees:
 		var p: Vector3 = tr["p"]
-		var key := "%d,%d,%s" % [int(floor(p.x / REGION)), int(floor(p.z / REGION)), str(tr["kind"])]
+		var kind := str(tr["kind"])
+		var ids: Array = tm.get(kind, [])
+		if not ids.is_empty():                      # своя модель (этап 9): вариант — по месту дерева
+			var id := str(ids[absi(int(p.x * 7.0) * 31 + int(p.z * 7.0)) % ids.size()])
+			if ModelOverrides.has(id):
+				kind += "#" + id
+		var key := "%d,%d,%s" % [int(floor(p.x / REGION)), int(floor(p.z / REGION)), kind]
 		if not groups.has(key):
 			groups[key] = []
 		var s := float(tr["s"])
@@ -258,22 +274,28 @@ static func build_trees(trees: Array, cfg: Dictionary, live_mat: Material = null
 		var parts: PackedStringArray = (key as String).split(",")
 		var origin := Vector3((int(parts[0]) + 0.5) * REGION, 0.0, (int(parts[1]) + 0.5) * REGION)
 		var xfs: Array = groups[key]
+		var kp := parts[2].split("#")
+		var model: Mesh = ModelFit.mesh(kp[1]) if kp.size() > 1 else null
 		for lod in 2:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			if lod == 0:
-				mm.mesh = tree_mesh_fancy(parts[2]) if live_mat != null else tree_mesh(parts[2])
+				if model != null:
+					mm.mesh = model
+				else:
+					mm.mesh = tree_mesh_fancy(kp[0]) if live_mat != null else tree_mesh(kp[0])
 			else:
-				mm.mesh = far_mesh(parts[2])
+				mm.mesh = far_mesh(kp[0])
 			mm.instance_count = xfs.size()
 			for i in xfs.size():
 				var xf: Transform3D = xfs[i]
 				xf.origin -= origin
 				mm.set_instance_transform(i, xf)
 			var mmi := MultiMeshInstance3D.new()
-			mmi.name = "%s_%s_%s" % [parts[2], parts[0] + "_" + parts[1], "near" if lod == 0 else "far"]
+			mmi.name = "%s_%s_%s" % [parts[2].replace("#", "_"), parts[0] + "_" + parts[1], "near" if lod == 0 else "far"]
 			mmi.multimesh = mm
-			mmi.material_override = mat
+			if lod == 1 or model == null:
+				mmi.material_override = mat           # своя модель — со своим материалом (текстура)
 			mmi.position = origin
 			if lod == 0:
 				mmi.visibility_range_end = near_r
@@ -310,22 +332,34 @@ static func build_rocks(rocks: Array) -> Node3D:
 	root.collision_mask = 0
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = rock_mesh()
+	var model: Mesh = ModelFit.mesh(str(ModelFit.cfg().get("rock", "rock")))   # свой камень (этап 9)
+	mm.mesh = model if model != null else rock_mesh()
 	mm.instance_count = rocks.size()
+	var ab := model.get_aabb() if model != null else AABB()
 	for i in rocks.size():
 		var r: Dictionary = rocks[i]
 		var s := float(r["s"])
 		var p: Vector3 = r["p"]
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(r["yaw"])).scaled(Vector3(s, s * 0.9, s)), p - Vector3.UP * 0.15 * s))
 		var cs := CollisionShape3D.new()
-		var sh := SphereShape3D.new()
-		sh.radius = 0.85 * s
-		cs.shape = sh
-		cs.position = p + Vector3.UP * (0.05 * s)
+		if model != null:                           # своя модель: цилиндр по её габариту (простая форма)
+			var cy := CylinderShape3D.new()
+			cy.radius = minf(ab.size.x, ab.size.z) * 0.45 * s
+			cy.height = ab.size.y * 0.9 * s
+			cs.shape = cy
+			cs.position = p + Vector3.UP * (cy.height * 0.5 - 0.15 * s)
+		else:
+			var sh := SphereShape3D.new()
+			sh.radius = 0.85 * s
+			cs.shape = sh
+			cs.position = p + Vector3.UP * (0.05 * s)
 		root.add_child(cs)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
-	mmi.material_override = MeshKit.material()
+	if model == null:
+		mmi.material_override = MeshKit.material()
 	mmi.visibility_range_end = 700.0
+	mmi.visibility_range_end_margin = 40.0
+	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	root.add_child(mmi)
 	return root
