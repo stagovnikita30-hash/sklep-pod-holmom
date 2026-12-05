@@ -36,8 +36,19 @@
 - Проверки: `tools/check_custom_clips.gd` (все тела и клипы), `tools/custom_char_sheet.gd` (листы поз),
   `tools/custom_lineup.gd` (линейка роста с лошадью и дверью), `tools/perf_runs.ps1` + `tools/perf_summary.py`.
 
-**Точки входа**
-- Игра: меню → «Новая игра» (деревня). Дальние земли: `-- --level=overworld`; подземелье: `-- --level=dungeon_lab`.
+**Точки входа и настройки**
+- Игра: меню → «Новая игра» (деревня). Дальние земли: `-- --level=overworld`; подземелье: `-- --level=dungeon_lab`;
+  лаборатория боя (все враги рядом): `-- --level=combat_lab`; тренировка: `-- --arena`.
+- Тела: `data/characters/profiles.json` → `c_*` (рост, клипы, оружие `items`), `_keep_loaded` — тела, что готовятся
+  на загрузке уровня; кто на каком теле — `data/combat.json`, `data/looks.json` (`base`, свечение `recolor`),
+  `data/world.json` → `npcs`, `data/companions.json`, `data/player.json`. Пересобрать тело:
+  `python -I -X utf8 tools/rig_custom_chars.py <id>` (настройки — `tools/custom_models.json`: `h`, `opt.neck/crotch`,
+  `items`), затем `sh tools/godot_import_locked.sh`, `python -I -X utf8 tools/fix_custom_tex_import.py`, ещё раз импорт.
+- Модели мира: `data/living_world.json` → `models.world` / `models.village`; пересобрать —
+  `python -I -X utf8 tools/prep_world_models.py <id>` (`tools/world_models.json`), затем импорт, `--vram`, импорт.
+- Трава: `data/foliage.tres` (`FoliageSettings`, группа «Трава: спрайты капитана»: `sprites`, `sprite_density`,
+  `sprite_palette`, `sprite_alpha_cut`), деревня — `data/world.json` → `grass` (`sprites`, `sprite_density`, `sprite_h`).
+  В лаборатории мира: F5 — трава вкл/выкл, F8 — густота.
 - Линейка: `powershell -File tools\shot_quiet.ps1 -EngineArgs "--resolution 1920x1080 --script res://tools/custom_lineup.gd" -GameArgs "C:/GD/shots/9_lineup.png"`.
 - Замер: `powershell -ExecutionPolicy Bypass -File tools\perf_runs.ps1 -Out C:\GD\shots\<папка>`, сводка —
   `python -I -X utf8 tools/perf_summary.py C:/GD/shots/9_before C:/GD/shots/9_after`.
@@ -92,7 +103,12 @@
 - Новая сборка не делалась и из .exe новый вид не проверялся: сборка джема — прежняя (05:12).
 
 **Следующий шаг**
-- Ответ капитана о происхождении моделей → решение, пересобирать ли сборку джема с новыми моделями.
+- Капитан о сборке (05.12, после ответа о происхождении): пересобирать джем с новым видом — «пока нет». На джем идёт
+  утренняя `build\Adventure_Team.exe` (05:12, старый вид). По его слову: копия старой сборки → `tools\build.bat` →
+  проверка `--main-pack` (деревня, Дальние земли, подземелье) → отправка только по команде.
+- Дальше по заданию 9: часть Б (сюжет акта I в новый мир, бот по новому пути), 17 моделей без места, плащи.
+- Хендофф перед `/clear` (05.12, 07:50): `tools\check.bat` 3946 / 0, `check_refs_clean` — копий нет, дерево чистое,
+  ключей и путей к `C:\Work_Refs` в файлах этапа нет, `C:\GD\adventure` не тронут (последний коммит там 27.11).
 
 ---
 
