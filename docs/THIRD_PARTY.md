@@ -99,7 +99,7 @@
 | Музыка полей и леса «Medieval: Exploration» (`audio/music/explore.mp3`, файл `Exploration_0.mp3`) | RandomMind, opengameart.org/content/medieval-exploration | **CC0** (проверено 27.11.2026) |
 | Музыка боя с боссом «Medieval: Battle» (`audio/music/boss_battle.mp3`, файл `battle_8.mp3`) | RandomMind, opengameart.org/content/medieval-battle | **CC0** (проверено 27.11.2026) |
 | Музыка главного меню «Fantasy: Lament for a Warrior's Soul» (`audio/music/menu.ogg`, из `Lament_for_a_Warriors_Soul_REUPLOAD.mp3`) | RandomMind, opengameart.org/content/fantasy-lament-for-a-warriors-soul | **CC0** (проверено 05.12.2026) |
-| Боевая тема «Battle Theme A» (`audio/music/battle.ogg`, из `battleThemeA.mp3`) | cynicmusic, opengameart.org/content/battle-theme-a | **CC0** (проверено 05.12.2026) |
+| Боевая тема «Battle Theme A» (`audio/music/battle.ogg`, из `battleThemeA.mp3`, тише на 6,5 дБ) | cynicmusic, opengameart.org/content/battle-theme-a | **CC0** (проверено 05.12.2026) |
 | Тема арены «Medieval: The Bard's Tale» (`audio/music/calm.ogg`, из `The_Bards_Tale.mp3`) | RandomMind, opengameart.org/content/medieval-the-bards-tale | **CC0** (проверено 05.12.2026) |
 | Цепи: звон (`audio/sfx/chain_clink*.wav` ← `chain_01–03.ogg`), обрыв (`chain_break_v2` ← `metal_03.ogg`); смерть лёгких врагов (`death_light` ← `creature_die_01.ogg`), рык громил и босса (`death_brute_v3`, `death_boss*` ← `creature_roar_01–03.ogg`, босс — на 20 % ниже); дверь заперта (`door_rattle` ← `lock_01.ogg`) — пакет «80 CC0 RPG SFX» | rubberduck, opengameart.org/content/80-cc0-rpg-sfx | **CC0** (05.12.2026) |
 | Обрыв цепи (`audio/sfx/chain_break.wav` ← `metal_falling_02.ogg`) — «100 CC0 metal and wood SFX» | rubberduck, opengameart.org/content/100-cc0-metal-and-wood-sfx | **CC0** (05.12.2026) |
