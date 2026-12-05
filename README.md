@@ -20,8 +20,9 @@
 
 Программа не подписана, поэтому Windows может показать предупреждение «Windows защитила ваш компьютер».
 Нажмите «Подробнее» → «Выполнить в любом случае». Если включено «Интеллектуальное управление приложениями»
-(Smart App Control) и запуск запрещён, используйте второй способ из архива: файл `Sklep_pod_holmom.pck` открывает
-официальная подписанная программа Godot 4.7.2 (скачать с [godotengine.org](https://godotengine.org/download/archive/4.7.2-stable/)):
+(Smart App Control) и запуск запрещён, скачайте со страницы релиза второй архив `Sklep_pod_holmom_pck.zip`:
+файл `Sklep_pod_holmom.pck` из него открывает официальная подписанная программа Godot 4.7.2
+(скачать с [godotengine.org](https://godotengine.org/download/archive/4.7.2-stable/)):
 
 ```
 Godot_v4.7.2-stable_win64.exe --main-pack Sklep_pod_holmom.pck
