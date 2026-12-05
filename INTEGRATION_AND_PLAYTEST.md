@@ -197,7 +197,8 @@ goblin, ranged_death, combat_lab_boss, boss, foliage` проходят (`compani
   (`C:\GD\shots\10_before` → `10_after2`). Один раз деревня зависла на снимке дальнего вида (игра ждала кадр от
   видеокарты); повторный прогон и все последующие — без зависаний. Если повторится у капитана — сказать.
 - Сценарии на последней версии: `move, combat, boss, swim, night, foliage, journey, dungeon_puzzles, dungeon_boss_spare` (выбор на 10 %),
-  `magic, show_magic, dungeon_dark_door` — 12 из 12 прошли (`C:\GD\shots\10_regress`); пресеты на лету —
+  `magic, show_magic, dungeon_dark_door` — 12 из 12 прошли (`C:\GD\shots\10_regress`); `overworld` (покупка коня, овёс, галоп, мосты пешком) —
+  прошёл (`C:\GD\shots\10_overworld`); пресеты на лету —
   `show_quality_world`, `show_quality_dungeon` (`C:\GD\shots\10_quality`: на «Производительности» нет теней, на «Высоком» —
   тени деревьев, моста, колодца); меню — `--ui-smoke` прошёл; настройки капитана после всех прогонов прежние («Высокое»).
   Свечение проверено по кадрам: огненный шар, взрыв, факелы, оберег, ярость босса — светятся только яркие места.

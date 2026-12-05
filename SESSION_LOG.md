@@ -43,7 +43,7 @@
 - `tools\check.bat` — 5181 / 0 (новые тесты вида и воды); шейдеры — 22 собраны без ошибок; референсы — копий и ссылок нет;
   `dtl_directory` в `project.godot` на месте.
 - Сценарии в окне: 12 из 12 прошли (`move, combat, boss, swim, night, foliage, journey, dungeon_puzzles,
-  dungeon_boss_spare, magic, show_magic, dungeon_dark_door`), кадры слоя `show_shaders_*` (3) и пресеты на лету
+  dungeon_boss_spare, magic, show_magic, dungeon_dark_door`) и `overworld` (конь, овёс), кадры слоя `show_shaders_*` (3) и пресеты на лету
   `show_quality_*` (2) прошли; меню `--ui-smoke` прошло; настройки капитана после прогонов прежние («Высокое»).
 - Боты без окна: `full` — 586 с, смертей 0, застреваний 0; `caves` — три прогона, смертей 0 / 0 / 1 (разброс боя).
 - Кадры (1600×900): деревня 97 → 91 к/с на «Высоком», 117 на «Производительности»; Дальние земли 119 → 112 / 129;
