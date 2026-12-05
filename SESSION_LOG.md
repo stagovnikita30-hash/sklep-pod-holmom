@@ -32,7 +32,7 @@ readme файл»). Джем `C:\GD\adventure` не трогали.
 
 **Проверки**
 - `tools\check.bat` — 5181 / 0, «ВСЁ ЗЕЛЁНОЕ». Сценарии в окне: `move, combat, living_world, dungeon_puzzles,
-  dungeon_boss_spare, journey` — прошли (`C:\GD\shots	_regress`), `show_hero_legs` — прошёл; меню `--ui-smoke` — прошло.
+  dungeon_boss_spare, journey` — прошли (`C:\GD\shots\11_regress`), `show_hero_legs` — прошёл; меню `--ui-smoke` — прошло.
 - Звуки на слух не проверены (у Claude нет ушей): капитану — послушать двери, цепи, смерть врагов и героя, меню, бой.
 
 ---
