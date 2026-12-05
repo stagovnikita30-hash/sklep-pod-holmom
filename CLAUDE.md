@@ -9,7 +9,7 @@ Godot 4.7.2, GDScript. Dungeon GameJam SU 2026: сдача 5.12 (время — 
 
 **В начале сессии прочитай** (в этом порядке): `SESSION_LOG.md` (новая запись сверху), `ROADMAP.md`, `GAME_BIBLE.md`;
 темы по надобности — `STORY_AND_QUESTS.md`, `CHARACTER_PIPELINE.md`, `WORLD_GEN_PLAN.md`, `FOLIAGE_AND_AMBIENCE.md`,
-`COMBAT_AND_AI.md`, `DUNGEONS_AND_PUZZLES.md`, `docs/refs/REFS_NOTES.md`, `docs/VOICE_PIPELINE.md`.
+`COMBAT_AND_AI.md`, `DUNGEONS_AND_PUZZLES.md`, `SHADERS_AND_POLISH.md`, `docs/refs/REFS_NOTES.md`, `docs/VOICE_PIPELINE.md`.
 `docs/HANDOFF.md`, `docs/PLAN.md` — история джем-версии до переделки. Промты этапов капитана — `C:\Users\LENOVO\Desktop\промты\`.
 Заметки прошлого аккаунта Claude — `C:\Users\LENOVO\.claude\projects\C--UE\memory\` (главная — `adventure-rework-bible.md`).
 
@@ -61,7 +61,10 @@ Godot 4.7.2, GDScript. Dungeon GameJam SU 2026: сдача 5.12 (время — 
 
 - `tools\check.bat` — импорт и тесты (`tests/test_runner.gd`). Каждый тест заканчивается `return true`. Новый тест — строка в `TESTS`.
   Гонять с ограничением времени: при ошибке разбора GDScript Godot не выходит.
-- `python -I -X utf8 tools/check_refs_clean.py` — в проекте нет копий референсов (вызывается и из `tools\build.bat`).
+- `python -I -X utf8 tools/check_refs_clean.py` — в проекте нет копий референсов и ни один файл игры не ссылается на их папку
+  (вызывается и из `tools\build.bat`). Шейдеры: `godot --headless --path . --script res://tools/compile_shaders.gd` — нет `SHADER ERROR`.
+- Картинка (ACES, свечение, цвет, тени, дымка, туман, вода, пресеты качества) — `data/render.json` + `RenderStyle` из
+  `Level.apply_prefs`; вид места — `Level.look_place()`; качество на прогон сценария — шаг `{"quality": "low"}`.
 - Один сценарий без кражи фокуса: `powershell -ExecutionPolicy Bypass -File tools\shot_quiet.ps1 -GameArgs "--scenario=res://tests/scenarios/X.json --out=C:/папка"`
   (в `--out` — прямые косые). Провалы — в `trace.jsonl` папки; лог игры — `%APPDATA%\Adventure\logs\trace.log`.
   Если прогон прерван — удалить оставшийся `override.cfg`. Известно падают `story` и `companion` (до переделки).

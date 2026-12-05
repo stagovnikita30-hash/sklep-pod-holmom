@@ -146,7 +146,7 @@ void fragment() {
 void light() {
 	// толща и пена: мягкое (обёрнутое) рассеяние, ночью вода тёмная, у огня тёплая
 	float ndl = dot(NORMAL, LIGHT);
-	DIFFUSE_LIGHT += clamp((ndl + 0.35) / 1.35, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += clamp((ndl + 0.35) / 1.35, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI * 0.75;
 	// блики солнца, луны, факелов: узкий «зеркальный» и широкий отсвет; потолок — чтобы свечение не расплывалось
 	vec3 hv = normalize(LIGHT + VIEW);
 	float ndh = clamp(dot(NORMAL, hv), 0.0, 1.0);

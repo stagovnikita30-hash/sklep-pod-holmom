@@ -999,7 +999,7 @@ func test_render_look() -> bool:
 	var d := Content.load_json(RenderRules.DATA)
 	for q in RenderRules.LEVELS:
 		var qn := RenderRules.quality_numbers(q, d)
-		for k in ["shadow_filter", "pos_shadow_filter", "dir_shadow", "pos_shadow", "vfog", "ssao", "ssr_rough", "sun_far_k", "water"]:
+		for k in ["shadow_filter", "pos_shadow_filter", "dir_shadow", "pos_shadow", "vfog", "ssao", "sun_far_k", "water"]:
 			ok(qn.has(k), "качество %s: есть %s" % [q, k])
 	ok(int(RenderRules.quality_numbers("low", d)["shadow_filter"]) < int(RenderRules.quality_numbers("high", d)["shadow_filter"]), "low: фильтр теней проще, чем high")
 	eq(float(RenderRules.quality_numbers("low", d)["water"]), 0.0, "low: простая вода")

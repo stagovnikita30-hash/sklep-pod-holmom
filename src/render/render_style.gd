@@ -5,7 +5,7 @@ extends RefCounted
 ## (1D-таблица), тени солнца (мягкость, полутень, каскады, смещения против полос), дымка и объёмный туман, отражения
 ## экрана. Числа — data/render.json (base + places), что включено — RenderRules.flags(качество). Вызывает
 ## Level.apply_prefs при постройке уровня и при каждом изменении настроек; глобальное (фильтр теней, атласы, сетка
-## тумана, качество SSAO и SSR, вода) — apply_quality.
+## тумана, качество SSAO, вода) — apply_quality.
 
 const TONEMAPS := {"aces": Environment.TONE_MAPPER_ACES, "agx": Environment.TONE_MAPPER_AGX,
 	"filmic": Environment.TONE_MAPPER_FILMIC, "linear": Environment.TONE_MAPPER_LINEAR}
@@ -36,7 +36,6 @@ static func apply_quality(quality: String, vp: Viewport) -> void:
 	var vf: Array = qn.get("vfog", [64, 64])
 	RenderingServer.environment_set_volumetric_fog_volume_size(int(vf[0]), int(vf[1]))
 	RenderingServer.environment_set_ssao_quality(int(qn.get("ssao", 2)) as RenderingServer.EnvironmentSSAOQuality, true, 0.5, 2, 50.0, 300.0)
-	RenderingServer.environment_set_ssr_roughness_quality(int(qn.get("ssr_rough", 1)) as RenderingServer.EnvironmentSSRRoughnessQuality)
 	RenderingServer.environment_glow_set_use_bicubic_upscale(bool(qn.get("glow_bicubic", false)))
 	WaterLook.set_quality(float(qn.get("water", 1.0)) if bool(f["water_fx"]) else 0.0)
 
